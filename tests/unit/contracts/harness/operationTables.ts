@@ -1,0 +1,122 @@
+// The operations of each unit interface, and whether each stand-in leaves it NOT_IMPLEMENTED.
+// Checked at compile time to name every method of each interface, so a new operation
+// cannot be left out of the shape suite or the log scan.
+import type {
+  BillAnalysis,
+  CaseProcessing,
+  DocumentIntake,
+  FeedbackInsights,
+  FindingsReport,
+  SessionPrivacy,
+} from "@/contracts/types/interfaces/units";
+import type { MethodNames } from "./shapeSuite";
+
+type Exhaustive<All, Listed> = [Exclude<All, Listed>] extends [never] ? true : never;
+
+export const SESSION_PRIVACY = {
+  startSession: false,
+  resolveSession: false,
+  recordConsent: false,
+  recordDeclaration: false,
+  recordStorageConsent: true,
+  touchActivity: false,
+  idleStatus: true,
+  endSession: false,
+  discardEverything: false,
+} as const satisfies Record<MethodNames<SessionPrivacy>, boolean>;
+
+export const DOCUMENT_INTAKE = {
+  announceFile: false,
+  receivedOffset: false,
+  appendChunk: false,
+  completeFile: false,
+  unlockPdf: true,
+  setDocumentType: true,
+  setBillStage: true,
+  checklist: false,
+  pagesToProcess: false,
+  pageImage: false,
+  recordPageQuality: true,
+  releaseOriginal: false,
+  deleteSessionData: false,
+} as const satisfies Record<
+  Exclude<MethodNames<DocumentIntake>, "listSessionKeyedEntities">,
+  boolean
+>;
+
+export const BILL_ANALYSIS = {
+  readPage: false,
+  buildBillModel: false,
+  applyCaseConfirmation: true,
+  applyLineCorrection: true,
+  runChecks: false,
+  runChecksOnLabelled: true,
+  viewCase: false,
+  viewLines: false,
+  consentedExtract: true,
+  deleteSessionData: false,
+} as const satisfies Record<
+  Exclude<MethodNames<BillAnalysis>, "listSessionKeyedEntities">,
+  boolean
+>;
+
+export const CASE_PROCESSING = {
+  startJob: false,
+  retryJob: true,
+  progress: false,
+  isPreparing: false,
+  cancel: false,
+  registerScheduledJob: false,
+  deleteSessionData: false,
+} as const satisfies Record<
+  Exclude<MethodNames<CaseProcessing>, "listSessionKeyedEntities">,
+  boolean
+>;
+
+export const FINDINGS_REPORT = {
+  buildFindings: false,
+  buildReport: false,
+  firstLook: false,
+  reportContent: false,
+  setMark: true,
+  generateLetter: true,
+  checkWording: false,
+  consentedExtract: true,
+  deleteSessionData: false,
+} as const satisfies Record<
+  Exclude<MethodNames<FindingsReport>, "listSessionKeyedEntities">,
+  boolean
+>;
+
+export const FEEDBACK_INSIGHTS = {
+  rateFinding: true,
+  recordPlan: true,
+  addInsuranceInterest: true,
+  storeConsentedRecord: true,
+  groupedRatings: true,
+  deleteSessionData: false,
+} as const satisfies Record<
+  Exclude<MethodNames<FeedbackInsights>, "listSessionKeyedEntities">,
+  boolean
+>;
+
+export const exhaustive: [
+  Exhaustive<MethodNames<SessionPrivacy>, keyof typeof SESSION_PRIVACY>,
+  Exhaustive<
+    MethodNames<DocumentIntake>,
+    keyof typeof DOCUMENT_INTAKE | "listSessionKeyedEntities"
+  >,
+  Exhaustive<MethodNames<BillAnalysis>, keyof typeof BILL_ANALYSIS | "listSessionKeyedEntities">,
+  Exhaustive<
+    MethodNames<CaseProcessing>,
+    keyof typeof CASE_PROCESSING | "listSessionKeyedEntities"
+  >,
+  Exhaustive<
+    MethodNames<FindingsReport>,
+    keyof typeof FINDINGS_REPORT | "listSessionKeyedEntities"
+  >,
+  Exhaustive<
+    MethodNames<FeedbackInsights>,
+    keyof typeof FEEDBACK_INSIGHTS | "listSessionKeyedEntities"
+  >,
+] = [true, true, true, true, true, true];

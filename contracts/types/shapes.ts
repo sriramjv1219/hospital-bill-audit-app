@@ -1,0 +1,92 @@
+/**
+ * Types of the shared shapes, derived from their zod schemas (TS-1): never written
+ * separately, so the type and the runtime check cannot drift (NFR7.1).
+ *
+ * Client-safe: `import type` only, erased at build time (NFR7.6).
+ */
+import type { z } from "zod";
+import type * as S from "@/contracts/server/schemas/shapes";
+import type * as R from "@/contracts/server/schemas/requests";
+
+/** Money in whole paise, INR; signed only where the money field policy allows (BR2.1, BR2.2). */
+export type Paise = number;
+/** An ISO 8601 calendar date such as `2026-11-15` (BR2.6). */
+export type CalendarDate = string;
+/** An ISO 8601 date-time in UTC such as `2026-11-15T10:00:00Z`; shown in IST only (BR2.6). */
+export type Instant = string;
+
+/** Type of the `Position` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type Position = z.output<typeof S.Position>;
+/** Type of the `ReadValue` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ReadValue = z.output<typeof S.ReadValue>;
+/** Type of the `ReadLine` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ReadLine = z.output<typeof S.ReadLine>;
+/** Type of the `PageReading` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type PageReading = z.output<typeof S.PageReading>;
+/** Type of the `CheckSetting` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type CheckSetting = z.output<typeof S.CheckSetting>;
+/** Type of the `LabellingSettings` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type LabellingSettings = z.output<typeof S.LabellingSettings>;
+/** Type of the `RuleSnapshot` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type RuleSnapshot = z.output<typeof S.RuleSnapshot>;
+/** Type of the `EndingProgress` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type EndingProgress = z.output<typeof S.EndingProgress>;
+/** Type of the `ClosedSessionMarker` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ClosedSessionMarker = z.output<typeof S.ClosedSessionMarker>;
+/** Type of the `AccuracyRunResult` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type AccuracyRunResult = z.output<typeof S.AccuracyRunResult>;
+/** Type of the `Progress` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type Progress = z.output<typeof S.Progress>;
+/** Type of the `Checklist` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type Checklist = z.output<typeof S.Checklist>;
+/** Type of the `FirstLook` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type FirstLook = z.output<typeof S.FirstLook>;
+/** Type of the `ConfidentValue` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ConfidentValue = z.output<typeof S.ConfidentValue>;
+/** Type of the `BillStage` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type BillStage = z.output<typeof S.BillStage>;
+/** Type of the `CaseView` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type CaseView = z.output<typeof S.CaseView>;
+/** Type of the `LineView` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type LineView = z.output<typeof S.LineView>;
+/** Type of the `LinesView` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type LinesView = z.output<typeof S.LinesView>;
+/** Type of the `ExtractionResult` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ExtractionResult = z.output<typeof S.ExtractionResult>;
+/** Type of the `CheckOutcome` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type CheckOutcome = z.output<typeof S.CheckOutcome>;
+/** Type of the `ReportContent` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ReportContent = z.output<typeof S.ReportContent>;
+/** Type of the `ConsistencyIssue` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ConsistencyIssue = z.output<typeof S.ConsistencyIssue>;
+
+/** Type of the `Relationship` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type Relationship = z.output<typeof R.Relationship>;
+/** Type of the `ConsentBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type ConsentBody = z.output<typeof R.ConsentBody>;
+/** Type of the `DeclarationBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type DeclarationBody = z.output<typeof R.DeclarationBody>;
+/** Type of the `StorageConsentBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type StorageConsentBody = z.output<typeof R.StorageConsentBody>;
+/** Type of the `BillStageBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type BillStageBody = z.output<typeof R.BillStageBody>;
+/** Type of the `AnnounceUploadBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type AnnounceUploadBody = z.output<typeof R.AnnounceUploadBody>;
+/** Type of the `PasswordBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type PasswordBody = z.output<typeof R.PasswordBody>;
+/** Type of the `DocumentTypeBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type DocumentTypeBody = z.output<typeof R.DocumentTypeBody>;
+/** Type of the `CaseConfirmationBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type CaseConfirmationBody = z.output<typeof R.CaseConfirmationBody>;
+/** Type of the `LineCorrectionBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type LineCorrectionBody = z.output<typeof R.LineCorrectionBody>;
+/** Type of the `MarkBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type MarkBody = z.output<typeof R.MarkBody>;
+/** Type of the `RatingBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type RatingBody = z.output<typeof R.RatingBody>;
+/** Type of the `PlanBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type PlanBody = z.output<typeof R.PlanBody>;
+/** Type of the `CheckStateBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type CheckStateBody = z.output<typeof R.CheckStateBody>;
+/** Type of the `PromotionBody` request schema in contracts/server/schemas/requests.ts; strict, unknown fields refused (NFR7.1, NFR7.2). */
+export type PromotionBody = z.output<typeof R.PromotionBody>;
