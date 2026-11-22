@@ -1,0 +1,631 @@
+import "server-only";
+import { z } from "zod";
+import type { ErrorCode, Result } from "@/contracts/types/errors";
+import type { SessionId } from "@/contracts/types/ids";
+import { notImplemented, ok } from "@/contracts/server/errors/result";
+import {
+  boundary,
+  replyEmpty,
+  replyJson,
+  routeInput,
+  type BoundaryHandler,
+  type GateLevel,
+} from "@/contracts/server/routes/boundary";
+import { clearSessionCookieHeader, sessionCookieHeader } from "@/contracts/server/routes/cookie";
+import { CHUNK_SIZE, LetterType } from "@/contracts/server/schemas/operations";
+import { ids } from "@/contracts/server/schemas/primitives";
+import {
+  AnnounceUploadBody,
+  BillStageBody,
+  CaseConfirmationBody,
+  ConsentBody,
+  DeclarationBody,
+  DocumentTypeBody,
+  LineCorrectionBody,
+  MarkBody,
+  PasswordBody,
+  PlanBody,
+  RatingBody,
+  StartSessionBody,
+  StorageConsentBody,
+} from "@/contracts/server/schemas/requests";
+import {
+  CaseView,
+  Checklist,
+  FirstLook,
+  LinesView,
+  Progress,
+  ReportContent,
+} from "@/contracts/server/schemas/shapes";
+import type { StandInContainer } from "@/contracts/standins/container";
+
+/*
+ * The family-ui stand-in's C1 routes (functional-spec.md section 7, family-ui row; BR10.5).
+ * Each entry pairs the handler, built with the shared boundary wrapper, with what the
+ * OpenAPI generator documents about it, so the two cannot drift (TS-2). Routes outside the
+ * skeleton answer `500 INTERNAL` through the registry's mapping of NOT_IMPLEMENTED
+ * (BR10.6). No route returns an original file, accepts a PDF of the report, or carries a
+ * session or case ID in its URL (ADR-007, US7.9).
+ */
+
+/** What the OpenAPI document says about one route. */
+export interface RouteDoc {
+  readonly summary: string;
+  readonly implemented: boolean;
+  readonly security: "none" | "session";
+  readonly changesState: boolean;
+  readonly gates: GateLevel;
+  readonly success: {
+    readonly status: number;
+    readonly description: string;
+    readonly schema?: z.ZodType;
+    /** Response headers the route sets, by name, with their description. */
+    readonly headers?: Readonly<Record<string, string>>;
+  };
+  /** The route-specific error codes, on top of the ones every route can return. */
+  readonly errors: readonly ErrorCode[];
+  readonly params?: z.ZodObject;
+  readonly body?: z.ZodType;
+  readonly bodyType?: "json" | "bytes";
+  /** Request headers the route reads, by name, with their description. */
+  readonly requestHeaders?: Readonly<Record<string, string>>;
+}
+
+/** One C1 route: its handler and its documentation. */
+export interface FamilyRoute {
+  readonly doc: RouteDoc;
+  readonly handler: BoundaryHandler;
+}
+
+const fileParams = z.strictObject({ fileId: ids.FileId });
+const lineParams = z.strictObject({ lineId: ids.LineId });
+const findingParams = z.strictObject({ findingId: ids.FindingId });
+const letterParams = z.strictObject({ letterType: LetterType });
+
+/** `Upload-Offset`: the byte offset of the chunk, as a decimal integer. */
+const uploadOffsetHeader = z.strictObject({
+  "upload-offset": z
+    .string()
+    .regex(/^(0|[1-9]\d{0,9})$/)
+    .transform(Number),
+});
+
+const AnnounceResponse = z.strictObject({
+  fileId: ids.FileId,
+  chunkSize: z.literal(CHUNK_SIZE),
+});
+
+const clearCookie = { "Set-Cookie": clearSessionCookieHeader() };
+
+/**
+ * A route outside the skeleton: the session is resolved, its path parameters are checked,
+ * its body is never read (so a password sent to it is never touched), and it answers
+ * NOT_IMPLEMENTED, which the registry maps to `500 INTERNAL` (BR10.6).
+ */
+function notBuilt(
+  summary: string,
+  options: { changesState: boolean; params?: z.ZodObject; body?: z.ZodType; errors?: ErrorCode[] },
+): FamilyRoute {
+  const handler = boundary(
+    {
+      changesState: options.changesState,
+      session: "required",
+      input: routeInput({ params: options.params }),
+      activity: false,
+    },
+    async () => notImplemented(),
+  );
+  return {
+    handler,
+    doc: {
+      summary,
+      implemented: false,
+      security: "session",
+      changesState: options.changesState,
+      gates: "none",
+      success: { status: options.changesState ? 204 : 200, description: "not in the skeleton" },
+      errors: options.errors ?? [],
+      params: options.params,
+      body: options.body,
+      bodyType: options.body ? "json" : undefined,
+    },
+  };
+}
+
+// ---------- Session, consent and declarations ----------
+
+const startSession: FamilyRoute = {
+  doc: {
+    summary: "Start a session (sets the cookie). Idempotent for an existing live session.",
+    implemented: true,
+    security: "none",
+    changesState: true,
+    gates: "none",
+    success: {
+      status: 201,
+      description: "session started (200 when an existing live session is kept)",
+      headers: { "Set-Cookie": "hbc_session; HttpOnly, Secure, SameSite=Lax, path /" },
+    },
+    errors: [],
+    body: StartSessionBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "none",
+      body: "json",
+      input: routeInput({ body: StartSessionBody.optional() }),
+    },
+    async ({ cookieValue, container }) => {
+      const started = await container.sessionPrivacy.startSession(
+        cookieValue ? { cookieValue } : undefined,
+      );
+      if (!started.ok) return started;
+      if (!started.value.isNew) return ok(replyEmpty(200));
+      return ok(replyEmpty(201, { "Set-Cookie": sessionCookieHeader(started.value.sessionId) }));
+    },
+  ),
+};
+
+const discardSession: FamilyRoute = {
+  doc: {
+    summary: "Discard everything (FR1.8): endSession with reason discarded; the cookie is cleared.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "none",
+    success: { status: 202, description: "deletion started", headers: { "Set-Cookie": "cleared" } },
+    errors: [],
+  },
+  handler: boundary(
+    { changesState: true, session: "required", input: routeInput() },
+    async ({ sessionId, container }) => {
+      const discarded = await container.sessionPrivacy.discardEverything(sessionId);
+      return discarded.ok ? ok(replyEmpty(202, clearCookie)) : discarded;
+    },
+  ),
+};
+
+const finishSession: FamilyRoute = {
+  doc: {
+    summary:
+      'The "I\'m done" step: endSession with reason finished; the cookie is cleared (D-CD13).',
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "none",
+    success: { status: 202, description: "session ending", headers: { "Set-Cookie": "cleared" } },
+    errors: [],
+  },
+  handler: boundary(
+    { changesState: true, session: "required", input: routeInput() },
+    async ({ sessionId, container }) => {
+      const ended = await container.sessionPrivacy.endSession({ sessionId, reason: "finished" });
+      return ended.ok ? ok(replyEmpty(202, clearCookie)) : ended;
+    },
+  ),
+};
+
+const consent: FamilyRoute = {
+  doc: {
+    summary: "Record notice shown and processing consent, or decline (FR1.2, FR1.3, FR1.11).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "none",
+    success: { status: 204, description: "recorded" },
+    errors: [],
+    body: ConsentBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      body: "json",
+      input: routeInput({ body: ConsentBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const recorded = await container.sessionPrivacy.recordConsent({ sessionId, ...input.body });
+      return recorded.ok ? ok(replyEmpty(204)) : recorded;
+    },
+  ),
+};
+
+const declaration: FamilyRoute = {
+  doc: {
+    summary: "Relationship and authority declarations (FR1.5 to FR1.7).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "consent",
+    success: { status: 204, description: "recorded" },
+    errors: ["DECLARATION_INCOMPLETE"],
+    body: DeclarationBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "consent",
+      body: "json",
+      input: routeInput({ body: DeclarationBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const recorded = await container.sessionPrivacy.recordDeclaration({
+        sessionId,
+        ...input.body,
+      });
+      return recorded.ok ? ok(replyEmpty(204)) : recorded;
+    },
+  ),
+};
+
+// ---------- Uploads ----------
+
+const announce: FamilyRoute = {
+  doc: {
+    summary: "Announce a file before sending chunks; checks the file and size limits (FR4.4).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 201, description: "file announced", schema: AnnounceResponse },
+    errors: ["LIMIT_FILES", "LIMIT_FILE_SIZE"],
+    body: AnnounceUploadBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      flowPoint: "announce",
+      input: routeInput({ body: AnnounceUploadBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const announced = await container.documentIntake.announceFile({ sessionId, ...input.body });
+      return announced.ok ? ok(replyJson(201, announced.value)) : announced;
+    },
+  ),
+};
+
+const uploadOffset: FamilyRoute = {
+  doc: {
+    summary: "How many bytes the server already has (resume after a drop or reload, D-US16).",
+    implemented: true,
+    security: "session",
+    changesState: false,
+    gates: "all",
+    success: {
+      status: 200,
+      description: "the received byte count is in the Upload-Offset header",
+      headers: { "Upload-Offset": "bytes received so far" },
+    },
+    errors: ["NOT_FOUND"],
+    params: fileParams,
+  },
+  handler: boundary(
+    {
+      changesState: false,
+      session: "required",
+      gates: "all",
+      input: routeInput({ params: fileParams }),
+    },
+    async ({ sessionId, input, container }) => {
+      const received = await container.documentIntake.receivedOffset({
+        sessionId,
+        fileId: input.params.fileId,
+      });
+      if (!received.ok) return received;
+      return ok(replyEmpty(200, { "Upload-Offset": String(received.value.offset) }));
+    },
+  ),
+};
+
+const appendChunk: FamilyRoute = {
+  doc: {
+    summary: "Send the next chunk (at most 4,194,304 bytes) at the given offset (D-CD3, D-CD16).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "chunk stored" },
+    errors: ["UPLOAD_OFFSET_MISMATCH", "NOT_FOUND"],
+    params: fileParams,
+    bodyType: "bytes",
+    requestHeaders: { "Upload-Offset": "the byte offset of this chunk" },
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "bytes",
+      input: routeInput({
+        params: fileParams,
+        body: z.instanceof(Uint8Array),
+        headers: uploadOffsetHeader,
+      }),
+    },
+    async ({ sessionId, input, container }) => {
+      const appended = await container.documentIntake.appendChunk({
+        sessionId,
+        fileId: input.params.fileId,
+        offset: input.headers["upload-offset"],
+        bytes: input.body,
+      });
+      return appended.ok ? ok(replyEmpty(204)) : appended;
+    },
+  ),
+};
+
+const removeFile: FamilyRoute = {
+  doc: {
+    summary: "Remove a file: its original and any chunks are deleted (BR10.2).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "removed" },
+    errors: ["NOT_FOUND"],
+    params: fileParams,
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      input: routeInput({ params: fileParams }),
+    },
+    async ({ sessionId, input, container }) => {
+      const released = await container.documentIntake.releaseOriginal({
+        sessionId,
+        fileId: input.params.fileId,
+      });
+      return released.ok ? ok(replyEmpty(204)) : released;
+    },
+  ),
+};
+
+const completeFile: FamilyRoute = {
+  doc: {
+    summary: "Finish a file; the server checks the SHA-256 against the announced value.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 200, description: "file accepted" },
+    errors: [
+      "CHECKSUM_MISMATCH",
+      "LIMIT_PAGES",
+      "PASSWORD_REQUIRED",
+      "UPLOAD_OFFSET_MISMATCH",
+      "NOT_FOUND",
+    ],
+    params: fileParams,
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      flowPoint: "complete",
+      input: routeInput({ params: fileParams }),
+    },
+    async ({ sessionId, input, container }) => {
+      const completed = await container.documentIntake.completeFile({
+        sessionId,
+        fileId: input.params.fileId,
+      });
+      return completed.ok ? ok(replyEmpty(200)) : completed;
+    },
+  ),
+};
+
+// ---------- Checklist, processing, progress and report ----------
+
+function sessionRead<T>(
+  summary: string,
+  schema: z.ZodType,
+  errors: ErrorCode[],
+  read: (container: StandInContainer, sessionId: SessionId) => Promise<Result<T>>,
+): FamilyRoute {
+  return {
+    doc: {
+      summary,
+      implemented: true,
+      security: "session",
+      changesState: false,
+      gates: "all",
+      success: { status: 200, description: "OK", schema },
+      errors,
+    },
+    handler: boundary(
+      // Reads are not activity: GET /api/progress in particular never is (D-CD2).
+      {
+        changesState: false,
+        session: "required",
+        gates: "all",
+        input: routeInput(),
+        activity: false,
+      },
+      async ({ sessionId, container }) => {
+        const value = await read(container, sessionId);
+        return value.ok ? ok(replyJson(200, value.value)) : value;
+      },
+    ),
+  };
+}
+
+const checklist = sessionRead(
+  "Present, missing and optional documents, plus page prompts (FR4.6, FR4.7, FR4.10).",
+  Checklist,
+  [],
+  (c, sessionId) => c.documentIntake.checklist(sessionId),
+);
+
+const progress = sessionRead(
+  "Poll every 3 seconds; read-only; never counts as activity (D-CD2).",
+  Progress,
+  ["NOT_FOUND"],
+  (c, sessionId) => c.caseProcessing.progress(sessionId),
+);
+
+const report = sessionRead(
+  "Report content for on-device rendering and PDF, with rule and reference versions (ADR-007).",
+  ReportContent,
+  ["JOB_RUNNING"],
+  (c, sessionId) => c.findingsReport.reportContent(sessionId),
+);
+
+const startProcessing: FamilyRoute = {
+  doc: {
+    summary:
+      "Start processing; the job runs read, bill model, checks, findings and report (US3.9).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 202, description: "queued" },
+    errors: ["JOB_RUNNING"],
+  },
+  handler: boundary(
+    { changesState: true, session: "required", gates: "all", input: routeInput() },
+    async ({ sessionId, container }) => {
+      const started = await container.caseProcessing.startJob({ sessionId, from: "read" });
+      return started.ok ? ok(replyEmpty(202)) : started;
+    },
+  ),
+};
+
+/**
+ * Every C1 route by OpenAPI path and method (contract-summary.md, C1). The `app/api`
+ * route files export these handlers and nothing else.
+ */
+export const FAMILY_API = {
+  "/session": { POST: startSession, DELETE: discardSession },
+  "/session/finish": { POST: finishSession },
+  "/session/keep-alive": {
+    POST: notBuilt('The "Keep going" button at 25 minutes; resets the idle timer (FR2.8).', {
+      changesState: true,
+    }),
+  },
+  "/session/status": {
+    GET: notBuilt("Idle state for the warning; read-only and not activity.", {
+      changesState: false,
+    }),
+  },
+  "/consent": { POST: consent },
+  "/declaration": { POST: declaration },
+  "/storage-consent": {
+    POST: notBuilt("The optional storage choice after the report (FR1.4).", {
+      changesState: true,
+      body: StorageConsentBody,
+    }),
+  },
+  "/case/bill-stage": {
+    PUT: notBuilt('Answer "When are you checking?" (US2.11).', {
+      changesState: true,
+      body: BillStageBody,
+    }),
+  },
+  "/uploads": { POST: announce },
+  "/uploads/{fileId}": { HEAD: uploadOffset, PATCH: appendChunk, DELETE: removeFile },
+  "/uploads/{fileId}/complete": { POST: completeFile },
+  "/uploads/{fileId}/password": {
+    POST: notBuilt("Unlock a protected PDF; the password is used once, never stored or logged.", {
+      changesState: true,
+      params: fileParams,
+      body: PasswordBody,
+      errors: ["PASSWORD_WRONG"],
+    }),
+  },
+  "/uploads/{fileId}/type": {
+    PUT: notBuilt("Correct a file's document type (FR4.5).", {
+      changesState: true,
+      params: fileParams,
+      body: DocumentTypeBody,
+    }),
+  },
+  "/checklist": { GET: checklist },
+  "/processing": { POST: startProcessing },
+  "/processing/retry": {
+    POST: notBuilt("Retry from the failed step (FR7.3).", { changesState: true }),
+  },
+  "/progress": { GET: progress },
+  "/case": {
+    GET: notBuilt("Case details read from the documents, for confirmation (FR3.2).", {
+      changesState: false,
+    }),
+    PUT: notBuilt("Confirm or correct case details; re-runs from the check step.", {
+      changesState: true,
+      body: CaseConfirmationBody,
+      errors: ["JOB_RUNNING"],
+    }),
+  },
+  "/lines": {
+    GET: notBuilt("Lines as read, unread lines, and items to confirm (FR5.6 to FR5.8).", {
+      changesState: false,
+    }),
+  },
+  "/lines/{lineId}": {
+    PATCH: notBuilt("Fix a line; recorded as a correction and re-runs from the check step.", {
+      changesState: true,
+      params: lineParams,
+      body: LineCorrectionBody,
+      errors: ["NOT_FOUND", "JOB_RUNNING"],
+    }),
+  },
+  "/first-look": {
+    GET: notBuilt("Number of things worth a look and their topics only (D-US14).", {
+      changesState: false,
+      errors: ["JOB_RUNNING"],
+    }),
+  },
+  "/report": { GET: report },
+  "/findings/{findingId}/mark": {
+    PUT: notBuilt("Will ask / Not pursuing (FR11.1).", {
+      changesState: true,
+      params: findingParams,
+      body: MarkBody,
+    }),
+  },
+  "/findings/{findingId}/rating": {
+    PUT: notBuilt("Rate a finding with a fixed reason (FR12.1).", {
+      changesState: true,
+      params: findingParams,
+      body: RatingBody,
+    }),
+  },
+  "/letters/{letterType}": {
+    GET: notBuilt("Generate a letter for the current findings; returned, never stored (FR9.4).", {
+      changesState: false,
+      params: letterParams,
+    }),
+  },
+  "/plan": {
+    PUT: notBuilt('"What do you plan to do next" (FR12.2).', {
+      changesState: true,
+      body: PlanBody,
+    }),
+  },
+  "/insurance-interest": {
+    POST: notBuilt("Add one to the anonymous Insurance Check total, once per session (FR12.4).", {
+      changesState: true,
+    }),
+  },
+} as const satisfies Record<string, Partial<Record<HttpMethod, FamilyRoute>>>;
+
+/** The HTTP methods C1 uses. */
+export type HttpMethod = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** Shapes documented for the not-yet-built read routes, for the OpenAPI document. */
+export const NOT_BUILT_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
+  "GET /case": CaseView,
+  "GET /lines": LinesView,
+  "GET /first-look": FirstLook,
+};

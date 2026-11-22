@@ -1,0 +1,146 @@
+/**
+ * The text catalogue: every piece of user-facing English text in the skeleton (NFR13.1).
+ * Errors reach people only through message keys of the form `error.<code in lower kebab
+ * case>` (BR1.6); the contracts unit itself holds no user-facing text.
+ *
+ * Client-safe: no runtime imports, so screens and the server's route layer both use it.
+ * The wording is plain and never encourages withholding payment (C10).
+ */
+import type { ErrorCode } from "@/contracts/types/errors";
+
+/** Text for every error code that can reach a browser, keyed by its message key. */
+const ERROR_TEXT = {
+  "error.session-invalid":
+    "Your session has ended or could not be found. Start again from the first screen.",
+  "error.gate-not-passed":
+    "Please read the notice, give your consent and complete the declarations first.",
+  "error.declaration-incomplete":
+    "Please complete the declarations. One that is needed for this patient is missing.",
+  "error.validation-failed": "Something in the request was not in the expected form. Try again.",
+  "error.limit-files": "You have added the most files allowed for one check.",
+  "error.limit-file-size": "This file is too large. Each file must be 25 MB or smaller.",
+  "error.limit-pages": "These documents have more pages than one check can take.",
+  "error.upload-offset-mismatch":
+    "Part of the upload was out of step. It will carry on from where it stopped.",
+  "error.checksum-mismatch": "The file did not arrive intact. Please send it again.",
+  "error.password-required": "This PDF is protected. Enter its password to open it.",
+  "error.password-wrong": "That password did not open the PDF. Try again.",
+  "error.job-running": "Your documents are still being checked. Please wait a moment.",
+  "error.not-found": "We could not find that item.",
+  "error.store-unavailable": "We could not save that just now. Please try again in a moment.",
+  "error.not-signed-in": "Please sign in to use the internal tools.",
+  "error.role-denied": "Your role does not allow this action.",
+  "error.missing-provenance": "Add the source, dates, version, owner and review date first.",
+  "error.not-approved": "This change has already been closed.",
+  "error.promotion-required": "A check can only go live through a promotion.",
+  "error.promotion-gate-failed": "This check has not met the accuracy needed to go live.",
+  "error.schema-version-unknown": "This file uses a version we do not know.",
+  "error.unlisted-field": "This file has a field we do not accept.",
+  "error.origin-rejected": "This request did not come from our site, so it was refused.",
+  "error.not-implemented": "This part of the service is not available yet.",
+  "error.internal": "Something went wrong on our side. Please try again.",
+} as const;
+
+/** Labels and sentences on the skeleton screens and in the stub report. */
+const SCREEN_TEXT = {
+  "app.title": "Hospital Bill Check",
+  "app.skeleton-note": "Test version: use made-up bills only. Never upload a real bill.",
+  "start.heading": "Check a hospital bill",
+  "start.starting": "Getting things ready…",
+  "start.notice-heading": "Before you start",
+  "start.notice-body":
+    "We read the bill you upload to look for things worth asking the hospital about. The file you upload is deleted as soon as it has been read. Nothing is kept after you finish or discard.",
+  "start.notice-shown": "I have read the notice above",
+  "start.processing-consent": "I agree that my documents are read to prepare this check",
+  "start.declarations-heading": "About the patient",
+  "start.relationship": "Who is the patient to you?",
+  "start.relationship.self": "I am the patient",
+  "start.relationship.spouse": "My spouse",
+  "start.relationship.parent": "My parent",
+  "start.relationship.child": "My child",
+  "start.relationship.other-family": "Another family member",
+  "start.relationship.authorised-representative": "I am an authorised representative",
+  "start.relationship.professional": "I am helping as a professional",
+  "start.authorised-to-share": "I am allowed to share these documents",
+  "start.patient-is-minor": "The patient is under 18",
+  "start.guardian-declared": "I am the patient's parent or legal guardian",
+  "start.patient-deceased": "The patient has passed away",
+  "start.adult-consent": "The patient agrees, or I have the authority to act for them",
+  "start.continue": "Continue",
+  "start.need-notice": "Please confirm you have read the notice.",
+  "start.need-consent": "Please agree to your documents being read, or close this page.",
+  "start.need-authorised": "Please confirm you are allowed to share these documents.",
+  "start.need-guardian": "For a patient under 18, a parent or legal guardian must confirm.",
+  "start.need-adult-consent":
+    "Please confirm the patient agrees, or that you have the authority to act for them.",
+  "upload.heading": "Upload the bill",
+  "upload.choose": "Choose bill files (PDF or photo)",
+  "upload.hint": "Up to 20 files, each 25 MB or smaller.",
+  "upload.send": "Upload",
+  "upload.sending": "Uploading",
+  "upload.done": "Uploaded",
+  "upload.failed": "Not uploaded",
+  "upload.none-chosen": "Choose at least one file first.",
+  "upload.start-check": "Start check",
+  "progress.heading": "Checking your bill",
+  "progress.step.read": "Reading the documents",
+  "progress.step.bill-model": "Putting the bill together",
+  "progress.step.checks": "Running the checks",
+  "progress.step.findings": "Collecting what is worth asking",
+  "progress.step.report": "Preparing the report",
+  "progress.state.pending": "Waiting",
+  "progress.state.running": "In progress",
+  "progress.state.done": "Done",
+  "progress.state.failed": "Could not finish",
+  "progress.failed-pages": "Some pages could not be read. Checks that need them could not run.",
+  "progress.job-failed": "The check could not finish. Please start again.",
+  "progress.open-report": "See the report",
+  "report.heading": "Your report",
+  "report.stub-label": "Test report",
+  "report.stub-summary":
+    "This is a test report from the walking skeleton. No real checks have run yet, so it lists every check as not run.",
+  "report.checks-heading": "Checks",
+  "report.check-not-run": "Not run",
+  "report.finding-count": "Things worth asking about",
+  "report.rule-version": "Rule library version",
+  "report.reference-versions": "Reference data versions",
+  "report.generated-at": "Prepared at",
+  "report.download-pdf": "Download PDF",
+  "report.pdf-ready": "The PDF was made on this device. Nothing was sent to us.",
+  "report.discard": "Discard everything",
+  "report.finish": "I'm done",
+  "report.ended": "Everything from this check has been deleted.",
+  "report.start-again": "Start a new check",
+  "common.loading": "Loading…",
+  "common.back-to-start": "Back to the first screen",
+} as const;
+
+/** The whole catalogue. */
+export const TEXT = { ...ERROR_TEXT, ...SCREEN_TEXT } as const;
+
+/** A key of the text catalogue. */
+export type TextKey = keyof typeof TEXT;
+
+/** The text for `key`. */
+export function t(key: TextKey): string {
+  return TEXT[key];
+}
+
+/** The message key for an error code: `error.<code in lower kebab case>` (BR1.6). */
+export function errorKey(code: string): string {
+  return `error.${code.toLowerCase().replace(/_/g, "-")}`;
+}
+
+/** True when the catalogue has text for `key`. */
+export function hasText(key: string): key is TextKey {
+  return Object.prototype.hasOwnProperty.call(TEXT, key);
+}
+
+/**
+ * The catalogue text for an error code. A code with no text, or one the screen does not
+ * know, gets the `INTERNAL` text (BR1.3). Screens use this rather than any server reason.
+ */
+export function errorText(code: ErrorCode | string): string {
+  const key = errorKey(code);
+  return hasText(key) ? TEXT[key] : TEXT["error.internal"];
+}
