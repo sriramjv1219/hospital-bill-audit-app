@@ -1,12 +1,27 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  /* config options here */
-  experimental: {
-    agentFeedback: true,
+/**
+ * Baseline security headers sent on every route (security-design.md; Bolt 1a).
+ * Route handlers add `Cache-Control: no-store` themselves through the boundary wrapper.
+ */
+const baselineSecurityHeaders = [
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains",
   },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+];
+
+const nextConfig: NextConfig = {
+  // `experimental.agentFeedback` is deliberately absent: it stays off (team practice, TS-9, NFR21.1).
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  async headers() {
+    return [{ source: "/:path*", headers: baselineSecurityHeaders }];
+  },
   turbopack: {
     rules: {
       "*.css": {

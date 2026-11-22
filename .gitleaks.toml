@@ -1,0 +1,11 @@
+# Gitleaks configuration: the secret scan used by .githooks/pre-commit and the automatic checks.
+# It extends Gitleaks' default rule set and adds nothing that weakens it.
+#
+# Allow-list policy (team practice): every allow-list entry must carry a `description`
+# that gives the written reason it is safe. An entry without a reason is not accepted
+# in review. There are no allow-list entries today.
+
+title = "hospital-bill-audit-app secret scan"
+
+[extend]
+useDefault = true

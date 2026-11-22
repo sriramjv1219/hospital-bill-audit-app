@@ -1,0 +1,20 @@
+#!/bin/sh
+# Secret scan before every commit (team practice; code-generation Q1 and Q1a).
+# Enabled by `npm install` / `npm ci` through the `prepare` script (core.hooksPath = .githooks).
+# Blocks the commit when Gitleaks finds a secret in the staged changes, and also when
+# Gitleaks is not installed, so a commit never goes through unscanned.
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: Gitleaks is not installed, so the secret scan cannot run. Commit blocked." >&2
+  echo "pre-commit: install it (free, open source), for example 'brew install gitleaks'," >&2
+  echo "pre-commit: or see https://github.com/gitleaks/gitleaks#installing, then commit again." >&2
+  exit 1
+fi
+
+repo_root=$(git rev-parse --show-toplevel) || exit 1
+
+if ! gitleaks git --pre-commit --staged --redact --verbose --config "$repo_root/.gitleaks.toml" "$repo_root"; then
+  echo "pre-commit: Gitleaks found a possible secret in the staged changes. Commit blocked." >&2
+  echo "pre-commit: remove it from the change. If it was ever committed, revoke and rotate it first." >&2
+  exit 1
+fi

@@ -1,0 +1,151 @@
+# Automatic checks: run on every pull request and on pushes to main, and block the merge
+# when any of them fails (team practice; Bolt 1a; NFR7.9, NFR21.1).
+# Every third-party action is pinned to a full commit SHA (looked up with `git ls-remote`
+# at code generation, 2026-11-14), with its release tag in a comment.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # Next.js usage reporting stays off on the build servers (team practice, NFR21.1).
+  NEXT_TELEMETRY_DISABLED: "1"
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: build, lint, type check and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the committed lockfile
+        run: npm ci
+
+      - name: Dependency audit (blocks high and critical)
+        run: npm audit --audit-level=high
+
+      - name: Package signatures
+        run: npm audit signatures
+
+      - name: Exact versions for runtime dependencies
+        run: npm run check:versions
+
+      - name: Accepted security findings are reasoned and unexpired
+        run: npm run check:findings
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit and integration tests with coverage (80% line floor)
+        run: npx jest --coverage
+
+      - name: OpenAPI documents match the schemas
+        run: npm run openapi:check
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Keep the Playwright report when end-to-end tests fail
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Client components cannot import server code
+        run: npm run check:client-import
+
+  secret-scan:
+    name: secret scan (Gitleaks, full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Pinned Gitleaks release. `go install` checks the module against the public Go
+      # checksum database (sum.golang.org), so a tampered release fails to install.
+      GITLEAKS_VERSION: v8.30.1 # tag commit 83d9cd684c87d95d656c1458ef04895a7f1cbd8e
+      GOFLAGS: -mod=readonly
+    steps:
+      - name: Check out the full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install Gitleaks (pinned, checksum verified)
+        run: go install "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}"
+
+      - name: Scan every commit for secrets
+        run: |
+          "$(go env GOPATH)/bin/gitleaks" git --redact --verbose \
+            --log-opts="--all" --config .gitleaks.toml .
+
+  codeql:
+    name: code security scan (CodeQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+
+      - name: Analyse and upload results
+        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          category: /language:javascript-typescript
+          output: codeql-results
+          upload: always
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Block high and critical findings, list medium ones
+        run: node scripts/check-codeql-sarif.mjs codeql-results security/accepted-findings.json

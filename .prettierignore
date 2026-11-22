@@ -1,0 +1,13 @@
+aidlc
+.claude
+PRDs
+.next
+coverage
+playwright-report
+test-results
+package-lock.json
+# Harness and assistant-tool files (rewritten by `next dev` and the AI tooling):
+CLAUDE.md
+AGENTS.md
+.mcp.json
+openapi
