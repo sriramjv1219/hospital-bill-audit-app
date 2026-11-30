@@ -9,7 +9,7 @@
 # reader isolated (NFR7.5); the image itself never publishes anything.
 # Base images pinned by digest (see reader-image.lock.json): the build stage uses
 # node 24.19.0-bookworm-slim and is never shipped; the final image is Google's distroless Node 24
-# (Debian 12, nonroot), which has no shell, package manager, perl, PAM or npm, so the image scan
+# (Debian 13, nonroot), which has no shell, package manager, perl, PAM or npm, so the image scan
 # has almost nothing to find and a compromised reader has no tools to use.
 FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS build
 WORKDIR /app
@@ -22,7 +22,7 @@ COPY reader/reader-image.lock.json ./reader-image.lock.json
 # The program folder is made read-only here: the distroless image has no shell to run chmod.
 RUN chmod -R a-w /app
 
-FROM gcr.io/distroless/nodejs24-debian12:nonroot@sha256:14d42e2511532589a7c7e01a753667a74fcc96266e137e8125006b87b0c32d0a
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121
 ENV NODE_ENV=production READER_TMP=/tmp NEXT_TELEMETRY_DISABLED=1
 # The program folder belongs to root and stays read-only for the unprivileged nonroot user
 # (uid 65532), which the image runs as by default.

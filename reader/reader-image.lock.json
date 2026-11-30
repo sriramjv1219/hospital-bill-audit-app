@@ -9,9 +9,9 @@
       "use": "build stage only, never shipped"
     },
     "runtime": {
-      "image": "gcr.io/distroless/nodejs24-debian12",
+      "image": "gcr.io/distroless/nodejs24-debian13",
       "tag": "nonroot",
-      "digest": "sha256:14d42e2511532589a7c7e01a753667a74fcc96266e137e8125006b87b0c32d0a",
+      "digest": "sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121",
       "use": "final reader image; Node 24 (the exact patch version is checked and printed by tests/reader/isolation.test.ts)"
     },
     "python": {
