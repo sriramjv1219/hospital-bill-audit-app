@@ -1,0 +1,61 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1235 >>
+stream
+BT /F1 9 Tf 36 792 Td (SYNTHETIC TEST BILL - NOT A REAL BILL - MADE UP FOR SOFTWARE TESTS) Tj ET
+BT /F1 9 Tf 36 774 Td (Hospital: Sample Care Hospital \(synthetic\)) Tj ET
+BT /F1 9 Tf 318 774 Td (City: Bengaluru) Tj ET
+BT /F1 9 Tf 36 756 Td (Bill No: SYN-2001) Tj ET
+BT /F1 9 Tf 318 756 Td (Bill Type: Final) Tj ET
+BT /F1 9 Tf 36 738 Td (Code) Tj ET
+BT /F1 9 Tf 92 738 Td (Description) Tj ET
+BT /F1 9 Tf 340 738 Td (Qty) Tj ET
+BT /F1 9 Tf 392 738 Td (Rate) Tj ET
+BT /F1 9 Tf 482 738 Td (Amount) Tj ET
+BT /F1 9 Tf 36 720 Td (RM002) Tj ET
+BT /F1 9 Tf 92 720 Td (Room charges, twin sharing) Tj ET
+BT /F1 9 Tf 340 720 Td (2) Tj ET
+BT /F1 9 Tf 392 720 Td (3,000.00) Tj ET
+BT /F1 9 Tf 482 720 Td (6,000.00) Tj ET
+BT /F1 9 Tf 36 702 Td (MS901) Tj ET
+92 702 68 9 re f
+BT /F1 9 Tf 340 702 Td (1) Tj ET
+BT /F1 9 Tf 392 702 Td (1,200.00) Tj ET
+BT /F1 9 Tf 482 702 Td (1,200.00) Tj ET
+BT /F1 9 Tf 36 684 Td (CN002) Tj ET
+BT /F1 9 Tf 92 684 Td (Consultation fee) Tj ET
+BT /F1 9 Tf 340 684 Td (1) Tj ET
+BT /F1 9 Tf 392 684 Td (1,000.00) Tj ET
+BT /F1 9 Tf 482 684 Td (1,000.00) Tj ET
+BT /F1 9 Tf 300 666 Td (Gross Total) Tj ET
+BT /F1 9 Tf 482 666 Td (8,200.00) Tj ET
+BT /F1 9 Tf 300 648 Td (Net Payable) Tj ET
+BT /F1 9 Tf 482 648 Td (8,200.00) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000019 00000 n 
+0000000068 00000 n 
+0000000125 00000 n 
+0000000195 00000 n 
+0000001481 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1607
+%%EOF

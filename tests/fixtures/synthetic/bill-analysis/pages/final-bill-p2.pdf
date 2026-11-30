@@ -1,0 +1,64 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1354 >>
+stream
+BT /F1 9 Tf 36 792 Td (SYNTHETIC TEST BILL - NOT A REAL BILL - MADE UP FOR SOFTWARE TESTS) Tj ET
+BT /F1 9 Tf 36 774 Td (Bill No: SYN-1001) Tj ET
+BT /F1 9 Tf 36 756 Td (Code) Tj ET
+BT /F1 9 Tf 92 756 Td (Description) Tj ET
+BT /F1 9 Tf 340 756 Td (Qty) Tj ET
+BT /F1 9 Tf 392 756 Td (Rate) Tj ET
+BT /F1 9 Tf 482 756 Td (Amount) Tj ET
+BT /F1 9 Tf 36 738 Td (OT001) Tj ET
+BT /F1 9 Tf 92 738 Td (Operation theatre charges) Tj ET
+BT /F1 9 Tf 340 738 Td (1) Tj ET
+BT /F1 9 Tf 392 738 Td (25,000.00) Tj ET
+BT /F1 9 Tf 482 738 Td (25,000.00) Tj ET
+BT /F1 9 Tf 36 720 Td (SG001) Tj ET
+BT /F1 9 Tf 92 720 Td (Surgeon fee) Tj ET
+BT /F1 9 Tf 340 720 Td (1) Tj ET
+BT /F1 9 Tf 392 720 Td (15,000.00) Tj ET
+BT /F1 9 Tf 482 720 Td (15,000.00) Tj ET
+BT /F1 9 Tf 36 702 Td (PH103) Tj ET
+BT /F1 9 Tf 92 702 Td (Ceftriaxone 1 g injection) Tj ET
+BT /F1 9 Tf 340 702 Td (4) Tj ET
+BT /F1 9 Tf 392 702 Td (55.00) Tj ET
+BT /F1 9 Tf 482 702 Td (220.00) Tj ET
+BT /F1 9 Tf 36 684 Td (PH104) Tj ET
+BT /F1 9 Tf 92 684 Td (Pharmacy return \(reversal\)) Tj ET
+BT /F1 9 Tf 482 684 Td (-110.00) Tj ET
+BT /F1 9 Tf 300 666 Td (Gross Total) Tj ET
+BT /F1 9 Tf 482 666 Td (50,780.00) Tj ET
+BT /F1 9 Tf 300 648 Td (Discount) Tj ET
+BT /F1 9 Tf 482 648 Td (780.00) Tj ET
+BT /F1 9 Tf 300 630 Td (Net Payable) Tj ET
+BT /F1 9 Tf 482 630 Td (50,000.00) Tj ET
+BT /F1 9 Tf 482 612 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000019 00000 n 
+0000000068 00000 n 
+0000000125 00000 n 
+0000000195 00000 n 
+0000001600 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1726
+%%EOF

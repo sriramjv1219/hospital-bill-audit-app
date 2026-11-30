@@ -11,3 +11,8 @@ CLAUDE.md
 AGENTS.md
 .mcp.json
 openapi
+# Generated synthetic fixtures (scripts/synthetic-bills/generate.ts); byte-identical on every run.
+tests/fixtures/synthetic/bill-analysis
+units/bill-analysis/probe/pages
+units/bill-analysis/probe/probe-recordings.json
+reader/reader-image.lock.json

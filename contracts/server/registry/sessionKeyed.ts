@@ -29,11 +29,15 @@ export const SESSION_KEYED_ENTITIES: readonly SessionKeyedEntity[] = Object.free
   {
     entity: "Case",
     ownerUnit: "bill-analysis",
+    // BillDocument, PaymentReceipt and ImplantEvidence added by change note CN-8.
     children: [
+      "BillDocument",
       "BillLine",
       "BillTotals",
+      "PaymentReceipt",
       "ClinicalSummary",
       "PackageTerms",
+      "ImplantEvidence",
       "LineCorrection",
       "ConsistencyIssue",
     ],

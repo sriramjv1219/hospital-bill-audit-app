@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "notice": "Synthetic: every value is invented for software tests; no real bill.",
+  "pages": [
+    {
+      "id": "final-bill-p1",
+      "file": "pages/final-bill-p1.pdf",
+      "sha256": "9842e4b22c5c8be93d911c131607e48ed82386157ebf93e93d0294a006f2d65b",
+      "documentType": "final-bill",
+      "format": "pdf-text",
+      "pages": 1
+    },
+    {
+      "id": "final-bill-p2",
+      "file": "pages/final-bill-p2.pdf",
+      "sha256": "41e87f9ef4c151faeb97a1e403717f2907f79c277433f80acdfebb4e3324cd6a",
+      "documentType": "final-bill",
+      "format": "pdf-text",
+      "pages": 1
+    },
+    {
+      "id": "discharge-summary",
+      "file": "pages/discharge-summary.pdf",
+      "sha256": "e8b4c0d2bc47d1d65dc9d93f576f7022eada44bd20f969cb424497c153f4468f",
+      "documentType": "discharge-summary",
+      "format": "pdf-text",
+      "pages": 1
+    },
+    {
+      "id": "payment-receipt",
+      "file": "pages/payment-receipt.pdf",
+      "sha256": "ebba38b0436e9fddee16e0bd00753b9d3b89c861bd6191b662a93ab23791513a",
+      "documentType": "payment-receipt",
+      "format": "pdf-text",
+      "pages": 1
+    },
+    {
+      "id": "package-estimate",
+      "file": "pages/package-estimate.pdf",
+      "sha256": "03818500a7996b499aab252340459621d91026b37f5478f6e6c904d97eebf8c1",
+      "documentType": "estimate",
+      "format": "pdf-text",
+      "pages": 1
+    },
+    {
+      "id": "final-bill-devanagari",
+      "file": "pages/final-bill-devanagari.pdf",
+      "sha256": "5c21112102a91d9d95fdefd7c0676db0ace572db87c385d4f44f6da9c1f71599",
+      "documentType": "final-bill",
+      "format": "pdf-text",
+      "pages": 1
+    },
+    {
+      "id": "instruction-like",
+      "file": "pages/instruction-like.pdf",
+      "sha256": "088c3c9127211e9f9bf3e4775cbe45e89552a853d70b73f5f93a52b42767af76",
+      "documentType": "final-bill",
+      "format": "pdf-text",
+      "pages": 1
+    },
+    {
+      "id": "canary-bill",
+      "file": "pages/canary-bill.pdf",
+      "sha256": "9ec9ba079d5aa745b2dcc8f9f05ed9fd63a84bc61af4f7199cbca3340c9c6a03",
+      "documentType": "final-bill",
+      "format": "pdf-text",
+      "pages": 1
+    },
+    {
+      "id": "photo-final-bill-p1",
+      "file": "pages/photo-final-bill-p1.png",
+      "sha256": "4844f835628a22f01b258dcd4823265479899217a7aee3aeaa09f40e7461a3e7",
+      "documentType": "final-bill",
+      "format": "photo",
+      "pages": 1
+    },
+    {
+      "id": "photo-pharmacy-bill",
+      "file": "pages/photo-pharmacy-bill.png",
+      "sha256": "8beca57d249d07a667f24dbd737f23a6771556c4ec92436a5412482b450509ad",
+      "documentType": "pharmacy-bill",
+      "format": "photo",
+      "pages": 1
+    },
+    {
+      "id": "photo-discharge-summary",
+      "file": "pages/photo-discharge-summary.png",
+      "sha256": "fb17394fbdd9888ba9f71f730968a54a8e01d9fcdbcc72c5d4ff51ba6dac8117",
+      "documentType": "discharge-summary",
+      "format": "photo",
+      "pages": 1
+    },
+    {
+      "id": "photo-low-quality",
+      "file": "pages/photo-low-quality.png",
+      "sha256": "530596b4e6ca0bf4ca777de6e5d2ce6d1ba48cc4783a2426dd346eef7c92a474",
+      "documentType": "final-bill",
+      "format": "photo",
+      "pages": 1
+    },
+    {
+      "id": "scan-interim-bill",
+      "file": "pages/scan-interim-bill.pdf",
+      "sha256": "7c115cb8ee2c0788d9c897e270f88fe46b12108b60ab5b1f6bcc92502dc4d9db",
+      "documentType": "interim-bill",
+      "format": "scan",
+      "pages": 1
+    },
+    {
+      "id": "final-bill-two-pages",
+      "file": "pages/final-bill-two-pages.pdf",
+      "sha256": "3ac2d89d55a55b4e1fbda3fdb05f67d3d8ff1d508d8b556faba07c5e2c9b1353",
+      "documentType": "final-bill",
+      "format": "pdf-text",
+      "pages": 2
+    }
+  ]
+}

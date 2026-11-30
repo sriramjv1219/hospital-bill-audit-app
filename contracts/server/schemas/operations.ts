@@ -131,10 +131,16 @@ export const StartJobInput = z.strictObject({
 
 // ---------- C10 bill-analysis ----------
 
-/** Input schema of `readPage` (C10 bill-analysis); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/**
+ * Input schema of `readPage` (C10 bill-analysis); strict, an unknown field is VALIDATION_FAILED
+ * (NFR7.1, NFR7.2). `fileId` and `pageNumber` are required since change note CN-7: case-processing
+ * takes both from document-intake's `pagesToProcess`.
+ */
 export const ReadPageInput = z.strictObject({
   sessionId,
+  fileId: ids.FileId,
   pageId: ids.PageId,
+  pageNumber: z.int().min(1).max(1000),
   pageImage: bytes,
   documentType: z.string().min(1).max(64),
   adapter: z.custom<BillReaderAdapter>(

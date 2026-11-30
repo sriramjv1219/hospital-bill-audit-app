@@ -1,0 +1,28 @@
+{
+  "stage": "nfr-design",
+  "unit": "contracts",
+  "upstream_ids": ["NFR5.1", "NFR6.1", "NFR7.1", "NFR7.2", "NFR7.3", "NFR7.4", "NFR7.5", "NFR7.6", "NFR7.7", "NFR7.8", "NFR7.9", "NFR8.1", "NFR8.2", "NFR8.3", "NFR8.4", "NFR12.1", "NFR13.1", "NFR16.1", "NFR19.1", "NFR20.1", "NFR21.1"],
+  "coverage": [
+    { "id": "NFR5.1", "status": "OK", "target": "security-design.md section 8: stub report carries and shows rule and reference versions" },
+    { "id": "NFR6.1", "status": "OK", "target": "security-design.md section 8: single roundPaise helper with half-case tests and two-run repeatability test" },
+    { "id": "NFR7.1", "status": "OK", "target": "security-design.md sections 2, 3 and 11: boundary wrapper input step, shared zod refinements, upload limit checks" },
+    { "id": "NFR7.2", "status": "OK", "target": "security-design.md sections 2 and 3: strict objects at every depth; UNLISTED_FIELD for the accuracy file" },
+    { "id": "NFR7.3", "status": "OK", "target": "security-design.md section 4: newId with 16 secure random bytes, branded typed IDs" },
+    { "id": "NFR7.4", "status": "OK", "target": "security-design.md section 4: stores keyed by session and record ID; one NOT_FOUND path" },
+    { "id": "NFR7.5", "status": "OK", "target": "security-design.md sections 2 and 9: wrapper map step from the registry; reason to log only" },
+    { "id": "NFR7.6", "status": "OK", "target": "security-design.md section 1: types and server-only split, server-only marker, client-import build fixture" },
+    { "id": "NFR7.7", "status": "OK", "target": "security-design.md section 7: hbc_session cookie attributes" },
+    { "id": "NFR7.8", "status": "OK", "target": "security-design.md section 2: wrapper no-store and Origin steps; wrapper coverage test" },
+    { "id": "NFR7.9", "status": "OK", "target": "security-design.md section 10: exact-version script, npm ci, audit and signature checks" },
+    { "id": "NFR8.1", "status": "OK", "target": "security-design.md section 5: allow-list logger, closed event list, log-scan test" },
+    { "id": "NFR8.2", "status": "OK", "target": "security-design.md section 6: per-session late-write guard and delete path" },
+    { "id": "NFR8.3", "status": "OK", "target": "security-design.md section 8: per-session temporary folder removed on read, failure and discard" },
+    { "id": "NFR8.4", "status": "OK", "target": "security-design.md section 5: password never logged, covered by the log-scan test; unlockPdf not implemented in the stand-in" },
+    { "id": "NFR12.1", "status": "OK", "target": "security-design.md section 7: native labelled controls and axe check in the end-to-end test" },
+    { "id": "NFR13.1", "status": "OK", "target": "security-design.md section 9: message keys and catalogue completeness test" },
+    { "id": "NFR16.1", "status": "OK", "target": "security-design.md section 3: accuracy file reads schemaVersion first, strict fields, required serviceApproved" },
+    { "id": "NFR19.1", "status": "OK", "target": "security-design.md section 8: adapter list in configuration limited to the recorded-output adapter, with a configuration test" },
+    { "id": "NFR20.1", "status": "OK", "target": "security-design.md section 12: shape, behaviour and NOT_IMPLEMENTED tests under Jest" },
+    { "id": "NFR21.1", "status": "OK", "target": "security-design.md section 10: NEXT_TELEMETRY_DISABLED in the check environment; agentFeedback off" }
+  ]
+}

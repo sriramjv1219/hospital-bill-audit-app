@@ -4,22 +4,36 @@ import path from "node:path";
 import type { Result } from "@/contracts/types/errors";
 import { fail, ok } from "@/contracts/server/errors/result";
 
-/** The build profiles (BR10.6): stand-ins may be wired in `test` and `skeleton` only. */
-export const BUILD_PROFILES = ["test", "skeleton", "launch"] as const;
-/** A build profile; stand-ins may be wired in `test` and `skeleton` only (BR10.6). */
+/**
+ * The build profiles (BR10.6): stand-ins may be wired in `test`, `skeleton` and `reader-test`,
+ * never in `launch`. `reader-test` (change note CN-10) runs the skeleton's stand-ins with the
+ * self-hosted reader in the reader test environment, on synthetic bills only.
+ */
+export const BUILD_PROFILES = ["test", "skeleton", "reader-test", "launch"] as const;
+/** A build profile; stand-ins may be wired in every profile but `launch` (BR10.6). */
 export type BuildProfile = (typeof BUILD_PROFILES)[number];
 
-/** The adapter names allowed behind the bill-reader adapter, per profile (BR9.4, NFR19.1). */
+/**
+ * The adapter names allowed behind the bill-reader adapter, per profile (BR9.4, NFR19.1).
+ * The recorded-output-only rule holds for `test` and `skeleton`, the code-test tier
+ * (NFR Requirements R-10). The `reader-test` list is the approved-reader list's entries for the
+ * reader-test tier (CN-10); a test keeps the two equal.
+ */
 export const ADAPTER_ALLOW_LIST: Readonly<Record<BuildProfile, readonly string[]>> = Object.freeze({
   test: Object.freeze(["recorded-output"]),
   skeleton: Object.freeze(["recorded-output"]),
+  "reader-test": Object.freeze(["pdfjs-text", "tesseract-js", "paddleocr"]),
   // No reading service has passed the data-processor check yet (OQ8).
   launch: Object.freeze([]),
 });
 
-/** True when `adapterName` may be wired in `profile`. */
+/**
+ * True when `adapterName` may be wired in `profile`. An adapter that combines readers names
+ * them joined by `+` (for example `pdfjs-text+tesseract-js`); every one must be on the list.
+ */
 export function isAdapterAllowed(profile: BuildProfile, adapterName: string): boolean {
-  return ADAPTER_ALLOW_LIST[profile].includes(adapterName);
+  const parts = adapterName.split("+");
+  return parts.every((part) => part.length > 0 && ADAPTER_ALLOW_LIST[profile].includes(part));
 }
 
 /** Environment variables read here; nothing in them is secret. */

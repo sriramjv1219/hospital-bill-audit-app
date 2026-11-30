@@ -1,0 +1,20 @@
+{
+  "id": "package-estimate",
+  "fileName": "package-estimate.pdf",
+  "documentType": "estimate",
+  "format": "pdf-text",
+  "expectedState": "read",
+  "header": {
+    "hospitalName": "Sample Care Hospital (synthetic)",
+    "hospitalCity": "Bengaluru",
+    "packageName": "Laparoscopic appendectomy package",
+    "estimateKind": "Non-binding estimate"
+  },
+  "dischargeSummary": {},
+  "lines": [],
+  "totals": {
+    "estimateFrom": "1,50,000.00",
+    "estimateTo": "1,80,000.00"
+  },
+  "unreadAmounts": []
+}

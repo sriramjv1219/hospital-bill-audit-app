@@ -1,0 +1,29 @@
+{
+  "id": "photo-discharge-summary",
+  "fileName": "photo-discharge-summary.png",
+  "documentType": "discharge-summary",
+  "format": "photo",
+  "expectedState": "read",
+  "header": {
+    "hospitalName": "Sample Care Hospital (synthetic)",
+    "hospitalCity": "Bengaluru",
+    "patientName": "Test Patient Alpha",
+    "patientAge": "34",
+    "patientGender": "Female",
+    "uhid": "SYN-UH-000101",
+    "phone": "+91 90000 00001",
+    "policyNumber": "SYN-POL-0001",
+    "address": "1 Example Road Testnagar"
+  },
+  "dischargeSummary": {
+    "admissionDate": "01/11/2026",
+    "dischargeDate": "04/11/2026",
+    "diagnosis": "Acute appendicitis (synthetic)",
+    "procedure": "Laparoscopic appendectomy",
+    "conditionAtDischarge": "Stable",
+    "signature": "Dr. A. Example (synthetic)"
+  },
+  "lines": [],
+  "totals": {},
+  "unreadAmounts": []
+}

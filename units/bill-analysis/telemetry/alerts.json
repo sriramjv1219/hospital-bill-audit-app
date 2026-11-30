@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "notice": "Alert rules of bill-analysis security-design.md section 12 and NFR Design R-11, written against the metric event names; where alerts are sent is set with hosting.",
+  "rules": [
+    {
+      "id": "reader-slow-pdf",
+      "kind": "percentile",
+      "events": ["reader.page.pdf.ok", "reader.page.pdf.failed"],
+      "field": "durationMs",
+      "percentile": 99,
+      "above": 18000,
+      "windowMinutes": 15,
+      "minEvents": 50
+    },
+    {
+      "id": "reader-slow-ocr",
+      "kind": "percentile",
+      "events": ["reader.page.ocr.ok", "reader.page.ocr.failed"],
+      "field": "durationMs",
+      "percentile": 99,
+      "above": 36000,
+      "windowMinutes": 15,
+      "minEvents": 50
+    },
+    {
+      "id": "reader-failing",
+      "kind": "ratio",
+      "numerator": ["reader.page.pdf.failed", "reader.page.ocr.failed"],
+      "denominator": [
+        "reader.page.pdf.ok",
+        "reader.page.pdf.failed",
+        "reader.page.ocr.ok",
+        "reader.page.ocr.failed"
+      ],
+      "above": 0.02,
+      "windowMinutes": 15,
+      "minEvents": 50
+    },
+    {
+      "id": "probe-failing",
+      "kind": "consecutive",
+      "failure": "reader.probe.failed",
+      "success": "reader.probe.ok",
+      "atLeast": 3
+    },
+    {
+      "id": "unmatched-lines-rising",
+      "kind": "ratio-of-counts",
+      "numerator": "bill_model.unmatched",
+      "denominator": "bill_model.lines",
+      "above": 0.2,
+      "windowMinutes": 1440,
+      "minEvents": 1
+    },
+    {
+      "id": "probe-minutes-left-out",
+      "kind": "ratio",
+      "numerator": ["reader.probe.left-out"],
+      "denominator": ["reader.probe.ok", "reader.probe.failed", "reader.probe.left-out"],
+      "above": 0.01,
+      "windowMinutes": 1440,
+      "minEvents": 1
+    }
+  ]
+}

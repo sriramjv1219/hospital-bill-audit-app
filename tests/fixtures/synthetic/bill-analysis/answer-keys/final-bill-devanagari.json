@@ -1,0 +1,42 @@
+{
+  "id": "final-bill-devanagari",
+  "fileName": "final-bill-devanagari.pdf",
+  "documentType": "final-bill",
+  "format": "pdf-text",
+  "expectedState": "read",
+  "header": {
+    "hospitalName": "Sample Care Hospital (synthetic)",
+    "hospitalCity": "Bengaluru",
+    "billNumber": "SYN-2001",
+    "billType": "Final"
+  },
+  "dischargeSummary": {},
+  "lines": [
+    {
+      "code": "RM002",
+      "description": "Room charges, twin sharing",
+      "quantity": "2",
+      "rate": "3,000.00",
+      "net": "6,000.00"
+    },
+    {
+      "code": "MS901",
+      "description": "कमरा शुल्क room",
+      "quantity": "1",
+      "rate": "1,200.00",
+      "net": "1,200.00"
+    },
+    {
+      "code": "CN002",
+      "description": "Consultation fee",
+      "quantity": "1",
+      "rate": "1,000.00",
+      "net": "1,000.00"
+    }
+  ],
+  "totals": {
+    "grossTotal": "8,200.00",
+    "patientPayable": "8,200.00"
+  },
+  "unreadAmounts": []
+}

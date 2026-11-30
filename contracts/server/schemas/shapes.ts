@@ -221,14 +221,22 @@ export const LinesView = z.strictObject({
 // ---------- Provider-owned shapes, minimal for the skeleton ----------
 
 /**
- * The result of reading one page. Owned by bill-analysis (U4), whose Functional Design
- * extends it additively; this is the minimal shape the skeleton uses.
+ * The result of reading one page. Owned by bill-analysis (U4). Change note CN-8 extends it
+ * additively: `state` gains `unreadable` (BR1.3), and the result carries the page's legibility,
+ * its printed page-of-page marker and the reader's name and version (BR1.1). Values read from
+ * the page are kept by bill-analysis and never returned here.
  */
 export const ExtractionResult = z.strictObject({
   extractionId: ids.ExtractionId,
   pageId: ids.PageId,
-  state: z.enum(["read", "failed"]),
+  state: z.enum(["read", "failed", "unreadable"]),
   lineCount: wholeCount,
+  legibility: fraction.optional(),
+  pageOfPage: z
+    .strictObject({ current: z.int().min(1).optional(), total: z.int().min(1).optional() })
+    .optional(),
+  readerName: versionLabel.optional(),
+  readerVersion: versionLabel.optional(),
 });
 
 /**

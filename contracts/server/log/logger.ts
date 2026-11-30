@@ -39,6 +39,55 @@ export interface LogFields {
   staffId?: StaffId;
   testBillId?: TestBillId;
   changeId?: ChangeId;
+  /** A check ID; kept only when the registered value check accepts it (CN-9). */
+  checkId?: string;
+  /** A reason code; kept only when the registered value check accepts it (CN-9). */
+  reasonCode?: string;
+  /** A reader name; kept only when the registered value check accepts it (CN-9). */
+  readerName?: string;
+  /** A reader version; kept only when the registered value check accepts it (CN-9). */
+  readerVersion?: string;
+}
+
+/**
+ * The label fields whose values a provider unit checks (change note CN-9). The contracts
+ * unit never imports a provider: the provider registers its own value check here at start-up
+ * (bill-analysis registers its approved-reader list, its check IDs and its reason codes). A
+ * label with no registered check is always dropped (NFR8.1).
+ */
+export const VALIDATED_LABELS = ["checkId", "reasonCode", "readerName", "readerVersion"] as const;
+/** A label field whose value a provider unit checks (CN-9). */
+export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
+
+const labelValidators = new Map<ValidatedLabel, (value: string) => boolean>();
+const LABEL_PATTERN = /^[A-Za-z0-9._+-]{1,64}$/;
+
+/**
+ * Registers the value check for one label field (CN-9). The value must also be a short
+ * label (letters, digits, `.`, `_`, `-`, at most 64 characters), whatever the check says.
+ * Registering again replaces the previous check.
+ */
+export function registerLogValueValidator(
+  label: ValidatedLabel,
+  accepts: (value: string) => boolean,
+): void {
+  labelValidators.set(label, accepts);
+}
+
+/** Removes every registered value check (tests). */
+export function clearLogValueValidators(): void {
+  labelValidators.clear();
+}
+
+function acceptedLabel(label: ValidatedLabel, value: unknown): value is string {
+  if (typeof value !== "string" || !LABEL_PATTERN.test(value)) return false;
+  const accepts = labelValidators.get(label);
+  if (!accepts) return false;
+  try {
+    return accepts(value) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Record-ID fields allowed in logs: non-session kinds, plus JobId (security-design.md). */
@@ -84,6 +133,10 @@ export function filterFields(fields: unknown): LogFields {
   for (const [field, kind] of Object.entries(ID_FIELDS)) {
     const value = input[field];
     if (typeof value === "string" && idPattern(kind).test(value)) out[field] = value;
+  }
+  for (const label of VALIDATED_LABELS) {
+    const value = input[label];
+    if (acceptedLabel(label, value)) out[label] = value;
   }
   return out as LogFields;
 }

@@ -18,32 +18,50 @@ import type { DeletionOwner } from "@/contracts/server/registry/sessionKeyed";
 import { checkWiring } from "@/contracts/server/registry/wiring";
 import type { RetryPolicy } from "@/contracts/server/retry/policies";
 import { TempFileStore } from "@/contracts/server/store/tempFileStore";
-import { BillAnalysisStandIn } from "@/contracts/standins/billAnalysis";
 import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
 import { DocumentIntakeStandIn } from "@/contracts/standins/documentIntake";
 import { FeedbackInsightsStandIn } from "@/contracts/standins/feedbackInsights";
 import { FindingsReportStandIn } from "@/contracts/standins/findingsReport";
-import { RecordedOutputAdapter } from "@/contracts/standins/recordedOutputAdapter";
 import { SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
+import { createBillAnalysis, type BillAnalysisUnit } from "@/units/bill-analysis";
+import { loadApprovedReaders } from "@/units/bill-analysis/reading/approvedReaders";
+import { ReaderGateway, type ReaderEngine } from "@/units/bill-analysis/reading/gateway";
+import { ReaderPool } from "@/units/bill-analysis/reading/pool";
+import { RecordedOutputAdapter } from "@/units/bill-analysis/reading/recordedOutputAdapter";
+import { readerTierFor } from "@/units/bill-analysis/reading/tiers";
+import { InMemoryBillAnalysisStore } from "@/units/bill-analysis/store/inMemoryStore";
+import { registerBillAnalysisLabels } from "@/units/bill-analysis/telemetry/labels";
+import { IdentifierVault } from "@/units/bill-analysis/vault/identifierVault";
+import { KeyRing } from "@/units/bill-analysis/vault/keyRing";
+import { InMemorySecretStore, throwawayKeys } from "@/units/bill-analysis/vault/secretStore";
 
-/** Every stand-in the skeleton wires, sharing one process (functional-spec.md section 7). */
+/**
+ * Every part the skeleton wires, sharing one process (functional-spec.md section 7): six
+ * stand-ins and, since bill-analysis Bolt 2, the real bill-analysis unit.
+ */
 export interface StandInContainer {
   readonly config: RuntimeConfig;
+  /** The bill-reader adapter case-processing passes to `readPage`: the unit's reader gateway. */
   readonly adapter: BillReaderAdapter;
   readonly tempFiles: TempFileStore;
   readonly sessionPrivacy: SessionPrivacyStandIn;
   readonly documentIntake: DocumentIntakeStandIn;
-  readonly billAnalysis: BillAnalysisStandIn;
+  readonly billAnalysis: BillAnalysisUnit;
   readonly caseProcessing: CaseProcessingStandIn;
   readonly findingsReport: FindingsReportStandIn;
   readonly feedbackInsights: FeedbackInsightsStandIn;
   /** The owners session-privacy deletes through, as wired (after any test wrapping). */
   readonly owners: Readonly<Record<DeletionOwner, SessionDataOwner>>;
+  /** Ends the reader processes, if any (reader-test profile; tests and shutdown). */
+  shutdown(): void;
 }
 
 /** Replacements tests may pass; the skeleton build passes none. */
 export interface ContainerOverrides {
+  /** Replaces the recorded-output adapter behind the reader gateway (code-test tier only). */
   readonly adapter?: BillReaderAdapter;
+  /** The reader program in the `reader-test` profile, for example `["node", "reader/src/main.ts"]`. */
+  readonly readerCommand?: readonly string[];
   readonly betaEnabled?: boolean;
   readonly betaSink?: BetaHandoverSink;
   readonly betaConsentFor?: (sessionId: SessionId) => BetaConsentId | undefined;
@@ -57,10 +75,24 @@ export interface ContainerOverrides {
 export class StartupRefused extends Error {}
 
 /**
- * Wires the seven stand-ins and checks at start-up (fails fast): no stand-in is wired in
- * the launch profile (BR10.6); the bill-reader adapter is on the profile's allow-list
- * (BR9.4, NFR19.1); every registry owner is wired and declares exactly its registry
- * entries (BR5.3, BR5.8). The two scheduled jobs are registered with the worker (D-CD9).
+ * The reader engine behind the gateway: the recorded-output adapter in the code-test tier, the
+ * reader pool over the self-hosted reader in the reader-test tier (change note CN-10).
+ */
+function readerEngine(config: RuntimeConfig, overrides: ContainerOverrides): ReaderEngine {
+  if (config.profile !== "reader-test") return overrides.adapter ?? new RecordedOutputAdapter();
+  const [command, ...args] = overrides.readerCommand ?? [];
+  if (!command) throw new StartupRefused("the reader-test profile needs READER_COMMAND (CN-10)");
+  const pool = new ReaderPool({ command, args, name: "pdfjs-text+tesseract-js" });
+  void pool.start(); // pages wait for the start; an unhealthy pool answers SERVICE_UNAVAILABLE
+  return pool;
+}
+
+/**
+ * Wires bill-analysis and the six stand-ins and checks at start-up (fails fast): no stand-in is
+ * wired in the launch profile (BR10.6); the reader gateway's readers are on the profile's
+ * allow-list and approved for its tier (BR9.4, NFR19.1); a current identifier key is held
+ * (bill-analysis NFR7.2); every registry owner is wired and declares exactly its registry entries
+ * (BR5.3, BR5.8). The two scheduled jobs are registered with the worker (D-CD9).
  */
 export function createContainer(
   config: RuntimeConfig,
@@ -69,10 +101,28 @@ export function createContainer(
   if (config.profile === "launch") {
     throw new StartupRefused("no stand-in may be wired in the launch profile (BR10.6)");
   }
-  const adapter = overrides.adapter ?? new RecordedOutputAdapter();
-  if (!isAdapterAllowed(config.profile, adapter.name)) {
+  const engine = readerEngine(config, overrides);
+  if (!isAdapterAllowed(config.profile, engine.name)) {
     throw new StartupRefused("bill-reader adapter is not on the allow-list (BR9.4)");
   }
+  const approved = loadApprovedReaders();
+  const tier = readerTierFor(config.profile);
+  if (!approved.ok || !tier.ok) throw new StartupRefused("reader configuration refused");
+  const gateway = ReaderGateway.create({
+    tier: tier.value,
+    approved: approved.value,
+    readers: engine.name.split("+"),
+    engine,
+    retryPolicy: overrides.readerPolicy,
+  });
+  if (!gateway.ok) throw new StartupRefused(`reader gateway refused: ${gateway.error.reason}`);
+  registerBillAnalysisLabels(approved.value);
+  const store = new InMemoryBillAnalysisStore();
+  // A throwaway key generated now: the skeleton and the tests handle synthetic bills only.
+  const keys = throwawayKeys();
+  const ring = KeyRing.fromKeys(keys, { secretStore: new InMemorySecretStore(keys), usage: store });
+  if (!ring.ok) throw new StartupRefused("no current identifier key (NFR7.2)");
+  const adapter: BillReaderAdapter = gateway.value;
   const tempFiles = new TempFileStore(config.tmpRoot);
   const documentIntake = new DocumentIntakeStandIn({
     tempFiles,
@@ -80,7 +130,11 @@ export function createContainer(
     betaSink: overrides.betaSink,
     betaConsentFor: overrides.betaConsentFor,
   });
-  const billAnalysis = new BillAnalysisStandIn({ readerPolicy: overrides.readerPolicy });
+  const billAnalysis = createBillAnalysis({
+    store,
+    vault: new IdentifierVault(ring.value),
+    gateway: gateway.value,
+  });
   const findingsReport = new FindingsReportStandIn();
   const feedbackInsights = new FeedbackInsightsStandIn();
   const caseProcessing = new CaseProcessingStandIn({
@@ -122,20 +176,39 @@ export function createContainer(
     findingsReport,
     feedbackInsights,
     owners,
+    shutdown: () => {
+      if (engine instanceof ReaderPool) engine.stop();
+    },
   };
 }
 
 const CONTAINER_KEY = "stand-in-container";
 
+/** `READER_COMMAND`: the reader program as a JSON list of strings (reader-test profile only). */
+export function readReaderCommand(raw: string | undefined): readonly string[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const isList =
+      Array.isArray(parsed) && parsed.length > 0 && parsed.every((p) => typeof p === "string");
+    return isList ? (parsed as string[]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The process-wide container, created on first use from the environment (APP_BUILD_PROFILE,
- * SITE_ORIGIN, SKELETON_TMP_DIR). Every route handler in the process sees the same one.
+ * SITE_ORIGIN, SKELETON_TMP_DIR, and READER_COMMAND in the reader-test profile). Every route
+ * handler in the process sees the same one.
  */
 export function getContainer(): StandInContainer {
   return processSingleton(CONTAINER_KEY, () => {
     const config = readRuntimeConfig(process.env);
     if (!config.ok) throw new StartupRefused(`configuration refused: ${config.error.reason}`);
-    return createContainer(config.value);
+    return createContainer(config.value, {
+      readerCommand: readReaderCommand(process.env.READER_COMMAND),
+    });
   });
 }
 

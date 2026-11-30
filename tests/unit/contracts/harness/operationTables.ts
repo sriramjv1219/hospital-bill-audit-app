@@ -44,16 +44,19 @@ export const DOCUMENT_INTAKE = {
   boolean
 >;
 
+// The real bill-analysis unit (Bolt 2) replaced its stand-in: none of its operations returns
+// the stand-in's NOT_IMPLEMENTED. Its own not-yet-built operations are covered in
+// tests/unit/bill-analysis/facade.
 export const BILL_ANALYSIS = {
   readPage: false,
   buildBillModel: false,
-  applyCaseConfirmation: true,
-  applyLineCorrection: true,
+  applyCaseConfirmation: false,
+  applyLineCorrection: false,
   runChecks: false,
-  runChecksOnLabelled: true,
+  runChecksOnLabelled: false,
   viewCase: false,
   viewLines: false,
-  consentedExtract: true,
+  consentedExtract: false,
   deleteSessionData: false,
 } as const satisfies Record<
   Exclude<MethodNames<BillAnalysis>, "listSessionKeyedEntities">,
