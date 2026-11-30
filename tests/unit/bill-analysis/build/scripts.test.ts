@@ -60,6 +60,21 @@ describe("Trivy image-scan check", () => {
     expect(o.lines).toContain("log check-trivy: reported MEDIUM trivy:CVE-2026-0002:libother");
   });
 
+  it("posts blocking findings as GitHub annotations only inside GitHub Actions", async () => {
+    const files = [
+      await write("r.json", report(high, medium)),
+      await write("a.json", { findings: [] }),
+    ];
+    const inActions = out();
+    expect(await trivyMain(files, inActions, TODAY, { GITHUB_ACTIONS: "true" })).toBe(1);
+    const annotations = inActions.lines.filter((l) => l.startsWith("log ::error "));
+    expect(annotations).toHaveLength(1);
+    expect(annotations[0]).toContain("title=Trivy HIGH::trivy:CVE-2026-0001:libexample in ");
+    const local = out();
+    expect(await trivyMain(files, local, TODAY, {})).toBe(1);
+    expect(local.lines.some((l) => l.includes("::error"))).toBe(false);
+  });
+
   it("passes a high finding accepted with a reason and an unexpired expiry", async () => {
     const accepted = {
       findings: [

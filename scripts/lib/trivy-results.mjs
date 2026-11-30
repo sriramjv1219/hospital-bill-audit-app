@@ -38,9 +38,13 @@ export function classify(vulnerabilities, accepted) {
 
 /**
  * Command-line entry: `check-trivy <trivy-results.json> [accepted-findings.json]`.
+ * @param {string[]} argv
+ * @param {Pick<Console, "log" | "error">} [out]
+ * @param {string} [today]
+ * @param {Record<string, string | undefined>} [env]
  * @returns {Promise<number>} the exit code
  */
-export async function main(argv, out = console, today = todayUtc()) {
+export async function main(argv, out = console, today = todayUtc(), env = process.env) {
   const [reportFile, acceptedFile = "security/accepted-findings.json"] = argv;
   if (!reportFile) {
     out.error("check-trivy: usage: check-trivy <trivy-results.json> [accepted-findings.json]");
@@ -62,6 +66,12 @@ export async function main(argv, out = console, today = todayUtc()) {
     out.log(`check-trivy: accepted ${v.Severity} ${trivyFindingId(v)}`);
   for (const v of result.blocking)
     out.error(`check-trivy: blocking ${v.Severity} ${trivyFindingId(v)}`);
+  // In GitHub Actions, also post each blocking finding as an annotation, so the findings are
+  // readable from the pull request's check summary without opening the job log.
+  if (env.GITHUB_ACTIONS === "true") {
+    for (const v of result.blocking)
+      out.log(`::error title=Trivy ${v.Severity}::${trivyFindingId(v)} in ${v.Target ?? "image"}`);
+  }
   if (result.blocking.length > 0 || acceptedFindings.problems.length > 0) return 1;
   out.log(
     `check-trivy: no unaccepted high or critical image findings (${vulnerabilities.length} total).`,
