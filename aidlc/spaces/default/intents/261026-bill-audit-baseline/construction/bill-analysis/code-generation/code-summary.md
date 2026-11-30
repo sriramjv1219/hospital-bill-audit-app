@@ -56,7 +56,7 @@ Tests: `jest.reader.config.ts`, `tests/reader/docker.ts`, `tests/reader/runner-s
 
 ## Pinned values looked up at generation (2026-11-30)
 
-- Base images: `node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df`; `python:3.12.14-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e` (Docker Hub registry).
+- Base images: `node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df` (reader build stage only, never shipped); `gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121` (final reader image); `python:3.12.14-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e` (trial image, Docker Hub).
 - Trivy action: `aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25` (v0.36.0, 2026-04-22, a GitHub-verified commit), running Trivy `v0.76.2`.
 - PaddleOCR wheels (PyPI SHA-256): paddleocr 3.7.0, paddlex 3.7.2, paddlepaddle 3.3.1 (cp312, manylinux x86_64). Model archives downloaded once to hash them: PP-OCRv5_mobile_det, en_PP-OCRv5_mobile_rec, SLANet_plus.
 - npm runtime versions, exact: tesseract.js 7.0.0, @tesseract.js-data/eng 1.0.0, pdfjs-dist 6.5.438, @napi-rs/canvas 1.1.1 (the last released at least two weeks before this run). fast-check ^4.10.2 for development (lockfile 4.10.2).
@@ -83,3 +83,8 @@ Tests: `jest.reader.config.ts`, `tests/reader/docker.ts`, `tests/reader/runner-s
 7. **Unit test instructions not edited.** Step 2 says to record the runner commands in `unit-test-instructions.md`. The approved file already lists them exactly, so it was left unchanged (editing it would reopen the approval).
 8. **Container keys.** The container generates a throwaway identifier key at start (`throwawayKeys()`), because the skeleton, the code tests and the reader-test profile handle synthetic bills only. The key ring is started synchronously so start-up can still refuse at once. `IDENTIFIER_KEYS` (`EnvSecretStore`) is available for local use, and the real secret store is chosen with hosting.
 9. **Readings of restricted fields.** The six restricted values (seven field names: `patientName`, `uhid`, `ipNumber`, `phone`, `address`, `policyNumber`, `patientAge`) are sealed in `readPage`. Gender stays as printed (security-design.md section 3).
+
+## Fixes after the first CI run (pull request 2, 2026-11-30)
+
+- CodeQL (high, `js/file-system-race`): `tests/unit/bill-analysis/data/fakes/fakeReader.mjs` checked for its crash-once marker and then wrote it; it now creates the marker atomically (`wx`), so there is no check-then-write.
+- Trivy: the reader image had 66 high and critical findings, all in parts of `node:24.19.0-bookworm-slim` the reader never uses (Debian system tools such as perl, PAM, apt and util-linux, and the npm bundled in the Node image). The founder chose to move the final image to Google's free distroless Node 24 image (Debian 13, `nonroot`), pinned by digest; the build stage keeps the Node image and is not shipped. The image has no shell, so `tests/reader/isolation.test.ts` now uses the image's own Node instead of `sh`, and a new test checks Node 24, the nonroot user (uid 65532) and the absence of a shell. This changes the reader base image named in Infrastructure Design; it is to be shown at that stage's approval with the other design changes.

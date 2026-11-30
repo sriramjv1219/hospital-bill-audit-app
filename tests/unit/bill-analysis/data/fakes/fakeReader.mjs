@@ -3,7 +3,7 @@
 // echo (answers with the page bytes themselves, not JSON), echo-reading (a reading carrying the
 // page text from an unwired reader), socket-open (its self-check reports an open socket) or
 // no-start. Synthetic answers only.
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 
 const mode = process.env.FAKE_MODE ?? "ok";
 if (mode === "no-start") process.exit(3);
@@ -71,9 +71,17 @@ function answer(header, page) {
   if (mode === "crash") process.exit(1);
   if (mode === "crash-once") {
     const marker = process.env.FAKE_STATE_FILE;
-    if (marker && !existsSync(marker)) {
-      writeFileSync(marker, "crashed");
-      process.exit(1);
+    if (marker) {
+      // Create the marker atomically ("wx" fails if it exists), so there is no
+      // check-then-write race: only the first run crashes.
+      let first = false;
+      try {
+        writeFileSync(marker, "crashed", { flag: "wx" });
+        first = true;
+      } catch (error) {
+        if (error?.code !== "EEXIST") throw error;
+      }
+      if (first) process.exit(1);
     }
   }
   if (mode === "hang") return;

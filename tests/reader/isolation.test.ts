@@ -11,6 +11,14 @@ import { readerImage, REPO_ROOT } from "./image";
 
 const FIXTURES = path.join(REPO_ROOT, "tests/fixtures/synthetic/bill-analysis/pages");
 const page = (file: string) => new Uint8Array(readFileSync(path.join(FIXTURES, file)));
+// Node's path in the distroless runtime image (reader/Dockerfile); the image has no shell.
+const NODE_IN_IMAGE = "/nodejs/bin/node";
+// Counts entries at depth 2 or more under /tmp (what `find /tmp -mindepth 2 | wc -l` counted).
+const COUNT_TMP_ENTRIES =
+  "const fs=require('fs'),p=require('path');let n=0;" +
+  "for(const d of fs.readdirSync('/tmp',{withFileTypes:true}))" +
+  "if(d.isDirectory())n+=fs.readdirSync(p.join('/tmp',d.name),{recursive:true}).length;" +
+  "console.log(n)";
 
 describeWithDocker("reader image isolation", () => {
   let image: string;
@@ -24,6 +32,29 @@ describeWithDocker("reader image isolation", () => {
     expect(run.pages[0].answer).toMatchObject({ ok: true, reading: { readerName: "pdfjs-text" } });
   });
 
+  it("runs Node 24 as the unprivileged nonroot user, with no shell in the image", () => {
+    const probe = spawnSync(
+      "docker",
+      [
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--entrypoint",
+        NODE_IN_IMAGE,
+        image,
+        "-e",
+        "console.log(JSON.stringify({v:process.version,uid:process.getuid(),sh:require('fs').existsSync('/bin/sh')}))",
+      ],
+      { encoding: "utf8", timeout: 60_000 },
+    );
+    const facts = JSON.parse(probe.stdout.trim()) as { v: string; uid: number; sh: boolean };
+    console.log(`reader image runs Node ${facts.v}`);
+    expect(facts.v).toMatch(/^v24\./);
+    expect(facts.uid).toBe(65532);
+    expect(facts.sh).toBe(false);
+  });
+
   it("cannot open any outbound socket from inside the container", () => {
     const probe = spawnSync(
       "docker",
@@ -33,7 +64,7 @@ describeWithDocker("reader image isolation", () => {
         "--network",
         "none",
         "--entrypoint",
-        "node",
+        NODE_IN_IMAGE,
         image,
         "-e",
         "require('net').connect(443,'1.1.1.1').on('connect',()=>process.exit(1)).on('error',()=>process.exit(0))",
@@ -69,7 +100,8 @@ describeWithDocker("reader image isolation", () => {
     await done;
     const listing = spawnSync(
       "docker",
-      ["exec", name, "sh", "-c", "find /tmp -mindepth 2 | wc -l"],
+      // The distroless image has no shell, so the count is made with the image's own Node.
+      ["exec", name, NODE_IN_IMAGE, "-e", COUNT_TMP_ENTRIES],
       { encoding: "utf8" },
     );
     child.stdin.end();

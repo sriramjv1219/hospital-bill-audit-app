@@ -5,7 +5,14 @@
     "node": {
       "image": "docker.io/library/node",
       "tag": "24.19.0-bookworm-slim",
-      "digest": "sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df"
+      "digest": "sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df",
+      "use": "build stage only, never shipped"
+    },
+    "runtime": {
+      "image": "gcr.io/distroless/nodejs24-debian13",
+      "tag": "nonroot",
+      "digest": "sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121",
+      "use": "final reader image; Node 24 (the exact patch version is checked and printed by tests/reader/isolation.test.ts)"
     },
     "python": {
       "image": "docker.io/library/python",
