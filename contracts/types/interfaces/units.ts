@@ -1,0 +1,326 @@
+/**
+ * The C7 to C14 in-process unit interfaces (contract-summary.md). Every operation returns
+ * `Promise<Result<T>>` (BR1.1); every input type is derived from its schema in
+ * `contracts/server/schemas/operations.ts` (NFR7.1).
+ *
+ * Client-safe: type declarations only (NFR7.6).
+ */
+import type { z } from "zod";
+import type { Result } from "@/contracts/types/errors";
+import type {
+  AccuracyRunId,
+  CaseId,
+  ChangeId,
+  CheckRunId,
+  CorrectionId,
+  FileId,
+  FindingId,
+  JobId,
+  PageId,
+  PromotionId,
+  ReportId,
+  SessionId,
+  StaffId,
+  TestBillId,
+} from "@/contracts/types/ids";
+import type {
+  CaseView,
+  CheckOutcome,
+  Checklist,
+  ConsistencyIssue,
+  ExtractionResult,
+  FirstLook,
+  LineView,
+  LinesView,
+  Progress,
+  ReportContent,
+  RuleSnapshot,
+} from "@/contracts/types/shapes";
+import type {
+  BetaHandoverSink,
+  ScheduledJob,
+  SessionDataOwner,
+} from "@/contracts/types/interfaces/c6";
+import type * as Ops from "@/contracts/server/schemas/operations";
+
+type In<S extends z.ZodType> = z.output<S>;
+
+// ---------- C7 session-privacy ----------
+
+/** Whether the consent and declaration gates have been passed (US1.4 to US1.7). */
+export interface SessionGates {
+  readonly noticeShown: boolean;
+  readonly processingConsent: boolean;
+  readonly declarationsComplete: boolean;
+}
+
+/** Input of `startSession` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type StartSessionInput = In<typeof Ops.StartSessionInput>;
+/** Input of `resolveSession` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type ResolveSessionInput = In<typeof Ops.ResolveSessionInput>;
+/** Input of `recordConsent` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RecordConsentInput = In<typeof Ops.RecordConsentInput>;
+/** Input of `recordDeclaration` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RecordDeclarationInput = In<typeof Ops.RecordDeclarationInput>;
+/** Input of `recordStorageConsent` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RecordStorageConsentInput = In<typeof Ops.RecordStorageConsentInput>;
+/** Why a session ends: finished, idle or discarded (D-CD13), derived from its schema (NFR7.1). */
+export type EndReason = In<typeof Ops.EndReason>;
+/** Input of `endSession` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type EndSessionInput = In<typeof Ops.EndSessionInput>;
+
+/** C7: sessions, gates and the one way a session ends (D-CD13). */
+export interface SessionPrivacy {
+  /** A new session, or the caller's existing live session kept (`isNew: false`). */
+  startSession(
+    input?: StartSessionInput,
+  ): Promise<Result<{ sessionId: SessionId; isNew: boolean }>>;
+  /** Errors: SESSION_INVALID. */
+  resolveSession(
+    input: ResolveSessionInput,
+  ): Promise<Result<{ sessionId: SessionId; gates: SessionGates }>>;
+  recordConsent(input: RecordConsentInput): Promise<Result<void>>;
+  /** Errors: DECLARATION_INCOMPLETE. */
+  recordDeclaration(input: RecordDeclarationInput): Promise<Result<void>>;
+  recordStorageConsent(input: RecordStorageConsentInput): Promise<Result<void>>;
+  /** Real taps and typing only; `GET /api/progress` never calls it (D-CD2). */
+  touchActivity(sessionId: SessionId): Promise<Result<void>>;
+  idleStatus(
+    sessionId: SessionId,
+  ): Promise<Result<{ idleSeconds: number; warn: boolean; paused: boolean }>>;
+  /** Resumable and never repeats a finished step (BR5.10, CN-4). */
+  endSession(input: EndSessionInput): Promise<Result<{ ending: true }>>;
+  /** `endSession` with reason `discarded`. */
+  discardEverything(sessionId: SessionId): Promise<Result<{ deletionStarted: true }>>;
+  /** Every 60 s: ends idle sessions and resumes every ENDING session (BR5.10). */
+  readonly idleSweep: ScheduledJob;
+}
+
+// ---------- C8 document-intake ----------
+
+/** Input of `announceFile` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type AnnounceFileInput = In<typeof Ops.AnnounceFileInput>;
+/** Input of `fileRef` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type FileRefInput = In<typeof Ops.FileRefInput>;
+/** Input of `appendChunk` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type AppendChunkInput = In<typeof Ops.AppendChunkInput>;
+/** Input of `unlockPdf` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type UnlockPdfInput = In<typeof Ops.UnlockPdfInput>;
+/** Input of `setDocumentType` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type SetDocumentTypeInput = In<typeof Ops.SetDocumentTypeInput>;
+/** Input of `setBillStage` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type SetBillStageInput = In<typeof Ops.SetBillStageInput>;
+/** Input of `pageRef` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type PageRefInput = In<typeof Ops.PageRefInput>;
+/** Input of `recordPageQuality` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RecordPageQualityInput = In<typeof Ops.RecordPageQualityInput>;
+
+/** A page ready for case-processing to read. */
+export interface PageToProcess {
+  readonly fileId: FileId;
+  readonly pageId: PageId;
+  readonly pageNumber: number;
+  readonly documentType: string;
+}
+
+/** C8: uploads, pages and the deletion of originals (FR2.3, FR4.4). */
+export interface DocumentIntake extends SessionDataOwner {
+  /** Errors: LIMIT_FILES, LIMIT_FILE_SIZE. */
+  announceFile(input: AnnounceFileInput): Promise<Result<{ fileId: FileId; chunkSize: number }>>;
+  receivedOffset(input: FileRefInput): Promise<Result<{ offset: number }>>;
+  /** Errors: UPLOAD_OFFSET_MISMATCH. */
+  appendChunk(input: AppendChunkInput): Promise<Result<void>>;
+  /** Errors: CHECKSUM_MISMATCH, LIMIT_PAGES, PASSWORD_REQUIRED. */
+  completeFile(input: FileRefInput): Promise<Result<void>>;
+  /** Errors: PASSWORD_WRONG. The password is used once, never stored or logged (NFR8.4). */
+  unlockPdf(input: UnlockPdfInput): Promise<Result<void>>;
+  setDocumentType(input: SetDocumentTypeInput): Promise<Result<void>>;
+  setBillStage(input: SetBillStageInput): Promise<Result<void>>;
+  checklist(sessionId: SessionId): Promise<Result<Checklist>>;
+  pagesToProcess(sessionId: SessionId): Promise<Result<PageToProcess[]>>;
+  /** For case-processing only. */
+  pageImage(input: PageRefInput): Promise<Result<Uint8Array>>;
+  recordPageQuality(input: RecordPageQualityInput): Promise<Result<void>>;
+  /** After reading, success or failure (FR2.3, BR7, BR10.2). */
+  releaseOriginal(input: FileRefInput): Promise<Result<{ deleted: true }>>;
+}
+
+// ---------- C9 case-processing ----------
+
+/** Input of `startJob` (C9 case-processing), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type StartJobInput = In<typeof Ops.StartJobInput>;
+
+/** C9: the coordinator and worker (ADR-003). */
+export interface CaseProcessing extends SessionDataOwner {
+  /** Errors: JOB_RUNNING. */
+  startJob(input: StartJobInput): Promise<Result<{ jobId: JobId }>>;
+  retryJob(sessionId: SessionId): Promise<Result<{ jobId: JobId }>>;
+  progress(sessionId: SessionId): Promise<Result<Progress>>;
+  /** Pauses the idle timer while a report is being prepared (D-US13). */
+  isPreparing(sessionId: SessionId): Promise<Result<boolean>>;
+  cancel(sessionId: SessionId): Promise<Result<void>>;
+  /** Worker start-up wiring (D-CD9); refuses a bad interval or a duplicate name (BR6.1). */
+  registerScheduledJob(job: ScheduledJob): Promise<Result<void>>;
+}
+
+// ---------- C10 bill-analysis ----------
+
+/** Input of `readPage` (C10 bill-analysis), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type ReadPageInput = In<typeof Ops.ReadPageInput>;
+/** Input of `buildBillModel` (C10 bill-analysis), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type BuildBillModelInput = In<typeof Ops.BuildBillModelInput>;
+/** Input of `applyCaseConfirmation` (C10 bill-analysis), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type ApplyCaseConfirmationInput = In<typeof Ops.ApplyCaseConfirmationInput>;
+/** Input of `applyLineCorrection` (C10 bill-analysis), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type ApplyLineCorrectionInput = In<typeof Ops.ApplyLineCorrectionInput>;
+/** Input of `runChecks` (C10 bill-analysis), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RunChecksInput = In<typeof Ops.RunChecksInput>;
+/** Input of `runChecksOnLabelled` (C10 bill-analysis), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RunChecksOnLabelledInput = In<typeof Ops.RunChecksOnLabelledInput>;
+
+/** C10: reading, the bill model and the checks. */
+export interface BillAnalysis extends SessionDataOwner {
+  /** Errors: READ_FAILED. */
+  readPage(input: ReadPageInput): Promise<Result<ExtractionResult>>;
+  /** Records the snapshot's versions (BR8.1). */
+  buildBillModel(
+    input: BuildBillModelInput,
+  ): Promise<Result<{ caseId: CaseId; consistencyIssues: ConsistencyIssue[] }>>;
+  applyCaseConfirmation(input: ApplyCaseConfirmationInput): Promise<Result<void>>;
+  applyLineCorrection(
+    input: ApplyLineCorrectionInput,
+  ): Promise<Result<{ correctionId: CorrectionId }>>;
+  /** Deterministic for the same lines and snapshot (NFR6). */
+  runChecks(
+    input: RunChecksInput,
+  ): Promise<Result<{ checkRunId: CheckRunId; outcomes: CheckOutcome[] }>>;
+  runChecksOnLabelled(input: RunChecksOnLabelledInput): Promise<Result<CheckOutcome[]>>;
+  viewCase(sessionId: SessionId): Promise<Result<CaseView>>;
+  viewLines(sessionId: SessionId): Promise<Result<LinesView>>;
+  consentedExtract(
+    sessionId: SessionId,
+  ): Promise<
+    Result<{ case: CaseView; lines: LineView[]; clinicalSummary: Record<string, unknown> }>
+  >;
+}
+
+// ---------- C11 findings-report ----------
+
+/** Input of `buildFindings` (C11 findings-report), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type BuildFindingsInput = In<typeof Ops.BuildFindingsInput>;
+/** Input of `buildReport` (C11 findings-report), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type BuildReportInput = In<typeof Ops.BuildReportInput>;
+/** Input of `setMark` (C11 findings-report), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type SetMarkInput = In<typeof Ops.SetMarkInput>;
+/** Input of `generateLetter` (C11 findings-report), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type GenerateLetterInput = In<typeof Ops.GenerateLetterInput>;
+/** Input of `checkWording` (C11 findings-report), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type CheckWordingInput = In<typeof Ops.CheckWordingInput>;
+
+/** C11: findings, the report and the wording guard. */
+export interface FindingsReport extends SessionDataOwner {
+  buildFindings(input: BuildFindingsInput): Promise<Result<{ findingIds: FindingId[] }>>;
+  buildReport(input: BuildReportInput): Promise<Result<{ reportId: ReportId; revision: number }>>;
+  /** A count and topics only (D-US14). */
+  firstLook(sessionId: SessionId): Promise<Result<FirstLook>>;
+  reportContent(sessionId: SessionId): Promise<Result<ReportContent>>;
+  setMark(input: SetMarkInput): Promise<Result<void>>;
+  /** Returned, never stored (ADR-007). */
+  generateLetter(input: GenerateLetterInput): Promise<Result<{ text: string }>>;
+  checkWording(input: CheckWordingInput): Promise<Result<{ passes: boolean; problems: string[] }>>;
+  consentedExtract(sessionId: SessionId): Promise<Result<{ findings: unknown[] }>>;
+}
+
+// ---------- C12 feedback-insights ----------
+
+/** Input of `rateFinding` (C12 feedback-insights), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RateFindingInput = In<typeof Ops.RateFindingInput>;
+/** Input of `recordPlan` (C12 feedback-insights), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RecordPlanInput = In<typeof Ops.RecordPlanInput>;
+
+/** C12: ratings, plans, the interest total and consented records. */
+export interface FeedbackInsights extends SessionDataOwner {
+  rateFinding(input: RateFindingInput): Promise<Result<void>>;
+  recordPlan(input: RecordPlanInput): Promise<Result<void>>;
+  /** Counted once per session. */
+  addInsuranceInterest(sessionId: SessionId): Promise<Result<{ counted: boolean }>>;
+  /** Errors: STORE_FAILED. Called only by session-privacy's endSession. */
+  storeConsentedRecord(sessionId: SessionId): Promise<Result<{ stored: true }>>;
+  groupedRatings(): Promise<Result<Record<string, unknown>>>;
+  /** The 3-month consented-record deletion, run by the worker (D-CD9). */
+  readonly deletionJob: ScheduledJob;
+}
+
+// ---------- C13 rules-access ----------
+
+/** Input of `snapshotAt` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type SnapshotAtInput = In<typeof Ops.SnapshotAtInput>;
+/** Input of `grievanceTimelines` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type GrievanceTimelinesInput = In<typeof Ops.GrievanceTimelinesInput>;
+/** Input of `proposeChange` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type ProposeChangeInput = In<typeof Ops.ProposeChangeInput>;
+/** Input of `approveChange` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type ApproveChangeInput = In<typeof Ops.ApproveChangeInput>;
+/** Input of `setCheckLive` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type SetCheckLiveInput = In<typeof Ops.SetCheckLiveInput>;
+/** Input of `signIn` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type SignInInput = In<typeof Ops.SignInInput>;
+/** A staff role (FR15.2), derived from its schema (NFR7.1). */
+export type StaffRole = In<typeof Ops.StaffRole>;
+/** Input of `requireRole` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RequireRoleInput = In<typeof Ops.RequireRoleInput>;
+/** Input of `logAccess` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type LogAccessInput = In<typeof Ops.LogAccessInput>;
+
+/** C13: the rule library, staff sign-in and roles. */
+export interface RulesAccess {
+  pinSnapshot(): Promise<Result<RuleSnapshot>>;
+  snapshotAt(input: SnapshotAtInput): Promise<Result<RuleSnapshot>>;
+  exportSnapshotFile(): Promise<Result<Uint8Array>>;
+  /** Errors: SCHEMA_VERSION_UNKNOWN. */
+  loadSnapshotFile(file: Uint8Array): Promise<Result<RuleSnapshot>>;
+  grievanceTimelines(input: GrievanceTimelinesInput): Promise<Result<Record<string, unknown>>>;
+  /** Errors: MISSING_PROVENANCE. */
+  proposeChange(input: ProposeChangeInput): Promise<Result<{ changeId: ChangeId }>>;
+  approveChange(input: ApproveChangeInput): Promise<Result<{ ruleLibraryVersion: string }>>;
+  /** Errors: PROMOTION_REQUIRED. */
+  setCheckLive(input: SetCheckLiveInput): Promise<Result<void>>;
+  /** Errors: NOT_SIGNED_IN. */
+  signIn(input: SignInInput): Promise<Result<{ staffId: StaffId; roles: StaffRole[] }>>;
+  /** Errors: ROLE_DENIED. */
+  requireRole(input: RequireRoleInput): Promise<Result<void>>;
+  logAccess(input: LogAccessInput): Promise<Result<void>>;
+}
+
+// ---------- C14 test-set-quality ----------
+
+/** Input of `registerTestBill` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RegisterTestBillInput = In<typeof Ops.RegisterTestBillInput>;
+/** Input of `submitLabels` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type SubmitLabelsInput = In<typeof Ops.SubmitLabelsInput>;
+/** Input of `reconcile` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type ReconcileInput = In<typeof Ops.ReconcileInput>;
+/** Input of `withdraw` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type WithdrawInput = In<typeof Ops.WithdrawInput>;
+/** Input of `importAccuracyRun` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type ImportAccuracyRunInput = In<typeof Ops.ImportAccuracyRunInput>;
+/** Input of `promote` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type PromoteInput = In<typeof Ops.PromoteInput>;
+/** Input of `dashboard` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type DashboardInput = In<typeof Ops.DashboardInput>;
+
+/** C14: the labelled test set, accuracy runs and promotion; the beta sink (beta only). */
+export interface TestSetQuality extends BetaHandoverSink {
+  registerTestBill(input: RegisterTestBillInput): Promise<Result<{ testBillId: TestBillId }>>;
+  /** Never returns the other labeller's labels (FR16.7). */
+  submitLabels(input: SubmitLabelsInput): Promise<Result<void>>;
+  reconcile(input: ReconcileInput): Promise<Result<void>>;
+  withdraw(input: WithdrawInput): Promise<Result<{ withdrawalId: string }>>;
+  /** Errors: SCHEMA_VERSION_UNKNOWN, UNLISTED_FIELD (BR4.1, BR4.2). */
+  importAccuracyRun(
+    input: ImportAccuracyRunInput,
+  ): Promise<Result<{ accuracyRunId: AccuracyRunId }>>;
+  /** Errors: PROMOTION_GATE_FAILED. */
+  promote(input: PromoteInput): Promise<Result<{ promotionId: PromotionId }>>;
+  dashboard(input: DashboardInput): Promise<Result<Record<string, unknown>>>;
+}

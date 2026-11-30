@@ -757,7 +757,16 @@ C14_test-set-quality:
 
 ## Change Notes
 
-None yet. The first entry will be the first breaking change after approval.
+Entered with the contracts unit (U1, Bolt 1) as its Functional Design requires (`construction/contracts/functional-design/functional-spec.md` section 11; BR4.4, D-CD4). No consumer code existed before this unit, so no consumer had to change existing code; each consumer builds against the shapes below.
+
+| Note | Change | Kind | Consumers affected |
+|---|---|---|---|
+| CN-1 | C6 `ScheduledJob` gains a required `intervalSeconds` (60 to 86,400) that decides when the job runs; `schedule` stays as a label only; runs of one job never overlap (BR6.1, BR6.2) | Adding a required field: breaking | session-privacy (U2, idle sweep), feedback-insights (U7, deletion job), case-processing (U5, the worker that runs them) |
+| CN-2 | C1 and C2 error `message` is the text-catalogue entry for the code, not the unit's reason; the unit's reason is never sent to a browser (BR1.6) | Changed meaning: breaking | family-ui (U8), internal-ui (U11); every unit, whose reasons become server-side only |
+| CN-3 | C6 `SessionId` and every other ID become distinct typed IDs with a kind prefix; random IDs carry at least 128 bits; the wire form is still a string (BR3.1, BR3.2) | Narrowed type: breaking | every unit (U2 to U12) |
+| CN-4 | C7 `idleSweep` also resumes every ENDING session from its recorded progress, and `endSession` never repeats a finished step (BR5.10) | Extended behaviour | session-privacy (U2), case-processing (U5, runs the sweep), feedback-insights (U7, never asked to store twice) |
+| CN-5 | The error registry gains `NOT_IMPLEMENTED`, returned only by stand-ins, shown to a browser as `INTERNAL` (BR10.1, BR10.6) | Adding a code: additive | every unit's consumers (already handle unknown codes as INTERNAL) |
+| CN-6 | Every SessionDataOwner refuses writes with `SESSION_INVALID` once deletion of the session has started (BR5.9) | Adding a code to owner operations: additive | document-intake (U3), bill-analysis (U4), case-processing (U5), findings-report (U6), feedback-insights (U7), and their callers family-ui (U8) and case-processing (U5) |
 
 ## Open Questions
 

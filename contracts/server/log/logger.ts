@@ -1,0 +1,160 @@
+import "server-only";
+import pino, { type DestinationStream, type Logger } from "pino";
+import type { ErrorCode } from "@/contracts/types/errors";
+import type {
+  ChangeId,
+  CheckRunId,
+  JobId,
+  ReportId,
+  StaffId,
+  TestBillId,
+} from "@/contracts/types/ids";
+import type { IdKind } from "@/contracts/types/ids";
+import { isErrorCode } from "@/contracts/server/errors/registry";
+import { ID_KIND_NAMES, idPattern } from "@/contracts/server/ids/kinds";
+import {
+  ALERT_EVENTS,
+  LOG_EVENTS,
+  LOG_STEPS,
+  type AlertEvent,
+  type LogEvent,
+  type LogLevel,
+  type LogStep,
+} from "@/contracts/server/log/events";
+
+/**
+ * The fields a log line may carry (NFR8.1; security-design.md section 5). Anything else is
+ * dropped before writing, and so is a value of the wrong form.
+ */
+export interface LogFields {
+  code?: ErrorCode;
+  step?: LogStep;
+  durationMs?: number;
+  count?: number;
+  ruleLibraryVersion?: string;
+  correlationId?: string;
+  jobId?: JobId;
+  checkRunId?: CheckRunId;
+  reportId?: ReportId;
+  staffId?: StaffId;
+  testBillId?: TestBillId;
+  changeId?: ChangeId;
+}
+
+/** Record-ID fields allowed in logs: non-session kinds, plus JobId (security-design.md). */
+const ID_FIELDS: Record<string, IdKind> = {
+  jobId: "JobId",
+  checkRunId: "CheckRunId",
+  reportId: "ReportId",
+  staffId: "StaffId",
+  testBillId: "TestBillId",
+  changeId: "ChangeId",
+};
+
+const ANY_ID_PATTERNS = ID_KIND_NAMES.map(idPattern);
+const CORRELATION_PATTERN = /^req_[A-Za-z0-9_-]{22}$/;
+const VERSION_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+const STEP_SET: ReadonlySet<string> = new Set(LOG_STEPS);
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function looksLikeAnyId(value: string): boolean {
+  return ANY_ID_PATTERNS.some((pattern) => pattern.test(value));
+}
+
+/** Keeps only allow-listed fields with values of the allowed form (NFR8.1, BR3.4). */
+export function filterFields(fields: unknown): LogFields {
+  if (typeof fields !== "object" || fields === null) return {};
+  const input = fields as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  if (isErrorCode(input.code)) out.code = input.code;
+  if (typeof input.step === "string" && STEP_SET.has(input.step)) out.step = input.step;
+  if (isCount(input.durationMs)) out.durationMs = Math.round(input.durationMs);
+  if (isCount(input.count) && Number.isInteger(input.count)) out.count = input.count;
+  const version = input.ruleLibraryVersion;
+  if (typeof version === "string" && VERSION_PATTERN.test(version) && !looksLikeAnyId(version)) {
+    out.ruleLibraryVersion = version;
+  }
+  const correlation = input.correlationId;
+  if (typeof correlation === "string" && CORRELATION_PATTERN.test(correlation)) {
+    out.correlationId = correlation;
+  }
+  for (const [field, kind] of Object.entries(ID_FIELDS)) {
+    const value = input[field];
+    if (typeof value === "string" && idPattern(kind).test(value)) out[field] = value;
+  }
+  return out as LogFields;
+}
+
+let destination: DestinationStream | undefined;
+let logger: Logger = createLogger();
+
+function createLogger(): Logger {
+  const options = {
+    base: null,
+    timestamp: pino.stdTimeFunctions.isoTime,
+    formatters: { level: (label: string) => ({ level: label }) },
+  };
+  return destination ? pino(options, destination) : pino(options);
+}
+
+/**
+ * Points the logger at another destination; tests use an in-memory one to capture lines.
+ * `undefined` restores standard output.
+ */
+export function setLogDestination(next: DestinationStream | undefined): void {
+  destination = next;
+  logger = createLogger();
+}
+
+const EVENT_SET: ReadonlySet<string> = new Set(Object.keys(LOG_EVENTS));
+const ALERT_SET: ReadonlySet<string> = new Set(ALERT_EVENTS);
+
+/** Writes one line; the single place that calls pino. */
+function writeLine(level: LogLevel, event: string, fields: LogFields, extra: object = {}): void {
+  logger[level]({ event, ...fields, ...extra });
+}
+
+/**
+ * The only logging entry point (NFR8.1): a fixed event name from the closed list and
+ * allow-listed fields. An unknown event writes `log.rejected-event` instead.
+ */
+export function log(event: LogEvent, fields: LogFields = {}): void {
+  if (!EVENT_SET.has(event)) {
+    writeLine("warn", "log.rejected-event", {});
+    return;
+  }
+  writeLine(LOG_EVENTS[event], event, filterFields(fields));
+}
+
+/**
+ * Logs an unexpected fault as `INTERNAL` with a stack trace whose message is replaced by
+ * the event name, so no input value travels inside it (security-design.md section 5).
+ */
+export function logFault(event: LogEvent, error: unknown, fields: LogFields = {}): void {
+  const frames =
+    error instanceof Error && typeof error.stack === "string"
+      ? error.stack.split("\n").filter((line) => /^\s+at /.test(line))
+      : [];
+  const stack = [`Error: ${event}`, ...frames].join("\n");
+  writeLine(
+    "error",
+    EVENT_SET.has(event) ? event : "unit.fault",
+    {
+      ...filterFields(fields),
+      code: "INTERNAL",
+    },
+    { stack },
+  );
+}
+
+/** Writes an alert line through the same logger; used only by `alerts.ts`. */
+export function writeAlert(event: AlertEvent, fields: LogFields = {}): void {
+  if (!ALERT_SET.has(event)) {
+    writeLine("warn", "log.rejected-event", {});
+    return;
+  }
+  writeLine("error", event, filterFields(fields), { alert: true });
+}

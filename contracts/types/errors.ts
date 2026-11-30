@@ -1,0 +1,96 @@
+/**
+ * Results and error codes shared by every unit (C6; entities.md "Results and errors").
+ *
+ * Client-safe: type declarations only, no runtime code (NFR7.6).
+ */
+
+/**
+ * The closed set of error codes any unit may return (BR1.2). A code outside this
+ * union does not compile; new codes are added here and to the registry in
+ * `contracts/server/errors/registry.ts` first.
+ */
+export type ErrorCode =
+  | "SESSION_INVALID"
+  | "GATE_NOT_PASSED"
+  | "DECLARATION_INCOMPLETE"
+  | "VALIDATION_FAILED"
+  | "LIMIT_FILES"
+  | "LIMIT_FILE_SIZE"
+  | "LIMIT_PAGES"
+  | "UPLOAD_OFFSET_MISMATCH"
+  | "CHECKSUM_MISMATCH"
+  | "PASSWORD_REQUIRED"
+  | "PASSWORD_WRONG"
+  | "JOB_RUNNING"
+  | "NOT_FOUND"
+  | "STORE_UNAVAILABLE"
+  | "READ_FAILED"
+  | "READ_TIMEOUT"
+  | "READ_REJECTED"
+  | "SERVICE_UNAVAILABLE"
+  | "CANCELLED"
+  | "STORE_FAILED"
+  | "NOT_SIGNED_IN"
+  | "ROLE_DENIED"
+  | "MISSING_PROVENANCE"
+  | "NOT_APPROVED"
+  | "PROMOTION_REQUIRED"
+  | "PROMOTION_GATE_FAILED"
+  | "SCHEMA_VERSION_UNKNOWN"
+  | "UNLISTED_FIELD"
+  | "ORIGIN_REJECTED"
+  | "NOT_IMPLEMENTED"
+  | "INTERNAL";
+
+/** The codes a browser may receive from C1 or C2 (entities.md, `browserCode`). */
+export type BrowserErrorCode =
+  | "SESSION_INVALID"
+  | "GATE_NOT_PASSED"
+  | "VALIDATION_FAILED"
+  | "LIMIT_FILES"
+  | "LIMIT_FILE_SIZE"
+  | "LIMIT_PAGES"
+  | "UPLOAD_OFFSET_MISMATCH"
+  | "CHECKSUM_MISMATCH"
+  | "PASSWORD_REQUIRED"
+  | "PASSWORD_WRONG"
+  | "JOB_RUNNING"
+  | "NOT_FOUND"
+  | "STORE_UNAVAILABLE"
+  | "NOT_SIGNED_IN"
+  | "ROLE_DENIED"
+  | "MISSING_PROVENANCE"
+  | "NOT_APPROVED"
+  | "PROMOTION_GATE_FAILED"
+  | "SCHEMA_VERSION_UNKNOWN"
+  | "UNLISTED_FIELD"
+  | "ORIGIN_REJECTED"
+  | "INTERNAL";
+
+/** A text-catalogue key for an error message: `error.<code in lower kebab case>` (BR1.6, NFR13.1). */
+export type ErrorMessageKey = `error.${string}`;
+
+/**
+ * A named failure. `reason` is developer-facing, at most 200 characters, never carries
+ * bill content, and goes to logs only (BR1.4, BR1.6). `limit` is set only for `LIMIT_*`.
+ */
+export interface ErrorInfo {
+  readonly code: ErrorCode;
+  readonly reason: string;
+  readonly limit?: number;
+}
+
+/** The success variant of a {@link Result}; `value` is `undefined` for operations returning nothing. */
+export interface Success<T> {
+  readonly ok: true;
+  readonly value: T;
+}
+
+/** The failure variant of a {@link Result}. */
+export interface Failure {
+  readonly ok: false;
+  readonly error: ErrorInfo;
+}
+
+/** What every unit operation returns; nothing throws across a unit boundary (BR1.1, D-CD5). */
+export type Result<T> = Success<T> | Failure;

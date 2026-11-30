@@ -1,0 +1,247 @@
+import "server-only";
+import { z } from "zod";
+import type { Result } from "@/contracts/types/errors";
+import type { SessionId } from "@/contracts/types/ids";
+import type { SessionGates } from "@/contracts/types/interfaces/units";
+import type { FlowPoint } from "@/contracts/server/errors/registry";
+import { fail, internal } from "@/contracts/server/errors/result";
+import { newCorrelationId } from "@/contracts/server/ids/newId";
+import { log, logFault } from "@/contracts/server/log/logger";
+import { readChunkBody, readJsonBody } from "@/contracts/server/routes/chunkBody";
+import { readSessionCookie } from "@/contracts/server/routes/cookie";
+import { mapFailure, type MappedError } from "@/contracts/server/routes/errorResponse";
+import { isOwnOrigin } from "@/contracts/server/routes/origin";
+import { parseInput } from "@/contracts/server/schemas/parse";
+import { getContainer, type StandInContainer } from "@/contracts/standins/container";
+
+/** Which gates a route needs (US1.4 to US1.7): consent only, or consent and declarations. */
+export type GateLevel = "none" | "consent" | "all";
+
+/** How the route's body is read: not at all, as JSON (64 KiB), or as an upload chunk (4 MiB). */
+export type BodyKind = "none" | "json" | "bytes";
+
+/** Whether the route resolves the session cookie; only `POST /api/session` does not. */
+export type SessionMode = "none" | "required";
+
+/** The raw input every route's schema is checked against (NFR7.1). */
+export interface RawRouteInput {
+  readonly params: Record<string, unknown>;
+  readonly query: Record<string, string>;
+  readonly body: unknown;
+  readonly headers: Record<string, string>;
+}
+
+/** What a route supplies to the wrapper (security-design.md section 2). */
+export interface BoundarySpec<S extends z.ZodType, M extends SessionMode> {
+  /** True for POST, PUT, PATCH and DELETE routes: the Origin check runs (D-CD8). */
+  readonly changesState: boolean;
+  readonly session: M;
+  readonly gates?: GateLevel;
+  readonly body?: BodyKind;
+  /** The route's strict input schema, over `{ params, query, body, headers }`. */
+  readonly input: S;
+  /** Whether a successful call counts as a real user action; defaults to `changesState` (D-CD2). */
+  readonly activity?: boolean;
+  /** The point in the flow, for codes with two statuses (`LIMIT_PAGES`). */
+  readonly flowPoint?: FlowPoint;
+}
+
+/** What the route's call receives once every check has passed. */
+export interface RouteCall<I, M extends SessionMode> {
+  readonly input: I;
+  readonly sessionId: M extends "required" ? SessionId : undefined;
+  /** The raw `hbc_session` value, for `POST /api/session` to keep a live session. */
+  readonly cookieValue: string | undefined;
+  readonly container: StandInContainer;
+}
+
+/** A successful reply: a status, an optional JSON body and extra headers. */
+export interface Reply {
+  readonly status: number;
+  readonly json?: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+/** Next.js's second handler argument: the dynamic route parameters. */
+export interface HandlerContext {
+  readonly params: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** A route handler produced by {@link boundary}. */
+export type BoundaryHandler = (request: Request, context: HandlerContext) => Promise<Response>;
+
+/** Marks what {@link boundary} produces, for the coverage test (security-design.md section 2). */
+export const BOUNDARY_MARKER = Symbol.for("hbc.routes.boundary");
+
+/** True when `handler` was produced by {@link boundary}. */
+export function isBoundaryHandler(handler: unknown): boolean {
+  return (
+    typeof handler === "function" &&
+    (handler as unknown as Record<symbol, unknown>)[BOUNDARY_MARKER] === true
+  );
+}
+
+/** A reply with a JSON body. */
+export function replyJson(status: number, json: unknown, headers?: Record<string, string>): Reply {
+  return { status, json, headers };
+}
+
+/** A reply with no body. */
+export function replyEmpty(status: number, headers?: Record<string, string>): Reply {
+  return { status, headers };
+}
+
+const EMPTY = z.strictObject({});
+
+/**
+ * Builds a route's strict input schema. Absent parts default to "nothing allowed": no path
+ * parameters, no query parameters, no body. Request headers other than the ones a schema
+ * names are dropped (NFR7.1, NFR7.2).
+ */
+export function routeInput<
+  P extends z.ZodType = typeof EMPTY,
+  Q extends z.ZodType = typeof EMPTY,
+  B extends z.ZodType = z.ZodUndefined,
+  H extends z.ZodType = z.ZodObject<Record<string, never>>,
+>(parts: { params?: P; query?: Q; body?: B; headers?: H } = {}) {
+  return z.strictObject({
+    params: (parts.params ?? EMPTY) as P,
+    query: (parts.query ?? EMPTY) as Q,
+    body: (parts.body ?? z.undefined()) as B,
+    headers: (parts.headers ?? z.object({})) as H,
+  });
+}
+
+function gatesPassed(gates: SessionGates, level: GateLevel): boolean {
+  const consent = gates.noticeShown && gates.processingConsent;
+  if (level === "none") return true;
+  if (level === "consent") return consent;
+  return consent && gates.declarationsComplete;
+}
+
+/** The request headers routes may read, by lower-case name. */
+const READ_HEADERS = ["upload-offset"] as const;
+
+function selectedHeaders(headers: Headers): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of READ_HEADERS) {
+    const value = headers.get(name);
+    if (value !== null) out[name] = value;
+  }
+  return out;
+}
+
+function toResponse(status: number, json: unknown, headers: Record<string, string> = {}) {
+  // 1. No-store on every response, success or failure (FR2.10, NFR7.8).
+  const all = new Headers({ ...headers, "Cache-Control": "no-store" });
+  if (json === undefined) return new Response(null, { status, headers: all });
+  all.set("Content-Type", "application/json");
+  return new Response(JSON.stringify(json), { status, headers: all });
+}
+
+function errorResponse(mapped: MappedError): Response {
+  return toResponse(mapped.status, mapped.body);
+}
+
+async function readBody(request: Request, kind: BodyKind): Promise<Result<unknown>> {
+  if (kind === "json") return readJsonBody(request);
+  if (kind === "bytes") return readChunkBody(request);
+  return { ok: true, value: undefined };
+}
+
+async function readParams(context: HandlerContext | undefined) {
+  const params = context?.params ? await context.params : {};
+  return params ?? {};
+}
+
+/**
+ * The shared REST boundary every `/api` route handler is built with (security-design.md
+ * section 2; BR10.5). In order: (1) `Cache-Control: no-store` on every response; (2) the
+ * Origin check on state-changing methods (`403 ORIGIN_REJECTED`, D-CD8); (3) session
+ * resolution from the `hbc_session` cookie (`401 SESSION_INVALID`) and the gates
+ * (`403 GATE_NOT_PASSED`); (4) strict parsing of path, query, body and headers
+ * (`422 VALIDATION_FAILED`, with no detail of which value failed); (5) the unit call, a
+ * thrown fault becoming `INTERNAL` (BR1.5); (6) mapping the Result through the error
+ * registry and the text catalogue (BR1.3, BR1.6, BR1.7, NFR7.5). A per-request random
+ * correlation ID, never derived from the session, is attached to its log lines.
+ */
+export function boundary<S extends z.ZodType, M extends SessionMode>(
+  spec: BoundarySpec<S, M>,
+  call: (args: RouteCall<z.output<S>, M>) => Promise<Result<Reply>>,
+): BoundaryHandler {
+  const point = spec.flowPoint ?? "default";
+  const handler = async (request: Request, context: HandlerContext): Promise<Response> => {
+    // Every request property that ends prerendering (headers, URL) is read first, outside
+    // any try, so Next.js renders the route per request and nothing it throws to stop a
+    // prerender can be caught here (route-handlers.md, "With Cache Components").
+    const originHeader = request.headers.get("origin");
+    const cookieValue = readSessionCookie(request.headers.get("cookie"));
+    const headers = selectedHeaders(request.headers);
+    const query = Object.fromEntries(new URL(request.url).searchParams);
+    const correlationId = newCorrelationId();
+    const failWith = (code: Parameters<typeof fail>[0], reason: string) => {
+      log("route.failure", { code, correlationId });
+      return errorResponse(mapFailure(fail(code, reason).error, point));
+    };
+    try {
+      const container = getContainer();
+      // 2. Origin
+      if (spec.changesState && !isOwnOrigin(originHeader, container.config.siteOrigin)) {
+        log("route.origin-rejected", { code: "ORIGIN_REJECTED", correlationId });
+        return failWith("ORIGIN_REJECTED", "origin is not our site");
+      }
+      // 3. Session and gates
+      let sessionId: SessionId | undefined;
+      if (spec.session === "required") {
+        if (!cookieValue) return failWith("SESSION_INVALID", "no session cookie");
+        const resolved = await container.sessionPrivacy.resolveSession({ cookieValue });
+        if (!resolved.ok) {
+          const code = resolved.error.code;
+          const kept = code === "STORE_UNAVAILABLE" || code === "INTERNAL";
+          return failWith(kept ? code : "SESSION_INVALID", "session could not be resolved");
+        }
+        if (!gatesPassed(resolved.value.gates, spec.gates ?? "none")) {
+          return failWith("GATE_NOT_PASSED", "gates not passed");
+        }
+        sessionId = resolved.value.sessionId;
+      }
+      // 4. Input
+      const body = await readBody(request, spec.body ?? "none");
+      if (!body.ok) return failWith("VALIDATION_FAILED", "body could not be read");
+      const raw: RawRouteInput = {
+        params: await readParams(context),
+        query,
+        body: body.value,
+        headers,
+      };
+      const input = parseInput(spec.input, raw);
+      if (!input.ok) return failWith("VALIDATION_FAILED", "input did not match its schema");
+      // 5. Call (a real user action counts as activity; GET /api/progress never does)
+      if (sessionId && (spec.activity ?? spec.changesState)) {
+        await container.sessionPrivacy.touchActivity(sessionId);
+      }
+      let result: Result<Reply>;
+      try {
+        result = await call({
+          input: input.value,
+          sessionId: sessionId as RouteCall<z.output<S>, M>["sessionId"],
+          cookieValue,
+          container,
+        });
+      } catch (error) {
+        logFault("route.fault", error, { correlationId });
+        result = internal();
+      }
+      // 6. Map
+      if (result.ok)
+        return toResponse(result.value.status, result.value.json, result.value.headers);
+      log("route.failure", { code: result.error.code, correlationId });
+      return errorResponse(mapFailure(result.error, point));
+    } catch (error) {
+      logFault("route.fault", error, { correlationId });
+      return errorResponse(mapFailure(internal().error, point));
+    }
+  };
+  Object.defineProperty(handler, BOUNDARY_MARKER, { value: true });
+  return handler;
+}

@@ -1,0 +1,57 @@
+/**
+ * The four shared interfaces C6 and C3 fix (entities.md "Interfaces").
+ *
+ * Client-safe: type declarations only (NFR7.6).
+ */
+import type { z } from "zod";
+import type { Result } from "@/contracts/types/errors";
+import type { SessionId, TestBillId } from "@/contracts/types/ids";
+import type { PageReading } from "@/contracts/types/shapes";
+import type * as Ops from "@/contracts/server/schemas/operations";
+
+/**
+ * Implemented by every unit that holds session data, so session-privacy can delete a
+ * session's data through its owner (ADR-002; BR5.4, BR5.5, BR5.9).
+ */
+export interface SessionDataOwner {
+  /** Idempotent; deletes every registry entity with its children; refuses later writes. */
+  deleteSessionData(sessionId: SessionId): Promise<Result<{ deleted: true }>>;
+  /** Exactly the registry entries this owner owns (BR5.3). Not a Result: C6 fixes a plain list. */
+  listSessionKeyedEntities(): readonly string[];
+}
+
+/**
+ * A job the worker runs on a fixed interval (D-CD9; CN-1). `intervalSeconds` (60 to
+ * 86,400) decides when it runs; `schedule` is a human-readable label only (BR6.1).
+ */
+export interface ScheduledJob {
+  readonly name: string;
+  readonly schedule: string;
+  readonly intervalSeconds: number;
+  /** Processes everything due at run time, not only what arrived since the last run (BR6.3). */
+  run(): Promise<Result<{ processed: number }>>;
+}
+
+/** Input of `BetaHandoverSink.acceptBetaOriginal`, derived from its schema (NFR7.1; BR7.1). */
+export type AcceptBetaOriginalInput = z.output<typeof Ops.AcceptBetaOriginalInput>;
+
+/** Where document-intake hands a closed-beta original before deleting its copy (D-CD10; BR7). */
+export interface BetaHandoverSink {
+  acceptBetaOriginal(input: AcceptBetaOriginalInput): Promise<Result<{ testBillId: TestBillId }>>;
+}
+
+/** Input of `BillReaderAdapter.readPage` (C3), derived from its schema (NFR7.1; BR9.1). */
+export type ReadPageAdapterInput = z.output<typeof Ops.ReadPageAdapterInput>;
+
+/**
+ * The only path for bill content to leave the system (C3, ADR-005). Never logs page
+ * content (BR9.1); returns values as printed (BR9.3); only approved services may be
+ * wired behind it (BR9.4).
+ */
+export interface BillReaderAdapter {
+  /** The adapter's name, checked against the build profile's allow-list (NFR19.1). */
+  readonly name: string;
+  readonly schemaVersion: 1;
+  /** Errors: READ_TIMEOUT, READ_REJECTED, SERVICE_UNAVAILABLE, INTERNAL. */
+  readPage(input: ReadPageAdapterInput): Promise<Result<PageReading>>;
+}

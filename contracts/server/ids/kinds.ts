@@ -1,0 +1,56 @@
+import "server-only";
+import type { IdKind } from "@/contracts/types/ids";
+
+/** How an ID kind is formed and where it may appear (entities.md, IdentifierKind). */
+export interface IdKindDefinition {
+  readonly prefix: string;
+  readonly formation: "random" | "named";
+  readonly inUrlPath: boolean;
+  readonly sessionScoped: boolean;
+}
+
+/**
+ * The 18 ID kinds with their prefixes (BR3.1). Random kinds carry 16 secure random bytes
+ * (22 URL-safe base64 characters) after the prefix (BR3.2); `CheckId` is a named key.
+ */
+export const ID_KINDS = {
+  SessionId: { prefix: "ses_", formation: "random", inUrlPath: false, sessionScoped: true },
+  FileId: { prefix: "fil_", formation: "random", inUrlPath: true, sessionScoped: true },
+  PageId: { prefix: "pag_", formation: "random", inUrlPath: false, sessionScoped: true },
+  CaseId: { prefix: "cas_", formation: "random", inUrlPath: false, sessionScoped: true },
+  LineId: { prefix: "lin_", formation: "random", inUrlPath: true, sessionScoped: true },
+  CorrectionId: { prefix: "cor_", formation: "random", inUrlPath: false, sessionScoped: true },
+  ExtractionId: { prefix: "ext_", formation: "random", inUrlPath: false, sessionScoped: true },
+  JobId: { prefix: "job_", formation: "random", inUrlPath: false, sessionScoped: true },
+  CheckRunId: { prefix: "crn_", formation: "random", inUrlPath: false, sessionScoped: true },
+  FindingId: { prefix: "fnd_", formation: "random", inUrlPath: true, sessionScoped: true },
+  ReportId: { prefix: "rep_", formation: "random", inUrlPath: false, sessionScoped: true },
+  StaffId: { prefix: "stf_", formation: "random", inUrlPath: false, sessionScoped: false },
+  TestBillId: { prefix: "tbl_", formation: "random", inUrlPath: true, sessionScoped: false },
+  ChangeId: { prefix: "chg_", formation: "random", inUrlPath: true, sessionScoped: false },
+  AccuracyRunId: { prefix: "arn_", formation: "random", inUrlPath: false, sessionScoped: false },
+  PromotionId: { prefix: "prm_", formation: "random", inUrlPath: false, sessionScoped: false },
+  BetaConsentId: { prefix: "bcn_", formation: "random", inUrlPath: false, sessionScoped: true },
+  CheckId: { prefix: "chk_", formation: "named", inUrlPath: true, sessionScoped: false },
+} as const satisfies Record<IdKind, IdKindDefinition>;
+
+/** All ID kinds, in table order. */
+export const ID_KIND_NAMES = Object.keys(ID_KINDS) as IdKind[];
+
+/** Number of URL-safe base64 characters after the prefix of a random ID (16 bytes). */
+export const RANDOM_ID_LENGTH = 22;
+
+/** The random part: exactly 22 URL-safe base64 characters (no padding). */
+export const RANDOM_PART_PATTERN = "[A-Za-z0-9_-]{22}";
+
+/** The named part of a `CheckId`: lower-case words joined by hyphens, at most 60 characters. */
+export const NAMED_PART_PATTERN = "[a-z0-9]+(?:-[a-z0-9]+)*";
+/** The longest named part of a `CheckId` (BR3.1). */
+export const NAMED_PART_MAX = 60;
+
+/** The full pattern an ID of this kind must match. */
+export function idPattern(kind: IdKind): RegExp {
+  const def = ID_KINDS[kind];
+  const part = def.formation === "random" ? RANDOM_PART_PATTERN : NAMED_PART_PATTERN;
+  return new RegExp(`^${def.prefix}${part}$`);
+}

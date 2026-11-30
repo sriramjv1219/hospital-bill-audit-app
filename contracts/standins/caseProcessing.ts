@@ -1,0 +1,273 @@
+import "server-only";
+import type { Result } from "@/contracts/types/errors";
+import type { FileId, JobId, SessionId } from "@/contracts/types/ids";
+import type { BillReaderAdapter, ScheduledJob } from "@/contracts/types/interfaces/c6";
+import type {
+  BillAnalysis,
+  CaseProcessing,
+  DocumentIntake,
+  FindingsReport,
+  PageToProcess,
+  StartJobInput,
+} from "@/contracts/types/interfaces/units";
+import type { CheckOutcome, Progress, RuleSnapshot } from "@/contracts/types/shapes";
+import { fail, notImplemented, ok, okVoid } from "@/contracts/server/errors/result";
+import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
+import { newId } from "@/contracts/server/ids/newId";
+import { JobRunner } from "@/contracts/server/jobs/scheduledJobs";
+import { log, logFault } from "@/contracts/server/log/logger";
+import {
+  ScheduledJobInput,
+  StartJobInput as StartJobSchema,
+} from "@/contracts/server/schemas/operations";
+import { ids } from "@/contracts/server/schemas/primitives";
+import { KeyedStore } from "@/contracts/server/store/keyedStore";
+import { operation } from "@/contracts/standins/operation";
+import { STUB_RULE_SNAPSHOT } from "@/contracts/standins/stubSnapshot";
+
+/** The five steps of a job, in order (C1 Progress). */
+export const JOB_STEPS = ["read", "bill-model", "checks", "findings", "report"] as const;
+type JobStep = (typeof JOB_STEPS)[number];
+type StepState = Progress["steps"][number]["state"];
+type JobState = Progress["jobState"];
+
+/** Pages of one job are read up to 6 at a time (D-CD15). */
+const PARALLEL_PAGES = 6;
+
+interface JobRecord {
+  readonly jobId: JobId;
+  state: JobState;
+  readonly steps: Record<JobStep, StepState>;
+  failedPages: number;
+  firstLookReady: boolean;
+  reportReady: boolean;
+  cancelRequested: boolean;
+}
+
+/** What the case-processing stand-in is built with. */
+export interface CaseProcessingDeps {
+  readonly intake: DocumentIntake;
+  readonly analysis: BillAnalysis;
+  readonly findings: FindingsReport;
+  readonly adapter: BillReaderAdapter;
+  /** The pinned snapshot; the deep-frozen stub `stand-in-0` unless a test passes another. */
+  readonly snapshot?: RuleSnapshot;
+}
+
+const ACTIVE_STATES: ReadonlySet<JobState> = new Set(["queued", "running"]);
+
+/** Runs `task` over `items`, at most `limit` at a time. */
+async function inBatches<T>(items: readonly T[], limit: number, task: (item: T) => Promise<void>) {
+  for (let start = 0; start < items.length; start += limit) {
+    await Promise.all(items.slice(start, start + limit).map(task));
+  }
+}
+
+/**
+ * The case-processing stand-in (C9; functional-spec.md section 7). `startJob` from `read`
+ * runs read, bill model, checks, findings and report in order in this process, one job per
+ * session. After the read step it releases every file's original, whatever the outcome
+ * (FR2.3, BR10.2); a page that cannot be read is counted as failed and the job carries on
+ * (BR9.2). Every job pins the same deep-frozen snapshot (BR8.2).
+ */
+export class CaseProcessingStandIn implements CaseProcessing {
+  /** The worker's job registry; nothing is scheduled in the skeleton (D-CD9). */
+  readonly runner = new JobRunner();
+  private readonly jobs = new KeyedStore<JobRecord>();
+  private readonly current = new Map<string, JobId>();
+  private readonly running = new Map<string, Promise<void>>();
+  private readonly guard = new LateWriteGuard();
+  private readonly snapshot: RuleSnapshot;
+
+  constructor(private readonly deps: CaseProcessingDeps) {
+    this.snapshot = deps.snapshot ?? STUB_RULE_SNAPSHOT;
+  }
+
+  startJob(input: StartJobInput): Promise<Result<{ jobId: JobId }>> {
+    return operation(StartJobSchema, input, async (i) => {
+      if (i.from === "checks") return notImplemented();
+      return this.guard.run(i.sessionId, async () => {
+        const existing = this.currentJob(i.sessionId);
+        if (existing && ACTIVE_STATES.has(existing.state)) {
+          return fail("JOB_RUNNING", "a job is already running for this session");
+        }
+        const job: JobRecord = {
+          jobId: newId("JobId"),
+          state: "running",
+          steps: {
+            read: "pending",
+            "bill-model": "pending",
+            checks: "pending",
+            findings: "pending",
+            report: "pending",
+          },
+          failedPages: 0,
+          firstLookReady: false,
+          reportReady: false,
+          cancelRequested: false,
+        };
+        this.jobs.put(i.sessionId, job.jobId, job);
+        this.current.set(i.sessionId, job.jobId);
+        log("job.started", { jobId: job.jobId });
+        const run = this.runJob(i.sessionId, job).catch((error: unknown) => {
+          logFault("unit.fault", error, { jobId: job.jobId });
+          job.state = "failed";
+        });
+        this.running.set(i.sessionId, run);
+        return ok({ jobId: job.jobId });
+      });
+    });
+  }
+
+  async retryJob(sessionId: SessionId): Promise<Result<{ jobId: JobId }>> {
+    void sessionId;
+    return notImplemented();
+  }
+
+  progress(sessionId: SessionId): Promise<Result<Progress>> {
+    return operation(ids.SessionId, sessionId, async (sid) => {
+      const job = this.currentJob(sid);
+      if (!job) return fail("NOT_FOUND", "no job for this session");
+      return ok({
+        jobState: job.state,
+        steps: JOB_STEPS.map((step) => ({ step, state: job.steps[step] })),
+        reportReady: job.reportReady,
+        tooLong: false,
+        firstLookReady: job.firstLookReady,
+        failedPages: job.failedPages,
+      });
+    });
+  }
+
+  isPreparing(sessionId: SessionId): Promise<Result<boolean>> {
+    return operation(ids.SessionId, sessionId, async (sid) => {
+      const job = this.currentJob(sid);
+      return ok(job !== undefined && ACTIVE_STATES.has(job.state));
+    });
+  }
+
+  cancel(sessionId: SessionId): Promise<Result<void>> {
+    return operation(ids.SessionId, sessionId, async (sid) => {
+      await this.stopJob(sid);
+      return okVoid();
+    });
+  }
+
+  registerScheduledJob(job: ScheduledJob): Promise<Result<void>> {
+    return operation(ScheduledJobInput, job, async (j) => this.runner.register(j));
+  }
+
+  deleteSessionData(sessionId: SessionId): Promise<Result<{ deleted: true }>> {
+    return operation(ids.SessionId, sessionId, async (sid) => {
+      await this.guard.close(sid);
+      await this.stopJob(sid); // normally already cancelled by endSession (BR5.7)
+      this.jobs.deleteSession(sid);
+      this.current.delete(sid);
+      this.running.delete(sid);
+      if (this.jobs.countFor(sid) > 0)
+        return fail("STORE_UNAVAILABLE", "session data remains after deletion");
+      return ok({ deleted: true as const });
+    });
+  }
+
+  listSessionKeyedEntities(): readonly string[] {
+    return ["ProcessingJob"];
+  }
+
+  /** Resolves when the session's running job has finished (tests). */
+  async jobSettled(sessionId: SessionId): Promise<void> {
+    await this.running.get(sessionId);
+  }
+
+  private currentJob(sessionId: SessionId): JobRecord | undefined {
+    const jobId = this.current.get(sessionId);
+    return jobId ? this.jobs.find(sessionId, jobId) : undefined;
+  }
+
+  /** Asks the running job to stop after its current call, and waits for it (BR5.7). */
+  private async stopJob(sessionId: SessionId): Promise<void> {
+    const job = this.currentJob(sessionId);
+    if (!job || !ACTIVE_STATES.has(job.state)) return;
+    job.cancelRequested = true;
+    await this.running.get(sessionId);
+    if (ACTIVE_STATES.has(job.state)) job.state = "cancelled";
+    log("job.cancelled", { jobId: job.jobId });
+  }
+
+  /** True when the job must stop: it then writes nothing more. */
+  private stopped(job: JobRecord): boolean {
+    if (!job.cancelRequested) return false;
+    job.state = "cancelled";
+    return true;
+  }
+
+  private async runJob(sessionId: SessionId, job: JobRecord): Promise<void> {
+    const snapshot = this.snapshot;
+    job.steps.read = "running";
+    const readOk = await this.readStep(sessionId, job);
+    if (!this.endStep(job, "read", readOk) || this.stopped(job)) return;
+
+    job.steps["bill-model"] = "running";
+    const model = await this.deps.analysis.buildBillModel({ sessionId, snapshot });
+    if (!this.endStep(job, "bill-model", model.ok) || this.stopped(job)) return;
+
+    job.steps.checks = "running";
+    const checks = await this.deps.analysis.runChecks({ sessionId, snapshot });
+    if (!this.endStep(job, "checks", checks.ok) || this.stopped(job)) return;
+    const outcomes: CheckOutcome[] = checks.ok ? checks.value.outcomes : [];
+
+    job.steps.findings = "running";
+    const findings = await this.deps.findings.buildFindings({ sessionId, outcomes, snapshot });
+    if (!this.endStep(job, "findings", findings.ok) || this.stopped(job)) return;
+    job.firstLookReady = true;
+
+    job.steps.report = "running";
+    const report = await this.deps.findings.buildReport({ sessionId, snapshot });
+    if (!this.endStep(job, "report", report.ok)) return;
+    job.reportReady = true;
+    job.state = "completed";
+    log("job.completed", { jobId: job.jobId });
+  }
+
+  /** Records a step's end; a failed step fails the job (retry is offered in a later unit). */
+  private endStep(job: JobRecord, step: JobStep, succeeded: boolean): boolean {
+    job.steps[step] = succeeded ? "done" : "failed";
+    log(succeeded ? "job.step-done" : "job.step-failed", { step, jobId: job.jobId });
+    if (!succeeded && !job.cancelRequested) job.state = "failed";
+    return succeeded;
+  }
+
+  /**
+   * Reads every page, then releases every file's original whatever the read outcome
+   * (FR2.3). A failed page is counted and the step still succeeds (BR9.2).
+   */
+  private async readStep(sessionId: SessionId, job: JobRecord): Promise<boolean> {
+    const pages = await this.deps.intake.pagesToProcess(sessionId);
+    if (!pages.ok) return false;
+    await inBatches(pages.value, PARALLEL_PAGES, async (page: PageToProcess) => {
+      if (!(await this.readOnePage(sessionId, page))) job.failedPages += 1;
+    });
+    const fileIds = [...new Set(pages.value.map((page) => page.fileId))];
+    await Promise.all(fileIds.map((fileId: FileId) => this.release(sessionId, fileId)));
+    return true;
+  }
+
+  private async readOnePage(sessionId: SessionId, page: PageToProcess): Promise<boolean> {
+    const image = await this.deps.intake.pageImage({ sessionId, pageId: page.pageId });
+    if (!image.ok) return false;
+    const read = await this.deps.analysis.readPage({
+      sessionId,
+      pageId: page.pageId,
+      pageImage: image.value,
+      documentType: page.documentType,
+      adapter: this.deps.adapter,
+    });
+    return read.ok;
+  }
+
+  private async release(sessionId: SessionId, fileId: FileId): Promise<void> {
+    const released = await this.deps.intake.releaseOriginal({ sessionId, fileId });
+    // A failed release leaves the original to be deleted with the session (BR10.2).
+    if (!released.ok) log("unit.failure", { step: "release-original", code: released.error.code });
+  }
+}
