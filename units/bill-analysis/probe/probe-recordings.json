@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "notice": "Synthetic: every value is invented for software tests; no real bill.",
+  "recordings": {
+    "9912778c0af29e7683cd61ec04363875afed3b00c4aff8a9bc53fd258ef22736": {
+      "id": "probe-pdf",
+      "reading": {
+        "readerName": "recorded-output",
+        "readerVersion": "1",
+        "pageNumber": 1,
+        "legibility": 1,
+        "headerFields": [
+          {
+            "field": "billNumber",
+            "text": "PROBE-0001",
+            "confidence": 1,
+            "position": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.0701,
+                "w": 0.1437,
+                "h": 0.0134
+              }
+            }
+          }
+        ],
+        "lineItems": [
+          {
+            "cells": [
+              {
+                "field": "code",
+                "text": "PR001",
+                "confidence": 1,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.0605,
+                    "y": 0.1128,
+                    "w": 0.0378,
+                    "h": 0.0134
+                  }
+                }
+              },
+              {
+                "field": "description",
+                "text": "Probe line one",
+                "confidence": 1,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.1546,
+                    "y": 0.1128,
+                    "w": 0.1059,
+                    "h": 0.0134
+                  }
+                }
+              },
+              {
+                "field": "quantity",
+                "text": "1",
+                "confidence": 1,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.5714,
+                    "y": 0.1128,
+                    "w": 0.0076,
+                    "h": 0.0134
+                  }
+                }
+              },
+              {
+                "field": "rate",
+                "text": "10.00",
+                "confidence": 1,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.6588,
+                    "y": 0.1128,
+                    "w": 0.0378,
+                    "h": 0.0134
+                  }
+                }
+              },
+              {
+                "field": "net",
+                "text": "10.00",
+                "confidence": 1,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.8101,
+                    "y": 0.1128,
+                    "w": 0.0378,
+                    "h": 0.0134
+                  }
+                }
+              }
+            ],
+            "position": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1128,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            }
+          }
+        ],
+        "totals": [
+          {
+            "field": "patientPayable",
+            "text": "10.00",
+            "confidence": 1,
+            "position": {
+              "page": 1,
+              "box": {
+                "x": 0.8101,
+                "y": 0.1342,
+                "w": 0.0378,
+                "h": 0.0134
+              }
+            }
+          }
+        ],
+        "dischargeSummaryFields": [],
+        "unreadLines": []
+      }
+    },
+    "f383b586b372dc6c983de80dddd051319217c35a86ef7a5595a444ade28c644d": {
+      "id": "probe-photo",
+      "reading": {
+        "readerName": "recorded-output",
+        "readerVersion": "1",
+        "pageNumber": 1,
+        "legibility": 0.9,
+        "headerFields": [
+          {
+            "field": "billNumber",
+            "text": "PROBE-0001",
+            "confidence": 0.91,
+            "position": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.0701,
+                "w": 0.1437,
+                "h": 0.0134
+              }
+            }
+          }
+        ],
+        "lineItems": [
+          {
+            "cells": [
+              {
+                "field": "code",
+                "text": "PR001",
+                "confidence": 0.91,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.0605,
+                    "y": 0.1128,
+                    "w": 0.0378,
+                    "h": 0.0134
+                  }
+                }
+              },
+              {
+                "field": "description",
+                "text": "Probe line one",
+                "confidence": 0.91,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.1546,
+                    "y": 0.1128,
+                    "w": 0.1059,
+                    "h": 0.0134
+                  }
+                }
+              },
+              {
+                "field": "quantity",
+                "text": "1",
+                "confidence": 0.91,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.5714,
+                    "y": 0.1128,
+                    "w": 0.0076,
+                    "h": 0.0134
+                  }
+                }
+              },
+              {
+                "field": "rate",
+                "text": "10.00",
+                "confidence": 0.91,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.6588,
+                    "y": 0.1128,
+                    "w": 0.0378,
+                    "h": 0.0134
+                  }
+                }
+              },
+              {
+                "field": "net",
+                "text": "10.00",
+                "confidence": 0.91,
+                "position": {
+                  "page": 1,
+                  "box": {
+                    "x": 0.8101,
+                    "y": 0.1128,
+                    "w": 0.0378,
+                    "h": 0.0134
+                  }
+                }
+              }
+            ],
+            "position": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1128,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            }
+          }
+        ],
+        "totals": [
+          {
+            "field": "patientPayable",
+            "text": "10.00",
+            "confidence": 0.91,
+            "position": {
+              "page": 1,
+              "box": {
+                "x": 0.8101,
+                "y": 0.1342,
+                "w": 0.0378,
+                "h": 0.0134
+              }
+            }
+          }
+        ],
+        "dischargeSummaryFields": [],
+        "unreadLines": []
+      }
+    }
+  }
+}

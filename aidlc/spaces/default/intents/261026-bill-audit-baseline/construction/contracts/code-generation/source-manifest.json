@@ -1,0 +1,592 @@
+{
+  "stage": "code-generation",
+  "unit": "contracts",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".env.example"
+    },
+    {
+      "path": ".githooks/pre-commit"
+    },
+    {
+      "path": ".github/workflows/checks.yml"
+    },
+    {
+      "path": ".gitignore"
+    },
+    {
+      "path": ".gitleaks.toml"
+    },
+    {
+      "path": ".npmrc"
+    },
+    {
+      "path": ".prettierignore"
+    },
+    {
+      "path": ".prettierrc.json"
+    },
+    {
+      "path": "README.md"
+    },
+    {
+      "path": "app/_skeleton/api.ts"
+    },
+    {
+      "path": "app/_skeleton/forms.ts"
+    },
+    {
+      "path": "app/_skeleton/pdf.ts"
+    },
+    {
+      "path": "app/_skeleton/progress.ts"
+    },
+    {
+      "path": "app/_skeleton/screens/ErrorList.tsx"
+    },
+    {
+      "path": "app/_skeleton/screens/ProgressScreen.tsx"
+    },
+    {
+      "path": "app/_skeleton/screens/ReportScreen.tsx"
+    },
+    {
+      "path": "app/_skeleton/screens/StartScreen.tsx"
+    },
+    {
+      "path": "app/_skeleton/screens/UploadScreen.tsx"
+    },
+    {
+      "path": "app/_skeleton/upload.ts"
+    },
+    {
+      "path": "app/api/case/bill-stage/route.ts"
+    },
+    {
+      "path": "app/api/case/route.ts"
+    },
+    {
+      "path": "app/api/checklist/route.ts"
+    },
+    {
+      "path": "app/api/consent/route.ts"
+    },
+    {
+      "path": "app/api/declaration/route.ts"
+    },
+    {
+      "path": "app/api/findings/"
+    },
+    {
+      "path": "app/api/first-look/route.ts"
+    },
+    {
+      "path": "app/api/insurance-interest/route.ts"
+    },
+    {
+      "path": "app/api/letters/"
+    },
+    {
+      "path": "app/api/lines/"
+    },
+    {
+      "path": "app/api/lines/route.ts"
+    },
+    {
+      "path": "app/api/plan/route.ts"
+    },
+    {
+      "path": "app/api/processing/retry/route.ts"
+    },
+    {
+      "path": "app/api/processing/route.ts"
+    },
+    {
+      "path": "app/api/progress/route.ts"
+    },
+    {
+      "path": "app/api/report/route.ts"
+    },
+    {
+      "path": "app/api/session/finish/route.ts"
+    },
+    {
+      "path": "app/api/session/keep-alive/route.ts"
+    },
+    {
+      "path": "app/api/session/route.ts"
+    },
+    {
+      "path": "app/api/session/status/route.ts"
+    },
+    {
+      "path": "app/api/storage-consent/route.ts"
+    },
+    {
+      "path": "app/api/uploads/"
+    },
+    {
+      "path": "app/api/uploads/route.ts"
+    },
+    {
+      "path": "app/globals.css"
+    },
+    {
+      "path": "app/layout.tsx"
+    },
+    {
+      "path": "app/page.tsx"
+    },
+    {
+      "path": "app/progress/page.tsx"
+    },
+    {
+      "path": "app/report/page.tsx"
+    },
+    {
+      "path": "app/upload/page.tsx"
+    },
+    {
+      "path": "contracts/server/config/.gitkeep"
+    },
+    {
+      "path": "contracts/server/config/processSingleton.ts"
+    },
+    {
+      "path": "contracts/server/config/runtimeConfig.ts"
+    },
+    {
+      "path": "contracts/server/errors/.gitkeep"
+    },
+    {
+      "path": "contracts/server/errors/registry.ts"
+    },
+    {
+      "path": "contracts/server/errors/result.ts"
+    },
+    {
+      "path": "contracts/server/guard/.gitkeep"
+    },
+    {
+      "path": "contracts/server/guard/lateWriteGuard.ts"
+    },
+    {
+      "path": "contracts/server/ids/.gitkeep"
+    },
+    {
+      "path": "contracts/server/ids/kinds.ts"
+    },
+    {
+      "path": "contracts/server/ids/newId.ts"
+    },
+    {
+      "path": "contracts/server/jobs/.gitkeep"
+    },
+    {
+      "path": "contracts/server/jobs/scheduledJobs.ts"
+    },
+    {
+      "path": "contracts/server/log/.gitkeep"
+    },
+    {
+      "path": "contracts/server/log/alerts.ts"
+    },
+    {
+      "path": "contracts/server/log/events.ts"
+    },
+    {
+      "path": "contracts/server/log/logger.ts"
+    },
+    {
+      "path": "contracts/server/money/.gitkeep"
+    },
+    {
+      "path": "contracts/server/money/policy.ts"
+    },
+    {
+      "path": "contracts/server/money/roundPaise.ts"
+    },
+    {
+      "path": "contracts/server/registry/.gitkeep"
+    },
+    {
+      "path": "contracts/server/registry/sessionKeyed.ts"
+    },
+    {
+      "path": "contracts/server/registry/standIns.ts"
+    },
+    {
+      "path": "contracts/server/registry/wiring.ts"
+    },
+    {
+      "path": "contracts/server/retry/.gitkeep"
+    },
+    {
+      "path": "contracts/server/retry/policies.ts"
+    },
+    {
+      "path": "contracts/server/retry/withRetry.ts"
+    },
+    {
+      "path": "contracts/server/routes/.gitkeep"
+    },
+    {
+      "path": "contracts/server/routes/boundary.ts"
+    },
+    {
+      "path": "contracts/server/routes/chunkBody.ts"
+    },
+    {
+      "path": "contracts/server/routes/cookie.ts"
+    },
+    {
+      "path": "contracts/server/routes/errorResponse.ts"
+    },
+    {
+      "path": "contracts/server/routes/origin.ts"
+    },
+    {
+      "path": "contracts/server/schemas/.gitkeep"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts"
+    },
+    {
+      "path": "contracts/server/schemas/parse.ts"
+    },
+    {
+      "path": "contracts/server/schemas/primitives.ts"
+    },
+    {
+      "path": "contracts/server/schemas/requests.ts"
+    },
+    {
+      "path": "contracts/server/schemas/shapes.ts"
+    },
+    {
+      "path": "contracts/server/store/.gitkeep"
+    },
+    {
+      "path": "contracts/server/store/keyedStore.ts"
+    },
+    {
+      "path": "contracts/server/store/tempFileStore.ts"
+    },
+    {
+      "path": "contracts/server/versioning/.gitkeep"
+    },
+    {
+      "path": "contracts/server/versioning/readVersioned.ts"
+    },
+    {
+      "path": "contracts/standins/.gitkeep"
+    },
+    {
+      "path": "contracts/standins/billAnalysis.ts"
+    },
+    {
+      "path": "contracts/standins/caseProcessing.ts"
+    },
+    {
+      "path": "contracts/standins/container.ts"
+    },
+    {
+      "path": "contracts/standins/documentIntake.ts"
+    },
+    {
+      "path": "contracts/standins/familyApi.ts"
+    },
+    {
+      "path": "contracts/standins/feedbackInsights.ts"
+    },
+    {
+      "path": "contracts/standins/findingsReport.ts"
+    },
+    {
+      "path": "contracts/standins/operation.ts"
+    },
+    {
+      "path": "contracts/standins/recordedOutputAdapter.ts"
+    },
+    {
+      "path": "contracts/standins/recordings.ts"
+    },
+    {
+      "path": "contracts/standins/sessionPrivacy.ts"
+    },
+    {
+      "path": "contracts/standins/stubSnapshot.ts"
+    },
+    {
+      "path": "contracts/types/.gitkeep"
+    },
+    {
+      "path": "contracts/types/errors.ts"
+    },
+    {
+      "path": "contracts/types/ids.ts"
+    },
+    {
+      "path": "contracts/types/index.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/c6.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/units.ts"
+    },
+    {
+      "path": "contracts/types/shapes.ts"
+    },
+    {
+      "path": "eslint.config.mjs"
+    },
+    {
+      "path": "jest.config.ts"
+    },
+    {
+      "path": "next.config.ts"
+    },
+    {
+      "path": "openapi/.gitkeep"
+    },
+    {
+      "path": "openapi/family-api.json"
+    },
+    {
+      "path": "openapi/internal-api.json"
+    },
+    {
+      "path": "package-lock.json"
+    },
+    {
+      "path": "package.json"
+    },
+    {
+      "path": "playwright.config.ts"
+    },
+    {
+      "path": "scripts/check-accepted-findings.mjs"
+    },
+    {
+      "path": "scripts/check-client-import-guard.mjs"
+    },
+    {
+      "path": "scripts/check-codeql-sarif.mjs"
+    },
+    {
+      "path": "scripts/check-exact-versions.mjs"
+    },
+    {
+      "path": "scripts/generate-openapi.ts"
+    },
+    {
+      "path": "scripts/install-git-hooks.mjs"
+    },
+    {
+      "path": "scripts/lib/accepted-findings.mjs"
+    },
+    {
+      "path": "scripts/lib/client-import-guard.mjs"
+    },
+    {
+      "path": "scripts/lib/codeql-sarif.mjs"
+    },
+    {
+      "path": "scripts/lib/exact-versions.mjs"
+    },
+    {
+      "path": "scripts/lib/server-only-hook.mjs"
+    },
+    {
+      "path": "scripts/lib/server-only-resolve.mjs"
+    },
+    {
+      "path": "scripts/openapi/build.ts"
+    },
+    {
+      "path": "scripts/openapi/internalPaths.ts"
+    },
+    {
+      "path": "security/accepted-findings.json"
+    },
+    {
+      "path": "tests/e2e/skeleton/accessibility.spec.ts"
+    },
+    {
+      "path": "tests/e2e/skeleton/helpers.ts"
+    },
+    {
+      "path": "tests/e2e/skeleton/journey.spec.ts"
+    },
+    {
+      "path": "tests/e2e/skeleton/runner-smoke.spec.ts"
+    },
+    {
+      "path": "tests/fixtures/synthetic/.gitkeep"
+    },
+    {
+      "path": "tests/fixtures/synthetic/skeleton-bill-fail.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/skeleton-bill.pdf"
+    },
+    {
+      "path": "tests/mocks/empty.js"
+    },
+    {
+      "path": "tests/unit/contracts/api/boundary.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/catalogue.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/cookieAndBody.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/coverage.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/helpers.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/journey.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/routes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/uploads.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/checks/check-accepted-findings.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/checks/check-codeql-sarif.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/checks/check-exact-versions.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/checks/client-import-guard.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/checks/helpers.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/builders.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/logCapture.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/operationTables.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/shapeSuite.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/standIns.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/config.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/keyedStore.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/lateWriteGuard.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/logger.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/scheduledJobs.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/tempFileStore.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/withRetry.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/errors.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/money.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/newId.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/primitives.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/registries.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/shapes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/types.typecheck.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/versioning.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/openapi/openapi.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/screens/logic.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/screens/pdf.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/screens/screens.test.tsx"
+    },
+    {
+      "path": "tests/unit/contracts/standins/billAnalysis.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessing.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/container.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/crossSession.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/documentIntake.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/failurePaths.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/findingsReport.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/logScan.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/sessionPrivacy.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/shapeSuite.test.ts"
+    },
+    {
+      "path": "text/.gitkeep"
+    },
+    {
+      "path": "text/catalogue.ts"
+    },
+    {
+      "path": "tsconfig.json"
+    }
+  ]
+}

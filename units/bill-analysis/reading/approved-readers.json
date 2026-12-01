@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "residencyDecidedOn": null,
+  "readers": [
+    {
+      "name": "recorded-output",
+      "version": "1",
+      "kind": "recorded",
+      "tiers": ["code-tests"]
+    },
+    {
+      "name": "pdfjs-text",
+      "version": "6.5.438",
+      "kind": "self-hosted",
+      "tiers": ["reader-test", "production-synthetic"],
+      "accuracyRecords": []
+    },
+    {
+      "name": "tesseract-js",
+      "version": "7.0.0",
+      "kind": "self-hosted",
+      "tiers": ["reader-test", "production-synthetic"],
+      "accuracyRecords": []
+    },
+    {
+      "name": "paddleocr",
+      "version": "3.7.0",
+      "kind": "self-hosted",
+      "tiers": ["reader-test"],
+      "accuracyRecords": []
+    }
+  ]
+}

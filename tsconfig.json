@@ -13,6 +13,7 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
+    "allowImportingTsExtensions": true,
     "plugins": [
       {
         "name": "next"
@@ -30,7 +31,9 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts",
     "tests/**/*.ts",
-    "tests/**/*.tsx"
+    "tests/**/*.tsx",
+    "units/**/*.ts",
+    "reader/**/*.ts"
   ],
   "exclude": ["node_modules", ".claude", "aidlc", "coverage", "playwright-report", "test-results"]
 }

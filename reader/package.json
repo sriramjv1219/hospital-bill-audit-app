@@ -1,0 +1,19 @@
+{
+  "name": "hospital-bill-audit-reader",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The isolated bill reader: one page at a time over standard input and output, no network (bill-analysis security-design.md section 2).",
+  "type": "module",
+  "engines": {
+    "node": "24.19.0"
+  },
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.1.1",
+    "@tesseract.js-data/eng": "1.0.0",
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "7.0.0"
+  }
+}

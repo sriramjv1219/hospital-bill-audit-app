@@ -51,9 +51,29 @@
 
 - **Construction Iteration**: unit-major
 
-- **Parked**: 2026-11-08T07:51:21Z
 
-- **Parked At Stage**: functional-design
+
+- **Skeleton Stance**: on
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
@@ -116,7 +136,7 @@ Per unit: [TBD]
 - **Current Stage**: functional-design
 - **Next Stage**: nfr-requirements
 - **Status**: Running
-- **Last Updated**: 2026-11-08T07:51:21Z
+- **Last Updated**: 2026-11-30T10:07:20Z
 
 ## Session Resume Point
 - **Last Completed Stage**: delivery-planning

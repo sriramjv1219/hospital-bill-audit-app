@@ -29,6 +29,24 @@ export const LOG_EVENTS = {
   "route.unhandled-code": "error",
   "route.origin-rejected": "warn",
   "log.rejected-event": "warn",
+  // bill-analysis (change note CN-9; bill-analysis security-design.md sections 6, 11 and 12).
+  "reader.page.pdf.ok": "info",
+  "reader.page.pdf.failed": "warn",
+  "reader.page.ocr.ok": "info",
+  "reader.page.ocr.failed": "warn",
+  "reader.probe.ok": "info",
+  "reader.probe.failed": "warn",
+  "reader.probe.left-out": "info",
+  "reader.pool.process-replaced": "info",
+  "reader.pool.unhealthy": "error",
+  "bill_model.build": "info",
+  "bill_model.lines": "info",
+  "bill_model.unmatched": "info",
+  "checks.run": "info",
+  "key-ring.reloaded": "info",
+  "key-ring.reload-failed": "error",
+  "key-retirement.ran": "info",
+  "key-retirement.key-destroyed": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */

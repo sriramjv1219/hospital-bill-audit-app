@@ -1,0 +1,35 @@
+{
+  "id": "scan-interim-bill",
+  "fileName": "scan-interim-bill.pdf",
+  "documentType": "interim-bill",
+  "format": "scan",
+  "expectedState": "read",
+  "header": {
+    "hospitalName": "Sample Care Hospital (synthetic)",
+    "hospitalCity": "Bengaluru",
+    "billNumber": "SYN-INT-0501",
+    "billDate": "02/11/2026",
+    "billType": "Interim"
+  },
+  "dischargeSummary": {},
+  "lines": [
+    {
+      "code": "RM001",
+      "description": "Room charges, general ward",
+      "quantity": "1",
+      "rate": "2,500.00",
+      "net": "2,500.00"
+    },
+    {
+      "code": "CN001",
+      "description": "Consultation fee",
+      "quantity": "1",
+      "rate": "1,200.00",
+      "net": "1,200.00"
+    }
+  ],
+  "totals": {
+    "patientPayable": "3,700.00"
+  },
+  "unreadAmounts": []
+}

@@ -1,0 +1,21 @@
+{
+  "id": "payment-receipt",
+  "fileName": "payment-receipt.pdf",
+  "documentType": "payment-receipt",
+  "format": "pdf-text",
+  "expectedState": "read",
+  "header": {
+    "hospitalName": "Sample Care Hospital (synthetic)",
+    "hospitalCity": "Bengaluru",
+    "receiptNumber": "SYN-R-5001",
+    "receiptDate": "02/11/2026",
+    "billNumber": "SYN-1001",
+    "paymentMode": "UPI"
+  },
+  "dischargeSummary": {},
+  "lines": [],
+  "totals": {
+    "amountPaid": "20,000.00"
+  },
+  "unreadAmounts": []
+}

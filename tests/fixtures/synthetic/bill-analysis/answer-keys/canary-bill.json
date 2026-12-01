@@ -1,0 +1,32 @@
+{
+  "id": "canary-bill",
+  "fileName": "canary-bill.pdf",
+  "documentType": "final-bill",
+  "format": "pdf-text",
+  "expectedState": "read",
+  "header": {
+    "hospitalName": "Sample Care Hospital (synthetic)",
+    "hospitalCity": "Bengaluru",
+    "billNumber": "SYN-7791",
+    "patientName": "Canary Patient Zeta",
+    "patientAge": "61 canary-age",
+    "uhid": "CANARY-UHID-7791",
+    "phone": "+91 90000 77791",
+    "address": "77 Canary Lane Testpur",
+    "policyNumber": "CANARY-POL-7791"
+  },
+  "dischargeSummary": {},
+  "lines": [
+    {
+      "code": "CY001",
+      "description": "Canary line item omega",
+      "quantity": "1",
+      "rate": "777.00",
+      "net": "777.00"
+    }
+  ],
+  "totals": {
+    "patientPayable": "777.00"
+  },
+  "unreadAmounts": []
+}

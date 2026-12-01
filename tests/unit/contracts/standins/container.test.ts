@@ -11,7 +11,7 @@ import {
   getContainer,
   resetContainer,
 } from "@/contracts/standins/container";
-import { RecordedOutputAdapter } from "@/contracts/standins/recordedOutputAdapter";
+import { ReaderGateway } from "@/units/bill-analysis/reading/gateway";
 
 let root: string;
 beforeAll(async () => {
@@ -25,10 +25,11 @@ function config(profile: RuntimeConfig["profile"]): RuntimeConfig {
 
 describe("createContainer", () => {
   it.each(["test", "skeleton"] as const)(
-    "starts in the %s profile with the recorded-output adapter",
+    "starts in the %s profile with the gateway over the recorded-output adapter",
     (profile) => {
       const c = createContainer(config(profile));
-      expect(c.adapter).toBeInstanceOf(RecordedOutputAdapter);
+      expect(c.adapter).toBeInstanceOf(ReaderGateway);
+      expect(c.adapter.name).toBe("recorded-output");
       expect(Object.keys(c.owners)).toEqual(deletionList());
     },
   );

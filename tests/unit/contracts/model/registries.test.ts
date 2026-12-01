@@ -89,11 +89,10 @@ describe("wiring check (BR5.3, BR5.8)", () => {
 });
 
 describe("stand-in list", () => {
-  it("has the seven Bolt 1 stand-ins", () => {
+  it("has the six stand-ins left once bill-analysis replaced its own (Bolt 2)", () => {
     expect(STAND_INS.map((s) => s.standsInFor)).toEqual([
       "session-privacy",
       "document-intake",
-      "bill-analysis",
       "case-processing",
       "findings-report",
       "family-ui",

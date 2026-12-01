@@ -4,7 +4,9 @@
 // File shape (security/accepted-findings.json):
 //   { "findings": [ { "id", "reason", "acceptedOn", "expiresOn" } ] }
 // - id: the finding's identity as the scanner check names it. For CodeQL this is
-//   "<ruleId>:<file path>", so one entry never hides the same rule in another file.
+//   "<ruleId>:<file path>", so one entry never hides the same rule in another file. For a
+//   Trivy image finding it is "trivy:<vulnerability ID>:<package>" (bill-analysis
+//   Infrastructure Design R-09), so one entry never hides the same advisory in another package.
 // - reason: the written reason the finding is accepted (not blank).
 // - acceptedOn / expiresOn: calendar dates "YYYY-MM-DD"; expiresOn is after acceptedOn
 //   and at most 90 days later. An entry past its expiry fails the check.

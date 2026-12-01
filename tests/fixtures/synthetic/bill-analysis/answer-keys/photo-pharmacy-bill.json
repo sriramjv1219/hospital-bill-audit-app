@@ -1,0 +1,35 @@
+{
+  "id": "photo-pharmacy-bill",
+  "fileName": "photo-pharmacy-bill.png",
+  "documentType": "pharmacy-bill",
+  "format": "photo",
+  "expectedState": "read",
+  "header": {
+    "hospitalName": "Sample Care Hospital Pharmacy (synthetic)",
+    "billNumber": "SYN-PH-0077",
+    "billDate": "03/11/2026"
+  },
+  "dischargeSummary": {},
+  "lines": [
+    {
+      "code": "PH201",
+      "description": "Pantoprazole 40 mg tablet",
+      "quantity": "10",
+      "rate": "8.50",
+      "net": "85.00"
+    },
+    {
+      "code": "PH202",
+      "description": "Ondansetron 4 mg injection",
+      "quantity": "3",
+      "rate": "22.00",
+      "net": "66.00"
+    }
+  ],
+  "totals": {
+    "patientPayable": "291.00"
+  },
+  "unreadAmounts": [
+    "140.00"
+  ]
+}

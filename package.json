@@ -22,13 +22,23 @@
     "check:findings": "node scripts/check-accepted-findings.mjs",
     "check:codeql": "node scripts/check-codeql-sarif.mjs",
     "check:client-import": "node scripts/check-client-import-guard.mjs",
-    "prepare": "node scripts/install-git-hooks.mjs"
+    "prepare": "node scripts/install-git-hooks.mjs",
+    "fixtures:generate": "tsx scripts/synthetic-bills/generate.ts",
+    "reader:lock": "node scripts/reader-lock.mjs",
+    "reader:trial": "tsx scripts/reader-trial.ts",
+    "check:trivy": "node scripts/check-trivy.mjs",
+    "check:logic-digest": "node scripts/check-logic-digest.mjs",
+    "job:key-retirement": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs units/bill-analysis/jobs/keyRetirementMain.ts"
   },
   "dependencies": {
+    "@napi-rs/canvas": "1.1.1",
+    "@tesseract.js-data/eng": "1.0.0",
     "next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
     "pino": "10.4.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "tesseract.js": "7.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -45,6 +55,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "^10.1.8",
+    "fast-check": "^4.10.2",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "prettier": "^3.10.1",

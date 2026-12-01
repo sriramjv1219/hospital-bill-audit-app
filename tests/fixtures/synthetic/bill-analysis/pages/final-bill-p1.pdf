@@ -1,0 +1,82 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 2289 >>
+stream
+BT /F1 9 Tf 36 792 Td (SYNTHETIC TEST BILL - NOT A REAL BILL - MADE UP FOR SOFTWARE TESTS) Tj ET
+BT /F1 9 Tf 36 774 Td (Hospital: Sample Care Hospital \(synthetic\)) Tj ET
+BT /F1 9 Tf 318 774 Td (City: Bengaluru) Tj ET
+BT /F1 9 Tf 36 756 Td (Bill No: SYN-1001) Tj ET
+BT /F1 9 Tf 318 756 Td (Bill Date: 04/11/2026) Tj ET
+BT /F1 9 Tf 36 738 Td (Bill Type: Final) Tj ET
+BT /F1 9 Tf 318 738 Td (Payment Mode: Cashless) Tj ET
+BT /F1 9 Tf 36 720 Td (Admission: 01/11/2026) Tj ET
+BT /F1 9 Tf 318 720 Td (Adm. Time: 10:30) Tj ET
+BT /F1 9 Tf 36 702 Td (Discharge: 04/11/2026) Tj ET
+BT /F1 9 Tf 318 702 Td (Dis. Time: 11:00) Tj ET
+BT /F1 9 Tf 36 684 Td (Insurer/TPA: Example Health Insurance \(synthetic\)) Tj ET
+BT /F1 9 Tf 36 666 Td (Patient Name: Test Patient Alpha) Tj ET
+BT /F1 9 Tf 318 666 Td (Age: 34) Tj ET
+BT /F1 9 Tf 36 648 Td (Gender: Female) Tj ET
+BT /F1 9 Tf 318 648 Td (UHID: SYN-UH-000101) Tj ET
+BT /F1 9 Tf 36 630 Td (Phone: +91 90000 00001) Tj ET
+BT /F1 9 Tf 318 630 Td (Policy No: SYN-POL-0001) Tj ET
+BT /F1 9 Tf 36 612 Td (Address: 1 Example Road Testnagar) Tj ET
+BT /F1 9 Tf 36 594 Td (Code) Tj ET
+BT /F1 9 Tf 92 594 Td (Description) Tj ET
+BT /F1 9 Tf 340 594 Td (Qty) Tj ET
+BT /F1 9 Tf 392 594 Td (Rate) Tj ET
+BT /F1 9 Tf 482 594 Td (Amount) Tj ET
+BT /F1 9 Tf 36 576 Td (RM001) Tj ET
+BT /F1 9 Tf 92 576 Td (Room charges, general ward) Tj ET
+BT /F1 9 Tf 340 576 Td (3) Tj ET
+BT /F1 9 Tf 392 576 Td (2,500.00) Tj ET
+BT /F1 9 Tf 482 576 Td (7,500.00) Tj ET
+BT /F1 9 Tf 36 558 Td (PH101) Tj ET
+BT /F1 9 Tf 92 558 Td (Paracetamol 500 mg tablet) Tj ET
+BT /F1 9 Tf 340 558 Td (10) Tj ET
+BT /F1 9 Tf 392 558 Td (2.00) Tj ET
+BT /F1 9 Tf 482 558 Td (20.00) Tj ET
+BT /F1 9 Tf 36 540 Td (CN001) Tj ET
+BT /F1 9 Tf 92 540 Td (Consultation fee) Tj ET
+BT /F1 9 Tf 340 540 Td (2) Tj ET
+BT /F1 9 Tf 392 540 Td (1,200.00) Tj ET
+BT /F1 9 Tf 482 540 Td (2,400.00) Tj ET
+BT /F1 9 Tf 36 522 Td (LB201) Tj ET
+BT /F1 9 Tf 92 522 Td (Complete blood count) Tj ET
+BT /F1 9 Tf 340 522 Td (1) Tj ET
+BT /F1 9 Tf 392 522 Td (450.00) Tj ET
+BT /F1 9 Tf 482 522 Td (450.00) Tj ET
+BT /F1 9 Tf 36 504 Td (PH102) Tj ET
+BT /F1 9 Tf 92 504 Td (IV cannula 20G) Tj ET
+BT /F1 9 Tf 340 504 Td (2) Tj ET
+BT /F1 9 Tf 392 504 Td (150.00) Tj ET
+BT /F1 9 Tf 482 504 Td (300.00) Tj ET
+BT /F1 9 Tf 482 486 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000019 00000 n 
+0000000068 00000 n 
+0000000125 00000 n 
+0000000195 00000 n 
+0000002535 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+2661
+%%EOF

@@ -1,0 +1,428 @@
+{
+  "schemaVersion": 1,
+  "notice": "Pinned reader releases, model files and base images (bill-analysis TS-8, NFR16.1). Looked up at code generation on 2026-11-30. The reader checks every entry of `files` at start-up and refuses to start on any difference. `files` is written by `node scripts/reader-lock.mjs --write`.",
+  "baseImages": {
+    "node": {
+      "image": "docker.io/library/node",
+      "tag": "24.19.0-bookworm-slim",
+      "digest": "sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df",
+      "use": "build stage only, never shipped"
+    },
+    "runtime": {
+      "image": "gcr.io/distroless/nodejs24-debian13",
+      "tag": "nonroot",
+      "digest": "sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121",
+      "use": "final reader image; Node 24 (the exact patch version is checked and printed by tests/reader/isolation.test.ts)"
+    },
+    "python": {
+      "image": "docker.io/library/python",
+      "tag": "3.12.14-slim-bookworm",
+      "digest": "sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e"
+    }
+  },
+  "readers": [
+    {
+      "name": "pdfjs-text",
+      "version": "6.5.438",
+      "package": "pdfjs-dist"
+    },
+    {
+      "name": "tesseract-js",
+      "version": "7.0.0",
+      "package": "tesseract.js",
+      "model": "@tesseract.js-data/eng 1.0.0, 4.0.0_best_int"
+    }
+  ],
+  "trial": {
+    "paddleocr": {
+      "name": "paddleocr",
+      "version": "3.7.0",
+      "wheels": [
+        {
+          "name": "paddleocr",
+          "version": "3.7.0",
+          "file": "paddleocr-3.7.0-py3-none-any.whl",
+          "sha256": "c0f0a81ad4112727f30c6fcf986ac0ef6a120d31ee0991a01fae0357ee32d338"
+        },
+        {
+          "name": "paddlex",
+          "version": "3.7.2",
+          "file": "paddlex-3.7.2-py3-none-any.whl",
+          "sha256": "f1678bf650bbaccfd8f0d4e49d0ae631b4685c829fdae6e802ccd90d4fcb9a7f"
+        },
+        {
+          "name": "paddlepaddle",
+          "version": "3.3.1",
+          "file": "paddlepaddle-3.3.1-cp312-cp312-manylinux1_x86_64.whl",
+          "sha256": "9016fc497213e1101261684321fbb31ef5960019ef39cb07ded27bc70e2a9858"
+        }
+      ],
+      "models": [
+        {
+          "name": "PP-OCRv5_mobile_det",
+          "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_det_infer.tar",
+          "sha256": "50446e5d01ac2a73d5319c89513281f6578414c888c602f9af13f93feefffc58"
+        },
+        {
+          "name": "en_PP-OCRv5_mobile_rec",
+          "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/en_PP-OCRv5_mobile_rec_infer.tar",
+          "sha256": "e595b4cf2ffad19fbb5a61ba345d63939577a3ab8717b6e5995642590c9101b4"
+        },
+        {
+          "name": "SLANet_plus",
+          "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/SLANet_plus_infer.tar",
+          "sha256": "68526c5c6573a8a17cdc14805e026f11c2545e42d89a1317bb58d3e1e4b58318"
+        }
+      ],
+      "unpinned": "Transitive Python dependencies of paddleocr and paddlex are resolved by pip at image build time and are not hash-pinned; the trial image is never used for real bills."
+    }
+  },
+  "publishedDigest": null,
+  "files": [
+    {
+      "package": "pdfjs-dist",
+      "path": "legacy/build/pdf.mjs",
+      "sha256": "2792b7c390ad6d5f4245d326b70deebbc990fa4bcac691412f6df886abb9e867"
+    },
+    {
+      "package": "pdfjs-dist",
+      "path": "legacy/build/pdf.worker.mjs",
+      "sha256": "8336aabf764cb08c818555a2fd2545e4fed10837146de927564875c93b3c4f83"
+    },
+    {
+      "package": "pdfjs-dist",
+      "path": "package.json",
+      "sha256": "bf96384ed16c41f33b30f8d7461c3da61c971c17438b6f81e95a225af794db45"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "package.json",
+      "sha256": "fa342f37afd665595eca66ee867197c47c9ac35a7967123d1132c39a40b3dfbd"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/constants/defaultOptions.js",
+      "sha256": "c133a00e603dde9ae7aa2b5a59fa3ded7cdd5c1846af1c36940bd866c7f09d1b"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/constants/imageType.js",
+      "sha256": "64df6196df12df3b9cd2009556d21c9da421cf6f8d6960f05ece04cf6963280f"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/constants/languages.js",
+      "sha256": "c1de5ac399d8dd62e6763ee7936b2e6241a05abac11e8925414386b1cc0bc4f8"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/constants/OEM.js",
+      "sha256": "01235a54415543fddf2c8c114328500fe6027e5ff5c084fe9d9a491c7895a442"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/constants/PSM.js",
+      "sha256": "3780ffd6bcd377d943546d42d3b00221d2d62f9a1c1f1df2bc8aed98ed48c3f3"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/createJob.js",
+      "sha256": "e96d0edb2d5fe1011f31f135518f0e79d934c6c3a512e66e87c4a3c4cfc601a1"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/createScheduler.js",
+      "sha256": "2f456f3ec13e5c89f32b52f5cef69ad3aa5bcb7af6e4a3d72997f57f054c7532"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/createWorker.js",
+      "sha256": "730c82036c801416256cdbf4bf36df934b0f25f2dcb3913454bccd9e2cfdb857"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/index.js",
+      "sha256": "882360f8435a9f2b80265fffc5df2a7c849c39afd05c36ffd89db9d1024979d0"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/Tesseract.js",
+      "sha256": "5eddc3f16fb0643f9cd4b7f1f8fd71316c262a0d2c29a5ac2ff9d6f5f2c03f7b"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/utils/getEnvironment.js",
+      "sha256": "90867901571990b7b8665567a81e10c827da9a1d2642328a619f9704f0a7eaef"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/utils/getId.js",
+      "sha256": "f27f8c6c0bbe48cb49dcd73afa4c3797c9701fce0d1e63a09185b3c1267cfe55"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/utils/log.js",
+      "sha256": "979b83c424ee6440894c51b0b0a41629f67e130d721fc33d2c703e60203fc3ad"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/utils/resolvePaths.js",
+      "sha256": "55333a374178c5c4ba30200a5f0471fb3523575062436cb9ca215fc19e7a7686"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/browser/defaultOptions.js",
+      "sha256": "66a296b99446fdf1bc80004f601e17c2d1f77861874091923eb3d92c079c082f"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/browser/index.js",
+      "sha256": "0886ce2448b0634a83eb15fbf2feb9db9d140ab1c68c5c87f5ecf4b82c40cec6"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/browser/loadImage.js",
+      "sha256": "7c4a6b296aa741c6a4425b56570774c73125726ed7ffb5bba9645837fc814157"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/browser/onMessage.js",
+      "sha256": "ac93c361f5b181668e49b2270f37f03a6b84cd43a76289e8c69223b1ced69634"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/browser/send.js",
+      "sha256": "d07042e9f38faff1cf37dd3e51ec7cd24e7fcf27b244184320949254608cbc34"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/browser/spawnWorker.js",
+      "sha256": "39a3b5dcb28a649111974ba97d14c6651ab4a48696034727cb8cc2706501b84f"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/browser/terminateWorker.js",
+      "sha256": "2924d34de86a287933d54e4494248e2caa16277d0d5b53630dae0d2b06be03fb"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/node/defaultOptions.js",
+      "sha256": "da02fc10c3545154ae143d0cc762b2493cde4207272ee0f5ab5da6bea67249e7"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/node/index.js",
+      "sha256": "edc9de52fb13bba841158741c883a68f8adea9d2505869dfc63266a623ee38bd"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/node/loadImage.js",
+      "sha256": "fe47eb386a2a802b2621abec973e191fb9a0d9609dcf633dce085f82621d287f"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/node/onMessage.js",
+      "sha256": "f6a148f1ec9c175fcdee8565b82b8c5edc3058c69df644dedda7b422a9112b64"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/node/send.js",
+      "sha256": "d07042e9f38faff1cf37dd3e51ec7cd24e7fcf27b244184320949254608cbc34"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/node/spawnWorker.js",
+      "sha256": "0f1dc3715aa3abeb3ec28865a64c526d1cf5436c836aae53098201064f54c929"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker/node/terminateWorker.js",
+      "sha256": "264591091b8ab0bf015fc015e5e2d514917f3ead561668a0932efadc3508f4aa"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/browser/cache.js",
+      "sha256": "7d6355676f282e48ba6c95242880ec6131570e21258f2cb7b8d23a1406b8247b"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/browser/getCore.js",
+      "sha256": "1b02ae0477af3201147c7ba4ac8f19248940b8e185a38f1f1e9f97a017280412"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/browser/gunzip.js",
+      "sha256": "91228afc0954f53c64e4428017dd0764ae51435164c17dcf4098e2b077431789"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/browser/index.js",
+      "sha256": "ed824cc16d15782a2764cb6264fb5f677c60d5bde92d03f7ab0537b3d818027c"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/constants/defaultOutput.js",
+      "sha256": "0bbce30ab5af59468849e19fa3ec01caf93e7a0760cb69b2a8955ee6d17d3909"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/index.js",
+      "sha256": "a5759d6d3d8beda31134dd041e2d3482b3adf26b6da4a3e7da9b1c5379114268"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/node/cache.js",
+      "sha256": "815947619b583b3bbe91cab4aa9825db0987e26f8dc762e14a11c592eb70dbbd"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/node/getCore.js",
+      "sha256": "139e22c350e002fd3794d32a850fc45f5593ee66f9160d70df5fd492bcbec4cb"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/node/gunzip.js",
+      "sha256": "aa725afcefa41fd181f6ddf9e1d228c5174e1e40c87c2c359b0b35b3d4b58f98"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/node/index.js",
+      "sha256": "a973c23ce067bc752c0bf602297eac843098e531ac03f3ea34cdf694326a6d02"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/utils/arrayBufferToBase64.js",
+      "sha256": "b8ef005b926588a88dbe3d7f61a2d00c817842578131c180ee1e9c5ada8d4ae1"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/utils/dump.js",
+      "sha256": "09a7e2585627056d48e5ae0facf77cd21a97fcd8219f0ca6abd21065d157ad9f"
+    },
+    {
+      "package": "tesseract.js",
+      "path": "src/worker-script/utils/setImage.js",
+      "sha256": "608f928a37d0c456ef60ec3a6b1e9b17acc14ce3363fb39fed138aba7208490c"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "index.js",
+      "sha256": "cc5d319080bc2ef3c288128690ea598c8cbc1d1f2f13a6a750c0ba344ff5a162"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "package.json",
+      "sha256": "554b867684677c81aa3ffab61f31e83618445fa09adee99e8fff3515cee6ca54"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-lstm.js",
+      "sha256": "6510efc4e8b45c5465df30679b9911ffe0071cd2ee982fa064e6f5136ef2de85"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-lstm.wasm",
+      "sha256": "66b17df6e20c5329a17ffa9c202a47eaa3e32500b253d4c7f38e7f2bc01457c3"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-lstm.wasm.js",
+      "sha256": "eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-relaxedsimd-lstm.js",
+      "sha256": "a37ac78b707e8d5d3d2e532cc3c4e69b04d127ea44a608f1e7de17640402aa5c"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-relaxedsimd-lstm.wasm",
+      "sha256": "7985c92d4c64e7267d24cadffe1b2a1da6bf8aa55fdcaf953fe94fe122a24545"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-relaxedsimd-lstm.wasm.js",
+      "sha256": "861a536cf9ef8e63cb644d57bab39c388f37f7d6b6f60024b741c5f6b39a59b3"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-relaxedsimd.js",
+      "sha256": "716be037611f21b568347421f582f1e1a6456b6d5c3a7c2406c8a2a6c0136427"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-relaxedsimd.wasm",
+      "sha256": "45f8c9b516df326b6ae6b493ed3a6289df5cbd10490e7b6ff8bf5b12ea42d1da"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-relaxedsimd.wasm.js",
+      "sha256": "843074aa5bad1cc6421b74a86201768ced9f244795e4d81435435a61a40ce535"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-simd-lstm.js",
+      "sha256": "e48e2f02ddae3716c8dd24bf41cd290d4efa96892d689cdc4013c2545d63f469"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-simd-lstm.wasm",
+      "sha256": "34e8d50cac216427d86bf397d610fdd9f49492539bbcdfbfccc4eda20c810bea"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-simd-lstm.wasm.js",
+      "sha256": "c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-simd.js",
+      "sha256": "da428fd7989ba749855ea16718a83b23e7ce04016fe31866ad2735813efc7133"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-simd.wasm",
+      "sha256": "7d237a13edfeb0fa2f104744fccde0a00e0c076c3e23b7a8fc7af75ec9af2c3e"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core-simd.wasm.js",
+      "sha256": "6b61ef4e911b5cf57e656bbfe983d6e2b3711a02dd164154ddda064566e8e09d"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core.js",
+      "sha256": "a824c1b99a19e122d87e4467fe16aabb56c495d6cc9a08bc58cb8a7342636b43"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core.wasm",
+      "sha256": "c7f5ace62ac0ad065e71e9c6725f1d7cdf82e7eda8fba532cbb9563964da7098"
+    },
+    {
+      "package": "tesseract.js-core",
+      "path": "tesseract-core.wasm.js",
+      "sha256": "0bc6ce3e5fbbd0cd89706cf2fd70960e3372f4f01ee24265b26990808aaeb286"
+    },
+    {
+      "package": "@tesseract.js-data/eng",
+      "path": "4.0.0_best_int/eng.traineddata.gz",
+      "sha256": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91"
+    },
+    {
+      "package": "@tesseract.js-data/eng",
+      "path": "package.json",
+      "sha256": "b603509212196b5d09e10519bf252c1e344b79704d065e0d62886846f8554c80"
+    },
+    {
+      "package": "@napi-rs/canvas",
+      "path": "index.js",
+      "sha256": "e5eb3b4212c48956f7e5657497753bd9de8100b1b5dd085a201fb09aac6c5e89"
+    },
+    {
+      "package": "@napi-rs/canvas",
+      "path": "package.json",
+      "sha256": "72c47a3a23459f32bf427664ed2d27b98fc141834d86f81927398e1d8281c5a9"
+    }
+  ]
+}

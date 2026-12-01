@@ -1,0 +1,48 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 969 >>
+stream
+BT /F1 9 Tf 36 792 Td (SYNTHETIC DISCHARGE SUMMARY - NOT A REAL RECORD - MADE UP FOR SOFTWARE TESTS) Tj ET
+BT /F1 9 Tf 36 774 Td (Hospital: Sample Care Hospital \(synthetic\)) Tj ET
+BT /F1 9 Tf 318 774 Td (City: Bengaluru) Tj ET
+BT /F1 9 Tf 36 756 Td (Patient Name: Test Patient Alpha) Tj ET
+BT /F1 9 Tf 318 756 Td (Age: 34) Tj ET
+BT /F1 9 Tf 36 738 Td (Gender: Female) Tj ET
+BT /F1 9 Tf 318 738 Td (UHID: SYN-UH-000101) Tj ET
+BT /F1 9 Tf 36 720 Td (Phone: +91 90000 00001) Tj ET
+BT /F1 9 Tf 318 720 Td (Policy No: SYN-POL-0001) Tj ET
+BT /F1 9 Tf 36 702 Td (Address: 1 Example Road Testnagar) Tj ET
+BT /F1 9 Tf 36 684 Td (Admission Date: 01/11/2026) Tj ET
+BT /F1 9 Tf 36 666 Td (Discharge Date: 04/11/2026) Tj ET
+BT /F1 9 Tf 36 648 Td (Diagnosis: Acute appendicitis \(synthetic\)) Tj ET
+BT /F1 9 Tf 36 630 Td (Procedure: Laparoscopic appendectomy) Tj ET
+BT /F1 9 Tf 36 612 Td (Condition: Stable) Tj ET
+BT /F1 9 Tf 36 594 Td (Signed: Dr. A. Example \(synthetic\)) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000019 00000 n 
+0000000068 00000 n 
+0000000125 00000 n 
+0000000195 00000 n 
+0000001214 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1340
+%%EOF

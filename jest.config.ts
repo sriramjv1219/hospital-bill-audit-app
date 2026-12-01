@@ -23,6 +23,8 @@ const config: Config = {
     "app/**/*.{ts,tsx,mjs,js}",
     "text/**/*.{ts,tsx,mjs,js}",
     "scripts/**/*.{ts,tsx,mjs,js}",
+    "units/**/*.{ts,tsx,mjs,js}",
+    "reader/src/**/*.{ts,mjs,js}",
     // Type-only files carry no runtime lines:
     "!contracts/types/**",
     "!**/*.d.ts",

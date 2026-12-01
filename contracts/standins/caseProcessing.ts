@@ -257,7 +257,9 @@ export class CaseProcessingStandIn implements CaseProcessing {
     if (!image.ok) return false;
     const read = await this.deps.analysis.readPage({
       sessionId,
+      fileId: page.fileId,
       pageId: page.pageId,
+      pageNumber: page.pageNumber,
       pageImage: image.value,
       documentType: page.documentType,
       adapter: this.deps.adapter,

@@ -1,0 +1,268 @@
+{
+  "stage": "functional-design",
+  "unit": "contracts",
+  "upstream_ids": [],
+  "coverage": [],
+  "reverse": [
+    {
+      "id": "BR1.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD5"
+    },
+    {
+      "id": "BR1.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Contract Design, Error code mapping"
+    },
+    {
+      "id": "BR1.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Contract Design, Contract Ownership Rules"
+    },
+    {
+      "id": "BR1.4",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: FR2.3; Contract Design, cross-cutting rules"
+    },
+    {
+      "id": "BR1.5",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD5"
+    },
+    {
+      "id": "BR1.6",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q4 A; NFR13"
+    },
+    {
+      "id": "BR1.7",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Contract Design, Error code mapping"
+    },
+    {
+      "id": "BR1.8",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD5; Contract Design, Time limits and retries"
+    },
+    {
+      "id": "BR2.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Contract Design, cross-cutting rules"
+    },
+    {
+      "id": "BR2.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q2 A"
+    },
+    {
+      "id": "BR2.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q2 A (bound chosen in this stage)"
+    },
+    {
+      "id": "BR2.4",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q2 A"
+    },
+    {
+      "id": "BR2.5",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: NFR6"
+    },
+    {
+      "id": "BR2.6",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Contract Design, cross-cutting rules; NFR13"
+    },
+    {
+      "id": "BR3.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q3 A"
+    },
+    {
+      "id": "BR3.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q3 A; C6 SessionId"
+    },
+    {
+      "id": "BR3.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q3 A; ADR-004"
+    },
+    {
+      "id": "BR3.4",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: US7.9 via C1; FR2.3"
+    },
+    {
+      "id": "BR3.5",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q3 A (scope of the answer)"
+    },
+    {
+      "id": "BR4.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD4"
+    },
+    {
+      "id": "BR4.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD7; ADR-009"
+    },
+    {
+      "id": "BR4.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD4"
+    },
+    {
+      "id": "BR4.4",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD4; Contract Ownership Rules"
+    },
+    {
+      "id": "BR5.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q5 A; R-05"
+    },
+    {
+      "id": "BR5.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q5 A; R-05"
+    },
+    {
+      "id": "BR5.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q5 A; R-05"
+    },
+    {
+      "id": "BR5.4",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Contract Design, Time limits and retries (5 retries)"
+    },
+    {
+      "id": "BR5.5",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: ADR-002; FR2.3; FR2.10"
+    },
+    {
+      "id": "BR5.6",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Contract Design, Time limits and retries; ADR-002"
+    },
+    {
+      "id": "BR5.7",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD13; components.md, Session end"
+    },
+    {
+      "id": "BR5.8",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q5 A (follows from deriving the list from the registry)"
+    },
+    {
+      "id": "BR5.9",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: FR2.3; ADR-002"
+    },
+    {
+      "id": "BR5.10",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD13; ADR-002; R-02"
+    },
+    {
+      "id": "BR6.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q6 A; D-CD9"
+    },
+    {
+      "id": "BR6.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q6 A"
+    },
+    {
+      "id": "BR6.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q6 A; D-CD13"
+    },
+    {
+      "id": "BR6.4",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Contract Design, Time limits and retries (idle sweep)"
+    },
+    {
+      "id": "BR7.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: FR2.11; ADR-014; D-CD10"
+    },
+    {
+      "id": "BR7.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: R-03; FR2.3"
+    },
+    {
+      "id": "BR7.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: FR2.11"
+    },
+    {
+      "id": "BR8.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: FR8.17; R-01"
+    },
+    {
+      "id": "BR8.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: NFR6"
+    },
+    {
+      "id": "BR9.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: C3 rules; FR2.3"
+    },
+    {
+      "id": "BR9.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: D-CD6; D-CD15"
+    },
+    {
+      "id": "BR9.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: C3 rules"
+    },
+    {
+      "id": "BR9.4",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: NFR19; ADR-005"
+    },
+    {
+      "id": "BR10.1",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q1 A; bolt-plan 1b"
+    },
+    {
+      "id": "BR10.2",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: FR2.3; Q1 A; bolt-plan 1c"
+    },
+    {
+      "id": "BR10.3",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: team.md Testing Posture; BR9.4"
+    },
+    {
+      "id": "BR10.4",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q1 A; the scope rule against report wording that encourages withholding payment"
+    },
+    {
+      "id": "BR10.5",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: FR2.10; D-CD8; ADR-004"
+    },
+    {
+      "id": "BR10.6",
+      "status": "N/A",
+      "target": "Cross-cutting contract rule with no assigned acceptance criterion (U1 has no stories); source: Q1 A"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "final-bill-p2",
+  "fileName": "final-bill-p2.pdf",
+  "documentType": "final-bill",
+  "format": "pdf-text",
+  "expectedState": "read",
+  "header": {
+    "billNumber": "SYN-1001"
+  },
+  "dischargeSummary": {},
+  "lines": [
+    {
+      "code": "OT001",
+      "description": "Operation theatre charges",
+      "quantity": "1",
+      "rate": "25,000.00",
+      "net": "25,000.00"
+    },
+    {
+      "code": "SG001",
+      "description": "Surgeon fee",
+      "quantity": "1",
+      "rate": "15,000.00",
+      "net": "15,000.00"
+    },
+    {
+      "code": "PH103",
+      "description": "Ceftriaxone 1 g injection",
+      "quantity": "4",
+      "rate": "55.00",
+      "net": "220.00"
+    },
+    {
+      "code": "PH104",
+      "description": "Pharmacy return (reversal)",
+      "net": "-110.00"
+    }
+  ],
+  "totals": {
+    "grossTotal": "50,780.00",
+    "billDiscount": "780.00",
+    "patientPayable": "50,000.00"
+  },
+  "unreadAmounts": [],
+  "pageOfPage": {
+    "current": 2,
+    "total": 2
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "id": "photo-low-quality",
+  "fileName": "photo-low-quality.png",
+  "documentType": "final-bill",
+  "format": "photo",
+  "expectedState": "unreadable",
+  "header": {
+    "hospitalName": "Sample Care Hospital (synthetic)",
+    "hospitalCity": "Bengaluru",
+    "billNumber": "SYN-1001",
+    "billDate": "04/11/2026",
+    "billType": "Final",
+    "paymentMode": "Cashless",
+    "admissionDate": "01/11/2026",
+    "admissionTime": "10:30",
+    "dischargeDate": "04/11/2026",
+    "dischargeTime": "11:00",
+    "insurerOrTpa": "Example Health Insurance (synthetic)",
+    "patientName": "Test Patient Alpha",
+    "patientAge": "34",
+    "patientGender": "Female",
+    "uhid": "SYN-UH-000101",
+    "phone": "+91 90000 00001",
+    "policyNumber": "SYN-POL-0001",
+    "address": "1 Example Road Testnagar"
+  },
+  "dischargeSummary": {},
+  "lines": [
+    {
+      "code": "RM001",
+      "description": "Room charges, general ward",
+      "quantity": "3",
+      "rate": "2,500.00",
+      "net": "7,500.00"
+    },
+    {
+      "code": "PH101",
+      "description": "Paracetamol 500 mg tablet",
+      "quantity": "10",
+      "rate": "2.00",
+      "net": "20.00"
+    },
+    {
+      "code": "CN001",
+      "description": "Consultation fee",
+      "quantity": "2",
+      "rate": "1,200.00",
+      "net": "2,400.00"
+    },
+    {
+      "code": "LB201",
+      "description": "Complete blood count",
+      "quantity": "1",
+      "rate": "450.00",
+      "net": "450.00"
+    },
+    {
+      "code": "PH102",
+      "description": "IV cannula 20G",
+      "quantity": "2",
+      "rate": "150.00",
+      "net": "300.00"
+    }
+  ],
+  "totals": {},
+  "unreadAmounts": []
+}

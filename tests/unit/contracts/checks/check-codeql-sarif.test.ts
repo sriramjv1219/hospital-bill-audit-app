@@ -170,6 +170,24 @@ describe("check-codeql-sarif main", () => {
     expect(capture.errors().join("\n")).toContain("BLOCKING: high (7) js/high-rule at app/a.ts:12");
   });
 
+  it("posts a blocking finding as a GitHub annotation only inside GitHub Actions", async () => {
+    const file = await writeJson(
+      tmp.dir,
+      "r.sarif",
+      sarif(RULES, [{ ruleId: "js/high-rule", file: "app/a.ts", line: 12 }]),
+    );
+    const inActions = captureOutput();
+    expect(await main([file, acceptedFile], inActions.out, TODAY, { GITHUB_ACTIONS: "true" })).toBe(
+      1,
+    );
+    const annotations = inActions.logs().filter((l) => l.startsWith("::error "));
+    expect(annotations).toHaveLength(1);
+    expect(annotations[0]).toMatch(/^::error file=app\/a\.ts,line=12,title=CodeQL high::/);
+    const local = captureOutput();
+    expect(await main([file, acceptedFile], local.out, TODAY, {})).toBe(1);
+    expect(local.all()).not.toContain("::error");
+  });
+
   it("exits 0 on a 5.0 finding and lists it", async () => {
     const file = await writeJson(
       tmp.dir,
