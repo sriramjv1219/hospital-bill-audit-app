@@ -135,9 +135,10 @@ function describe(finding) {
  * @param {string[]} argv
  * @param {{ log: (msg: string) => void, error: (msg: string) => void }} [out]
  * @param {string} [today] "YYYY-MM-DD"
+ * @param {Record<string, string | undefined>} [env]
  * @returns {Promise<number>} the exit code
  */
-export async function main(argv, out = console, today = todayUtc()) {
+export async function main(argv, out = console, today = todayUtc(), env = process.env) {
   const [target, acceptedFile = "security/accepted-findings.json"] = argv;
   if (!target) {
     out.error("check-codeql-sarif: usage: check-codeql-sarif <sarif file or folder> [accepted]");
@@ -161,6 +162,17 @@ export async function main(argv, out = console, today = todayUtc()) {
   for (const finding of accepted)
     out.log(`check-codeql-sarif: accepted until expiry: ${describe(finding)}`);
   for (const finding of blocking) out.error(`check-codeql-sarif: BLOCKING: ${describe(finding)}`);
+  // In GitHub Actions, also post each blocking finding as an annotation on its file and line, so
+  // it is readable from the check summary without opening the job log.
+  if (env.GITHUB_ACTIONS === "true") {
+    for (const finding of blocking) {
+      const where =
+        finding.line === null
+          ? `file=${finding.path}`
+          : `file=${finding.path},line=${finding.line}`;
+      out.log(`::error ${where},title=CodeQL ${finding.band}::${describe(finding)}`);
+    }
+  }
   if (blocking.length > 0) {
     out.error(
       `check-codeql-sarif: ${blocking.length} high or critical finding(s) (security severity ${BLOCKING_SEVERITY} or above).`,
