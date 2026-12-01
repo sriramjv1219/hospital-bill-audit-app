@@ -6,7 +6,7 @@
  */
 import type { z } from "zod";
 
-/** The 18 kinds of ID that cross unit boundaries. */
+/** The 19 kinds of ID that cross unit boundaries (`BillDocumentId` added by change note CN-8). */
 export type IdKind =
   | "SessionId"
   | "FileId"
@@ -25,6 +25,7 @@ export type IdKind =
   | "AccuracyRunId"
   | "PromotionId"
   | "BetaConsentId"
+  | "BillDocumentId"
   | "CheckId";
 
 /**
@@ -67,5 +68,7 @@ export type AccuracyRunId = Id<"AccuracyRunId">;
 export type PromotionId = Id<"PromotionId">;
 /** Typed ID of kind `BetaConsentId`: prefix `bcn_` plus 22 URL-safe characters from 16 secure random bytes; not interchangeable with another kind (BR3.1, BR3.2). */
 export type BetaConsentId = Id<"BetaConsentId">;
+/** Typed ID of kind `BillDocumentId`: prefix `bdc_` plus 22 URL-safe characters from 16 secure random bytes; session-scoped, never in a URL path (change note CN-8; BR3.1, BR3.2). */
+export type BillDocumentId = Id<"BillDocumentId">;
 /** A named, stable rule-library key; not a secret and grants nothing by itself (BR3.5). */
 export type CheckId = Id<"CheckId">;

@@ -19795,3 +19795,2041 @@
 **Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
 
 ---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T06:39:49Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a3311ad0aa0a9daf3
+**Message**: PR opened
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T06:41:47Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T06:42:08Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a95a4aee6104ac11a
+**Message**: Checks finished
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T06:45:28Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T06:46:04Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a69fb1a9246d9cee3
+**Message**: Merged, checks done
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T06:46:16Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T06:46:52Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a512e594a5fd42dab
+**Message**: Checks finished
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T06:48:22Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T06:48:44Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a5f8dfad975d470ad
+**Message**: Checks finished
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T06:52:04Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T06:52:30Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: af960ff64df0d001d
+**Message**: Start group 2
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T06:57:42Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T06:59:15Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T07:00:52Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a836f9bd88704ba36
+**Message**: Stop the server and start group 2
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T07:01:46Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T07:02:24Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T07:02:37Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a8f25ed9356601046
+**Message**: start group 2
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T07:02:39Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Workflow Parked
+**Timestamp**: 2026-12-01T07:02:53Z
+**Event**: WORKFLOW_PARKED
+**Stage**: functional-design
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T07:03:04Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a337efb64430f5a1e
+**Message**: /aidlc --resume
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T07:03:13Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T07:03:33Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: aad2a209dfef8046e
+**Message**: /aidlc --resume
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T07:03:44Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Workflow Unparked
+**Timestamp**: 2026-12-01T07:03:54Z
+**Event**: WORKFLOW_UNPARKED
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T07:09:24Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:21:33Z
+**Event**: SENSOR_FIRED
+**Fire id**: f1615ec0
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:21:34Z
+**Event**: SENSOR_PASSED
+**Fire id**: f1615ec0
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+**Duration ms**: 136
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:21:34Z
+**Event**: SENSOR_FIRED
+**Fire id**: f974406a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-01T07:21:40Z
+**Event**: SENSOR_FAILED
+**Fire id**: f974406a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-f974406a.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:21:47Z
+**Event**: SENSOR_FIRED
+**Fire id**: ac0f1016
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:21:47Z
+**Event**: SENSOR_PASSED
+**Fire id**: ac0f1016
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+**Duration ms**: 65
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:21:48Z
+**Event**: SENSOR_FIRED
+**Fire id**: f1cbd807
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-01T07:21:50Z
+**Event**: SENSOR_FAILED
+**Fire id**: f1cbd807
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-f1cbd807.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:21:51Z
+**Event**: SENSOR_FIRED
+**Fire id**: c44d124a
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:21:51Z
+**Event**: SENSOR_PASSED
+**Fire id**: c44d124a
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+**Duration ms**: 63
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:21:51Z
+**Event**: SENSOR_FIRED
+**Fire id**: 7bd3b069
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:21:53Z
+**Event**: SENSOR_PASSED
+**Fire id**: 7bd3b069
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/billModel.ts
+**Duration ms**: 2056
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:22:16Z
+**Event**: SENSOR_FIRED
+**Fire id**: ec26442f
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/snapshotContent.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:22:16Z
+**Event**: SENSOR_PASSED
+**Fire id**: ec26442f
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/snapshotContent.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:22:16Z
+**Event**: SENSOR_FIRED
+**Fire id**: 798230dd
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/snapshotContent.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:22:18Z
+**Event**: SENSOR_PASSED
+**Fire id**: 798230dd
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/model/snapshotContent.ts
+**Duration ms**: 1747
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:22:42Z
+**Event**: SENSOR_FIRED
+**Fire id**: e6437422
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/amounts.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:22:42Z
+**Event**: SENSOR_PASSED
+**Fire id**: e6437422
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/amounts.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:22:42Z
+**Event**: SENSOR_FIRED
+**Fire id**: 35612033
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/amounts.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-01T07:22:44Z
+**Event**: SENSOR_FAILED
+**Fire id**: 35612033
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/amounts.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-35612033.md
+**Findings count**: 4
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:23:13Z
+**Event**: SENSOR_FIRED
+**Fire id**: 60356501
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/dates.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:23:13Z
+**Event**: SENSOR_PASSED
+**Fire id**: 60356501
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/dates.ts
+**Duration ms**: 58
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:23:13Z
+**Event**: SENSOR_FIRED
+**Fire id**: 4b271d97
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/dates.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:23:15Z
+**Event**: SENSOR_PASSED
+**Fire id**: 4b271d97
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/dates.ts
+**Duration ms**: 1688
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:23:26Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3afd23a6
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/quantities.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:23:26Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3afd23a6
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/quantities.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:23:26Z
+**Event**: SENSOR_FIRED
+**Fire id**: bc5e679e
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/quantities.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-01T07:23:28Z
+**Event**: SENSOR_FAILED
+**Fire id**: bc5e679e
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/quantities.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-bc5e679e.md
+**Findings count**: 2
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:23:33Z
+**Event**: SENSOR_FIRED
+**Fire id**: 40558a1b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/normalise.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:23:33Z
+**Event**: SENSOR_PASSED
+**Fire id**: 40558a1b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/normalise.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:23:33Z
+**Event**: SENSOR_FIRED
+**Fire id**: 5b9799e1
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/normalise.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:23:35Z
+**Event**: SENSOR_PASSED
+**Fire id**: 5b9799e1
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/normalise.ts
+**Duration ms**: 1765
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:23:54Z
+**Event**: SENSOR_FIRED
+**Fire id**: f067cd00
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/values.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:23:54Z
+**Event**: SENSOR_PASSED
+**Fire id**: f067cd00
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/values.ts
+**Duration ms**: 64
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:23:54Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3a6e9389
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/values.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:23:56Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3a6e9389
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/parse/values.ts
+**Duration ms**: 2012
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:24:53Z
+**Event**: SENSOR_FIRED
+**Fire id**: b378d82d
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/fixtures/snapshot.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:24:53Z
+**Event**: SENSOR_PASSED
+**Fire id**: b378d82d
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/fixtures/snapshot.ts
+**Duration ms**: 58
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:24:53Z
+**Event**: SENSOR_FIRED
+**Fire id**: 9597084a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/fixtures/snapshot.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:24:55Z
+**Event**: SENSOR_PASSED
+**Fire id**: 9597084a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/fixtures/snapshot.ts
+**Duration ms**: 1976
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:26:08Z
+**Event**: SENSOR_FIRED
+**Fire id**: 9516aa6f
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/model/valueParsers.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:26:08Z
+**Event**: SENSOR_PASSED
+**Fire id**: 9516aa6f
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/model/valueParsers.test.ts
+**Duration ms**: 64
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:26:08Z
+**Event**: SENSOR_FIRED
+**Fire id**: fc2156ed
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/model/valueParsers.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:26:11Z
+**Event**: SENSOR_PASSED
+**Fire id**: fc2156ed
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/model/valueParsers.test.ts
+**Duration ms**: 2020
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:27:01Z
+**Event**: SENSOR_FIRED
+**Fire id**: 236baf40
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/model/billModel.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:27:01Z
+**Event**: SENSOR_PASSED
+**Fire id**: 236baf40
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/model/billModel.test.ts
+**Duration ms**: 53
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:27:01Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0a648ce3
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/model/billModel.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:27:03Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0a648ce3
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/model/billModel.test.ts
+**Duration ms**: 1854
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:27:35Z
+**Event**: SENSOR_FIRED
+**Fire id**: 08afd5b3
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/store/billModelRepository.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:27:35Z
+**Event**: SENSOR_PASSED
+**Fire id**: 08afd5b3
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/store/billModelRepository.ts
+**Duration ms**: 100
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:27:35Z
+**Event**: SENSOR_FIRED
+**Fire id**: ad994021
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/store/billModelRepository.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:27:38Z
+**Event**: SENSOR_PASSED
+**Fire id**: ad994021
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/store/billModelRepository.ts
+**Duration ms**: 2682
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:27:51Z
+**Event**: SENSOR_FIRED
+**Fire id**: 233202e2
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/data/models.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:27:51Z
+**Event**: SENSOR_PASSED
+**Fire id**: 233202e2
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/data/models.ts
+**Duration ms**: 58
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:27:51Z
+**Event**: SENSOR_FIRED
+**Fire id**: 73488949
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/data/models.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:27:53Z
+**Event**: SENSOR_PASSED
+**Fire id**: 73488949
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/data/models.ts
+**Duration ms**: 2105
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:28:14Z
+**Event**: SENSOR_FIRED
+**Fire id**: 95a97db8
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/data/billModelStore.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:28:14Z
+**Event**: SENSOR_PASSED
+**Fire id**: 95a97db8
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/data/billModelStore.test.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:28:15Z
+**Event**: SENSOR_FIRED
+**Fire id**: fe56886b
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/data/billModelStore.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:28:17Z
+**Event**: SENSOR_PASSED
+**Fire id**: fe56886b
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/data/billModelStore.test.ts
+**Duration ms**: 2051
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:30:34Z
+**Event**: SENSOR_FIRED
+**Fire id**: f5147e5c
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/pages.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:30:35Z
+**Event**: SENSOR_PASSED
+**Fire id**: f5147e5c
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/pages.ts
+**Duration ms**: 125
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:30:35Z
+**Event**: SENSOR_FIRED
+**Fire id**: b02afea8
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/pages.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:30:41Z
+**Event**: SENSOR_PASSED
+**Fire id**: b02afea8
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/pages.ts
+**Duration ms**: 6010
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:30:57Z
+**Event**: SENSOR_FIRED
+**Fire id**: 25f77f54
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/documents.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:30:57Z
+**Event**: SENSOR_PASSED
+**Fire id**: 25f77f54
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/documents.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:30:57Z
+**Event**: SENSOR_FIRED
+**Fire id**: 16f3a104
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/documents.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:30:59Z
+**Event**: SENSOR_PASSED
+**Fire id**: 16f3a104
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/documents.ts
+**Duration ms**: 1738
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:31:08Z
+**Event**: SENSOR_FIRED
+**Fire id**: eed4af1e
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/documents.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:31:09Z
+**Event**: SENSOR_PASSED
+**Fire id**: eed4af1e
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/documents.ts
+**Duration ms**: 69
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:31:09Z
+**Event**: SENSOR_FIRED
+**Fire id**: b5a45a28
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/documents.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:31:11Z
+**Event**: SENSOR_PASSED
+**Fire id**: b5a45a28
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/documents.ts
+**Duration ms**: 2135
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:32:14Z
+**Event**: SENSOR_FIRED
+**Fire id**: 33b4deb5
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/lines.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:32:14Z
+**Event**: SENSOR_PASSED
+**Fire id**: 33b4deb5
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/lines.ts
+**Duration ms**: 61
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:32:14Z
+**Event**: SENSOR_FIRED
+**Fire id**: 693de0b4
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/lines.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:32:17Z
+**Event**: SENSOR_PASSED
+**Fire id**: 693de0b4
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/lines.ts
+**Duration ms**: 2099
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:33:13Z
+**Event**: SENSOR_FIRED
+**Fire id**: 4399cd2b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/matching.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:33:13Z
+**Event**: SENSOR_PASSED
+**Fire id**: 4399cd2b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/matching.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:33:13Z
+**Event**: SENSOR_FIRED
+**Fire id**: 05fb1234
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/matching.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:33:15Z
+**Event**: SENSOR_PASSED
+**Fire id**: 05fb1234
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/matching.ts
+**Duration ms**: 1895
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:33:55Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3fd7e1e2
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/supporting.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:33:55Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3fd7e1e2
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/supporting.ts
+**Duration ms**: 63
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:33:55Z
+**Event**: SENSOR_FIRED
+**Fire id**: 9a4a2c55
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/supporting.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:33:57Z
+**Event**: SENSOR_PASSED
+**Fire id**: 9a4a2c55
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/supporting.ts
+**Duration ms**: 2141
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:34:11Z
+**Event**: SENSOR_FIRED
+**Fire id**: 6de5ecaa
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/ageBand.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:34:11Z
+**Event**: SENSOR_PASSED
+**Fire id**: 6de5ecaa
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/ageBand.ts
+**Duration ms**: 57
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:34:11Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3e6c5a60
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/ageBand.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:34:13Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3e6c5a60
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/ageBand.ts
+**Duration ms**: 1808
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:34:39Z
+**Event**: SENSOR_FIRED
+**Fire id**: 77968da6
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/caseDetails.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:34:39Z
+**Event**: SENSOR_PASSED
+**Fire id**: 77968da6
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/caseDetails.ts
+**Duration ms**: 53
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:34:39Z
+**Event**: SENSOR_FIRED
+**Fire id**: 73c98f8a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/caseDetails.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:34:41Z
+**Event**: SENSOR_PASSED
+**Fire id**: 73c98f8a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/caseDetails.ts
+**Duration ms**: 1826
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:35:08Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3d145a10
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/primary.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:35:08Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3d145a10
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/primary.ts
+**Duration ms**: 53
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:35:08Z
+**Event**: SENSOR_FIRED
+**Fire id**: 807a3635
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/primary.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:35:10Z
+**Event**: SENSOR_PASSED
+**Fire id**: 807a3635
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/primary.ts
+**Duration ms**: 1743
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:35:43Z
+**Event**: SENSOR_FIRED
+**Fire id**: 464efc6e
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/totals.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:35:43Z
+**Event**: SENSOR_PASSED
+**Fire id**: 464efc6e
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/totals.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:35:43Z
+**Event**: SENSOR_FIRED
+**Fire id**: 2d1cca83
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/totals.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:35:45Z
+**Event**: SENSOR_PASSED
+**Fire id**: 2d1cca83
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/totals.ts
+**Duration ms**: 1968
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:37:10Z
+**Event**: SENSOR_FIRED
+**Fire id**: 2d6f6998
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/lineState.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:37:10Z
+**Event**: SENSOR_PASSED
+**Fire id**: 2d6f6998
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/lineState.ts
+**Duration ms**: 52
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:37:10Z
+**Event**: SENSOR_FIRED
+**Fire id**: aaeaeaea
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/lineState.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:37:12Z
+**Event**: SENSOR_PASSED
+**Fire id**: aaeaeaea
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/lineState.ts
+**Duration ms**: 2154
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:37:46Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0198af3b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/checks/document/doc03.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:37:46Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0198af3b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/checks/document/doc03.ts
+**Duration ms**: 56
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:37:46Z
+**Event**: SENSOR_FIRED
+**Fire id**: ef5ab80e
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/checks/document/doc03.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:37:48Z
+**Event**: SENSOR_PASSED
+**Fire id**: ef5ab80e
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/checks/document/doc03.ts
+**Duration ms**: 2058
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:38:39Z
+**Event**: SENSOR_FIRED
+**Fire id**: 9ac1d753
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/consistency.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:38:39Z
+**Event**: SENSOR_PASSED
+**Fire id**: 9ac1d753
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/consistency.ts
+**Duration ms**: 52
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:38:39Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0cfd5753
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/consistency.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:38:41Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0cfd5753
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/consistency.ts
+**Duration ms**: 2052
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:39:02Z
+**Event**: SENSOR_FIRED
+**Fire id**: 8f4f03b6
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/reapply.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:39:02Z
+**Event**: SENSOR_PASSED
+**Fire id**: 8f4f03b6
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/reapply.ts
+**Duration ms**: 57
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:39:03Z
+**Event**: SENSOR_FIRED
+**Fire id**: aafff8a9
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/reapply.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:39:05Z
+**Event**: SENSOR_PASSED
+**Fire id**: aafff8a9
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/reapply.ts
+**Duration ms**: 2030
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:39:54Z
+**Event**: SENSOR_FIRED
+**Fire id**: c43654ab
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/buildBillModel.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:39:54Z
+**Event**: SENSOR_PASSED
+**Fire id**: c43654ab
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/buildBillModel.ts
+**Duration ms**: 80
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:39:54Z
+**Event**: SENSOR_FIRED
+**Fire id**: 979732b9
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/buildBillModel.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:39:57Z
+**Event**: SENSOR_PASSED
+**Fire id**: 979732b9
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/buildBillModel.ts
+**Duration ms**: 2302
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:40:46Z
+**Event**: SENSOR_FIRED
+**Fire id**: e242aae6
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/catalogueCache.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:40:46Z
+**Event**: SENSOR_PASSED
+**Fire id**: e242aae6
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/catalogueCache.ts
+**Duration ms**: 53
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:40:46Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0b266f49
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/catalogueCache.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:40:49Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0b266f49
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/builder/catalogueCache.ts
+**Duration ms**: 2395
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:41:09Z
+**Event**: SENSOR_FIRED
+**Fire id**: c4d3dbd9
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/corrections/applyCaseConfirmation.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:41:09Z
+**Event**: SENSOR_PASSED
+**Fire id**: c4d3dbd9
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/corrections/applyCaseConfirmation.ts
+**Duration ms**: 52
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:41:09Z
+**Event**: SENSOR_FIRED
+**Fire id**: 26d0e13a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/corrections/applyCaseConfirmation.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:41:12Z
+**Event**: SENSOR_PASSED
+**Fire id**: 26d0e13a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/corrections/applyCaseConfirmation.ts
+**Duration ms**: 2125
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:41:30Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0b4d9f6b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/corrections/applyLineCorrection.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:41:30Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0b4d9f6b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/corrections/applyLineCorrection.ts
+**Duration ms**: 54
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:41:30Z
+**Event**: SENSOR_FIRED
+**Fire id**: 63495ec1
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/corrections/applyLineCorrection.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:41:32Z
+**Event**: SENSOR_PASSED
+**Fire id**: 63495ec1
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/corrections/applyLineCorrection.ts
+**Duration ms**: 2066
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:42:09Z
+**Event**: SENSOR_FIRED
+**Fire id**: ef56157d
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/views/views.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:42:09Z
+**Event**: SENSOR_PASSED
+**Fire id**: ef56157d
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/views/views.ts
+**Duration ms**: 53
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:42:09Z
+**Event**: SENSOR_FIRED
+**Fire id**: 43e76542
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/views/views.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:42:11Z
+**Event**: SENSOR_PASSED
+**Fire id**: 43e76542
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/bill-analysis/views/views.ts
+**Duration ms**: 2106
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:43:25Z
+**Event**: SENSOR_FIRED
+**Fire id**: 147e822b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/scenario.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:43:26Z
+**Event**: SENSOR_PASSED
+**Fire id**: 147e822b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/scenario.ts
+**Duration ms**: 60
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:43:26Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0c40a70f
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/scenario.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:43:28Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0c40a70f
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/scenario.ts
+**Duration ms**: 2353
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:44:39Z
+**Event**: SENSOR_FIRED
+**Fire id**: 445c05f7
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/pagesAndLines.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:44:39Z
+**Event**: SENSOR_PASSED
+**Fire id**: 445c05f7
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/pagesAndLines.test.ts
+**Duration ms**: 61
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:44:39Z
+**Event**: SENSOR_FIRED
+**Fire id**: a04f3122
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/pagesAndLines.test.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-01T07:44:41Z
+**Event**: SENSOR_FAILED
+**Fire id**: a04f3122
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/pagesAndLines.test.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-a04f3122.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:45:25Z
+**Event**: SENSOR_FIRED
+**Fire id**: 9070d5d4
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/matching.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:45:25Z
+**Event**: SENSOR_PASSED
+**Fire id**: 9070d5d4
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/matching.test.ts
+**Duration ms**: 57
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:45:25Z
+**Event**: SENSOR_FIRED
+**Fire id**: 36fe094e
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/matching.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:45:27Z
+**Event**: SENSOR_PASSED
+**Fire id**: 36fe094e
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/matching.test.ts
+**Duration ms**: 2115
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:47:29Z
+**Event**: SENSOR_FIRED
+**Fire id**: 258d8f5e
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/caseAndTotals.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:47:29Z
+**Event**: SENSOR_PASSED
+**Fire id**: 258d8f5e
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/caseAndTotals.test.ts
+**Duration ms**: 67
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:47:29Z
+**Event**: SENSOR_FIRED
+**Fire id**: c8837cee
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/caseAndTotals.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:47:31Z
+**Event**: SENSOR_PASSED
+**Fire id**: c8837cee
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/caseAndTotals.test.ts
+**Duration ms**: 2479
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:48:58Z
+**Event**: SENSOR_FIRED
+**Fire id**: 9ac91b32
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/buildBillModel.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:48:59Z
+**Event**: SENSOR_PASSED
+**Fire id**: 9ac91b32
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/buildBillModel.test.ts
+**Duration ms**: 60
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:48:59Z
+**Event**: SENSOR_FIRED
+**Fire id**: 109d942a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/buildBillModel.test.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-01T07:49:01Z
+**Event**: SENSOR_FAILED
+**Fire id**: 109d942a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/buildBillModel.test.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-109d942a.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:50:13Z
+**Event**: SENSOR_FIRED
+**Fire id**: 84789e75
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/corrections.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:50:13Z
+**Event**: SENSOR_PASSED
+**Fire id**: 84789e75
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/corrections.test.ts
+**Duration ms**: 63
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:50:13Z
+**Event**: SENSOR_FIRED
+**Fire id**: c4ab6fe0
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/corrections.test.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-01T07:50:15Z
+**Event**: SENSOR_FAILED
+**Fire id**: c4ab6fe0
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/corrections.test.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-c4ab6fe0.md
+**Findings count**: 10
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:50:52Z
+**Event**: SENSOR_FIRED
+**Fire id**: af82be32
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/views.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:50:52Z
+**Event**: SENSOR_PASSED
+**Fire id**: af82be32
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/views.test.ts
+**Duration ms**: 57
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:50:52Z
+**Event**: SENSOR_FIRED
+**Fire id**: 73d871cf
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/views.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:50:54Z
+**Event**: SENSOR_PASSED
+**Fire id**: 73d871cf
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/views.test.ts
+**Duration ms**: 2043
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:59:19Z
+**Event**: SENSOR_FIRED
+**Fire id**: c7773913
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/scenarioVariants.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:59:20Z
+**Event**: SENSOR_PASSED
+**Fire id**: c7773913
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/scenarioVariants.test.ts
+**Duration ms**: 127
+**Note**: tool-unavailable
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-01T07:59:20Z
+**Event**: SENSOR_FIRED
+**Fire id**: 30f42a80
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/scenarioVariants.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-01T07:59:27Z
+**Event**: SENSOR_PASSED
+**Fire id**: 30f42a80
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/bill-analysis/builder/scenarioVariants.test.ts
+**Duration ms**: 7774
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T08:02:56Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T08:02:57Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-developer-agent
+**Agent ID**: ae791395df09ad694
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-01T08:06:51Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: aae4060acb5e43619
+**Message**: Yes, commit and push
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-01T08:32:59Z
+**Event**: HUMAN_TURN
+**Session**: 0b2069a5-1ab0-4907-9f55-6c4cdc380309
+
+---

@@ -188,27 +188,58 @@ export const ConfidentValue = z.strictObject({
 /** When the family is checking: the answer to "When are you checking?" (US2.11). */
 export const BillStage = z.enum(["still-in-hospital", "at-discharge", "already-paid"]);
 
-/** C1 case details for confirmation (FR3.2). Owned by bill-analysis; minimal skeleton shape. */
+/** A patient's age as a 10-year band such as `30-39`; the age itself is never kept (FR2.6). */
+export const AgeBand = z.string().regex(/^\d{1,3}-\d{1,3}$/);
+
+/**
+ * C1 case details for confirmation (FR3.2). Owned by bill-analysis. Change note CN-8 adds, all
+ * optional: `admissionTime` and `dischargeTime` (comparison values outside the confirmation gate,
+ * BR3.11) and `detailsConfirmed`; `patientAgeBand` and `patientGender` are set only in the
+ * consented extract (BR16.4), never in the family's case view. An empty field is left out, so
+ * the screen asks the family to fill it in (AC3.1.3).
+ */
 export const CaseView = z.strictObject({
   hospitalName: ConfidentValue.optional(),
   hospitalCity: ConfidentValue.optional(),
   admissionDate: ConfidentValue.optional(),
+  admissionTime: ConfidentValue.optional(),
   dischargeDate: ConfidentValue.optional(),
+  dischargeTime: ConfidentValue.optional(),
   treatmentType: ConfidentValue.optional(),
   paymentMode: ConfidentValue.optional(),
   insurerOrTpa: ConfidentValue.optional(),
   billStage: BillStage.optional(),
   billStageMismatch: z.boolean(),
+  detailsConfirmed: z.boolean().optional(),
+  patientAgeBand: AgeBand.optional(),
+  patientGender: z.enum(["female", "male", "other"]).optional(),
 });
 
-/** C1 line as read. Owned by bill-analysis; minimal skeleton shape. */
+/**
+ * C1 line as read. Owned by bill-analysis. Change note CN-8 adds, all optional: the standard
+ * description and match status, the line's other values with their confidence, the line kind,
+ * whether it is still to confirm and whether the family corrected it (BR16.3; AC3.5.1, AC3.5.3).
+ * Amounts are in rupees with two decimals, dates as ISO calendar dates; a value that did not
+ * parse is given as printed with its low confidence.
+ */
 export const LineView = z.strictObject({
   lineId: ids.LineId,
   sourcePage: z.int().min(1),
   originalDescription: z.string().max(2000),
+  standardDescription: z.string().max(2000).optional(),
+  matchStatus: z.enum(["code", "name", "keyword", "unmatched", "family"]).optional(),
   category: z.string().min(1).max(64),
+  lineKind: z.enum(["charge", "reversal", "round-off", "carry-in"]).optional(),
+  serviceDate: ConfidentValue.optional(),
+  quantity: ConfidentValue.optional(),
+  unitRate: ConfidentValue.optional(),
+  grossAmount: ConfidentValue.optional(),
+  discount: ConfidentValue.optional(),
+  tax: ConfidentValue.optional(),
   netAmount: ConfidentValue,
   confirmed: z.boolean(),
+  toConfirm: z.boolean().optional(),
+  correctedByUser: z.boolean().optional(),
 });
 
 /** C1 `GET /lines` body. Owned by bill-analysis; minimal skeleton shape. */
@@ -267,7 +298,17 @@ export const ReportContent = z.strictObject({
   generatedAt: instant,
 });
 
-/** A consistency issue in the bill model. Owned by bill-analysis (U4); minimal shape. */
+/**
+ * A consistency issue in the bill model. Owned by bill-analysis (U4). Change note CN-8 adds, all
+ * optional: a deterministic `issueId`, the check it belongs to, the documents and lines it names,
+ * the field names to confirm or compare (never their values) and whether it is resolved.
+ */
 export const ConsistencyIssue = z.strictObject({
   kind: z.string().min(1).max(64),
+  issueId: z.string().min(1).max(400).optional(),
+  checkId: ids.CheckId.optional(),
+  fileIds: z.array(ids.FileId).max(1000).optional(),
+  lineIds: z.array(ids.LineId).max(20_000).optional(),
+  fields: z.array(z.string().min(1).max(64)).max(64).optional(),
+  resolved: z.boolean().optional(),
 });

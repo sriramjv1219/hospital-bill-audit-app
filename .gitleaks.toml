@@ -1,11 +1,24 @@
 # Gitleaks configuration: the secret scan used by .githooks/pre-commit and the automatic checks.
-# It extends Gitleaks' default rule set and adds nothing that weakens it.
+# It extends Gitleaks' default rule set. Its only allow-list entry is listed below, scoped to
+# one file and one line shape.
 #
 # Allow-list policy (team practice): every allow-list entry must carry a `description`
 # that gives the written reason it is safe. An entry without a reason is not accepted
-# in review. There are no allow-list entries today.
+# in review.
 
 title = "hospital-bill-audit-app secret scan"
 
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = """Not a secret: made-up NPPA price-ceiling references (for example
+nppa-ceftriaxone-1g-inj) in the bill-analysis fixture rule snapshot. The field is named
+ceilingKey in the approved Functional Design (entities.md), and the word "key" plus a long
+hyphenated value trips the generic-api-key rule. Scoped to that one rule and to lines of
+exactly that shape (a lower-case nppa- slug), so every other rule, and any other key on
+any other line, is still caught. No path entry: a path in an allow-list skips the whole
+file. Added 2026-12-01, bill-analysis Bolt 4."""
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''^\s*ceilingKey:\s*"nppa-[a-z0-9-]+",?\s*$''']

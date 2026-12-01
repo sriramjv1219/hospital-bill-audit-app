@@ -10,7 +10,7 @@ export interface IdKindDefinition {
 }
 
 /**
- * The 18 ID kinds with their prefixes (BR3.1). Random kinds carry 16 secure random bytes
+ * The 19 ID kinds with their prefixes (BR3.1). Random kinds carry 16 secure random bytes
  * (22 URL-safe base64 characters) after the prefix (BR3.2); `CheckId` is a named key.
  */
 export const ID_KINDS = {
@@ -31,6 +31,8 @@ export const ID_KINDS = {
   AccuracyRunId: { prefix: "arn_", formation: "random", inUrlPath: false, sessionScoped: false },
   PromotionId: { prefix: "prm_", formation: "random", inUrlPath: false, sessionScoped: false },
   BetaConsentId: { prefix: "bcn_", formation: "random", inUrlPath: false, sessionScoped: true },
+  // Added by change note CN-8 with the bill model (bill-analysis Bolts 4 to 6).
+  BillDocumentId: { prefix: "bdc_", formation: "random", inUrlPath: false, sessionScoped: true },
   CheckId: { prefix: "chk_", formation: "named", inUrlPath: true, sessionScoped: false },
 } as const satisfies Record<IdKind, IdKindDefinition>;
 
