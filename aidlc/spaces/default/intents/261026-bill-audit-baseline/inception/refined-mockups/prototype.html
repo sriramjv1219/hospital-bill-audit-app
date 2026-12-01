@@ -393,7 +393,7 @@ input[type=text],select{font:inherit;min-height:44px;padding:6px 8px;border:1px 
       '<label>Reason (optional) <select><option>Choose…</option><option>The hospital already explained this</option><option>The amount is wrong</option><option>This isn\'t on my bill</option><option>I don\'t understand it</option></select></label></fieldset>'+
       '<p class="small">Details: check '+f.check+' · rule v1.3 · reference data 2026-10</p>';
     $('#detailPanel').innerHTML=h;
-    $$('#detailPanel .mark').forEach(b=>b.onclick=()=>{marks[f.id]=b.textContent;renderList();renderDetail();renderDesk();});
+    $$('#detailPanel .mark').forEach(b=>b.onclick=()=>{marks[f.id]=b.textContent==='Will ask'?'Will ask':'Not pursuing';renderList();renderDetail();renderDesk();});
   }
   function renderDesk(){
     const chosen=F.filter(f=>marks[f.id]==='Will ask'); const items=chosen.length?chosen:F.filter(f=>f.c==='l').slice(0,3);
