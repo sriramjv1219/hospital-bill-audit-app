@@ -35,6 +35,7 @@ export const ids = {
   AccuracyRunId: idSchema("AccuracyRunId"),
   PromotionId: idSchema("PromotionId"),
   BetaConsentId: idSchema("BetaConsentId"),
+  BillDocumentId: idSchema("BillDocumentId"),
   CheckId: idSchema("CheckId"),
 } as const satisfies { [K in IdKind]: ReturnType<typeof idSchema<K>> };
 

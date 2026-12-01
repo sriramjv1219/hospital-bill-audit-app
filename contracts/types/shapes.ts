@@ -45,6 +45,8 @@ export type FirstLook = z.output<typeof S.FirstLook>;
 export type ConfidentValue = z.output<typeof S.ConfidentValue>;
 /** Type of the `BillStage` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type BillStage = z.output<typeof S.BillStage>;
+/** Type of the `AgeBand` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type AgeBand = z.output<typeof S.AgeBand>;
 /** Type of the `CaseView` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type CaseView = z.output<typeof S.CaseView>;
 /** Type of the `LineView` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
