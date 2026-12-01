@@ -4,6 +4,7 @@ import type { SessionId } from "@/contracts/types/ids";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { BILL_MODEL_SCHEMA_VERSION, BillModel } from "@/units/bill-analysis/model/billModel";
 import type { BillAnalysisStore } from "@/units/bill-analysis/store/billAnalysisStore";
+import { SessionQueue } from "@/units/bill-analysis/store/sessionQueue";
 
 /** What a change to the bill model gives back: the model to write and the caller's answer. */
 export interface ModelChange<T> {
@@ -25,15 +26,17 @@ export interface ModelChange<T> {
  *   none is lost. The store's marker check makes every write after deletion has started fail with
  *   `SESSION_INVALID`, so deletion never overlaps a write that could land after it.
  *
+ * The queue is a `SessionQueue`; the facade gives the model repository, the check-run repository
+ * and deletion the same one, so a deletion waits for a model write under way (W8 step 3).
  * The in-memory queue protects one process, which is all the skeleton and the code tests run;
  * the store chosen with hosting must give the same guarantee across processes (a conditional
  * write on a revision, or a per-session lock), as security-design.md section 5 requires of it.
  */
 export class BillModelRepository {
-  /** The last queued change per session. */
-  private readonly tails = new Map<string, Promise<unknown>>();
-
-  constructor(private readonly store: BillAnalysisStore) {}
+  constructor(
+    private readonly store: BillAnalysisStore,
+    private readonly queue: SessionQueue = new SessionQueue(),
+  ) {}
 
   /**
    * The session's bill model. `NOT_FOUND` when the session has none, also when the stored
@@ -82,13 +85,6 @@ export class BillModelRepository {
   }
 
   private serial<T>(sessionId: SessionId, run: () => Promise<T>): Promise<T> {
-    const previous = this.tails.get(sessionId) ?? Promise.resolve();
-    const next = previous.then(run, run);
-    const tail = next.catch(() => undefined);
-    this.tails.set(sessionId, tail);
-    void tail.then(() => {
-      if (this.tails.get(sessionId) === tail) this.tails.delete(sessionId);
-    });
-    return next;
+    return this.queue.run(sessionId, run);
   }
 }

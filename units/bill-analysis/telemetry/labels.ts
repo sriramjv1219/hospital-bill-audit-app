@@ -1,20 +1,12 @@
 import "server-only";
 import { registerLogValueValidator } from "@/contracts/server/log/logger";
+import { CHECK_REASONS_NOT_RUN } from "@/contracts/server/schemas/shapes";
 import type { ApprovedReaderList } from "@/units/bill-analysis/model/approvedReader";
 import { CHECK_IDS } from "@/units/bill-analysis/checks/checkIds";
 import { REPLACEMENT_REASONS } from "@/units/bill-analysis/reading/pool";
 
-/** The could-not-run reasons (entities.md CheckOutcome `reasonNotRun`). */
-export const REASONS_NOT_RUN = [
-  "missing-document",
-  "missing-data",
-  "page-unreadable",
-  "awaiting-confirmation",
-  "no-reference-data",
-  "units-not-comparable",
-  "not-applicable-at-stage",
-  "internal-error",
-] as const;
+/** The could-not-run reasons (entities.md CheckOutcome `reasonNotRun`; one list, in contracts). */
+export const REASONS_NOT_RUN = CHECK_REASONS_NOT_RUN;
 
 /** Every reason code a bill-analysis log line may carry: could-not-run reasons and pool causes. */
 export const REASON_CODES: readonly string[] = [...REASONS_NOT_RUN, ...REPLACEMENT_REASONS];

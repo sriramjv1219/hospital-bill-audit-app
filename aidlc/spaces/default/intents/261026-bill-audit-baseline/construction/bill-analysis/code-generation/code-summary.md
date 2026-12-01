@@ -167,3 +167,101 @@ No synthetic fixture was added or changed; the tests use the Group 1 generated p
 
 - Re-run independently: lint, type check, format, OpenAPI, dependency audit and accepted findings all pass; the full Jest suite passed three times (1,087 tests), 96.74% of lines covered.
 - The secret scan flagged one false positive: a made-up NPPA ceiling reference held in the `ceilingKey` field of `units/bill-analysis/fixtures/snapshot.ts`, because the field name from `entities.md` ends in "key". `.gitleaks.toml` now has one allow-list entry with a written reason, limited to the `generic-api-key` rule and to lines that hold only that field with a lower-case `nppa-` slug as its value. A probe confirmed that a real-looking key on another line of the same file, and the same field holding a random value, are still caught. A path-based entry was tried first and rejected, because it skips the whole file.
+
+# Group 3: the checks (Bolts 7 to 10)
+
+Group 3 of the approved plan (Steps 22 to 28) is built: the check shapes and the 33 definitions, check-run storage, the runner (W5 `runChecks`, W6 `runChecksOnLabelled`), all 33 checks, and the remaining facade operations. `buildBillModel`, `applyCaseConfirmation`, `applyLineCorrection`, `runChecks`, `runChecksOnLabelled`, `viewCase`, `viewLines` and `consentedExtract` now run the real unit through the C10 facade; no operation returns `NOT_IMPLEMENTED`. The interim stand-in `units/bill-analysis/interim/skeletonModel.ts` is deleted (nothing else used it). Nothing is committed, pushed or deployed. This is the final stop of the plan.
+
+## Local check results (2026-12-01, Node v24.19.0, macOS; rerun after the review fixes)
+
+| Check (as `.github/workflows/checks.yml` runs it) | Result |
+|---|---|
+| `npm ci` | Passed (exit 0). No dependency was added or changed |
+| `npm audit --audit-level=high` | Passed (exit 0): no high or critical. The same 24 moderate findings as Groups 1 and 2, all in development tooling; reported, not blocking |
+| `npm audit signatures` | Passed: 714 packages with verified registry signatures, 123 with attestations |
+| `npm run check:versions` | Passed: every runtime dependency is exact |
+| `npm run check:findings` | Passed: 2 accepted findings, both current |
+| `npm run lint` | Passed, no warnings |
+| `npm run format:check` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run openapi:check` | Passed: the OpenAPI documents match the schemas (no family-facing shape changed) |
+| `npm run check:client-import` | Passed |
+| `npx jest --coverage`, run three times | Passed all three: 79 suites, 1,231 tests each run, no intermittent failure. Lines 96.82% overall (floor 80%, unchanged); `units/bill-analysis` 98.10% (11,512 of 11,735 lines) |
+| NFR1.2 timing | Checks: a 60-page, 2,000-line synthetic case ran all 33 checks in 81 to 91 ms, including the runner's shape check of every outcome (limit 5 s). Build: 247 to 277 ms (limit 10 s). Both tests print their time (`NFR1.2 check run: ...`, `NFR1.2 bill model build: ...`) so it can be read from the CI log; the 5 s and 10 s limits leave a very wide margin for a slower runner |
+| `npx playwright test` (phone and desktop) | Passed: 14 tests, the skeleton journey unchanged |
+| `node scripts/reader-lock.mjs` | Passed: 69 pinned files match. Nothing in `reader/` changed and the reader image does not copy `units/`; the `reader-checks` job will still run in CI because `units/bill-analysis/checks/**` changed |
+| Gitleaks, each changed and untracked file (`git ls-files -mo --exclude-standard`, `gitleaks dir <file> --config .gitleaks.toml --no-banner`) | 51 files scanned, no finding. `.gitleaks.toml` was not changed. (A scan of the whole folder also reports 12 findings, all in the git-ignored Next.js cache `.next/`, which is never committed) |
+| CodeQL | Not run locally. No file is created or opened by the new code, no text reaches HTML, and every regular expression that reads bill text is anchored or a fixed word list with no nested repetition |
+
+## Files by Bolt
+
+Several files serve more than one Bolt; each is listed under the Bolt that first needs it.
+
+### Bolt 7: check runner with live, shadow and off; calculation checks (US8.3, US4.1)
+
+Contracts (change notes CN-8, last part, and the new CN-12):
+- Modified: `contracts/server/schemas/shapes.ts` (`CheckOutcome` gains `stateAtRun`, `reasonNotRun`, `missingInput`, `results`; new `CheckResult`, `LineRef`, `ReferenceUsed`, `CHECK_REASONS_NOT_RUN`, `REFERENCE_LISTS`), `contracts/types/shapes.ts`, `contracts/server/money/policy.ts` (`CheckResult.billed` and `CheckResult.expected` signed).
+- Modified: `aidlc/spaces/default/intents/261026-bill-audit-baseline/inception/contract-design/contract-summary.md` (CN-12). CN-7 to CN-10 were checked against the code and are unchanged.
+- Modified test: `tests/unit/contracts/model/money.test.ts` (19 money fields, seven signed).
+
+Unit code: `model/checks.ts`, `checks/definitions.ts`, `checks/check.ts`, `checks/context.ts`, `checks/common.ts`, `checks/runner.ts`, `checks/registry.ts`, `checks/calc/calculation.ts`, `store/sessionQueue.ts`, `store/checkRunRepository.ts`. Modified: `store/billModelRepository.ts` (uses the shared queue), `telemetry/labels.ts` (reason list from contracts).
+
+Tests: `tests/unit/bill-analysis/model/checks.test.ts`, `data/checkRuns.test.ts` (including the 200-try deletion race), `checks/factory.ts`, `checks/calculation.test.ts`, `checks/runner.test.ts`. Deleted: `tests/unit/bill-analysis/checks/.gitkeep`.
+
+### Bolt 8: duplicate charges, length of stay, room rate (US4.2, US4.3, US4.4)
+
+- Unit code: `checks/dup/duplicates.ts` (DUP-01, DUP-03, DUP-04, DUP-05, DUP-06, DUP-07), `checks/stay/stay.ts` (LOS-01, LOS-03, RM-02).
+- Tests: `checks/duplicates.test.ts`, the stay part of `checks/stayAndPrices.test.ts`.
+
+### Bolt 9: drug, consumable and implant prices (US4.5, US4.6)
+
+- Unit code: `checks/price/prices.ts` (RX-01, RX-02, RX-03, CON-04, IMP-02), `checks/shadow/shadowChecks.ts` (CLN-01, CON-03).
+- Tests: the price part of `checks/stayAndPrices.test.ts`, the shadow part of `checks/packagesAndDocuments.test.ts`.
+
+### Bolt 10: package check, document checks; the facade (US4.7, US4.8)
+
+- Unit code: `checks/package/packages.ts` (PKG-01 to PKG-03), `checks/document/documentChecks.ts` (DOC-01 to DOC-08), `index.ts` (every operation wired), `boundary.ts` (`notBuiltYet` removed), `README.md`. Modified: `model/billModel.ts` and `builder/lines.ts` (the printed batch on a line, for DOC-06). Deleted: `interim/skeletonModel.ts`.
+- Contracts stand-ins: `contracts/standins/caseProcessing.ts` (passes the bill stage to `buildBillModel` when known; the read, model, check order is unchanged), `contracts/standins/container.ts` (accepts a test snapshot and bill stage).
+- Configuration: `.env.example` (`READER_TIER`, `DECIDED_REGION` and an empty `IDENTIFIER_KEYS` placeholder).
+- Tests: `checks/packagesAndDocuments.test.ts`, `checks/scenarios.test.ts`, `facade/journey.test.ts`; modified `facade/facade.test.ts`.
+- Records: `source-manifest.json` and `traceability.json` in this folder, for the whole unit. The manifest lists 238 written paths (existing files only, none under `aidlc/` or `.claude/`). The trace covers 201 IDs: 197 point at the test that exercises them, 2 are deferred and 2 belong to other units (below).
+- Added with the review fixes: `tests/unit/bill-analysis/checks/limitsAndUnits.test.ts`; a BR2.7 test in `tests/unit/bill-analysis/builder/pagesAndLines.test.ts`.
+
+No synthetic fixture was added or changed. No real or redacted bill is used anywhere.
+
+## Deviations from the plan, with reasons
+
+1. **No bill text in results, and bounded facts.** `entities.md` says a CAL-02 finding "names the section"; a section heading is printed bill text, so it is never put in a result (NFR17.1). The section is named by its position (`facts.sectionIndex`, `facts.subtotalPage`) and by the lines it holds; findings-report can show those lines. `resultKey` is the check code and a SHA-256 of the line or document keys, because line keys include the printed bill number. Fact values are restricted by the shape to numbers, dates, instants and keys, and a list-valued fact holds at most its first 40 items (each at most 40 characters) with a count beside it where the whole number matters (`missingPageCount`, `lines`), so no fact can pass the 2,000-character limit whatever the bill holds. `ReferenceUsed.version` is `as-printed` (a version label cannot hold a space) where `entities.md` says "as printed".
+2. **Two signed money fields (CN-12).** A balance due can be a refund, so `CheckResult.billed` and `CheckResult.expected` are signed in the money policy; `difference` is the absolute difference and `affectedAmount` stays non-negative.
+3. **A partly checked check.** When one part of a check could not run (for example one section holding an unread line) and nothing else was found, the outcome is "could not run" with that part's reason, not "no finding", so a gap is never reported as clean. A finding elsewhere in the check still makes it a finding. Results needing a value still to confirm wait only when that value would change the result (BR6.5): a low value that agrees, or that matches nothing, does not hold the check.
+4. **Nothing to judge.** Following BR13.3's `no-package`, a check whose subject is absent from the case records "no finding" with a note rather than "could not run": DUP-06 (`no-pharmacy-bill`, `pharmacy-bill-carried-in`), DUP-07 (`no-interim-bill`), RX-01, RX-03, CON-04, IMP-02, DOC-05, DOC-06 (`no-lines`), RX-02 (`no-scheduled-formulation`), DOC-07 (`signatures-not-checked`), DOC-08 (`no-payments`).
+5. **Pages that could not be read (S8).** The checks also read the session's page states: CAL-02 and CAL-03 record `page-unreadable` for a bill with a failed or unreadable page, and a check needing a bill records `page-unreadable` instead of `missing-document` when the session has no readable bill but a page failed. DOC-02 reads the printed page-of-page markers; a failed page still has a result and is not "missing".
+6. **Decisions the rules leave open, taken conservatively:** DUP checks and LOS-03 do not judge undated lines (DOC-01 reports them); RX-02 compares a line billed per one unit only with a ceiling set per that same unit (tablet, capsule, vial, ml or ampoule, after normalising), a pack only when its size is known, and any other unit, or none, could not run (`units-not-comparable`; never guessed); IMP-02 compares a line printed without a unit rate as its total against the limit times its quantity, and could not run (`missing-data`) without either; RX-03 groups by how a line is billed, so a strip is never compared with a tablet; CAL-06 counts receipts of unknown kind as credits and ignores receipts dated after the bill date; CAL-07 needs a printed net or gross total (a total derived from the balance itself is circular); LOS-01, PKG-03 and CON-03 value extra days at the lowest daily rate billed; DUP-03's window counts both days, like the stay; DUP-05 never counts package, tax, discount or administrative lines as itemised services.
+7. **The batch on a line.** DOC-06 needs to know whether a drug line prints its batch, which the Group 2 model kept only for implants. `BillLine` gains an optional `batch`, set from the line's batch cell (an additive field of the stored model).
+8. **The in-process journey.** The skeleton keeps pinning the stub snapshot `stand-in-0`, which names no check this unit holds, so its runs give no outcomes and the Playwright journey is unchanged. The journey test for every live check (`facade/journey.test.ts`) runs the same case-processing path in-process with the fixture snapshot through a new container override, rather than through the HTTP route handlers, whose process-wide container pins the stub.
+9. **CAL-03 uses one basis for every amount field.** When neither line basis matches the printed total, `expected`, `difference` and `affectedAmount` all come from the basis closest to it (BR6.10: the absolute difference), because R-12 lets either basis be the bill's own; `facts.basis` names it (`lines-gross` or `lines-net`) and both differences stay in the facts.
+10. **DUP-07 needs a named carry-forward line, and grades a partial listing Worth asking.** A carry-forward line must be within the calculation tolerance of the interim total and name that interim bill (its number) or carry-forward wording (interim, previous or running bill, carried or brought forward, b/f, c/f); an amount alone is not enough. Carried forward twice, or carried forward with every interim line listed again: Likely error (High). Carried forward with only some interim lines listed again: Worth asking (Medium), affected amount the lines found, because BR8.3 does not settle a partial listing and a high-confidence Likely error would overstate it.
+11. **The runner checks every outcome's shape.** A check whose outcome or results do not match the stored shapes records "could not run - internal error", logged with its check ID only, so one odd bill can never fail the whole run when it is stored (BR6.13). This covers `runChecksOnLabelled` too.
+12. **The findings-report stand-in** still builds its stub report from the snapshot, as before; it accepts the new outcome fields because they are optional in `CheckOutcome`.
+13. **Unit test instructions not edited**, as in Groups 1 and 2. The tests follow its folder layout; the check tests are grouped by family pairs (`stayAndPrices`, `packagesAndDocuments`) rather than one file per family.
+
+## Fixes after the review
+
+| Finding | What changed | Test that proves it |
+|---|---|---|
+| R-01 | RX-02 compares a single billed unit only with a ceiling set per the same unit (`canonicalUnit`), else could not run with `units-not-comparable` (`ceiling-unit`) | `checks/limitsAndUnits.test.ts`: vial against a tablet ceiling, ml against a vial ceiling, vial against a vial ceiling, `each` |
+| R-02 | List-valued facts are capped at 40 items with counts (`listFact`; DOC-02, RM-02, RX-03, CAL-06, DUP-03); `runAllChecks` checks each outcome against the stored shapes and turns a mismatch into internal error for that check only | `checks/limitsAndUnits.test.ts`: an 800-page total and 250 bed lines, each through `runChecks` with the run stored and all 33 outcomes kept; a planted oversized fact makes only CAL-01 internal error |
+| R-03 | DUP-07 needs a carry-forward line that names the interim bill or says it is brought forward; a partial listing is Worth asking (Medium) | `checks/limitsAndUnits.test.ts`: plain lines equal to the total give nothing; number and `b/f` wording count; a partial listing; `checks/duplicates.test.ts` and S5 unchanged |
+| R-04 | DUP-03 slides its window from every line, so every pair inside it is examined | `checks/limitsAndUnits.test.ts`: days 1, 3 and 5 with a 3-day window give 1 and 3, and 3 and 5 |
+| R-05 | IMP-02 compares a line total against the limit times its quantity when there is no unit rate, else could not run with `missing-data` | `checks/limitsAndUnits.test.ts`: two stents at and above twice the limit; no rate and no quantity |
+| R-06 | CAL-03 takes `expected`, `difference` and `affectedAmount` from the basis closest to the printed total | `checks/calculation.test.ts`: CAL-03 grand total, the line-basis finding |
+| R-07 | Trace targets now point at the tests that exercise each ID (check IDs at `tests/unit/bill-analysis/checks/`); test titles name the IDs they prove; a test for BR2.7 was added; AC3.5.5 and AC8.3.4 are marked as belonging to other units; the written-path count is corrected | `traceability.json`; `builder/pagesAndLines.test.ts` (BR2.7); `checks/runner.test.ts` (AC4.1.8, a CAL check set to shadow) |
+
+## Flagged, skipped or not looked up
+
+- Deferred in `traceability.json`: NFR2.1 (whole-job timing with case-processing, Build and Test stage) and NFR7.9 (the third-party security test before launch). Marked as other units' work: AC3.5.5 (the change notice, findings-report and family-ui) and AC8.3.4 (new checks saved as shadow, rules-access); this unit's part of AC3.5.4 is the stable result key.
+- NFR4.2 (no check shown before its precision target) is met here only by reading states from the snapshot and never setting one; the promotion record belongs to test-set-quality.
+- The NFR1.2 times were measured on this machine; the CI log will show the runner's times.
+- CodeQL and the reader image tests were not run locally (Docker is not running).
+- The open items of Groups 1 and 2 still stand: `BillModelRepository` (and now `CheckRunRepository` and the shared `SessionQueue`) protect one process only; the store chosen with hosting must give the same guarantee across processes.
+- No dependency was added; nothing is unpinned.

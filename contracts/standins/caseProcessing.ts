@@ -10,7 +10,7 @@ import type {
   PageToProcess,
   StartJobInput,
 } from "@/contracts/types/interfaces/units";
-import type { CheckOutcome, Progress, RuleSnapshot } from "@/contracts/types/shapes";
+import type { BillStage, CheckOutcome, Progress, RuleSnapshot } from "@/contracts/types/shapes";
 import { fail, notImplemented, ok, okVoid } from "@/contracts/server/errors/result";
 import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
 import { newId } from "@/contracts/server/ids/newId";
@@ -52,6 +52,11 @@ export interface CaseProcessingDeps {
   readonly adapter: BillReaderAdapter;
   /** The pinned snapshot; the deep-frozen stub `stand-in-0` unless a test passes another. */
   readonly snapshot?: RuleSnapshot;
+  /**
+   * The family's answer to "When are you checking?" for a session, passed to `buildBillModel`
+   * (bill-analysis functional-spec.md section 16). The skeleton never asks it, so it is absent.
+   */
+  readonly billStageFor?: (sessionId: SessionId) => BillStage | undefined;
 }
 
 const ACTIVE_STATES: ReadonlySet<JobState> = new Set(["queued", "running"]);
@@ -208,7 +213,12 @@ export class CaseProcessingStandIn implements CaseProcessing {
     if (!this.endStep(job, "read", readOk) || this.stopped(job)) return;
 
     job.steps["bill-model"] = "running";
-    const model = await this.deps.analysis.buildBillModel({ sessionId, snapshot });
+    const billStage = this.deps.billStageFor?.(sessionId);
+    const model = await this.deps.analysis.buildBillModel({
+      sessionId,
+      snapshot,
+      ...(billStage ? { billStage } : {}),
+    });
     if (!this.endStep(job, "bill-model", model.ok) || this.stopped(job)) return;
 
     job.steps.checks = "running";

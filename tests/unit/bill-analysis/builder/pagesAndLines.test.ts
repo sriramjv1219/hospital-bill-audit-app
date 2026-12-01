@@ -337,3 +337,22 @@ describe("lines, sections and totals rows (BR1.4, BR1.5, BR4.1)", () => {
     expect(new Set(model.lines.map((l) => l.lineKey)).size).toBe(2);
   });
 });
+
+describe("lines to confirm (BR2.7)", () => {
+  it("holds a line with a low description or one low amount, and not a settled line", async () => {
+    const s = await Scenario.create();
+    await s.page({
+      documentType: "final-bill",
+      header: { ...HOSPITAL_HEADER, billNumber: "SYN-BR27" },
+      lines: [
+        { description: ["Synthetic smudged item", 0.5], net: "100.00" },
+        row("Consultation fee", ["1,200.00", 0.6]),
+        row("Room charges, general ward", "2,500.00"),
+      ],
+    });
+    const model = await s.built();
+    expect(lineNamed(model, "Synthetic smudged item").toConfirm).toBe(true);
+    expect(lineNamed(model, "Consultation fee").toConfirm).toBe(true);
+    expect(lineNamed(model, "Room charges, general ward").toConfirm).toBe(false);
+  });
+});

@@ -1,5 +1,6 @@
 import "server-only";
 import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
+import type { BillStage, RuleSnapshot } from "@/contracts/types/shapes";
 import type {
   BetaHandoverSink,
   BillReaderAdapter,
@@ -67,6 +68,10 @@ export interface ContainerOverrides {
   readonly betaConsentFor?: (sessionId: SessionId) => BetaConsentId | undefined;
   readonly ownerDeletionPolicy?: RetryPolicy;
   readonly readerPolicy?: RetryPolicy;
+  /** The snapshot case-processing pins (tests run the real checks with the fixture snapshot). */
+  readonly snapshot?: RuleSnapshot;
+  /** The bill stage case-processing passes to `buildBillModel` (tests). */
+  readonly billStageFor?: (sessionId: SessionId) => BillStage | undefined;
   /** Wraps an owner as session-privacy sees it, for example to make its first delete fail. */
   readonly wrapOwner?: (unit: DeletionOwner, owner: SessionDataOwner) => SessionDataOwner;
 }
@@ -142,6 +147,8 @@ export function createContainer(
     analysis: billAnalysis,
     findings: findingsReport,
     adapter,
+    ...(overrides.snapshot ? { snapshot: overrides.snapshot } : {}),
+    ...(overrides.billStageFor ? { billStageFor: overrides.billStageFor } : {}),
   });
   const wrap = overrides.wrapOwner ?? ((_unit: DeletionOwner, owner: SessionDataOwner) => owner);
   const owners: Record<DeletionOwner, SessionDataOwner> = {

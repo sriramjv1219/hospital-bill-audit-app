@@ -55,6 +55,12 @@ export type LineView = z.output<typeof S.LineView>;
 export type LinesView = z.output<typeof S.LinesView>;
 /** Type of the `ExtractionResult` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type ExtractionResult = z.output<typeof S.ExtractionResult>;
+/** Type of the `LineRef` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type LineRef = z.output<typeof S.LineRef>;
+/** Type of the `ReferenceUsed` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ReferenceUsed = z.output<typeof S.ReferenceUsed>;
+/** Type of the `CheckResult` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type CheckResult = z.output<typeof S.CheckResult>;
 /** Type of the `CheckOutcome` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type CheckOutcome = z.output<typeof S.CheckOutcome>;
 /** Type of the `ReportContent` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */

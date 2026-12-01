@@ -69,39 +69,49 @@ describe("bill-analysis facade", () => {
     expect(code(await env.c.billAnalysis.readPage(base))).toBe("OK");
   });
 
-  it("answers NOT_IMPLEMENTED for operations of later groups, after checking their input", async () => {
+  it("returns no NOT_IMPLEMENTED from any operation now every group is built (Step 26)", async () => {
     const sessionId = await openSession(env.c);
     const ops = env.c.billAnalysis;
     expect(
       code(await ops.applyCaseConfirmation({ sessionId, fields: {}, extra: 1 } as never)),
     ).toBe("VALIDATION_FAILED");
     expect(code(await ops.applyCaseConfirmation({ sessionId, fields: {} } as never))).toBe(
-      "NOT_IMPLEMENTED",
+      "NOT_FOUND",
     );
     expect(
       code(await ops.runChecksOnLabelled({ labelledBill: {}, snapshot: STUB_RULE_SNAPSHOT })),
-    ).toBe("NOT_IMPLEMENTED");
-    expect(code(await ops.consentedExtract(sessionId))).toBe("NOT_IMPLEMENTED");
+    ).toBe("SCHEMA_VERSION_UNKNOWN");
+    expect(code(await ops.consentedExtract(sessionId))).toBe("NOT_FOUND");
+    expect(code(await ops.runChecks({ sessionId, snapshot: STUB_RULE_SNAPSHOT }))).toBe(
+      "NOT_FOUND",
+    );
     expect(code(await ops.consentedExtract("not-a-session" as never))).toBe("VALIDATION_FAILED");
+    for (const name of Object.keys(BILL_ANALYSIS)) {
+      const call = (ops as unknown as Record<string, (i: unknown) => Promise<unknown>>)[name];
+      expect(await call.call(ops, { sessionId })).not.toMatchObject({
+        error: { code: "NOT_IMPLEMENTED" },
+      });
+    }
   });
 
-  it("runs the skeleton path on the real readPage: lines as read, checks not run (interim)", async () => {
+  it("runs the skeleton path on the real bill model and checks: lines matched, checks of the stub snapshot", async () => {
     const sessionId = await openSession(env.c);
     await upload(env.c, sessionId, await readFixture("skeleton-bill.pdf"));
     await processAll(env.c, sessionId);
     const lines = await env.c.billAnalysis.viewLines(sessionId);
     expect(lines.ok && lines.value.lines.map((l) => l.netAmount.value)).toEqual([
-      "7,500.00",
+      "7500.00",
       "20.00",
       "-450.00",
-      "1,200.00",
+      "1200.00",
     ]);
     const view = await env.c.billAnalysis.viewCase(sessionId);
     expect(view.ok && view.value.hospitalName?.value).toBe("Sample Care Hospital (synthetic)");
+    // The stub snapshot names no check this unit holds, so none runs (BR6.1).
     const checks = await env.c.billAnalysis.runChecks({ sessionId, snapshot: STUB_RULE_SNAPSHOT });
-    expect(checks.ok && checks.value.outcomes.every((o) => o.outcome === "could-not-run")).toBe(
-      true,
-    );
+    expect(checks.ok && checks.value.outcomes).toEqual([]);
+    const extract = await env.c.billAnalysis.consentedExtract(sessionId);
+    expect(extract.ok && extract.value.lines).toHaveLength(4);
     expect((await env.leftovers()).filter((entry) => entry.includes(path.sep))).toEqual([]); // the original was deleted once read
   });
 
