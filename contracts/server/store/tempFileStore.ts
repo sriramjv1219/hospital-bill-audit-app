@@ -30,6 +30,8 @@ export class TempFileStore {
   private readonly folders = new Map<string, string>();
   /** Folder creations under way, one per session (single-flight; see `ensureFolder`). */
   private readonly creating = new Map<string, Promise<string>>();
+  /** The last queued write or delete per session (see `serial`). */
+  private readonly tails = new Map<string, Promise<unknown>>();
 
   constructor(private readonly root: string) {}
 
@@ -40,18 +42,22 @@ export class TempFileStore {
 
   /** Writes (or replaces) a file in the session's folder, creating the folder if needed. */
   write(sessionId: SessionId, name: string, data: Uint8Array): Promise<Result<void>> {
-    return this.call(name, async () => {
-      const folder = await this.ensureFolder(sessionId);
-      await writeFile(path.join(folder, name), data, { mode: FILE_MODE });
-    });
+    return this.serial(sessionId, () =>
+      this.call(name, async () => {
+        const folder = await this.ensureFolder(sessionId);
+        await writeFile(path.join(folder, name), data, { mode: FILE_MODE });
+      }),
+    );
   }
 
   /** Appends to a file in the session's folder, creating both if needed. */
   append(sessionId: SessionId, name: string, data: Uint8Array): Promise<Result<void>> {
-    return this.call(name, async () => {
-      const folder = await this.ensureFolder(sessionId);
-      await appendFile(path.join(folder, name), data, { mode: FILE_MODE });
-    });
+    return this.serial(sessionId, () =>
+      this.call(name, async () => {
+        const folder = await this.ensureFolder(sessionId);
+        await appendFile(path.join(folder, name), data, { mode: FILE_MODE });
+      }),
+    );
   }
 
   /** Reads a whole file of the session. */
@@ -65,21 +71,25 @@ export class TempFileStore {
 
   /** Removes one file of the session; removing a missing file is not an error. */
   deleteFile(sessionId: SessionId, name: string): Promise<Result<void>> {
-    return this.call(name, async () => {
-      await this.settleCreation(sessionId);
-      const folder = this.folders.get(sessionId);
-      if (folder) await rm(path.join(folder, name), { force: true });
-    });
+    return this.serial(sessionId, () =>
+      this.call(name, async () => {
+        await this.settleCreation(sessionId);
+        const folder = this.folders.get(sessionId);
+        if (folder) await rm(path.join(folder, name), { force: true });
+      }),
+    );
   }
 
   /** Removes the session's whole folder with everything in it. */
   deleteSession(sessionId: SessionId): Promise<Result<void>> {
-    return this.call(undefined, async () => {
-      await this.settleCreation(sessionId);
-      const folder = this.folders.get(sessionId);
-      if (folder) await rm(folder, { recursive: true, force: true });
-      this.folders.delete(sessionId);
-    });
+    return this.serial(sessionId, () =>
+      this.call(undefined, async () => {
+        await this.settleCreation(sessionId);
+        const folder = this.folders.get(sessionId);
+        if (folder) await rm(folder, { recursive: true, force: true });
+        this.folders.delete(sessionId);
+      }),
+    );
   }
 
   /** The file names in the session's folder (empty when it has none). */
@@ -142,6 +152,23 @@ export class TempFileStore {
       throw error;
     }
     return folder;
+  }
+
+  /**
+   * Runs the session's writes and deletes one after another, in the order they were called.
+   * Without this a delete could run while a write was still creating its file: both answered
+   * ok, yet the folder and the original bytes stayed on disk (about 3 in 100 tries; NFR8.3,
+   * BR10.2). Reads and listings do not change the folder, so they are not queued.
+   */
+  private serial<T>(sessionId: SessionId, run: () => Promise<T>): Promise<T> {
+    const previous = this.tails.get(sessionId) ?? Promise.resolve();
+    const next = previous.then(run, run);
+    const tail = next.catch(() => undefined);
+    this.tails.set(sessionId, tail);
+    void tail.then(() => {
+      if (this.tails.get(sessionId) === tail) this.tails.delete(sessionId);
+    });
+    return next;
   }
 
   /** Waits for a folder creation under way, so a delete never misses the folder it makes. */

@@ -138,6 +138,32 @@ describe("TempFileStore", () => {
       expect(store.folderOf(session)).toBeUndefined();
     });
 
+    it("never leaves a folder when a delete races a first write, over many tries", async () => {
+      // Before writes and deletes were queued per session, about 3 in 100 tries left the
+      // folder and its file on disk while both calls answered ok.
+      for (let attempt = 0; attempt < 200; attempt += 1) {
+        const id = newId("SessionId");
+        const [written, deleted] = await Promise.all([
+          store.append(id, "fil_one", bytes),
+          store.deleteSession(id),
+        ]);
+        expect(written.ok).toBe(true);
+        expect(deleted.ok).toBe(true);
+        expect(store.folderOf(id)).toBeUndefined();
+      }
+      expect(await sessionFolders()).toEqual([]);
+    });
+
+    it("a write queued after a delete gets a fresh folder that a second delete removes", async () => {
+      const first = store.append(session, "fil_one", bytes);
+      const deleting = store.deleteSession(session);
+      const second = store.append(session, "fil_two", bytes);
+      await Promise.all([first, deleting, second]);
+      expect(await store.listFiles(session)).toEqual({ ok: true, value: ["fil_two"] });
+      expect((await store.deleteSession(session)).ok).toBe(true);
+      expect(await sessionFolders()).toEqual([]);
+    });
+
     it("forgets a failed folder creation, so the next write creates the folder", async () => {
       // The root sits under a plain file at first, so creating the folder fails.
       const parent = path.join(root, "parent");
