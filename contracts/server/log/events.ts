@@ -47,6 +47,24 @@ export const LOG_EVENTS = {
   "key-ring.reload-failed": "error",
   "key-retirement.ran": "info",
   "key-retirement.key-destroyed": "info",
+  // rules-access (change note CN-13; rules-access observability-design.md section 1).
+  "library.pin": "info",
+  "library.pin.fallback": "warn",
+  "library.build": "info",
+  "library.change.proposed": "info",
+  "library.change.approved": "info",
+  "library.change.stale": "warn",
+  "library.import": "info",
+  "library.sync": "info",
+  "auth.sign-in": "info",
+  "auth.sign-in.refused": "warn",
+  "auth.step-up": "info",
+  "auth.rate-limited": "warn",
+  "accesslog.write": "info",
+  "accesslog.write.failed": "error",
+  "accesslog.retention": "info",
+  "store.call": "info",
+  "store.call.failed": "warn",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */

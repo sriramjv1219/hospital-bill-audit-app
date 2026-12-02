@@ -1,0 +1,171 @@
+import "server-only";
+import type { Result } from "@/contracts/types/errors";
+import type { ChangeId, StaffId } from "@/contracts/types/ids";
+import { newId } from "@/contracts/server/ids/newId";
+import { CHECK_DECLARATIONS } from "@/contracts/server/declarations/checkDeclarations";
+import { fail, ok } from "@/contracts/server/errors/result";
+import { log } from "@/contracts/server/log/logger";
+import { publishChange } from "@/units/rules-access/library/publish";
+import { addDays, istDay } from "@/units/rules-access/library/time";
+import {
+  readImportFile,
+  proposeImport,
+  type ImportFailure,
+} from "@/units/rules-access/import/launchImport";
+import type { ItemEdit } from "@/units/rules-access/model/library";
+import { RuleChange } from "@/units/rules-access/model/library";
+import type { RulesAccessStore } from "@/units/rules-access/store/store";
+
+/** The labelling categories at launch: the ADR-010 list, with no value threshold (BR6.6). */
+export const LAUNCH_COMPLEX_CATEGORIES = [
+  "ICU/HDU",
+  "OT & Procedure",
+  "Anaesthesia",
+  "Implants & Devices",
+  "Blood & Blood Products",
+] as const;
+
+/** What the launch load needs. */
+export interface LaunchLoadInput {
+  /** The import files (reference lists and catalogue), in the order to load them. */
+  readonly files: readonly Uint8Array[];
+  /** The staff member who proposes and approves: the builder (BR6.6). */
+  readonly staffId: StaffId;
+  readonly now: Date;
+  /** Where the labelling settings and check rows come from, shown as their source. */
+  readonly source: string;
+  /**
+   * Checks to store as `live`, each with a promotion record ID. Real launch data never passes this:
+   * a check becomes live only through promotion (BR4.1, BR6.6). It exists so that SYNTHETIC test and
+   * demo libraries can mirror bill-analysis's fixture states.
+   */
+  readonly liveChecks?: ReadonlyMap<string, string>;
+}
+
+/** What the launch load did. */
+export interface LaunchLoadReport {
+  readonly changeIds: readonly ChangeId[];
+  readonly libraryVersion: number;
+}
+
+/**
+ * The builder's launch load (BR6.6; plan Step 9, Bolt 11 set-up command): each import file becomes
+ * one change set that is proposed and then approved by the builder as a self-approval with a reason;
+ * then the labelling settings (an ordinary change) and a shadow row for every declared check (the
+ * rows the declaration sync would add, BR4.2). Bolt 13 replaces the manual steps with the approval
+ * flow; the data path is the same. Stops at the first refusal and applies nothing after it.
+ */
+export async function loadLaunchData(
+  store: RulesAccessStore,
+  input: LaunchLoadInput,
+): Promise<Result<LaunchLoadReport> | ImportFailure> {
+  const changeIds: ChangeId[] = [];
+  let version = 0;
+  const approve = async (changeId: ChangeId, kind: "import" | "edit" | "declaration-sync") => {
+    const published = await publishChange(
+      store,
+      {
+        changeId,
+        approvedBy: input.staffId,
+        selfApprovalReason: "launch load",
+        now: input.now,
+      },
+      {
+        allowLive: input.liveChecks !== undefined && kind === "declaration-sync",
+        declarationSync: false,
+      },
+    );
+    if (published.ok) version = published.value.number;
+    return published;
+  };
+
+  for (const bytes of input.files) {
+    const plan = await readImportFile(store, bytes, { channel: "command" });
+    if (!plan.ok) return plan;
+    const proposed = await proposeImport(store, {
+      plan: plan.value,
+      staffId: input.staffId,
+      why: "launch load",
+      source: input.source,
+      now: input.now,
+    });
+    if (!proposed.ok) return proposed;
+    const approved = await approve(proposed.value.changeId, "import");
+    if (!approved.ok) return approved;
+    changeIds.push(proposed.value.changeId);
+  }
+
+  const today = istDay(input.now);
+  const provenance = (reason: string) => ({
+    source: `${reason} by launch load`,
+    effectiveFrom: today,
+    owner: input.staffId,
+    reviewDate: addDays(today, 365),
+  });
+  const propose = async (
+    kind: "edit" | "declaration-sync",
+    edits: ItemEdit[],
+    why: string,
+  ): Promise<Result<ChangeId>> => {
+    const change = RuleChange.safeParse({
+      changeId: newId("ChangeId"),
+      kind,
+      status: "proposed",
+      edits,
+      why,
+      source: input.source.slice(0, 500),
+      proposedBy: input.staffId,
+      proposedAt: input.now.toISOString(),
+      selfApproved: false,
+    });
+    if (!change.success)
+      return fail("VALIDATION_FAILED", "the launch change did not match its shape");
+    const saved = await store.saveProposedChange(change.data);
+    if (!saved.ok) return saved;
+    return ok(change.data.changeId);
+  };
+
+  const labelling = await propose(
+    "edit",
+    [
+      {
+        targetType: "labelling-settings",
+        targetKey: "settings",
+        operation: "add",
+        after: {
+          complexCategories: [...LAUNCH_COMPLEX_CATEGORIES],
+          medicalNecessityIsComplex: true,
+          ...provenance("labelling settings"),
+        },
+      },
+    ],
+    "launch load",
+  );
+  if (!labelling.ok) return labelling;
+  const labellingApproved = await approve(labelling.value, "edit");
+  if (!labellingApproved.ok) return labellingApproved;
+  changeIds.push(labelling.value);
+
+  const checkEdits: ItemEdit[] = CHECK_DECLARATIONS.map((d) => {
+    const promotion = input.liveChecks?.get(d.checkId);
+    return {
+      targetType: "check",
+      targetKey: d.checkId,
+      operation: "add",
+      after: {
+        state: promotion ? "live" : "shadow",
+        thresholds: Object.fromEntries(d.thresholds.map((t) => [t.key, t.startingValue])),
+        ...(promotion ? { promotionRecordId: promotion } : {}),
+        ...provenance(promotion ? "synthetic sample promotion" : "declaration sync"),
+      },
+    };
+  });
+  const checks = await propose("declaration-sync", checkEdits, "declaration sync");
+  if (!checks.ok) return checks;
+  const checksApproved = await approve(checks.value, "declaration-sync");
+  if (!checksApproved.ok) return checksApproved;
+  changeIds.push(checks.value);
+
+  log("library.sync", { changeKind: "declaration-sync", count: checkEdits.length });
+  return ok({ changeIds, libraryVersion: version });
+}

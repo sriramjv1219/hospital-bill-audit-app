@@ -5,7 +5,10 @@
 import path from "node:path";
 import { newId } from "@/contracts/server/ids/newId";
 import { CheckOutcome } from "@/contracts/server/schemas/shapes";
-import { FIXTURE_SNAPSHOT } from "@/units/bill-analysis/fixtures/snapshot";
+import type { RuleSnapshot } from "@/contracts/types/shapes";
+import { createRulesAccess } from "@/units/rules-access";
+import { InMemoryRulesAccessStore } from "@/units/rules-access/store/memoryStore";
+import { loadSampleLibrary } from "../../../fixtures/synthetic/rules-access/sampleLibrary";
 import { CHECK_DEFINITIONS } from "@/units/bill-analysis/checks/definitions";
 import {
   openSession,
@@ -22,11 +25,21 @@ import { pageBytes } from "../helpers";
 const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "OK" : r.error!.code);
 const LIVE = CHECK_DEFINITIONS.filter((d) => d.wave !== "shadow").length;
 
+// The rule snapshot comes from rules-access (U9), built from its SYNTHETIC sample launch files with
+// the checks in the states of the former fixture snapshot (plan Step 10); the unit's behaviour and
+// every assertion below are unchanged.
+let SNAPSHOT: RuleSnapshot;
 let env: TestContainer;
 beforeAll(async () => {
+  const rules = createRulesAccess({ store: new InMemoryRulesAccessStore() });
+  const loaded = await loadSampleLibrary(rules, { fixtureStates: true });
+  if (!loaded.ok) throw new Error("sample library did not load");
+  const pinned = await rules.pinSnapshot();
+  if (!pinned.ok) throw new Error("sample library could not be pinned");
+  SNAPSHOT = pinned.value.snapshot;
   env = await testContainer({
     adapter: new RecordedOutputAdapter(generatedRecordings()),
-    snapshot: FIXTURE_SNAPSHOT,
+    snapshot: SNAPSHOT,
     billStageFor: () => "at-discharge",
   });
 });
@@ -42,7 +55,7 @@ describe("the skeleton path with the real checks", () => {
       ok: true,
       value: { jobState: "completed", reportReady: true },
     });
-    const run = await env.c.billAnalysis.runChecks({ sessionId, snapshot: FIXTURE_SNAPSHOT });
+    const run = await env.c.billAnalysis.runChecks({ sessionId, snapshot: SNAPSHOT });
     expect(code(run)).toBe("OK");
     if (!run.ok) return;
     const outcomes = run.value.outcomes;
@@ -53,7 +66,7 @@ describe("the skeleton path with the real checks", () => {
     const report = await env.c.findingsReport.reportContent(sessionId);
     expect(report).toMatchObject({
       ok: true,
-      value: { kind: "stand-in-test-report", ruleLibraryVersion: "fixture-1" },
+      value: { kind: "stand-in-test-report", ruleLibraryVersion: SNAPSHOT.ruleLibraryVersion },
     });
     const view = await env.c.billAnalysis.viewCase(sessionId);
     expect(view.ok && view.value.billStage).toBe("at-discharge");
@@ -75,9 +88,9 @@ describe("the skeleton path with the real checks", () => {
       adapter: env.c.adapter,
     });
     expect(code(read)).toBe("OK");
-    expect(code(await ba.buildBillModel({ sessionId, snapshot: FIXTURE_SNAPSHOT }))).toBe("OK");
+    expect(code(await ba.buildBillModel({ sessionId, snapshot: SNAPSHOT }))).toBe("OK");
     const cal01 = async () => {
-      const run = await ba.runChecks({ sessionId, snapshot: FIXTURE_SNAPSHOT });
+      const run = await ba.runChecks({ sessionId, snapshot: SNAPSHOT });
       if (!run.ok) throw new Error(run.error.code);
       return run.value.outcomes.find((o) => o.checkId === "chk_cal-01")!;
     };
@@ -127,17 +140,17 @@ describe("the skeleton path with the real checks", () => {
     const sessionId = await openSession(env.c);
     await upload(env.c, sessionId, await readFixture("skeleton-bill.pdf"));
     await processAll(env.c, sessionId);
-    await env.c.billAnalysis.runChecks({ sessionId, snapshot: FIXTURE_SNAPSHOT });
-    const running = env.c.billAnalysis.runChecks({ sessionId, snapshot: FIXTURE_SNAPSHOT });
+    await env.c.billAnalysis.runChecks({ sessionId, snapshot: SNAPSHOT });
+    const running = env.c.billAnalysis.runChecks({ sessionId, snapshot: SNAPSHOT });
     expect(await env.c.billAnalysis.deleteSessionData(sessionId)).toEqual({
       ok: true,
       value: { deleted: true },
     });
     expect(["OK", "SESSION_INVALID"]).toContain(code(await running));
     expect(code(await env.c.billAnalysis.viewLines(sessionId))).toBe("NOT_FOUND");
-    expect(
-      code(await env.c.billAnalysis.runChecks({ sessionId, snapshot: FIXTURE_SNAPSHOT })),
-    ).toBe("SESSION_INVALID");
+    expect(code(await env.c.billAnalysis.runChecks({ sessionId, snapshot: SNAPSHOT }))).toBe(
+      "SESSION_INVALID",
+    );
     expect(await env.c.billAnalysis.deleteSessionData(sessionId)).toEqual({
       ok: true,
       value: { deleted: true },

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "source": "SYNTHETIC - NOT REAL DATA",
+    "owner": "stf_SyntheticSetupOwner001"
+  },
+  "targetType": "reference-item",
+  "items": [
+    {
+      "list": "irdai-list-ii",
+      "itemId": "consumable-attendant-kit",
+      "value": {
+        "name": "consumable-attendant-kit"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "irdai-list-iii",
+      "itemId": "consumable-iv-cannula-20g",
+      "value": {
+        "name": "consumable-iv-cannula-20g"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "irdai-list-iv",
+      "itemId": "consumable-nebuliser-kit",
+      "value": {
+        "name": "consumable-nebuliser-kit"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    }
+  ]
+}

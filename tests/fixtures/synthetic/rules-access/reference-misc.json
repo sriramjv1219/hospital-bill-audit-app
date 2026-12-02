@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "source": "SYNTHETIC - NOT REAL DATA",
+    "owner": "stf_SyntheticSetupOwner001"
+  },
+  "targetType": "reference-item",
+  "items": [
+    {
+      "list": "gst-rate",
+      "itemId": "medicines",
+      "value": {
+        "rate": 0.12
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "gst-rate",
+      "itemId": "devices",
+      "value": {
+        "rate": 0.12
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "gst-rate",
+      "itemId": "nppa-paracetamol-500-tab",
+      "value": {
+        "rate": 0.12
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "gst-rate",
+      "itemId": "nppa-ceftriaxone-1g-inj",
+      "value": {
+        "rate": 0.12
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "gst-rate",
+      "itemId": "nppa-pantoprazole-40-tab",
+      "value": {
+        "rate": 0.12
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "gst-rate",
+      "itemId": "nppa-des",
+      "value": {
+        "rate": 0.12
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "gst-rate",
+      "itemId": "nppa-knee-primary",
+      "value": {
+        "rate": 0.12
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "item-profile-restriction",
+      "itemId": "service-hysterectomy",
+      "value": {
+        "genders": ["female"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "typical-consumable-quantity",
+      "itemId": "consumable-iv-cannula-20g",
+      "value": {
+        "maxPerDay": 2
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "inj",
+      "value": {
+        "expansion": "injection"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "tab",
+      "value": {
+        "expansion": "tablet"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "tabs",
+      "value": {
+        "expansion": "tablet"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "cap",
+      "value": {
+        "expansion": "capsule"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "syp",
+      "value": {
+        "expansion": "syrup"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "chgs",
+      "value": {
+        "expansion": "charges"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "chg",
+      "value": {
+        "expansion": "charges"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "consult",
+      "value": {
+        "expansion": "consultation"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "abbreviation",
+      "itemId": "pcm",
+      "value": {
+        "expansion": "paracetamol"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-01",
+      "value": {
+        "category": "Room & Boarding",
+        "keywords": ["room", "bed charges", "ward"],
+        "sectionHeadings": ["room charges", "accommodation"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-02",
+      "value": {
+        "category": "ICU/HDU",
+        "keywords": ["icu", "hdu", "intensive care"],
+        "sectionHeadings": ["icu"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-03",
+      "value": {
+        "category": "Nursing",
+        "keywords": ["nursing"],
+        "sectionHeadings": ["nursing"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-04",
+      "value": {
+        "category": "Pharmacy (drugs)",
+        "keywords": ["tablet", "injection", "capsule", "syrup", "pharmacy return"],
+        "sectionHeadings": ["pharmacy", "medicines"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-05",
+      "value": {
+        "category": "Medical Consumables",
+        "keywords": ["gloves", "syringe", "cannula", "catheter"],
+        "sectionHeadings": ["consumables"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-06",
+      "value": {
+        "category": "Implants & Devices",
+        "keywords": ["implant", "stent"],
+        "sectionHeadings": ["implants"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-07",
+      "value": {
+        "category": "Laboratory",
+        "keywords": ["blood test", "culture", "lab"],
+        "sectionHeadings": ["laboratory", "investigations"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-08",
+      "value": {
+        "category": "Radiology & Imaging",
+        "keywords": ["x ray", "xray", "ct scan", "mri", "ultrasound"],
+        "sectionHeadings": ["radiology"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-09",
+      "value": {
+        "category": "Professional Fees",
+        "keywords": ["consultation", "doctor visit", "surgeon"],
+        "sectionHeadings": ["professional fees", "doctor fees"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-10",
+      "value": {
+        "category": "Administrative & Registration",
+        "keywords": ["registration", "file charges"],
+        "sectionHeadings": ["administrative"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-11",
+      "value": {
+        "category": "Diet & Nutrition",
+        "keywords": ["diet", "meals"],
+        "sectionHeadings": ["diet"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-12",
+      "value": {
+        "category": "Taxes",
+        "keywords": ["gst", "cgst", "sgst"],
+        "sectionHeadings": ["taxes"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-13",
+      "value": {
+        "category": "Discounts/Adjustments",
+        "keywords": ["discount", "round off"],
+        "sectionHeadings": []
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "keyword-rule",
+      "itemId": "rule-14",
+      "value": {
+        "category": "Package",
+        "keywords": ["package"],
+        "sectionHeadings": ["package"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "lowConfidenceNumbers",
+      "value": {
+        "value": 0.85
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "lowConfidenceText",
+      "value": {
+        "value": 0.7
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "pageLegibilityMin",
+      "value": {
+        "value": 0.4
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "calculationTolerancePaise",
+      "value": {
+        "value": 100
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "priceTolerancePaise",
+      "value": {
+        "value": 0
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "nearDuplicatePageShare",
+      "value": {
+        "value": 0.9
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "dayConvention",
+      "value": {
+        "value": "calendar-days-inclusive"
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "maxConsultantVisitsPerDay",
+      "value": {
+        "value": 1
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "analysis-setting",
+      "itemId": "repeatInvestigationWindowDays",
+      "value": {
+        "value": 3
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+import "server-only";
+import type { Result } from "@/contracts/types/errors";
+import type {
+  ExportSnapshotFileInput,
+  GrievanceTimelinesInput,
+  ListInput,
+  Page,
+  PinnedSnapshot,
+  RulesAccess,
+  SnapshotAtInput,
+} from "@/contracts/types/interfaces/units";
+import type { ChangeId, StaffId } from "@/contracts/types/ids";
+import type { RuleSnapshot } from "@/contracts/types/shapes";
+import { fail, notImplemented, ok } from "@/contracts/server/errors/result";
+import * as Ops from "@/contracts/server/schemas/operations";
+import { guarded, operation } from "@/units/rules-access/boundary";
+import { DENY_ALL_GATE, type AccessGate } from "@/units/rules-access/accessGate";
+import {
+  readImportFile,
+  proposeImport,
+  type ImportContext,
+  type ImportFailure,
+  type ImportPlan,
+} from "@/units/rules-access/import/launchImport";
+import {
+  loadLaunchData,
+  type LaunchLoadInput,
+  type LaunchLoadReport,
+} from "@/units/rules-access/import/launchLoad";
+import { RulesLibrary, type RulesLibraryDeps } from "@/units/rules-access/library/rulesLibrary";
+import { decodeSnapshotFile, encodeSnapshotFile } from "@/units/rules-access/library/snapshotFile";
+import { registerRulesAccessLabels } from "@/units/rules-access/telemetry/events";
+import type { RulesAccessStore } from "@/units/rules-access/store/store";
+import type { StoredRevision } from "@/units/rules-access/model/library";
+
+/** What the rules-access unit is built with. */
+export interface RulesAccessDeps {
+  readonly store: RulesAccessStore;
+  /** Role checks, step-up and the access log; refuses every call until internal access exists (Bolt 12). */
+  readonly gate?: AccessGate;
+  readonly now?: () => Date;
+  readonly library?: Pick<RulesLibraryDeps, "bounds" | "fallbackMs">;
+}
+
+const PAGE_SIZE = 200;
+
+/** The answer of an operation that belongs to a later group of the build plan. */
+const later = () => Promise.resolve(notImplemented());
+
+function row(revision: StoredRevision): Record<string, unknown> {
+  return {
+    itemType: revision.itemType,
+    itemKey: revision.itemKey,
+    revision: revision.revision,
+    ended: revision.ended,
+    effectiveFrom: revision.effectiveFrom,
+    reviewDate: revision.reviewDate,
+    source: revision.source,
+    owner: revision.owner,
+    libraryVersion: revision.libraryVersion,
+    value: revision.value,
+  };
+}
+
+/**
+ * The rules-access unit (U9), the C13 facade (functional-spec.md; contract-summary.md C13). Every
+ * operation checks its input with the strict contracts schema first and returns a `Result`;
+ * nothing throws across the boundary (contracts BR1.1, BR1.5).
+ *
+ * Built in three groups (code-generation-plan.md). This group (Bolt 11) implements the library
+ * reads and the launch data path: `pinSnapshot`, `snapshotAt`, `grievanceTimelines`,
+ * `exportSnapshotFile`, `loadSnapshotFile`, `listChecks` and `listItems`, plus the import and the
+ * builder's launch load. The operations of Bolts 12 and 13 (sign-in, accounts, the access log,
+ * changes, approval and promotion) answer `NOT_IMPLEMENTED` until those groups land.
+ */
+export class RulesAccessUnit implements RulesAccess {
+  private readonly rules: RulesLibrary;
+  private readonly gate: AccessGate;
+
+  constructor(private readonly deps: RulesAccessDeps) {
+    registerRulesAccessLabels();
+    this.gate = deps.gate ?? DENY_ALL_GATE;
+    this.rules = new RulesLibrary({ store: deps.store, now: deps.now, ...deps.library });
+  }
+
+  /** The label cache and builder, for the worker's start-up warm-up and for tests. */
+  get library(): RulesLibrary {
+    return this.rules;
+  }
+
+  /** Worker start-up: pins the latest label once so the first run does not wait (Q2 A). */
+  warmUp(): Promise<void> {
+    return this.rules.warmUp();
+  }
+
+  pinSnapshot(): Promise<Result<PinnedSnapshot>> {
+    return guarded(() => this.rules.pin());
+  }
+
+  snapshotAt(input: SnapshotAtInput): Promise<Result<RuleSnapshot>> {
+    return operation(Ops.SnapshotAtInput, input, (i) => this.rules.at(i.ruleLibraryVersion));
+  }
+
+  grievanceTimelines(
+    input: GrievanceTimelinesInput,
+  ): Promise<Result<readonly { step: string; days: number }[]>> {
+    return operation(Ops.GrievanceTimelinesInput, input, async (i) => {
+      const built = await this.rules.at(i.ruleLibraryVersion);
+      if (!built.ok) return built;
+      const items = built.value.referenceItems as {
+        grievanceTimelines?: { step: string; days: number }[];
+      };
+      return ok(items.grievanceTimelines ?? []);
+    });
+  }
+
+  exportSnapshotFile(input: ExportSnapshotFileInput): Promise<Result<Uint8Array>> {
+    return operation(Ops.ExportSnapshotFileInput, input, async (i) => {
+      const allowed = await this.gate.requireRole(i.staffId, ["ops"]);
+      if (!allowed.ok) return allowed;
+      const stepped = await this.gate.requireStepUp(i.staffId, i.staffSessionId);
+      if (!stepped.ok) return stepped;
+      const pinned = await this.rules.pin();
+      if (!pinned.ok) return pinned;
+      // The entry is written first: if it cannot be, nothing is exported (BR11.2).
+      const logged = await this.gate.log({
+        staffId: i.staffId,
+        action: "export",
+        targetType: "rule-snapshot",
+        targetId: pinned.value.snapshot.ruleLibraryVersion,
+        outcome: "allowed",
+      });
+      if (!logged.ok) return logged;
+      return ok(encodeSnapshotFile(pinned.value.snapshot));
+    });
+  }
+
+  loadSnapshotFile(file: Uint8Array): Promise<Result<RuleSnapshot>> {
+    return guarded(async () =>
+      file instanceof Uint8Array
+        ? decodeSnapshotFile(file)
+        : fail("VALIDATION_FAILED", "not a file"),
+    );
+  }
+
+  listChecks(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
+    return this.list(input, "check");
+  }
+
+  listItems(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
+    return this.list(input, "reference-item");
+  }
+
+  private list(
+    raw: ListInput,
+    itemType: "check" | "reference-item",
+  ): Promise<Result<Page<Record<string, unknown>>>> {
+    return operation(Ops.ListInput, raw, async (i) => {
+      const allowed = await this.gate.requireRole(i.staffId, ["ops", "domain-admin"]);
+      if (!allowed.ok) return allowed;
+      const page = await this.deps.store.listLatest({
+        itemType,
+        ...(i.after !== undefined ? { after: i.after } : {}),
+        limit: i.limit ?? PAGE_SIZE,
+      });
+      if (!page.ok) return page;
+      return ok({
+        rows: page.value.rows.map(row),
+        ...(page.value.next ? { next: page.value.next } : {}),
+      });
+    });
+  }
+
+  /**
+   * W6 steps 1 to 6 for the launch files (Bolt 11): reads the file, builds one change set and stores
+   * it as a proposal (BR6.1); nothing is applied. The role check (domain admin) and the C2 route come
+   * with Bolt 13; the builder's command reaches this through `loadLaunchData`.
+   */
+  async importFile(
+    bytes: Uint8Array,
+    context: ImportContext,
+    proposal: { staffId: StaffId; why: string; source: string },
+  ): Promise<Result<{ changeId: ChangeId; plan: ImportPlan }> | ImportFailure> {
+    const plan = await readImportFile(this.deps.store, bytes, context);
+    if (!plan.ok) return plan;
+    const proposed = await proposeImport(this.deps.store, {
+      plan: plan.value,
+      ...proposal,
+      now: this.deps.now ? this.deps.now() : new Date(),
+    });
+    if (!proposed.ok) return proposed;
+    return ok({ changeId: proposed.value.changeId, plan: plan.value });
+  }
+
+  /** The builder's launch load (BR6.6): see {@link loadLaunchData}. */
+  loadLaunchData(input: LaunchLoadInput): Promise<Result<LaunchLoadReport> | ImportFailure> {
+    return loadLaunchData(this.deps.store, input);
+  }
+
+  // ---- Bolts 12 and 13: not built yet; each answers NOT_IMPLEMENTED until its group lands ----
+  proposeChange: RulesAccess["proposeChange"] = later;
+  approveChange: RulesAccess["approveChange"] = later;
+  withdrawChange: RulesAccess["withdrawChange"] = later;
+  setCheckLive: RulesAccess["setCheckLive"] = later;
+  listChanges: RulesAccess["listChanges"] = later;
+  listOverdue: RulesAccess["listOverdue"] = later;
+  signIn: RulesAccess["signIn"] = later;
+  signOut: RulesAccess["signOut"] = later;
+  requireRole: RulesAccess["requireRole"] = later;
+  logAccess: RulesAccess["logAccess"] = later;
+  authorize: RulesAccess["authorize"] = later;
+  addAccount: RulesAccess["addAccount"] = later;
+  setRoles: RulesAccess["setRoles"] = later;
+  deactivateAccount: RulesAccess["deactivateAccount"] = later;
+  activateAccount: RulesAccess["activateAccount"] = later;
+  listAccounts: RulesAccess["listAccounts"] = later;
+  readAccessLog: RulesAccess["readAccessLog"] = later;
+}
+
+/** Builds the rules-access unit (C13). */
+export function createRulesAccess(deps: RulesAccessDeps): RulesAccessUnit {
+  return new RulesAccessUnit(deps);
+}

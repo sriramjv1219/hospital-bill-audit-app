@@ -67,6 +67,51 @@ const vaultCryptoProperties = [
 ];
 const billAnalysisPaths = [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare];
 
+/**
+ * Import boundaries for the rules-access unit (rules-access nfr-design logical-components.md;
+ * tech-stack-decisions TS-9; plan Step 1):
+ * - rules-access imports neither bill-analysis nor test-set-quality, and never the app;
+ * - only `units/rules-access/store/` may import `pg` (no raw database error leaves the unit);
+ * - only `units/rules-access/auth/` may import `openid-client`;
+ * - only test-set-quality may import `setCheckLive` (NFR4.1, NFR16.1): nothing else reaches the
+ *   one module that makes a check live;
+ * - every log event name is on the contracts logger's closed list, which `log()` enforces by type.
+ */
+const pgRestriction = {
+  name: "pg",
+  message: "Only units/rules-access/store may import pg (no raw database error leaves the unit).",
+};
+const openidRestriction = {
+  name: "openid-client",
+  message: "Only units/rules-access/auth may import openid-client (NFR7.2).",
+};
+const rulesAccessPatterns = [
+  { group: ["@/app/*", "@/app/**"], message: "units/rules-access never imports the app." },
+  {
+    group: ["@/units/bill-analysis", "@/units/bill-analysis/*", "@/units/bill-analysis/**"],
+    message: "rules-access imports neither bill-analysis nor test-set-quality (TS-9).",
+  },
+  {
+    group: [
+      "@/units/test-set-quality",
+      "@/units/test-set-quality/*",
+      "@/units/test-set-quality/**",
+    ],
+    message: "rules-access imports neither bill-analysis nor test-set-quality (TS-9).",
+  },
+];
+const setCheckLivePattern = {
+  group: ["@/units/rules-access/changes/promotion", "@/units/rules-access/changes/promotion/*"],
+  message: "Only test-set-quality may import setCheckLive (NFR4.1, NFR16.1).",
+};
+const rulesAccessPaths = [
+  pinoRestriction,
+  cryptoRandomRestriction,
+  cryptoRandomRestrictionBare,
+  pgRestriction,
+  openidRestriction,
+];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -76,6 +121,23 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": [
         "error",
         { paths: [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare] },
+      ],
+    },
+  },
+  {
+    // Only test-set-quality may import `setCheckLive` (NFR4.1, NFR16.1; TS-9): nothing else may
+    // import the one module that makes a check live. A different rule from the import lists above,
+    // so no later block replaces it.
+    files: ["**/*.{js,mjs,cjs,jsx,ts,tsx,mts}"],
+    ignores: ["units/test-set-quality/**", "units/rules-access/changes/**", "tests/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ImportDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ExportNamedDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ExportAllDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ImportExpression[source.value=/changes\\/promotion(\\.[jt]sx?)?$/]",
+          message: "Only test-set-quality may import setCheckLive (NFR4.1, NFR16.1).",
+        },
       ],
     },
   },
@@ -166,6 +228,47 @@ const eslintConfig = defineConfig([
       ],
       "no-restricted-properties": "off",
     },
+  },
+  {
+    files: ["units/rules-access/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: rulesAccessPaths,
+          patterns: [...rulesAccessPatterns, setCheckLivePattern],
+        },
+      ],
+    },
+  },
+  {
+    files: ["units/rules-access/store/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: rulesAccessPaths.filter((p) => p !== pgRestriction),
+          patterns: [...rulesAccessPatterns, setCheckLivePattern],
+        },
+      ],
+    },
+  },
+  {
+    files: ["units/rules-access/auth/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: rulesAccessPaths.filter((p) => p !== openidRestriction),
+          patterns: [...rulesAccessPatterns, setCheckLivePattern],
+        },
+      ],
+    },
+  },
+  {
+    // The test-set-quality unit is the only caller of `setCheckLive`; it may import the module.
+    files: ["units/test-set-quality/**"],
+    rules: { "no-restricted-imports": ["error", { paths: [pinoRestriction] }] },
   },
   // Turns off ESLint rules that conflict with Prettier; must stay last among rule sets.
   prettierConfig,

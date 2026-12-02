@@ -77,6 +77,34 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+- **Active Unit**: rules-access
+
+- **Unit State**: in-progress
+
+- **Parked**: 2026-12-02T13:54:22Z
+
+- **Parked At Stage**: functional-design
+
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
 
@@ -138,7 +166,7 @@ Per unit: [TBD]
 - **Current Stage**: functional-design
 - **Next Stage**: nfr-requirements
 - **Status**: Running
-- **Last Updated**: 2026-12-01T07:03:54Z
+- **Last Updated**: 2026-12-02T13:54:22Z
 
 ## Session Resume Point
 - **Last Completed Stage**: delivery-planning

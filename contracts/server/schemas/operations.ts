@@ -1,7 +1,18 @@
 import "server-only";
 import { z } from "zod";
 import type { BillReaderAdapter, ScheduledJob } from "@/contracts/types/interfaces/c6";
-import { bytes, fraction, ids, versionLabel } from "@/contracts/server/schemas/primitives";
+import {
+  bytes,
+  calendarDate,
+  fraction,
+  ids,
+  versionLabel,
+} from "@/contracts/server/schemas/primitives";
+import {
+  ACCESS_LOG_ACTIONS,
+  ACCESS_LOG_TARGET_TYPES,
+  STAFF_ROLES,
+} from "@/contracts/server/vocabulary/vocabulary";
 import { BillStage, CheckOutcome, RuleSnapshot } from "@/contracts/server/schemas/shapes";
 import {
   CaseConfirmationBody,
@@ -201,40 +212,129 @@ export const RateFindingInput = RatingBody.extend({ sessionId, findingId: ids.Fi
 export const RecordPlanInput = z.strictObject({ sessionId, answer: z.string().min(1).max(64) });
 
 // ---------- C13 rules-access ----------
+// Reshaped by change note CN-13 (rules-access U9): change sets, self-approval, step-up and the
+// staff-account and access-log operations. Strict; an unknown field is VALIDATION_FAILED.
 
 /** Input schema of `snapshotAt` (C13 rules-access); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const SnapshotAtInput = z.strictObject({ ruleLibraryVersion: versionLabel });
 /** Input schema of `grievanceTimelines` (C13): the same as `snapshotAt` (NFR7.1). */
 export const GrievanceTimelinesInput = SnapshotAtInput;
-/** Input schema of `proposeChange` (C13 rules-access); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/** The staff roles (FR15.2). */
+export const StaffRole = z.enum(STAFF_ROLES);
+
+/** What a change edits: a check, a reference item, a catalogue entry or the labelling settings. */
+export const EditTargetType = z.enum([
+  "check",
+  "reference-item",
+  "catalogue-entry",
+  "labelling-settings",
+]);
+/** One edit inside a change set (rules-access entities.md ItemEdit). */
+export const ItemEditInput = z.strictObject({
+  targetType: EditTargetType,
+  targetKey: z.string().min(1).max(200),
+  operation: z.enum(["add", "replace", "end"]),
+  beforeRevision: z.int().min(1).optional(),
+  after: z.record(z.string(), z.unknown()).optional(),
+  endOn: calendarDate.optional(),
+});
+/** How a change came about (rules-access entities.md RuleChange.kind). */
+export const ChangeKind = z.enum([
+  "edit",
+  "state-switch",
+  "promotion",
+  "import",
+  "declaration-sync",
+]);
+/** Input schema of `proposeChange` (C13): a change set of 1 to 50,000 edits (CN-13; BR2.1). */
 export const ProposeChangeInput = z.strictObject({
   staffId: ids.StaffId,
-  target: z.string().min(1).max(200),
-  after: z.unknown(),
-  why: z.string().min(1).max(2000),
-  source: z.string().min(1).max(2000),
+  edits: z.array(ItemEditInput).min(1).max(50_000),
+  why: z.string().min(1).max(1000),
+  source: z.string().min(1).max(500),
+  kind: ChangeKind.optional(),
 });
-/** Input schema of `approveChange` (C13 rules-access); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const ApproveChangeInput = z.strictObject({ staffId: ids.StaffId, changeId: ids.ChangeId });
-/** Input schema of `setCheckLive` (C13 rules-access); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/** Input schema of `approveChange` (C13); the self-approval reason is required when the approver proposed it (BR3.3). */
+export const ApproveChangeInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  changeId: ids.ChangeId,
+  selfApprovalReason: z.string().min(1).max(300).optional(),
+});
+/** Input schema of `withdrawChange` (C13; BR2.6). */
+export const WithdrawChangeInput = z.strictObject({
+  staffId: ids.StaffId,
+  changeId: ids.ChangeId,
+});
+/** Input schema of `setCheckLive` (C13): called only by test-set-quality's promotion (BR4.7). */
 export const SetCheckLiveInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
   checkId: ids.CheckId,
   promotionRecordId: ids.PromotionId,
 });
-/** The provider's verified identity; its fields are set with the sign-in standard (C4). */
+/** The provider's verified identity (C4; BR9.1): the issuer and subject, and whether it met the strong sign-in definition. */
 export const SignInInput = z.strictObject({
-  verifiedIdentity: z.strictObject({ subject: z.string().min(1).max(256) }),
+  verifiedIdentity: z.strictObject({
+    issuer: z.string().min(1).max(256),
+    subject: z.string().min(1).max(256),
+    strongSignIn: z.boolean(),
+  }),
 });
-/** The staff roles (FR15.2). */
-export const StaffRole = z.enum(["ops", "domain-admin", "support"]);
+/** Input schema of `signOut` (C13; BR9.2). */
+export const SignOutInput = z.strictObject({ staffSessionId: ids.StaffSessionId });
 /** Input schema of `requireRole` (C13 rules-access); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const RequireRoleInput = z.strictObject({ staffId: ids.StaffId, role: StaffRole });
-/** Input schema of `logAccess` (C13 rules-access); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/** Whether an access was allowed or denied (rules-access entities.md AccessLogEntry.outcome). */
+export const AccessOutcome = z.enum(["allowed", "denied"]);
+/** Input schema of `logAccess` (C13): the fixed lists of action and target type, an ID target, no free text (BR11.5). */
 export const LogAccessInput = z.strictObject({
   staffId: ids.StaffId,
-  action: z.string().min(1).max(64),
-  targetType: z.string().min(1).max(64),
-  targetId: z.string().min(1).max(64),
+  action: z.enum(ACCESS_LOG_ACTIONS),
+  targetType: z.enum(ACCESS_LOG_TARGET_TYPES),
+  targetId: z.string().min(1).max(80).optional(),
+  outcome: AccessOutcome,
+});
+/** Input schema of `authorize` (C13): the role check and the access-log entry in one call (CN-13; BR11.1). */
+export const AuthorizeInput = z.strictObject({
+  staffId: ids.StaffId,
+  roles: z.array(StaffRole).min(1).max(3),
+  action: z.enum(ACCESS_LOG_ACTIONS),
+  targetType: z.enum(ACCESS_LOG_TARGET_TYPES),
+  targetId: z.string().min(1).max(80).optional(),
+});
+/** Input of the C13 operations that export the snapshot file (ops only, step-up; BR5.9). */
+export const ExportSnapshotFileInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+});
+/** A page of a C13 list operation: at most 200 rows, by keyset (performance design 4). */
+export const ListInput = z.strictObject({
+  staffId: ids.StaffId,
+  after: z.string().min(1).max(200).optional(),
+  limit: z.int().min(1).max(200).optional(),
+});
+/** Input of the account operations that name an account (BR9.4). */
+export const AccountRefInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  accountId: ids.StaffId,
+});
+/** Input schema of `addAccount` (C13; BR9.4, BR9.5). */
+export const AddAccountInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  displayName: z.string().min(1).max(100),
+  issuer: z.string().min(1).max(256),
+  subject: z.string().min(1).max(256),
+  roles: z.array(StaffRole).min(1).max(3),
+});
+/** Input schema of `setRoles` (C13; BR9.4). */
+export const SetRolesInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  accountId: ids.StaffId,
+  roles: z.array(StaffRole).min(1).max(3),
 });
 
 // ---------- C14 test-set-quality ----------

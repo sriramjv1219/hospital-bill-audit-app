@@ -240,3 +240,78 @@ jobs:
           name: reader-results
           path: reader-results/
           retention-days: 30
+
+  # Always runs and always reports, so it can be a required check (rules-access Infrastructure Design
+  # cicd-pipeline stage 4; Code Generation Q2 A). When no rules-access, migration or shared database
+  # code changed it reports success with "no database paths changed"; otherwise it starts a throwaway
+  # PostgreSQL (the same pinned image and major version as the store) with a password made inside the
+  # run, applies every migration from empty, and runs the database tests, which fail (never skip) when
+  # the database is missing. Nightly on main it always runs, with the full timing run at the
+  # 100,000-entry limit. It holds no secret and reads the repository only.
+  database:
+    name: database (migrations from empty, store, roles and launch data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out (full history, to find the changed paths)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Work out whether database paths changed
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
+          changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
+          if printf '%s\n' "$changed" | grep -Eq '^(units/rules-access/|migrations/|tests/db/|tests/unit/rules-access/|tests/fixtures/synthetic/rules-access/|scripts/rules-access/|contracts/server/(schemas|declarations|vocabulary|ids|retry|log)/|jest\.db\.config\.ts|package-lock\.json|\.github/workflows/checks\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=short" >> "$GITHUB_OUTPUT"
+          else
+            echo "no database paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node from .nvmrc
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the committed lockfile
+        if: steps.paths.outputs.run == 'true'
+        run: npm ci
+
+      - name: Start a throwaway PostgreSQL (pinned image, password made in this run)
+        if: steps.paths.outputs.run == 'true'
+        run: npm run test:db:up
+
+      - name: Migrations from empty, store, role permissions and launch data
+        if: steps.paths.outputs.run == 'true'
+        env:
+          CI: "true"
+          RULES_ACCESS_PERF: ${{ steps.paths.outputs.perf == 'full' && 'full' || 'short' }}
+          RULES_ACCESS_PERF_STRICT: ${{ steps.paths.outputs.perf == 'full' && '1' || '0' }}
+          RULES_ACCESS_PERF_RESULTS: ${{ github.workspace }}/rules-access-timing.jsonl
+        run: npm run test:db
+
+      - name: Keep the timing results
+        if: always() && steps.paths.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rules-access-timing
+          path: rules-access-timing.jsonl
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Remove the throwaway PostgreSQL
+        if: always() && steps.paths.outputs.run == 'true'
+        run: npm run test:db:down
