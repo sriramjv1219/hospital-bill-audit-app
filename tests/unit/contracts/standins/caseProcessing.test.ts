@@ -153,6 +153,8 @@ describe("case-processing stand-in", () => {
     expect(env.c.caseProcessing.runner.names()).toEqual([
       "session-idle-sweep",
       "consented-record-deletion",
+      "access-log-relay",
+      "access-log-retention",
     ]);
     const job = {
       name: "another-job",

@@ -1,10 +1,17 @@
 // The C2 internal tools API paths (contract-summary.md, C2), with the request schemas the
-// contracts unit defines (plan Step 5). No C2 route is built in the walking skeleton; this
-// table feeds only the OpenAPI document, which internal-ui builds against.
+// contracts unit defines (plan Step 5). This table feeds the OpenAPI document, which internal-ui
+// builds against. rules-access builds the sign-in, health, account and access-log routes (Bolt 12,
+// CN-15, units/rules-access/routes); the other routes come with later units.
 import { z } from "zod";
 import type { ErrorCode } from "@/contracts/types/errors";
 import { ids } from "@/contracts/server/schemas/primitives";
-import { CheckStateBody, PromotionBody } from "@/contracts/server/schemas/requests";
+import {
+  AccountRefBody,
+  AddAccountBody,
+  CheckStateBody,
+  PromotionBody,
+  SetRolesBody,
+} from "@/contracts/server/schemas/requests";
 import { AccuracyRunResult } from "@/contracts/server/schemas/shapes";
 
 /** The staff roles (FR15.2). */
@@ -13,7 +20,7 @@ export type StaffRoleName = "ops" | "domain-admin" | "support";
 /** One C2 route as documented. */
 export interface InternalRoute {
   readonly summary: string;
-  /** True for the three sign-in routes, reachable without a staff session (D-CD14). */
+  /** True for the sign-in routes and the health route, reachable without a staff session (D-CD14). */
   readonly public?: boolean;
   readonly changesState: boolean;
   readonly roles?: readonly StaffRoleName[];
@@ -43,7 +50,7 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       public: true,
       changesState: false,
       success: { status: 302, description: "redirect to the provider" },
-      errors: [],
+      errors: ["RATE_LIMITED"],
     },
   },
   "/auth/callback": {
@@ -52,16 +59,83 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       public: true,
       changesState: false,
       success: { status: 302, description: "signed in, redirect to the tools" },
-      errors: ["NOT_SIGNED_IN"],
+      errors: ["NOT_SIGNED_IN", "RATE_LIMITED"],
+    },
+  },
+  "/auth/step-up": {
+    GET: {
+      summary:
+        "Ask the provider for a fresh second factor for the current session (prompt=login, max_age=0).",
+      changesState: false,
+      roles: ["ops", "domain-admin", "support"],
+      success: { status: 302, description: "redirect to the provider" },
+      errors: ["RATE_LIMITED"],
     },
   },
   "/auth/sign-out": {
     POST: {
-      summary: "End the staff session and clear the hbc_staff cookie.",
+      summary:
+        "End the staff session and clear the hbc_staff cookie; a Link header names the provider's end-session address.",
       public: true,
       changesState: true,
       success: { status: 204, description: "signed out" },
       errors: [],
+    },
+  },
+  "/health": {
+    GET: {
+      summary: "Answers whether the process can reach its store; no data and no session.",
+      public: true,
+      changesState: false,
+      success: { status: 200, description: "the store answered" },
+      errors: [],
+    },
+  },
+  "/accounts": {
+    GET: {
+      summary: "List staff accounts (name, roles, active); never the subject or issuer (BR9.4).",
+      changesState: false,
+      roles: ["ops"],
+      success: { status: 200, description: "OK" },
+      errors: ["RATE_LIMITED"],
+    },
+    POST: {
+      summary: "Add a staff account; needs a recent second factor (BR9.4, BR9.5, NFR7.5).",
+      changesState: true,
+      roles: ["ops"],
+      body: AddAccountBody,
+      success: { status: 201, description: "added" },
+      errors: ["STEP_UP_REQUIRED", "RATE_LIMITED"],
+    },
+  },
+  "/accounts/roles": {
+    PUT: {
+      summary: "Set an account's roles; the last active ops account keeps ops (BR9.7).",
+      changesState: true,
+      roles: ["ops"],
+      body: SetRolesBody,
+      success: { status: 204, description: "roles set" },
+      errors: ["STEP_UP_REQUIRED", "NOT_FOUND", "RATE_LIMITED"],
+    },
+  },
+  "/accounts/deactivate": {
+    POST: {
+      summary: "Deactivate an account and end its sessions; never the last active ops account (BR9.6, BR9.7).",
+      changesState: true,
+      roles: ["ops"],
+      body: AccountRefBody,
+      success: { status: 204, description: "deactivated" },
+      errors: ["STEP_UP_REQUIRED", "NOT_FOUND", "RATE_LIMITED"],
+    },
+  },
+  "/accounts/activate": {
+    POST: {
+      summary: "Activate a deactivated account (BR9.4).",
+      changesState: true,
+      roles: ["ops"],
+      body: AccountRefBody,
+      success: { status: 204, description: "activated" },
+      errors: ["STEP_UP_REQUIRED", "NOT_FOUND", "RATE_LIMITED"],
     },
   },
   "/rules/checks": { GET: read("List checks with state and version.", ["ops", "domain-admin"]) },
@@ -181,5 +255,12 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       "domain-admin",
     ]),
   },
-  "/access-log": { GET: read("Access log entries.", ["ops"]) },
+  "/access-log": {
+    GET: {
+      ...read("Access log entries, newest first; every reading is itself logged (BR11.6, BR11.7).", [
+        "ops",
+      ]),
+      errors: ["RATE_LIMITED"],
+    },
+  },
 };

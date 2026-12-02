@@ -1,5 +1,5 @@
-// Step 10: the contracts shape suite over every rules-access operation, the gate that guards the
-// staff operations until Bolt 12, the snapshot file (W7; BR5.9), and the log scan (NFR18.4).
+// Step 10: the contracts shape suite over every rules-access operation, the default gate that
+// refuses staff operations when no account can sign in, the snapshot file (W7; BR5.9), and the log scan (NFR18.4).
 import type { StaffRole } from "@/contracts/types/interfaces/units";
 import { fail, okVoid } from "@/contracts/server/errors/result";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
@@ -25,14 +25,7 @@ const implemented = [
   "loadSnapshotFile",
   "listChecks",
   "listItems",
-];
-const later = [
-  "proposeChange",
-  "approveChange",
-  "withdrawChange",
-  "setCheckLive",
-  "listChanges",
-  "listOverdue",
+  // Bolt 12:
   "signIn",
   "signOut",
   "requireRole",
@@ -44,6 +37,14 @@ const later = [
   "activateAccount",
   "listAccounts",
   "readAccessLog",
+];
+const later = [
+  "proposeChange",
+  "approveChange",
+  "withdrawChange",
+  "setCheckLive",
+  "listChanges",
+  "listOverdue",
 ];
 
 shapeSuite("rules-access (C13)", () =>
@@ -75,7 +76,7 @@ async function gatedUnit(gate?: AccessGate) {
 }
 
 describe("the snapshot file for the offline runner (W7; BR5.9)", () => {
-  it("is refused until internal access exists: the default gate denies every staff call", async () => {
+  it("is refused with no signed-in staff: the default gate (no accounts, no provider) denies every staff call", async () => {
     const u = await gatedUnit();
     expect(await u.exportSnapshotFile({ staffId: BUILDER })).toMatchObject({
       ok: false,

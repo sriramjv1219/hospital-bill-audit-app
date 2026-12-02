@@ -41,6 +41,7 @@ export type ErrorCode =
   | "ORIGIN_REJECTED"
   | "STEP_UP_REQUIRED"
   | "LIBRARY_BUSY"
+  | "RATE_LIMITED"
   | "NOT_IMPLEMENTED"
   | "INTERNAL";
 
@@ -69,6 +70,7 @@ export type BrowserErrorCode =
   | "ORIGIN_REJECTED"
   | "STEP_UP_REQUIRED"
   | "LIBRARY_BUSY"
+  | "RATE_LIMITED"
   | "INTERNAL";
 
 /** A text-catalogue key for an error message: `error.<code in lower kebab case>` (BR1.6, NFR13.1). */

@@ -26,13 +26,13 @@ import {
 
 /** The advisory-lock key of the library-wide lock (one writer at a time, NFR3.4). */
 const LIBRARY_LOCK_KEY = 7_204_001;
-const STATEMENT_TIMEOUT_MS = 5_000;
-const IDLE_IN_TRANSACTION_MS = 120_000;
+export const STATEMENT_TIMEOUT_MS = 5_000;
+export const IDLE_IN_TRANSACTION_MS = 120_000;
 
 // Keep dates as `yyyy-mm-dd` strings and instants as ISO strings, whatever the server's time zone.
 const DATE_OID = 1082;
 const TIMESTAMPTZ_OID = 1184;
-const typeParsers = {
+export const typeParsers = {
   getTypeParser: (oid: number, format?: "text" | "binary") => {
     if (oid === DATE_OID) return (value: string) => value;
     if (oid === TIMESTAMPTZ_OID) return (value: string) => new Date(value).toISOString();
@@ -100,7 +100,7 @@ function toChange(row: Row): RuleChange {
 const REVISION_COLUMNS =
   "item_type, item_key, revision, value, ended, source, effective_from, owner, review_date, library_version";
 
-type Queryable = Pick<Pool | PoolClient, "query">;
+export type Queryable = Pick<Pool | PoolClient, "query">;
 
 async function selectSnapshotRows(
   db: Queryable,

@@ -45,3 +45,16 @@ export function newCorrelationId(): string {
 export function newOpaqueName(): string {
   return secureRandomPart();
 }
+
+/** The bytes of a secret token: 256 bits (rules-access TS-3). */
+const SECRET_TOKEN_BYTES = 32;
+
+/**
+ * A new secret token (change note CN-15): 32 bytes from the platform's cryptographically secure
+ * source as URL-safe base64 (43 characters). Used for the staff session cookie token, whose
+ * SHA-256 is all that is stored (rules-access NFR7.4, TS-3), and for throwaway keys in local
+ * development and tests. Never an ID, never logged.
+ */
+export function newSecretToken(): string {
+  return crypto.randomBytes(SECRET_TOKEN_BYTES).toString("base64url");
+}

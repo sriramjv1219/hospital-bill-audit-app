@@ -24,6 +24,8 @@ export const RULES_ACCESS_EVENTS = [
   "accesslog.write",
   "accesslog.write.failed",
   "accesslog.retention",
+  "accesslog.entry",
+  "auth.sign-out",
   "store.call",
   "store.call.failed",
 ] as const satisfies readonly LogEvent[];

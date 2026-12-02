@@ -53,6 +53,7 @@ export const C2_ERROR_CODES: readonly BrowserErrorCode[] = [
   "SCHEMA_VERSION_UNKNOWN",
   "UNLISTED_FIELD",
   "NOT_FOUND",
+  "RATE_LIMITED",
   "STORE_UNAVAILABLE",
   "INTERNAL",
 ];
@@ -259,7 +260,7 @@ export function buildInternalApi(): Json {
       title: "Hospital Bill Check - internal tools API",
       version: "1.0.0",
       description:
-        "Generated from the zod schemas by scripts/generate-openapi.ts; do not edit by hand. No route is built in the walking skeleton; internal-ui builds them.",
+        "Generated from the zod schemas by scripts/generate-openapi.ts; do not edit by hand. rules-access builds the sign-in, health, account and access-log routes (Bolt 12); internal-ui and the other units build the rest. Every answer carries Cache-Control: no-store; state-changing routes check Origin (D-CD8); a STEP_UP_REQUIRED answer names the step-up route in a Link header.",
     },
     servers: [{ url: "/internal/api" }],
     components: {

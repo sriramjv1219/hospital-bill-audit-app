@@ -99,11 +99,15 @@
 
 - **Active Unit**: rules-access
 
-- **Unit State**: in-progress
+- **Unit State**: paused
 
-- **Parked**: 2026-12-02T13:54:22Z
 
-- **Parked At Stage**: functional-design
+
+
+
+- **Unit Pause Reason**: Bolt 12 done; waiting for the founder's review and commit
+
+- **Unit Next Action**: Founder commits Bolt 12, then says Start Bolt 13
 
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
@@ -166,7 +170,7 @@ Per unit: [TBD]
 - **Current Stage**: functional-design
 - **Next Stage**: nfr-requirements
 - **Status**: Running
-- **Last Updated**: 2026-12-02T13:54:22Z
+- **Last Updated**: 2026-12-02T15:22:55Z
 
 ## Session Resume Point
 - **Last Completed Stage**: delivery-planning

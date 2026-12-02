@@ -10,6 +10,19 @@ const BASE_URL = `http://localhost:${PORT}`;
  */
 export const SKELETON_TMP_DIR = path.resolve(__dirname, "tests/.tmp/skeleton");
 
+/** The local fake identity provider for the staff sign-in tests (rules-access Bolt 12). */
+export const FAKE_PROVIDER_PORT = 3101;
+export const FAKE_PROVIDER = `http://127.0.0.1:${FAKE_PROVIDER_PORT}`;
+
+/** The request header the tests set as the client address, so each test has its own rate-limit bucket. */
+export const CLIENT_ADDRESS_HEADER = "x-e2e-client-address";
+
+/** The synthetic staff accounts of the skeleton app (invented names and subjects only). */
+const SKELETON_STAFF_ACCOUNTS = JSON.stringify([
+  { displayName: "Synthetic E2E Ops", subject: "synthetic-e2e-ops", roles: ["ops"] },
+  { displayName: "Synthetic E2E Support", subject: "synthetic-e2e-support", roles: ["support"] },
+]);
+
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
@@ -28,16 +41,32 @@ export default defineConfig({
     { name: "phone", use: { ...devices["Pixel 7"] } },
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: {
-    command: `npm run build && npm run start -- -p ${PORT}`,
-    url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
-    env: {
-      APP_BUILD_PROFILE: "skeleton",
-      SITE_ORIGIN: BASE_URL,
-      SKELETON_TMP_DIR,
-      NEXT_TELEMETRY_DISABLED: "1",
+  webServer: [
+    {
+      // Test-only provider on 127.0.0.1; it never talks to a real identity provider.
+      command: "npx tsx tests/fixtures/synthetic/rules-access/fakeProviderServer.ts",
+      url: `${FAKE_PROVIDER}/.well-known/openid-configuration`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+      env: { FAKE_PROVIDER_PORT: String(FAKE_PROVIDER_PORT) },
     },
-  },
+    {
+      command: `npm run build && npm run start -- -p ${PORT}`,
+      url: BASE_URL,
+      reuseExistingServer: !process.env.CI,
+      timeout: 240_000,
+      env: {
+        APP_BUILD_PROFILE: "skeleton",
+        SITE_ORIGIN: BASE_URL,
+        SKELETON_TMP_DIR,
+        NEXT_TELEMETRY_DISABLED: "1",
+        STAFF_OIDC_ISSUER: FAKE_PROVIDER,
+        STAFF_OIDC_CLIENT_ID: "synthetic-internal-tools",
+        // Plain HTTP for the local fake provider only; refused in the launch profile.
+        STAFF_OIDC_ALLOW_HTTP: "1",
+        STAFF_CLIENT_ADDRESS_HEADER: CLIENT_ADDRESS_HEADER,
+        SKELETON_STAFF_ACCOUNTS,
+      },
+    },
+  ],
 });

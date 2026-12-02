@@ -395,7 +395,10 @@ describe("migrations (plan Step 3): numbered, forward-only, structure only", () 
       expect(sql).not.toMatch(/\bINSERT\s+INTO\b/i);
       expect(sql).not.toMatch(/\bPASSWORD\b/i);
       expect(sql).not.toMatch(/\bDROP\s+(TABLE|COLUMN)\b/i);
-      expect(sql).not.toMatch(/\bGRANT\b[^;]*\bDELETE\b/i);
+      // The one delete right is the retention role's, which owns the narrow retention function
+      // (0003; NFR7.8, security-design.md section 8); no other role is ever granted DELETE.
+      const deleteGrants = sql.match(/\bGRANT\b[^;]*\bDELETE\b[^;]*;/gi) ?? [];
+      for (const grant of deleteGrants) expect(grant).toMatch(/\bTO\s+hbc_retention\s*;$/i);
     }
   });
 });
