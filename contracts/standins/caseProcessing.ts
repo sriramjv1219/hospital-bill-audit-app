@@ -8,6 +8,7 @@ import type {
   DocumentIntake,
   FindingsReport,
   PageToProcess,
+  PinnedSnapshot,
   StartJobInput,
 } from "@/contracts/types/interfaces/units";
 import type { BillStage, CheckOutcome, Progress, RuleSnapshot } from "@/contracts/types/shapes";
@@ -39,6 +40,10 @@ interface JobRecord {
   state: JobState;
   readonly steps: Record<JobStep, StepState>;
   failedPages: number;
+  /** True when the run's snapshot came from the one-hour fallback (change note CN-13; NFR5.1). */
+  rulesFallback: boolean;
+  /** The label of the snapshot the run pinned. */
+  ruleLibraryVersion: string | undefined;
   firstLookReady: boolean;
   reportReady: boolean;
   cancelRequested: boolean;
@@ -52,6 +57,12 @@ export interface CaseProcessingDeps {
   readonly adapter: BillReaderAdapter;
   /** The pinned snapshot; the deep-frozen stub `stand-in-0` unless a test passes another. */
   readonly snapshot?: RuleSnapshot;
+  /**
+   * The real rules-access unit (U9). When given, each job pins its snapshot from it once at the
+   * start (BR5.7) and records `rulesFallback` and the label; an empty library fails the job (BR5.5).
+   * It takes the place of `snapshot`.
+   */
+  readonly rulesAccess?: { pinSnapshot(): Promise<Result<PinnedSnapshot>> };
   /**
    * The family's answer to "When are you checking?" for a session, passed to `buildBillModel`
    * (bill-analysis functional-spec.md section 16). The skeleton never asks it, so it is absent.
@@ -107,6 +118,8 @@ export class CaseProcessingStandIn implements CaseProcessing {
             report: "pending",
           },
           failedPages: 0,
+          rulesFallback: false,
+          ruleLibraryVersion: undefined,
           firstLookReady: false,
           reportReady: false,
           cancelRequested: false,
@@ -179,6 +192,18 @@ export class CaseProcessingStandIn implements CaseProcessing {
     return ["ProcessingJob"];
   }
 
+  /** What rules the session's job ran with: the label and whether the fallback supplied them (tests; NFR5.1). */
+  jobRules(
+    sessionId: SessionId,
+  ): { ruleLibraryVersion?: string; rulesFallback: boolean } | undefined {
+    const job = this.currentJob(sessionId);
+    if (!job) return undefined;
+    return {
+      ...(job.ruleLibraryVersion ? { ruleLibraryVersion: job.ruleLibraryVersion } : {}),
+      rulesFallback: job.rulesFallback,
+    };
+  }
+
   /** Resolves when the session's running job has finished (tests). */
   async jobSettled(sessionId: SessionId): Promise<void> {
     await this.running.get(sessionId);
@@ -207,7 +232,19 @@ export class CaseProcessingStandIn implements CaseProcessing {
   }
 
   private async runJob(sessionId: SessionId, job: JobRecord): Promise<void> {
-    const snapshot = this.snapshot;
+    let snapshot = this.snapshot;
+    if (this.deps.rulesAccess) {
+      // One pin per run: the run keeps this label whatever is approved meanwhile (BR5.7).
+      const pinned = await this.deps.rulesAccess.pinSnapshot();
+      if (!pinned.ok) {
+        job.steps.read = "running";
+        this.endStep(job, "read", false);
+        return;
+      }
+      snapshot = pinned.value.snapshot;
+      job.rulesFallback = pinned.value.usedFallback;
+      job.ruleLibraryVersion = snapshot.ruleLibraryVersion;
+    }
     job.steps.read = "running";
     const readOk = await this.readStep(sessionId, job);
     if (!this.endStep(job, "read", readOk) || this.stopped(job)) return;

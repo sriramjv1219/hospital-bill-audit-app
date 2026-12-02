@@ -16,7 +16,7 @@ export interface ErrorCodeDefinition {
 }
 
 /**
- * The closed error code registry: 31 codes, how each reaches a browser, and the handling
+ * The closed error code registry: 33 codes, how each reaches a browser, and the handling
  * entry for those that never do (BR1.2, BR1.6, BR1.7; Contract Design error code mapping
  * plus `NOT_IMPLEMENTED`, CN-5). `satisfies` keeps it exactly in step with {@link ErrorCode}.
  */
@@ -126,6 +126,14 @@ export const ERROR_REGISTRY = {
     browserCode: "ORIGIN_REJECTED",
     httpStatus: { default: 403 },
   },
+  // Added by change note CN-13 with rules-access (U9): the staff must sign in again for this action,
+  // and the library is being changed by someone else, so try again.
+  STEP_UP_REQUIRED: {
+    raisedBy: ["C13"],
+    browserCode: "STEP_UP_REQUIRED",
+    httpStatus: { default: 401 },
+  },
+  LIBRARY_BUSY: { raisedBy: ["C13"], browserCode: "LIBRARY_BUSY", httpStatus: { default: 409 } },
   NOT_IMPLEMENTED: {
     raisedBy: ["stand-ins only"],
     browserCode: "INTERNAL",

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "source": "SYNTHETIC - NOT REAL DATA",
+    "owner": "stf_SyntheticSetupOwner001"
+  },
+  "targetType": "reference-item",
+  "items": [
+    {
+      "list": "grievance-timeline",
+      "itemId": "1-hospital-grievance-officer",
+      "value": {
+        "step": "Hospital grievance officer",
+        "days": 7
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "grievance-timeline",
+      "itemId": "2-insurer-grievance-cell",
+      "value": {
+        "step": "Insurer grievance cell",
+        "days": 15
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "grievance-timeline",
+      "itemId": "3-insurance-ombudsman",
+      "value": {
+        "step": "Insurance ombudsman",
+        "days": 30
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "grievance-timeline",
+      "itemId": "4-consumer-forum",
+      "value": {
+        "step": "Consumer forum",
+        "days": 60
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    }
+  ]
+}

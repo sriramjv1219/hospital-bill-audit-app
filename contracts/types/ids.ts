@@ -6,7 +6,7 @@
  */
 import type { z } from "zod";
 
-/** The 19 kinds of ID that cross unit boundaries (`BillDocumentId` added by change note CN-8). */
+/** The 21 kinds of ID that cross unit boundaries (`BillDocumentId` added by CN-8; `StaffSessionId` and `AccessLogId` by CN-13). */
 export type IdKind =
   | "SessionId"
   | "FileId"
@@ -26,7 +26,9 @@ export type IdKind =
   | "PromotionId"
   | "BetaConsentId"
   | "BillDocumentId"
-  | "CheckId";
+  | "CheckId"
+  | "StaffSessionId"
+  | "AccessLogId";
 
 /**
  * An ID of one kind. The brand makes each kind its own type, so a `LineId` cannot be
@@ -72,3 +74,7 @@ export type BetaConsentId = Id<"BetaConsentId">;
 export type BillDocumentId = Id<"BillDocumentId">;
 /** A named, stable rule-library key; not a secret and grants nothing by itself (BR3.5). */
 export type CheckId = Id<"CheckId">;
+/** Typed ID of kind `StaffSessionId`: prefix `sts_` plus 22 URL-safe characters from 16 secure random bytes; a non-secret record ID that is never the cookie value (change note CN-13; BR3.1, BR3.2). */
+export type StaffSessionId = Id<"StaffSessionId">;
+/** Typed ID of kind `AccessLogId`: prefix `alg_` plus 22 URL-safe characters from 16 secure random bytes; names one access-log entry (change note CN-13; BR3.1, BR3.2). */
+export type AccessLogId = Id<"AccessLogId">;

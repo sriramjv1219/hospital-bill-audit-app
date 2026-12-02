@@ -1,5 +1,7 @@
 import "server-only";
+import type { Result } from "@/contracts/types/errors";
 import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
+import type { PinnedSnapshot } from "@/contracts/types/interfaces/units";
 import type { BillStage, RuleSnapshot } from "@/contracts/types/shapes";
 import type {
   BetaHandoverSink,
@@ -25,6 +27,8 @@ import { FeedbackInsightsStandIn } from "@/contracts/standins/feedbackInsights";
 import { FindingsReportStandIn } from "@/contracts/standins/findingsReport";
 import { SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
 import { createBillAnalysis, type BillAnalysisUnit } from "@/units/bill-analysis";
+import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
+import { InMemoryRulesAccessStore } from "@/units/rules-access/store/memoryStore";
 import { loadApprovedReaders } from "@/units/bill-analysis/reading/approvedReaders";
 import { ReaderGateway, type ReaderEngine } from "@/units/bill-analysis/reading/gateway";
 import { ReaderPool } from "@/units/bill-analysis/reading/pool";
@@ -38,7 +42,7 @@ import { InMemorySecretStore, throwawayKeys } from "@/units/bill-analysis/vault/
 
 /**
  * Every part the skeleton wires, sharing one process (functional-spec.md section 7): six
- * stand-ins and, since bill-analysis Bolt 2, the real bill-analysis unit.
+ * stand-ins and the real bill-analysis (U4) and rules-access (U9) units.
  */
 export interface StandInContainer {
   readonly config: RuntimeConfig;
@@ -48,6 +52,8 @@ export interface StandInContainer {
   readonly sessionPrivacy: SessionPrivacyStandIn;
   readonly documentIntake: DocumentIntakeStandIn;
   readonly billAnalysis: BillAnalysisUnit;
+  /** The real rules-access unit over an in-memory library (synthetic data only until a store is chosen). */
+  readonly rulesAccess: RulesAccessUnit;
   readonly caseProcessing: CaseProcessingStandIn;
   readonly findingsReport: FindingsReportStandIn;
   readonly feedbackInsights: FeedbackInsightsStandIn;
@@ -70,6 +76,11 @@ export interface ContainerOverrides {
   readonly readerPolicy?: RetryPolicy;
   /** The snapshot case-processing pins (tests run the real checks with the fixture snapshot). */
   readonly snapshot?: RuleSnapshot;
+  /**
+   * Makes case-processing pin from the real rules-access unit instead of the stub snapshot (the
+   * library must hold a launch load first, or every job fails with a retry, BR5.5).
+   */
+  readonly pinFromRulesAccess?: boolean | { pinSnapshot(): Promise<Result<PinnedSnapshot>> };
   /** The bill stage case-processing passes to `buildBillModel` (tests). */
   readonly billStageFor?: (sessionId: SessionId) => BillStage | undefined;
   /** Wraps an owner as session-privacy sees it, for example to make its first delete fail. */
@@ -140,6 +151,7 @@ export function createContainer(
     vault: new IdentifierVault(ring.value),
     gateway: gateway.value,
   });
+  const rulesAccess = createRulesAccess({ store: new InMemoryRulesAccessStore() });
   const findingsReport = new FindingsReportStandIn();
   const feedbackInsights = new FeedbackInsightsStandIn();
   const caseProcessing = new CaseProcessingStandIn({
@@ -147,6 +159,12 @@ export function createContainer(
     analysis: billAnalysis,
     findings: findingsReport,
     adapter,
+    ...(overrides.pinFromRulesAccess
+      ? {
+          rulesAccess:
+            overrides.pinFromRulesAccess === true ? rulesAccess : overrides.pinFromRulesAccess,
+        }
+      : {}),
     ...(overrides.snapshot ? { snapshot: overrides.snapshot } : {}),
     ...(overrides.billStageFor ? { billStageFor: overrides.billStageFor } : {}),
   });
@@ -179,6 +197,7 @@ export function createContainer(
     sessionPrivacy,
     documentIntake,
     billAnalysis,
+    rulesAccess,
     caseProcessing,
     findingsReport,
     feedbackInsights,

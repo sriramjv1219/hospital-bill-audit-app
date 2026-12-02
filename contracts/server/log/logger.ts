@@ -47,6 +47,8 @@ export interface LogFields {
   readerName?: string;
   /** A reader version; kept only when the registered value check accepts it (CN-9). */
   readerVersion?: string;
+  /** How a library change came about (CN-13); kept only when the registered value check accepts it. */
+  changeKind?: string;
 }
 
 /**
@@ -55,7 +57,13 @@ export interface LogFields {
  * (bill-analysis registers its approved-reader list, its check IDs and its reason codes). A
  * label with no registered check is always dropped (NFR8.1).
  */
-export const VALIDATED_LABELS = ["checkId", "reasonCode", "readerName", "readerVersion"] as const;
+export const VALIDATED_LABELS = [
+  "checkId",
+  "reasonCode",
+  "readerName",
+  "readerVersion",
+  "changeKind",
+] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
 

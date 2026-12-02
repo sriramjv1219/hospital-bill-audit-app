@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "source": "SYNTHETIC - NOT REAL DATA",
+    "owner": "stf_SyntheticSetupOwner001"
+  },
+  "targetType": "catalogue-entry",
+  "items": [
+    {
+      "catalogueEntryId": "room-general-ward",
+      "kind": "room",
+      "standardName": "Room charges general ward",
+      "category": "Room & Boarding",
+      "synonyms": ["General ward room charges", "Bed charges general ward"],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "RM001"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "catalogueEntryId": "room-twin-sharing",
+      "kind": "room",
+      "standardName": "Room charges twin sharing",
+      "category": "Room & Boarding",
+      "synonyms": [],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "RM002"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "catalogueEntryId": "icu-bed",
+      "kind": "room",
+      "standardName": "ICU bed charges",
+      "category": "ICU/HDU",
+      "synonyms": ["Intensive care bed"],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "catalogueEntryId": "drug-paracetamol-500-tab",
+      "kind": "drug",
+      "standardName": "Paracetamol 500 mg tablet",
+      "category": "Pharmacy (drugs)",
+      "synonyms": ["PCM 500 tab"],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "PH101"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "genericName": "paracetamol",
+      "strength": "500 mg",
+      "dosageForm": "tablet",
+      "ceilingRef": "nppa-paracetamol-500-tab",
+      "packSize": 10,
+      "maxPerDay": 4
+    },
+    {
+      "catalogueEntryId": "drug-ceftriaxone-1g-inj",
+      "kind": "drug",
+      "standardName": "Ceftriaxone 1 g injection",
+      "category": "Pharmacy (drugs)",
+      "synonyms": [],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "PH103"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "genericName": "ceftriaxone",
+      "strength": "1 g",
+      "dosageForm": "injection",
+      "ceilingRef": "nppa-ceftriaxone-1g-inj",
+      "packSize": 1
+    },
+    {
+      "catalogueEntryId": "drug-pantoprazole-40-tab",
+      "kind": "drug",
+      "standardName": "Pantoprazole 40 mg tablet",
+      "category": "Pharmacy (drugs)",
+      "synonyms": [],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "PH201"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "genericName": "pantoprazole",
+      "strength": "40 mg",
+      "dosageForm": "tablet",
+      "ceilingRef": "nppa-pantoprazole-40-tab",
+      "packSize": 10
+    },
+    {
+      "catalogueEntryId": "drug-ondansetron-4-inj",
+      "kind": "drug",
+      "standardName": "Ondansetron 4 mg injection",
+      "category": "Pharmacy (drugs)",
+      "synonyms": [],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "PH202"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "genericName": "ondansetron",
+      "strength": "4 mg",
+      "dosageForm": "injection",
+      "packSize": 1
+    },
+    {
+      "catalogueEntryId": "consumable-iv-cannula-20g",
+      "kind": "consumable",
+      "standardName": "IV cannula 20G",
+      "category": "Medical Consumables",
+      "synonyms": [],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "PH102"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "irdaiListRef": "III"
+    },
+    {
+      "catalogueEntryId": "consumable-attendant-kit",
+      "kind": "consumable",
+      "standardName": "Attendant kit",
+      "category": "Medical Consumables",
+      "synonyms": [],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "irdaiListRef": "II"
+    },
+    {
+      "catalogueEntryId": "consumable-nebuliser-kit",
+      "kind": "consumable",
+      "standardName": "Nebuliser kit",
+      "category": "Medical Consumables",
+      "synonyms": [],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "irdaiListRef": "IV"
+    },
+    {
+      "catalogueEntryId": "consumable-gloves",
+      "kind": "consumable",
+      "standardName": "Disposable gloves",
+      "category": "Medical Consumables",
+      "synonyms": [],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "irdaiListRef": "I"
+    },
+    {
+      "catalogueEntryId": "fee-consultation",
+      "kind": "fee",
+      "standardName": "Consultation fee",
+      "category": "Professional Fees",
+      "synonyms": [],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "CN001"
+        },
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "CN002"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "maxPerDay": 1,
+      "feeType": "consultant-visit"
+    },
+    {
+      "catalogueEntryId": "fee-surgeon",
+      "kind": "fee",
+      "standardName": "Surgeon fee",
+      "category": "Professional Fees",
+      "synonyms": [],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "SG001"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "feeType": "surgeon"
+    },
+    {
+      "catalogueEntryId": "fee-anaesthetist",
+      "kind": "fee",
+      "standardName": "Anaesthetist fee",
+      "category": "Anaesthesia",
+      "synonyms": [],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "feeType": "anaesthetist"
+    },
+    {
+      "catalogueEntryId": "lab-cbc",
+      "kind": "investigation",
+      "standardName": "Complete blood count",
+      "category": "Laboratory",
+      "synonyms": ["CBC", "Haemogram"],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "LB201"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "catalogueEntryId": "service-ot",
+      "kind": "service",
+      "standardName": "Operation theatre charges",
+      "category": "OT & Procedure",
+      "synonyms": ["OT charges"],
+      "hospitalCodes": [
+        {
+          "hospital": "Sample Care Hospital (synthetic)",
+          "code": "OT001"
+        }
+      ],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "catalogueEntryId": "implant-des",
+      "kind": "implant",
+      "standardName": "Drug eluting coronary stent",
+      "category": "Implants & Devices",
+      "synonyms": ["DES stent"],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "deviceKind": "coronary-stent",
+      "capKey": "nppa-des"
+    },
+    {
+      "catalogueEntryId": "implant-knee-total",
+      "kind": "implant",
+      "standardName": "Total knee implant",
+      "category": "Implants & Devices",
+      "synonyms": [],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "deviceKind": "knee-implant",
+      "capKey": "nppa-knee-primary"
+    },
+    {
+      "catalogueEntryId": "package-lap-appendectomy",
+      "kind": "service",
+      "standardName": "Laparoscopic appendectomy package",
+      "category": "Package",
+      "synonyms": [],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "catalogueEntryId": "admin-registration",
+      "kind": "administrative",
+      "standardName": "Registration charges",
+      "category": "Administrative & Registration",
+      "synonyms": ["Registration fee"],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "catalogueEntryId": "service-hysterectomy",
+      "kind": "service",
+      "standardName": "Hysterectomy procedure charges",
+      "category": "OT & Procedure",
+      "synonyms": [],
+      "hospitalCodes": [],
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01",
+      "profileRestriction": {
+        "gender": "female"
+      }
+    }
+  ]
+}

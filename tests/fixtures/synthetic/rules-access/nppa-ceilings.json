@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "source": "SYNTHETIC - NOT REAL DATA",
+    "owner": "stf_SyntheticSetupOwner001"
+  },
+  "targetType": "reference-item",
+  "items": [
+    {
+      "list": "nppa-ceiling",
+      "itemId": "nppa-paracetamol-500-tab",
+      "value": {
+        "ceilingPaisePerUnit": 180
+      },
+      "unit": "tablet",
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "nppa-ceiling",
+      "itemId": "nppa-ceftriaxone-1g-inj",
+      "value": {
+        "ceilingPaisePerUnit": 5000
+      },
+      "unit": "vial",
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "nppa-ceiling",
+      "itemId": "nppa-pantoprazole-40-tab",
+      "value": {
+        "ceilingPaisePerUnit": 700
+      },
+      "unit": "tablet",
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    }
+  ]
+}

@@ -39,6 +39,8 @@ export type ErrorCode =
   | "SCHEMA_VERSION_UNKNOWN"
   | "UNLISTED_FIELD"
   | "ORIGIN_REJECTED"
+  | "STEP_UP_REQUIRED"
+  | "LIBRARY_BUSY"
   | "NOT_IMPLEMENTED"
   | "INTERNAL";
 
@@ -65,6 +67,8 @@ export type BrowserErrorCode =
   | "SCHEMA_VERSION_UNKNOWN"
   | "UNLISTED_FIELD"
   | "ORIGIN_REJECTED"
+  | "STEP_UP_REQUIRED"
+  | "LIBRARY_BUSY"
   | "INTERNAL";
 
 /** A text-catalogue key for an error message: `error.<code in lower kebab case>` (BR1.6, NFR13.1). */

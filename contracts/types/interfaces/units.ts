@@ -21,6 +21,7 @@ import type {
   ReportId,
   SessionId,
   StaffId,
+  StaffSessionId,
   TestBillId,
 } from "@/contracts/types/ids";
 import type {
@@ -257,39 +258,94 @@ export interface FeedbackInsights extends SessionDataOwner {
 export type SnapshotAtInput = In<typeof Ops.SnapshotAtInput>;
 /** Input of `grievanceTimelines` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type GrievanceTimelinesInput = In<typeof Ops.GrievanceTimelinesInput>;
+/** One edit inside a change set (C13), derived from its schema (NFR7.1). */
+export type ItemEditInput = In<typeof Ops.ItemEditInput>;
 /** Input of `proposeChange` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type ProposeChangeInput = In<typeof Ops.ProposeChangeInput>;
 /** Input of `approveChange` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type ApproveChangeInput = In<typeof Ops.ApproveChangeInput>;
+/** Input of `withdrawChange` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type WithdrawChangeInput = In<typeof Ops.WithdrawChangeInput>;
 /** Input of `setCheckLive` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type SetCheckLiveInput = In<typeof Ops.SetCheckLiveInput>;
 /** Input of `signIn` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type SignInInput = In<typeof Ops.SignInInput>;
+/** Input of `signOut` (C13 rules-access), derived from its schema (NFR7.1). */
+export type SignOutInput = In<typeof Ops.SignOutInput>;
 /** A staff role (FR15.2), derived from its schema (NFR7.1). */
 export type StaffRole = In<typeof Ops.StaffRole>;
 /** Input of `requireRole` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RequireRoleInput = In<typeof Ops.RequireRoleInput>;
 /** Input of `logAccess` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type LogAccessInput = In<typeof Ops.LogAccessInput>;
+/** Input of `authorize` (C13 rules-access): the role check and the access-log entry in one call (CN-13). */
+export type AuthorizeInput = In<typeof Ops.AuthorizeInput>;
+/** Input of `exportSnapshotFile` (C13 rules-access), derived from its schema (NFR7.1). */
+export type ExportSnapshotFileInput = In<typeof Ops.ExportSnapshotFileInput>;
+/** Input of a C13 list operation (C13 rules-access), derived from its schema (NFR7.1). */
+export type ListInput = In<typeof Ops.ListInput>;
+/** Input of the account operations that name an account (C13), derived from its schema (NFR7.1). */
+export type AccountRefInput = In<typeof Ops.AccountRefInput>;
+/** Input of `addAccount` (C13), derived from its schema (NFR7.1). */
+export type AddAccountInput = In<typeof Ops.AddAccountInput>;
+/** Input of `setRoles` (C13), derived from its schema (NFR7.1). */
+export type SetRolesInput = In<typeof Ops.SetRolesInput>;
 
-/** C13: the rule library, staff sign-in and roles. */
+/** `pinSnapshot` answers the snapshot and whether the one-hour fallback supplied it (CN-13; reliability design 1). */
+export interface PinnedSnapshot {
+  readonly snapshot: RuleSnapshot;
+  readonly usedFallback: boolean;
+}
+
+/** One page of a C13 list operation: rows and the keyset cursor for the next page, when there is one. */
+export interface Page<T> {
+  readonly rows: readonly T[];
+  readonly next?: string;
+}
+
+/** C13: the rule library, staff sign-in and roles (reshaped by change note CN-13). */
 export interface RulesAccess {
-  pinSnapshot(): Promise<Result<RuleSnapshot>>;
+  /** Never writes. Errors: NOT_FOUND (no approved version yet, or labelling settings not set), STORE_UNAVAILABLE. */
+  pinSnapshot(): Promise<Result<PinnedSnapshot>>;
+  /** Rebuilds the same content for the same label. Errors: VALIDATION_FAILED, NOT_FOUND. */
   snapshotAt(input: SnapshotAtInput): Promise<Result<RuleSnapshot>>;
-  exportSnapshotFile(): Promise<Result<Uint8Array>>;
-  /** Errors: SCHEMA_VERSION_UNKNOWN. */
+  /** Ops only; logged first. Errors: ROLE_DENIED, STEP_UP_REQUIRED. */
+  exportSnapshotFile(input: ExportSnapshotFileInput): Promise<Result<Uint8Array>>;
+  /** Errors: SCHEMA_VERSION_UNKNOWN, UNLISTED_FIELD, VALIDATION_FAILED. */
   loadSnapshotFile(file: Uint8Array): Promise<Result<RuleSnapshot>>;
-  grievanceTimelines(input: GrievanceTimelinesInput): Promise<Result<Record<string, unknown>>>;
-  /** Errors: MISSING_PROVENANCE. */
+  /** Errors: NOT_FOUND. */
+  grievanceTimelines(
+    input: GrievanceTimelinesInput,
+  ): Promise<Result<readonly { step: string; days: number }[]>>;
+  /** Errors: MISSING_PROVENANCE, VALIDATION_FAILED, ROLE_DENIED. */
   proposeChange(input: ProposeChangeInput): Promise<Result<{ changeId: ChangeId }>>;
+  /** Errors: NOT_APPROVED, MISSING_PROVENANCE, STEP_UP_REQUIRED, LIBRARY_BUSY. */
   approveChange(input: ApproveChangeInput): Promise<Result<{ ruleLibraryVersion: string }>>;
+  withdrawChange(input: WithdrawChangeInput): Promise<Result<void>>;
   /** Errors: PROMOTION_REQUIRED. */
   setCheckLive(input: SetCheckLiveInput): Promise<Result<void>>;
+  /** Lists of the library for the internal tools (ops and domain admin). */
+  listChecks(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
+  listChanges(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
+  listItems(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
+  listOverdue(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
   /** Errors: NOT_SIGNED_IN. */
-  signIn(input: SignInInput): Promise<Result<{ staffId: StaffId; roles: StaffRole[] }>>;
+  signIn(
+    input: SignInInput,
+  ): Promise<Result<{ staffId: StaffId; staffSessionId: StaffSessionId; roles: StaffRole[] }>>;
+  signOut(input: SignOutInput): Promise<Result<void>>;
   /** Errors: ROLE_DENIED. */
   requireRole(input: RequireRoleInput): Promise<Result<void>>;
+  /** Errors: STORE_UNAVAILABLE (the action is then refused, BR11.2). */
   logAccess(input: LogAccessInput): Promise<Result<void>>;
+  /** Role check and access-log entry in one call, before any data is read (BR11.1). Errors: ROLE_DENIED, STORE_UNAVAILABLE. */
+  authorize(input: AuthorizeInput): Promise<Result<void>>;
+  addAccount(input: AddAccountInput): Promise<Result<{ accountId: StaffId }>>;
+  setRoles(input: SetRolesInput): Promise<Result<void>>;
+  deactivateAccount(input: AccountRefInput): Promise<Result<void>>;
+  activateAccount(input: AccountRefInput): Promise<Result<void>>;
+  listAccounts(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
+  readAccessLog(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
 }
 
 // ---------- C14 test-set-quality ----------

@@ -37,6 +37,8 @@
               "VALIDATION_FAILED",
               "MISSING_PROVENANCE",
               "NOT_APPROVED",
+              "STEP_UP_REQUIRED",
+              "LIBRARY_BUSY",
               "PROMOTION_GATE_FAILED",
               "SCHEMA_VERSION_UNKNOWN",
               "UNLISTED_FIELD",

@@ -1,0 +1,284 @@
+{
+  "stage": "nfr-design",
+  "unit": "rules-access",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR1.3",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR3.4",
+    "NFR3.5",
+    "NFR3.6",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR6.1",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR7.7",
+    "NFR7.8",
+    "NFR7.9",
+    "NFR7.10",
+    "NFR7.11",
+    "NFR7.12",
+    "NFR7.13",
+    "NFR7.14",
+    "NFR8.1",
+    "NFR8.2",
+    "NFR8.3",
+    "NFR9.1",
+    "NFR10.1",
+    "NFR13.1",
+    "NFR14.1",
+    "NFR14.2",
+    "NFR14.3",
+    "NFR14.4",
+    "NFR15.1",
+    "NFR16.1",
+    "NFR18.1",
+    "NFR18.2",
+    "NFR18.3",
+    "NFR18.4",
+    "NFR19.1",
+    "NFR20.1",
+    "NFR21.1"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "SnapshotCache by label with warm-up and one version read (performance-design 1); SnapshotBuilder set-based queries (performance-design 2)"
+    },
+    {
+      "id": "NFR1.2",
+      "status": "OK",
+      "target": "ChangeService single transaction in batches of 1,000 and streaming ImportReader (performance-design 3)"
+    },
+    {
+      "id": "NFR1.3",
+      "status": "OK",
+      "target": "Keyset pages of 200 and indexed read queries (performance-design 4)"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "Pin budget of 3 s once per run, 0.5% of the job (performance-design 5)"
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "Fallback pin from the worker cache for up to 1 hour with a run flag (reliability-design 1)"
+    },
+    {
+      "id": "NFR3.2",
+      "status": "OK",
+      "target": "Health probe of a read route and the sign-in start route (observability-design 2 and 5)"
+    },
+    {
+      "id": "NFR3.3",
+      "status": "OK",
+      "target": "Daily backup, restore procedure re-creating log entries from the audit stream, version-number jump and label check, quarterly restore test (reliability-design 4)"
+    },
+    {
+      "id": "NFR3.4",
+      "status": "OK",
+      "target": "One lock and one transaction per change, gap-free sequence (reliability-design 2; logical-components ChangeService)"
+    },
+    {
+      "id": "NFR3.5",
+      "status": "OK",
+      "target": "Failure behaviour table per dependency (reliability-design 3; logical-components failure domains)"
+    },
+    {
+      "id": "NFR3.6",
+      "status": "OK",
+      "target": "Stale and invalid re-checks inside the approval transaction (reliability-design 2)"
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "AuthorizeGate, promotion-only route to live, ID-shape check and lint rule (security-design 3)"
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "Label and chain hash recorded on runs and returned with every snapshot (reliability-design 1 and 2)"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "Stored rows only, sorted serialisation, property and rebuild tests (reliability-design 6; performance-design 2)"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "TLS 1.2 or later and store encryption (security-design 7)"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "SignInService flow with PKCE, signature, amr and auth_time checks (security-design 1)"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "No family data to the provider; no credentials stored (security-design 1)"
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "SessionStore with hashed tokens and Lax cookie (security-design 2)"
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "Idle and total expiry and step-up through lastSecondFactorAt (security-design 2)"
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "AuthorizeGate deny by default and Origin check (security-design 3)"
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "Strict schemas, data-only values and size limits (security-design 4)"
+    },
+    {
+      "id": "NFR7.8",
+      "status": "OK",
+      "target": "AccessLogWriter, RetentionJob, second copy and refused-sign-in cap (security-design 5)"
+    },
+    {
+      "id": "NFR7.9",
+      "status": "OK",
+      "target": "Allow-list logger with three added labels (observability-design 1; security-design 5)"
+    },
+    {
+      "id": "NFR7.10",
+      "status": "OK",
+      "target": "Secrets from the platform's secret store at start-up (security-design 7)"
+    },
+    {
+      "id": "NFR7.11",
+      "status": "OK",
+      "target": "RateLimiter with store counters and host limiting; trusted address; set-up commands and no web bypass (security-design 6 and 2)"
+    },
+    {
+      "id": "NFR7.12",
+      "status": "OK",
+      "target": "Checksum over sorted serialisation, damage only (reliability-design 6; security-design 4)"
+    },
+    {
+      "id": "NFR7.13",
+      "status": "OK",
+      "target": "Security test scope listed in security-design 10"
+    },
+    {
+      "id": "NFR7.14",
+      "status": "OK",
+      "target": "Callback checks, login cookie, return-path allow-list (security-design 1)"
+    },
+    {
+      "id": "NFR8.1",
+      "status": "OK",
+      "target": "Only staff names and subjects stored; four store roles (security-design 8; logical-components)"
+    },
+    {
+      "id": "NFR8.2",
+      "status": "OK",
+      "target": "No operation takes a session ID or patient identifier (logical-components LibraryFacade)"
+    },
+    {
+      "id": "NFR8.3",
+      "status": "OK",
+      "target": "Anonymise operation flow in AccountService (security-design 10; logical-components AccountService)"
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "Store, logging service, backups and provider placed where the founder decides, each with data-processing terms (security-design 10; logical-components shared resources)"
+    },
+    {
+      "id": "NFR10.1",
+      "status": "OK",
+      "target": "Access log plus audit stream copy through the outbox and page alerts within 5 minutes (security-design 5; observability-design 3 and 5)"
+    },
+    {
+      "id": "NFR13.1",
+      "status": "OK",
+      "target": "IST day for labels from the server clock; paise and ISO dates (performance-design 1; nfr-design-questions applied decisions)"
+    },
+    {
+      "id": "NFR14.1",
+      "status": "OK",
+      "target": "Cache by label, one build per label per worker (scalability-design 1)"
+    },
+    {
+      "id": "NFR14.2",
+      "status": "OK",
+      "target": "Cache bounded by labels and bytes (scalability-design 2; performance-design 1)"
+    },
+    {
+      "id": "NFR14.3",
+      "status": "OK",
+      "target": "Stated limits and refusal over 50,000 items (scalability-design 2 and 4)"
+    },
+    {
+      "id": "NFR14.4",
+      "status": "OK",
+      "target": "Per-session and per-address limits with HTTP 429 (scalability-design 2)"
+    },
+    {
+      "id": "NFR15.1",
+      "status": "OK",
+      "target": "ChangeService records who, what, why, source; approval before effect (reliability-design 2; logical-components ChangeService)"
+    },
+    {
+      "id": "NFR16.1",
+      "status": "OK",
+      "target": "Promotion is the only route to live; sync and pause never make anything live (security-design 3 and 10; reliability-design 5)"
+    },
+    {
+      "id": "NFR18.1",
+      "status": "OK",
+      "target": "Metrics table and health probe (observability-design 2)"
+    },
+    {
+      "id": "NFR18.2",
+      "status": "OK",
+      "target": "Alert table with thresholds and 5-minute delivery (observability-design 3)"
+    },
+    {
+      "id": "NFR18.3",
+      "status": "OK",
+      "target": "One dashboard owned by the builder (observability-design 4)"
+    },
+    {
+      "id": "NFR18.4",
+      "status": "OK",
+      "target": "Allow-list logger, closed event names, three added labels (observability-design 1)"
+    },
+    {
+      "id": "NFR19.1",
+      "status": "OK",
+      "target": "Provider with data-processing terms and no family data (security-design 1; logical-components IdentityProvider)"
+    },
+    {
+      "id": "NFR20.1",
+      "status": "OK",
+      "target": "Test plan per pattern with the 80% floor (reliability-design 7; performance-design 5)"
+    },
+    {
+      "id": "NFR21.1",
+      "status": "OK",
+      "target": "Usage reporting off and no provider analytics (security-design 7)"
+    }
+  ]
+}

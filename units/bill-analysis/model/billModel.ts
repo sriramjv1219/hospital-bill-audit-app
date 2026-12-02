@@ -11,7 +11,15 @@ import {
   versionLabel,
 } from "@/contracts/server/schemas/primitives";
 import { CaseConfirmationBody } from "@/contracts/server/schemas/requests";
-import { AnalysisSettings } from "@/units/bill-analysis/model/settings";
+import {
+  CATEGORIES,
+  Category,
+  DEVICE_KINDS,
+  DrugIdentity,
+  FEE_TYPES,
+  type FeeType,
+} from "@/contracts/server/vocabulary/vocabulary";
+import { AnalysisSettings } from "@/contracts/server/schemas/snapshotContent";
 import {
   AgeBand,
   BillStage,
@@ -19,41 +27,16 @@ import {
   referenceDataVersions,
 } from "@/contracts/server/schemas/shapes";
 
+// The shared vocabulary moved to the contracts unit with no change of meaning (change note CN-13);
+// these re-exports keep every import path in this unit as it was.
+export { CATEGORIES, Category, DEVICE_KINDS, DrugIdentity, FEE_TYPES, type FeeType };
+
 /*
  * The bill-model part of the bill-analysis entity model (entities.md Part 2). Strict zod shapes:
  * an unknown field at any depth is refused (NFR7.4). Money is whole paise (TS-4; contracts
  * BR2.1 to BR2.3), dates are ISO calendar dates and times UTC instants (BR2.3). The model holds
  * no patient name, UHID or IP number, phone, address, policy number or exact age (BR1.7, NFR8.3).
  */
-
-/** The 21 standard categories, in the PRD's order (DP-17; FR6.7; entities.md Category). */
-export const CATEGORIES = [
-  "Room & Boarding",
-  "ICU/HDU",
-  "Nursing",
-  "Professional Fees",
-  "OT & Procedure",
-  "Anaesthesia",
-  "Pharmacy (drugs)",
-  "Medical Consumables",
-  "Implants & Devices",
-  "Laboratory",
-  "Radiology & Imaging",
-  "Other Diagnostics",
-  "Blood & Blood Products",
-  "Physiotherapy & Allied",
-  "Diet & Nutrition",
-  "Package",
-  "Administrative & Registration",
-  "Non-medical/Personal",
-  "Taxes",
-  "Discounts/Adjustments",
-  "Other",
-] as const;
-/** One of the 21 standard categories (BR4.6). */
-export const Category = z.enum(CATEGORIES);
-/** A standard category. */
-export type Category = z.output<typeof Category>;
 
 const printed = z.string().max(2000);
 
@@ -228,21 +211,6 @@ export const BillDocument = z.strictObject({
 /** A bill document. */
 export type BillDocument = z.output<typeof BillDocument>;
 
-/** What a drug line is (entities.md DrugIdentity; BR4.7). */
-export const DrugIdentity = z.strictObject({
-  genericName: z.string().min(1).max(200),
-  strength: z.string().min(1).max(100).optional(),
-  dosageForm: z.string().min(1).max(100).optional(),
-  brand: z.string().min(1).max(200).optional(),
-  packSize: z.number().positive().max(100_000).optional(),
-  ceilingKey: z.string().min(1).max(64).optional(),
-});
-/** A drug identity. */
-export type DrugIdentity = z.output<typeof DrugIdentity>;
-
-/** The device kinds an implant line may carry (entities.md ImplantDetails). */
-export const DEVICE_KINDS = ["coronary-stent", "knee-implant", "other-implant"] as const;
-
 /** What an implant line is, only as printed (entities.md ImplantDetails; BR4.9). */
 export const ImplantDetails = z.strictObject({
   deviceKind: z.enum(DEVICE_KINDS).optional(),
@@ -258,17 +226,6 @@ export type ImplantDetails = z.output<typeof ImplantDetails>;
 export const MATCH_STATUSES = ["code", "name", "keyword", "unmatched", "family"] as const;
 /** A line's kind (BR4.1, BR3.7). */
 export const LINE_KINDS = ["charge", "reversal", "round-off", "carry-in"] as const;
-/** The professional-fee types (BR4.10). */
-export const FEE_TYPES = [
-  "surgeon",
-  "assistant-surgeon",
-  "anaesthetist",
-  "consultant-visit",
-  "specialist-referral",
-  "other-fee",
-] as const;
-/** A professional-fee type. */
-export type FeeType = (typeof FEE_TYPES)[number];
 
 /**
  * One charge line as read (entities.md BillLine). `originalDescription` is the printed text word

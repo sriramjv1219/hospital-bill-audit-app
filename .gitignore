@@ -132,3 +132,6 @@ aidlc/diagnostics/
 .claude/settings.local.json
 # END AI-DLC:gitignore
 reader-results/
+
+# rules-access database tests: the throwaway database connection (random password, never committed)
+.rules-access-test-db.json
