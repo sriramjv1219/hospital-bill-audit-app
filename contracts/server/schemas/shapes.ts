@@ -270,14 +270,110 @@ export const ExtractionResult = z.strictObject({
   readerVersion: versionLabel.optional(),
 });
 
+/** Why a check could not run (bill-analysis entities.md CheckOutcome `reasonNotRun`; BR6.4). */
+export const CHECK_REASONS_NOT_RUN = [
+  "missing-document",
+  "missing-data",
+  "page-unreadable",
+  "awaiting-confirmation",
+  "no-reference-data",
+  "units-not-comparable",
+  "not-applicable-at-stage",
+  "internal-error",
+] as const;
+
+/** The only lists a price or package result may cite as its reason (bill-analysis BR6.12). */
+export const REFERENCE_LISTS = [
+  "printed-mrp",
+  "nppa-ceiling",
+  "nppa-device-cap",
+  "irdai-lists",
+  "package-terms",
+  "receipt",
+] as const;
+
+/** A key such as `discharge-summary` or `implant-invoice`: lower case, digits and hyphens. */
+const checkKey = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z0-9][a-z0-9.-]*$/);
+/** A reference item key such as an NPPA ceiling key or a catalogue entry ID. */
+const itemKey = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9._-]+$/);
+/** A fact's name, such as `daysBilled`. */
+const factName = z.string().regex(/^[a-z][A-Za-z0-9]{0,39}$/);
 /**
- * One check's outcome for a run. Owned by bill-analysis (U4); minimal skeleton shape.
- * Every outcome in the skeleton is `could-not-run` with the note `stand-in`.
+ * A fact's value: a number, a date, an instant or a key, or a comma-separated list of them;
+ * never bill text (bill-analysis entities.md CheckResult `facts`; NFR17.1).
+ */
+const factValue = z
+  .string()
+  .min(1)
+  .max(2000)
+  .regex(/^[A-Za-z0-9._:,+-]+$/);
+
+/** The line a result is about, with its page and position (bill-analysis entities.md LineRef). */
+export const LineRef = z.strictObject({
+  lineId: ids.LineId,
+  billDocumentId: ids.BillDocumentId,
+  page: z.int().min(1).max(1000),
+  position: Position,
+});
+
+/**
+ * The reference behind a price or package result (bill-analysis entities.md ReferenceUsed).
+ * `version` is the snapshot's reference-data version, or `as-printed` for printed MRP and the
+ * hospital's own documents.
+ */
+export const ReferenceUsed = z.strictObject({
+  list: z.enum(REFERENCE_LISTS),
+  version: versionLabel,
+  itemKey: itemKey.optional(),
+  value: paise("ReferenceUsed.value").optional(),
+});
+
+/**
+ * One thing a check found (bill-analysis entities.md CheckResult; FR8.12, NFR5). Change note
+ * CN-12. Only keys, numbers and IDs: no field carries bill text or wording for the family, which
+ * findings-report builds from `facts` (NFR17.1). `difference` is the absolute difference.
+ */
+export const CheckResult = z.strictObject({
+  resultKey: z.string().regex(/^[A-Z]{2,3}-\d{2}:[0-9a-f]{32}$/),
+  kind: z.enum(["finding", "guidance"]),
+  suggestedClass: z.enum(["likely-error", "worth-asking", "explained"]),
+  confidence: z.enum(["high", "medium", "low"]),
+  whoToAsk: z.enum(["ask-the-hospital", "you-can-sort-this-out", "explained"]),
+  lineRefs: z.array(LineRef).max(20_000),
+  documentRefs: z.array(ids.FileId).max(1000),
+  billed: paise("CheckResult.billed").optional(),
+  expected: paise("CheckResult.expected").optional(),
+  difference: paise("CheckResult.difference").optional(),
+  affectedAmount: paise("CheckResult.affectedAmount"),
+  reference: ReferenceUsed.optional(),
+  facts: z
+    .record(factName, factValue)
+    .refine((facts) => Object.keys(facts).length <= 32, { message: "at most 32 facts" }),
+  settlingDocument: checkKey.optional(),
+});
+
+/**
+ * One check's outcome for a run. Owned by bill-analysis (U4). Change note CN-8 adds, all
+ * optional, the fields the real checks fill (entities.md CheckOutcome): `stateAtRun` (shadow
+ * outcomes never reach the family, BR6.2), `reasonNotRun` and `missingInput` when it could not
+ * run (BR6.4), and its `results` when it found something. `note` is kept from the skeleton shape.
  */
 export const CheckOutcome = z.strictObject({
   checkId: ids.CheckId,
   outcome: z.enum(["finding", "no-finding", "could-not-run"]),
   note: z.string().max(64).optional(),
+  stateAtRun: z.enum(["live", "shadow"]).optional(),
+  reasonNotRun: z.enum(CHECK_REASONS_NOT_RUN).optional(),
+  missingInput: checkKey.optional(),
+  results: z.array(CheckResult).max(20_000).optional(),
 });
 
 /**

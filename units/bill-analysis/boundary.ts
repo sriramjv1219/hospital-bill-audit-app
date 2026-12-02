@@ -1,7 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
-import { fail, internal } from "@/contracts/server/errors/result";
+import { internal } from "@/contracts/server/errors/result";
 import { log, logFault } from "@/contracts/server/log/logger";
 import { parseInput } from "@/contracts/server/schemas/parse";
 
@@ -29,9 +29,4 @@ export async function operation<S extends z.ZodType, T>(
     logFault("unit.fault", error);
     return internal();
   }
-}
-
-/** What an operation of a later build group returns until that group is built (plan Step 9). */
-export function notBuiltYet(): Result<never> {
-  return fail("NOT_IMPLEMENTED", "built in a later group of bill-analysis");
 }

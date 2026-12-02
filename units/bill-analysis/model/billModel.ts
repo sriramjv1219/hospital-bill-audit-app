@@ -307,6 +307,8 @@ export const BillLine = z.strictObject({
   tax: moneyRead("BillLine.tax").optional(),
   netAmount: moneyRead("BillLine.netAmount"),
   mrp: moneyRead("BillLine.mrp").optional(),
+  /** The batch or lot printed on the line, kept so DOC-06 can tell it is there (BR14.6). */
+  batch: z.string().min(1).max(200).optional(),
   roomCategory: z.string().min(1).max(200).optional(),
   drugIdentity: DrugIdentity.optional(),
   implantDetails: ImplantDetails.optional(),

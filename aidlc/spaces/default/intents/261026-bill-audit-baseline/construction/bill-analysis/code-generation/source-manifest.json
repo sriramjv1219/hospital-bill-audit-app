@@ -1,0 +1,721 @@
+{
+  "stage": "code-generation",
+  "unit": "bill-analysis",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".env.example"
+    },
+    {
+      "path": ".github/workflows/checks.yml"
+    },
+    {
+      "path": ".gitignore"
+    },
+    {
+      "path": ".gitleaks.toml"
+    },
+    {
+      "path": ".prettierignore"
+    },
+    {
+      "path": "contracts/server/config/runtimeConfig.ts"
+    },
+    {
+      "path": "contracts/server/ids/kinds.ts"
+    },
+    {
+      "path": "contracts/server/log/events.ts"
+    },
+    {
+      "path": "contracts/server/log/logger.ts"
+    },
+    {
+      "path": "contracts/server/money/policy.ts"
+    },
+    {
+      "path": "contracts/server/registry/sessionKeyed.ts"
+    },
+    {
+      "path": "contracts/server/registry/standIns.ts"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts"
+    },
+    {
+      "path": "contracts/server/schemas/primitives.ts"
+    },
+    {
+      "path": "contracts/server/schemas/shapes.ts"
+    },
+    {
+      "path": "contracts/server/store/tempFileStore.ts"
+    },
+    {
+      "path": "contracts/standins/caseProcessing.ts"
+    },
+    {
+      "path": "contracts/standins/container.ts"
+    },
+    {
+      "path": "contracts/types/ids.ts"
+    },
+    {
+      "path": "contracts/types/shapes.ts"
+    },
+    {
+      "path": "eslint.config.mjs"
+    },
+    {
+      "path": "jest.config.ts"
+    },
+    {
+      "path": "jest.reader.config.ts"
+    },
+    {
+      "path": "openapi/family-api.json"
+    },
+    {
+      "path": "package-lock.json"
+    },
+    {
+      "path": "package.json"
+    },
+    {
+      "path": "reader/Dockerfile"
+    },
+    {
+      "path": "reader/package-lock.json"
+    },
+    {
+      "path": "reader/package.json"
+    },
+    {
+      "path": "reader/reader-image.lock.json"
+    },
+    {
+      "path": "reader/src/channel.ts"
+    },
+    {
+      "path": "reader/src/engines.ts"
+    },
+    {
+      "path": "reader/src/engines.types.ts"
+    },
+    {
+      "path": "reader/src/errors.ts"
+    },
+    {
+      "path": "reader/src/layout.ts"
+    },
+    {
+      "path": "reader/src/main.ts"
+    },
+    {
+      "path": "reader/src/ocr.ts"
+    },
+    {
+      "path": "reader/src/pageKind.ts"
+    },
+    {
+      "path": "reader/src/pdfText.ts"
+    },
+    {
+      "path": "reader/src/reader.ts"
+    },
+    {
+      "path": "reader/src/selfCheck.ts"
+    },
+    {
+      "path": "reader/src/tempDir.ts"
+    },
+    {
+      "path": "reader/trial/paddle/Dockerfile"
+    },
+    {
+      "path": "reader/trial/paddle/reader.py"
+    },
+    {
+      "path": "scripts/check-logic-digest.mjs"
+    },
+    {
+      "path": "scripts/check-trivy.mjs"
+    },
+    {
+      "path": "scripts/lib/accepted-findings.mjs"
+    },
+    {
+      "path": "scripts/lib/codeql-sarif.mjs"
+    },
+    {
+      "path": "scripts/lib/logic-digest.mjs"
+    },
+    {
+      "path": "scripts/lib/reader-accuracy.ts"
+    },
+    {
+      "path": "scripts/lib/reader-lock.mjs"
+    },
+    {
+      "path": "scripts/lib/reader-run.ts"
+    },
+    {
+      "path": "scripts/lib/trivy-results.mjs"
+    },
+    {
+      "path": "scripts/reader-lock.mjs"
+    },
+    {
+      "path": "scripts/reader-trial.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/bills.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/canaries.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/font.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/generate.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/layout.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/pdf.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/performance.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/png.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/raster.ts"
+    },
+    {
+      "path": "scripts/synthetic-bills/render.ts"
+    },
+    {
+      "path": "security/accepted-findings.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/canary-bill.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/discharge-summary.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/final-bill-devanagari.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/final-bill-p1.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/final-bill-p2.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/instruction-like.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/package-estimate.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/payment-receipt.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/photo-discharge-summary.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/photo-final-bill-p1.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/photo-low-quality.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/photo-pharmacy-bill.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/answer-keys/scan-interim-bill.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/manifest.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/canary-bill.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/discharge-summary.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/final-bill-devanagari.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/final-bill-p1.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/final-bill-p2.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/final-bill-two-pages.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/instruction-like.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/package-estimate.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/payment-receipt.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/photo-discharge-summary.png"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/photo-final-bill-p1.png"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/photo-low-quality.png"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/photo-pharmacy-bill.png"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/pages/scan-interim-bill.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/bill-analysis/recordings.json"
+    },
+    {
+      "path": "tests/reader/docker.ts"
+    },
+    {
+      "path": "tests/reader/image.ts"
+    },
+    {
+      "path": "tests/reader/isolation.test.ts"
+    },
+    {
+      "path": "tests/reader/performance.test.ts"
+    },
+    {
+      "path": "tests/reader/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/build/scripts.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/build/trial.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/.gitkeep"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/buildBillModel.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/caseAndTotals.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/corrections.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/matching.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/pagesAndLines.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/scenario.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/scenarioVariants.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/views.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/calculation.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/duplicates.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/factory.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/limitsAndUnits.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/packagesAndDocuments.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/runner.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/scenarios.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/stayAndPrices.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/billModelStore.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/checkRuns.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/fakes/fakeReader.mjs"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/gateway.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/keyRetirement.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/models.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/pool.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/records.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/store.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/telemetry.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/tls.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/data/vault.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/deps.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/facade/facade.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/facade/journey.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/helpers.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/model/billModel.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/model/checks.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/model/parsers.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/model/reading.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/model/settingsAndReaders.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/model/valueParsers.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/fixtures.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/logScan.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/pages.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/photos.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/probe.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/readPage.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/readerModules.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/readerProcess.helpers.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/readerProcess.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/checks/check-codeql-sarif.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/operationTables.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/tempFileStore.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/money.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/primitives.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/registries.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/container.test.ts"
+    },
+    {
+      "path": "tsconfig.json"
+    },
+    {
+      "path": "units/bill-analysis/README.md"
+    },
+    {
+      "path": "units/bill-analysis/boundary.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/ageBand.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/buildBillModel.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/caseDetails.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/catalogueCache.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/consistency.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/documents.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/lineState.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/lines.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/matching.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/pages.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/primary.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/reapply.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/supporting.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/totals.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/calc/calculation.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/check.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/checkIds.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/common.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/context.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/definitions.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/document/doc03.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/document/documentChecks.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/dup/duplicates.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/package/packages.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/price/prices.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/registry.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/runner.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/shadow/shadowChecks.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/stay/stay.ts"
+    },
+    {
+      "path": "units/bill-analysis/corrections/applyCaseConfirmation.ts"
+    },
+    {
+      "path": "units/bill-analysis/corrections/applyLineCorrection.ts"
+    },
+    {
+      "path": "units/bill-analysis/fixtures/snapshot.ts"
+    },
+    {
+      "path": "units/bill-analysis/index.ts"
+    },
+    {
+      "path": "units/bill-analysis/jobs/keyRetirement.ts"
+    },
+    {
+      "path": "units/bill-analysis/jobs/keyRetirementMain.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/approvedReader.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/billModel.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/checks.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/reading.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/settings.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/snapshotContent.ts"
+    },
+    {
+      "path": "units/bill-analysis/net/tls.ts"
+    },
+    {
+      "path": "units/bill-analysis/parse/amounts.ts"
+    },
+    {
+      "path": "units/bill-analysis/parse/dates.ts"
+    },
+    {
+      "path": "units/bill-analysis/parse/fingerprint.ts"
+    },
+    {
+      "path": "units/bill-analysis/parse/normalise.ts"
+    },
+    {
+      "path": "units/bill-analysis/parse/quantities.ts"
+    },
+    {
+      "path": "units/bill-analysis/parse/scripts.ts"
+    },
+    {
+      "path": "units/bill-analysis/parse/values.ts"
+    },
+    {
+      "path": "units/bill-analysis/probe/pages/probe-pdf.pdf"
+    },
+    {
+      "path": "units/bill-analysis/probe/pages/probe-photo.png"
+    },
+    {
+      "path": "units/bill-analysis/probe/probe-recordings.json"
+    },
+    {
+      "path": "units/bill-analysis/probe/readerProbe.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/approved-readers.json"
+    },
+    {
+      "path": "units/bill-analysis/reading/approvedReaders.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/channel.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/gateway.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/pageChecks.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/pool.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/readPage.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/recordedOutputAdapter.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/recordings.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/tiers.ts"
+    },
+    {
+      "path": "units/bill-analysis/store/billAnalysisStore.ts"
+    },
+    {
+      "path": "units/bill-analysis/store/billModelRepository.ts"
+    },
+    {
+      "path": "units/bill-analysis/store/checkRunRepository.ts"
+    },
+    {
+      "path": "units/bill-analysis/store/inMemoryStore.ts"
+    },
+    {
+      "path": "units/bill-analysis/store/sessionQueue.ts"
+    },
+    {
+      "path": "units/bill-analysis/telemetry/alertEvaluator.ts"
+    },
+    {
+      "path": "units/bill-analysis/telemetry/alerts.json"
+    },
+    {
+      "path": "units/bill-analysis/telemetry/events.ts"
+    },
+    {
+      "path": "units/bill-analysis/telemetry/labels.ts"
+    },
+    {
+      "path": "units/bill-analysis/vault/identifierVault.ts"
+    },
+    {
+      "path": "units/bill-analysis/vault/keyRing.ts"
+    },
+    {
+      "path": "units/bill-analysis/vault/open.ts"
+    },
+    {
+      "path": "units/bill-analysis/vault/secretStore.ts"
+    },
+    {
+      "path": "units/bill-analysis/views/views.ts"
+    }
+  ]
+}

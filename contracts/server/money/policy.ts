@@ -4,9 +4,9 @@ import "server-only";
 export type MoneySign = "signed" | "non-negative";
 
 /**
- * The money field policy: 17 fields with their sign (`BillTotals.roundOff` added by change
- * note CN-11). A field not listed is non-negative
- * until a change note lists it as signed.
+ * The money field policy: 19 fields with their sign (`BillTotals.roundOff` added by change
+ * note CN-11; `CheckResult.billed` and `CheckResult.expected` by CN-12). A field not listed is
+ * non-negative until a change note lists it as signed.
  */
 export const MONEY_FIELD_POLICY = {
   "BillLine.unitRate": "non-negative",
@@ -23,6 +23,8 @@ export const MONEY_FIELD_POLICY = {
   "BillTotals.patientPayable": "signed", // a refund due is negative
   "BillTotals.amountPaid": "non-negative",
   "BillTotals.roundOff": "signed", // a round-off adjusts up or down (CN-11)
+  "CheckResult.billed": "signed", // a printed balance due may be a refund (CN-12)
+  "CheckResult.expected": "signed", // an expected balance may be a refund (CN-12)
   "Finding.affectedAmount": "non-negative",
   "PackageTerms.packagePrice": "non-negative",
   "LabellingSettings.complexValueThreshold": "non-negative",

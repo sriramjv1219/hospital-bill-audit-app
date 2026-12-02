@@ -34,9 +34,9 @@ describe("roundPaise (BR2.5)", () => {
 });
 
 describe("money field policy (BR2.2, BR2.3)", () => {
-  it("lists 17 fields, with exactly the five signed ones (round-off added by CN-11)", () => {
+  it("lists 19 fields, with exactly the seven signed ones (round-off by CN-11, results by CN-12)", () => {
     const entries = Object.entries(MONEY_FIELD_POLICY);
-    expect(entries).toHaveLength(17);
+    expect(entries).toHaveLength(19);
     expect(
       entries
         .filter(([, sign]) => sign === "signed")
@@ -48,6 +48,8 @@ describe("money field policy (BR2.2, BR2.3)", () => {
       "BillTotals.patientPayable",
       "BillTotals.roundOff",
       "BillTotals.sectionSubtotals",
+      "CheckResult.billed",
+      "CheckResult.expected",
     ]);
   });
 

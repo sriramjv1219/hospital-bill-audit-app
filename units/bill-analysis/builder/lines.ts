@@ -185,6 +185,8 @@ export interface LineDraft {
   readonly tax?: ValueRead<number>;
   readonly netAmount: ValueRead<number>;
   readonly mrp?: ValueRead<number>;
+  /** The batch or lot cell of the line, as printed (DOC-06, BR14.6). */
+  readonly batch?: string;
   readonly doctor?: string;
   /** Make, model and batch printed on the line, for implants (BR4.9). */
   readonly printedImplant: { make?: string; model?: string; batch?: string };
@@ -330,6 +332,7 @@ export function buildDocumentLines(
     const taxCell = cellOf(row, "tax");
     const rateCell = cellOf(row, "rate");
     const mrpCell = cellOf(row, "mrp");
+    const batchText = cellOf(row, "batch")?.text.trim();
     const codeText = cellOf(row, "code")?.text.trim() ?? cellOf(first, "code")?.text.trim();
     const doctor = cellOf(row, "doctor")?.text.trim() ?? doctorIn(description);
     const kind: LineDraft["lineKind"] = ROUND_OFF.test(normalised)
@@ -362,6 +365,7 @@ export function buildDocumentLines(
       ...(taxCell ? { tax: moneyValue(taxCell, settings) } : {}),
       netAmount: net,
       ...(mrpCell ? { mrp: moneyValue(mrpCell, settings) } : {}),
+      ...(batchText ? { batch: batchText.slice(0, 200) } : {}),
       ...(doctor ? { doctor: doctor.slice(0, 200) } : {}),
       printedImplant: printedImplant(row, description),
     });
