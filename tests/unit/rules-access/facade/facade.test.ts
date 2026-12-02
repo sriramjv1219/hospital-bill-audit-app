@@ -14,7 +14,7 @@ import { loadSampleLibrary } from "../../../fixtures/synthetic/rules-access/samp
 let unit: RulesAccessUnit;
 beforeAll(async () => {
   unit = createRulesAccess({ store: new InMemoryRulesAccessStore(), now: () => NOW });
-  await loadSampleLibrary(unit);
+  await loadSampleLibrary(unit, { now: NOW });
 });
 
 const implemented = [
@@ -71,7 +71,7 @@ function fakeGate(over: Partial<AccessGate> = {}) {
 async function gatedUnit(gate?: AccessGate) {
   const store = new InMemoryRulesAccessStore();
   const u = createRulesAccess({ store, now: () => NOW, ...(gate ? { gate } : {}) });
-  await loadSampleLibrary(u);
+  await loadSampleLibrary(u, { now: NOW });
   return u;
 }
 

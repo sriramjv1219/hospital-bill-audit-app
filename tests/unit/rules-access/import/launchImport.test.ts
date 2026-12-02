@@ -340,7 +340,7 @@ describe("a bad file is refused whole, with the bad items listed (BR6.2, BR6.4, 
 describe("the builder's launch load (BR6.6)", () => {
   it("loads the sample files, the labelling settings and a shadow row for every declared check", async () => {
     const { store, unit } = freshUnit();
-    const loaded = await loadSampleLibrary(unit);
+    const loaded = await loadSampleLibrary(unit, { now: NOW });
     expect(loaded).toMatchObject({ ok: true });
     const latest = await store.latestVersion();
     expect(latest.ok && latest.value?.number).toBe(SAMPLE_FILES.length + 2);
