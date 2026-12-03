@@ -9,7 +9,15 @@ if (!url) {
   console.error("migrate: set RULES_ACCESS_MIGRATION_DATABASE_URL (from the secret store)");
   process.exit(1);
 }
-const report = await applyMigrations(url);
-console.log(
-  `migrate: applied ${report.applied.length} (${report.applied.join(", ") || "none"}); already applied ${report.alreadyApplied.length}`,
-);
+// tsx runs these files as CommonJS (the package has no "type": "module"), so there is no top-level await.
+async function main(url: string): Promise<void> {
+  const report = await applyMigrations(url);
+  console.log(
+    `migrate: applied ${report.applied.length} (${report.applied.join(", ") || "none"}); already applied ${report.alreadyApplied.length}`,
+  );
+}
+
+main(url).catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : "failed");
+  process.exitCode = 1;
+});

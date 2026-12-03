@@ -34,7 +34,8 @@
     "test:db": "jest --config jest.db.config.ts tests/db/rules-access",
     "rules-access:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/migrate.ts",
     "rules-access:load-sample": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/load-sample.ts",
-    "rules-access:large-import": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/large-import.ts"
+    "rules-access:large-import": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/large-import.ts",
+    "rules-access:first-account": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/first-account.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.1.1",

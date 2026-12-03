@@ -243,7 +243,7 @@ describe("the reshaped C13 inputs", () => {
 });
 
 describe("the log events and the change-kind label (NFR18.4)", () => {
-  it("lists the 17 rules-access events", () => {
+  it("lists the 19 rules-access events (CN-15 added accesslog.entry and auth.sign-out)", () => {
     for (const event of [
       "library.pin",
       "library.pin.fallback",
@@ -254,12 +254,14 @@ describe("the log events and the change-kind label (NFR18.4)", () => {
       "auth.step-up",
       "accesslog.write.failed",
       "store.call.failed",
+      "accesslog.entry",
+      "auth.sign-out",
     ] as const) {
       expect(LOG_EVENTS[event]).toBeDefined();
     }
     expect(
       Object.keys(LOG_EVENTS).filter((e) => /^(library|auth|accesslog|store)\./.test(e)),
-    ).toHaveLength(17);
+    ).toHaveLength(19);
   });
 
   it("keeps changeKind only once its check is registered, and only for values that check accepts", () => {

@@ -1,20 +1,32 @@
 import "server-only";
 import type { Result } from "@/contracts/types/errors";
 import type {
+  AccountRefInput,
+  AddAccountInput,
+  AuthorizeInput,
   ExportSnapshotFileInput,
   GrievanceTimelinesInput,
   ListInput,
+  LogAccessInput,
   Page,
   PinnedSnapshot,
+  RequireRoleInput,
   RulesAccess,
+  SetRolesInput,
+  SignInInput,
+  SignOutInput,
   SnapshotAtInput,
+  StaffRole,
 } from "@/contracts/types/interfaces/units";
-import type { ChangeId, StaffId } from "@/contracts/types/ids";
+import type { ChangeId, StaffId, StaffSessionId } from "@/contracts/types/ids";
 import type { RuleSnapshot } from "@/contracts/types/shapes";
 import { fail, notImplemented, ok } from "@/contracts/server/errors/result";
 import * as Ops from "@/contracts/server/schemas/operations";
 import { guarded, operation } from "@/units/rules-access/boundary";
-import { DENY_ALL_GATE, type AccessGate } from "@/units/rules-access/accessGate";
+import type { AccessGate } from "@/units/rules-access/accessGate";
+import { newSecretToken } from "@/contracts/server/ids/newId";
+import { InternalAccess } from "@/units/rules-access/auth/internalAccess";
+import { InMemoryAccessStore } from "@/units/rules-access/store/memoryAccessStore";
 import {
   readImportFile,
   proposeImport,
@@ -36,7 +48,13 @@ import type { StoredRevision } from "@/units/rules-access/model/library";
 /** What the rules-access unit is built with. */
 export interface RulesAccessDeps {
   readonly store: RulesAccessStore;
-  /** Role checks, step-up and the access log; refuses every call until internal access exists (Bolt 12). */
+  /**
+   * Internal access (Bolt 12): accounts, sessions, sign-in, the role gate and the access log. When
+   * absent, an in-memory access store with no provider is used: no one can sign in, so every
+   * operation that needs a staff member is refused (fail closed).
+   */
+  readonly access?: InternalAccess;
+  /** Replaces the library operations' gate; tests of the library pass their own. */
   readonly gate?: AccessGate;
   readonly now?: () => Date;
   readonly library?: Pick<RulesLibraryDeps, "bounds" | "fallbackMs">;
@@ -67,20 +85,37 @@ function row(revision: StoredRevision): Record<string, unknown> {
  * operation checks its input with the strict contracts schema first and returns a `Result`;
  * nothing throws across the boundary (contracts BR1.1, BR1.5).
  *
- * Built in three groups (code-generation-plan.md). This group (Bolt 11) implements the library
- * reads and the launch data path: `pinSnapshot`, `snapshotAt`, `grievanceTimelines`,
- * `exportSnapshotFile`, `loadSnapshotFile`, `listChecks` and `listItems`, plus the import and the
- * builder's launch load. The operations of Bolts 12 and 13 (sign-in, accounts, the access log,
- * changes, approval and promotion) answer `NOT_IMPLEMENTED` until those groups land.
+ * Built in three groups (code-generation-plan.md). Bolt 11 implements the library reads and the
+ * launch data path: `pinSnapshot`, `snapshotAt`, `grievanceTimelines`, `exportSnapshotFile`,
+ * `loadSnapshotFile`, `listChecks` and `listItems`, plus the import and the builder's launch load.
+ * Bolt 12 implements sign-in, roles, accounts and the access log (`signIn`, `signOut`,
+ * `requireRole`, `logAccess`, `authorize`, the account operations and `readAccessLog`). The
+ * operations of Bolt 13 (changes, approval and promotion) answer `NOT_IMPLEMENTED` until it lands.
  */
 export class RulesAccessUnit implements RulesAccess {
   private readonly rules: RulesLibrary;
   private readonly gate: AccessGate;
+  private readonly internal: InternalAccess;
 
   constructor(private readonly deps: RulesAccessDeps) {
     registerRulesAccessLabels();
-    this.gate = deps.gate ?? DENY_ALL_GATE;
+    this.internal =
+      deps.access ??
+      new InternalAccess({
+        store: new InMemoryAccessStore(deps.now),
+        settings: {
+          cookieKey: Buffer.from(newSecretToken(), "base64url"),
+          signedOutPath: "/internal",
+        },
+        ...(deps.now ? { now: deps.now } : {}),
+      });
+    this.gate = deps.gate ?? this.internal.gate;
     this.rules = new RulesLibrary({ store: deps.store, now: deps.now, ...deps.library });
+  }
+
+  /** Internal access, for the route handlers, the worker's jobs and tests. */
+  get access(): InternalAccess {
+    return this.internal;
   }
 
   /** The label cache and builder, for the worker's start-up warm-up and for tests. */
@@ -197,24 +232,85 @@ export class RulesAccessUnit implements RulesAccess {
     return loadLaunchData(this.deps.store, input);
   }
 
-  // ---- Bolts 12 and 13: not built yet; each answers NOT_IMPLEMENTED until its group lands ----
+  // ---- Bolt 12: sign-in, roles and the access log (US10.2) ----
+
+  /**
+   * BR9.1 for an identity the provider's callback already verified. The session's cookie value is
+   * never returned through C13 (BR12.3): the sign-in route sets it from the same core call.
+   */
+  signIn(
+    input: SignInInput,
+  ): Promise<Result<{ staffId: StaffId; staffSessionId: StaffSessionId; roles: StaffRole[] }>> {
+    return operation(Ops.SignInInput, input, async (i) => {
+      const signedIn = await this.internal.core.signIn(i.verifiedIdentity);
+      if (!signedIn.ok) return signedIn;
+      const { staffId, staffSessionId, roles } = signedIn.value;
+      return ok({ staffId, staffSessionId, roles });
+    });
+  }
+
+  signOut(input: SignOutInput): Promise<Result<void>> {
+    return operation(Ops.SignOutInput, input, (i) => this.internal.core.signOut(i.staffSessionId));
+  }
+
+  requireRole(input: RequireRoleInput): Promise<Result<void>> {
+    return operation(Ops.RequireRoleInput, input, (i) =>
+      this.internal.gate.requireRole(i.staffId, [i.role]),
+    );
+  }
+
+  logAccess(input: LogAccessInput): Promise<Result<void>> {
+    return operation(Ops.LogAccessInput, input, (i) => this.internal.gate.log(i));
+  }
+
+  authorize(input: AuthorizeInput): Promise<Result<void>> {
+    return operation(Ops.AuthorizeInput, input, (i) => this.internal.gate.authorize(i));
+  }
+
+  addAccount(input: AddAccountInput): Promise<Result<{ accountId: StaffId }>> {
+    return operation(Ops.AddAccountInput, input, (i) =>
+      this.internal.accounts.add(i, {
+        displayName: i.displayName,
+        issuer: i.issuer,
+        subject: i.subject,
+        roles: i.roles,
+      }),
+    );
+  }
+
+  setRoles(input: SetRolesInput): Promise<Result<void>> {
+    return operation(Ops.SetRolesInput, input, (i) =>
+      this.internal.accounts.setRoles(i, i.accountId, i.roles),
+    );
+  }
+
+  deactivateAccount(input: AccountRefInput): Promise<Result<void>> {
+    return operation(Ops.AccountRefInput, input, (i) =>
+      this.internal.accounts.deactivate(i, i.accountId),
+    );
+  }
+
+  activateAccount(input: AccountRefInput): Promise<Result<void>> {
+    return operation(Ops.AccountRefInput, input, (i) =>
+      this.internal.accounts.activate(i, i.accountId),
+    );
+  }
+
+  listAccounts(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
+    return operation(Ops.ListInput, input, (i) => this.internal.accounts.list(i, i));
+  }
+
+  readAccessLog(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
+    return operation(Ops.ListInput, input, (i) => this.internal.accounts.readLog(i, i));
+  }
+
+  // ---- Bolt 13: not built yet; each answers NOT_IMPLEMENTED until its group lands ----
   proposeChange: RulesAccess["proposeChange"] = later;
   approveChange: RulesAccess["approveChange"] = later;
   withdrawChange: RulesAccess["withdrawChange"] = later;
   setCheckLive: RulesAccess["setCheckLive"] = later;
   listChanges: RulesAccess["listChanges"] = later;
   listOverdue: RulesAccess["listOverdue"] = later;
-  signIn: RulesAccess["signIn"] = later;
-  signOut: RulesAccess["signOut"] = later;
-  requireRole: RulesAccess["requireRole"] = later;
-  logAccess: RulesAccess["logAccess"] = later;
-  authorize: RulesAccess["authorize"] = later;
-  addAccount: RulesAccess["addAccount"] = later;
-  setRoles: RulesAccess["setRoles"] = later;
-  deactivateAccount: RulesAccess["deactivateAccount"] = later;
-  activateAccount: RulesAccess["activateAccount"] = later;
-  listAccounts: RulesAccess["listAccounts"] = later;
-  readAccessLog: RulesAccess["readAccessLog"] = later;
 }
 
 /** Builds the rules-access unit (C13). */

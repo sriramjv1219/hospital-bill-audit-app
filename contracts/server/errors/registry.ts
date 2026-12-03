@@ -134,6 +134,13 @@ export const ERROR_REGISTRY = {
     httpStatus: { default: 401 },
   },
   LIBRARY_BUSY: { raisedBy: ["C13"], browserCode: "LIBRARY_BUSY", httpStatus: { default: 409 } },
+  // Added by change note CN-15 with rules-access (U9, Bolt 12): too many requests from one client
+  // address on the sign-in routes or from one staff session on the internal API (NFR7.11).
+  RATE_LIMITED: {
+    raisedBy: ["route layer"],
+    browserCode: "RATE_LIMITED",
+    httpStatus: { default: 429 },
+  },
   NOT_IMPLEMENTED: {
     raisedBy: ["stand-ins only"],
     browserCode: "INTERNAL",

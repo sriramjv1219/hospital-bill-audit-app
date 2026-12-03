@@ -17,6 +17,9 @@ const baselineSecurityHeaders = [
 const nextConfig: NextConfig = {
   // `experimental.agentFeedback` is deliberately absent: it stays off (team practice, TS-9, NFR21.1).
   poweredByHeader: false,
+  // The staff sign-in library and its two dependencies ship only as ES modules; listing them lets
+  // `next/jest` compile them for the test runner too (rules-access Bolt 12, TS-2).
+  transpilePackages: ["openid-client", "oauth4webapi", "jose"],
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

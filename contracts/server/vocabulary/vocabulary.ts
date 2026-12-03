@@ -152,3 +152,11 @@ export const ACCESS_LOG_TARGET_TYPES = [
 ] as const;
 /** An access-log target type. */
 export type AccessLogTargetType = (typeof ACCESS_LOG_TARGET_TYPES)[number];
+
+/**
+ * Where an access-log entry came from (change note CN-15; rules-access security-design section 2):
+ * the internal tools on the web, or a builder command run on the builder's own machine.
+ */
+export const ACCESS_LOG_CHANNELS = ["web", "command"] as const;
+/** An access-log channel. */
+export type AccessLogChannel = (typeof ACCESS_LOG_CHANNELS)[number];

@@ -18,9 +18,9 @@ import {
 } from "@/contracts/server/errors/result";
 
 describe("error code registry", () => {
-  it("holds exactly 33 unique codes in upper snake case", () => {
-    expect(ERROR_CODES).toHaveLength(33);
-    expect(new Set(ERROR_CODES).size).toBe(33);
+  it("holds exactly 34 unique codes in upper snake case (CN-15 added RATE_LIMITED)", () => {
+    expect(ERROR_CODES).toHaveLength(34);
+    expect(new Set(ERROR_CODES).size).toBe(34);
     for (const code of ERROR_CODES) expect(code).toMatch(/^[A-Z]+(_[A-Z]+)*$/);
   });
 

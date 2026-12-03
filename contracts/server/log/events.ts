@@ -63,6 +63,9 @@ export const LOG_EVENTS = {
   "accesslog.write": "info",
   "accesslog.write.failed": "error",
   "accesslog.retention": "info",
+  // rules-access Bolt 12 (change note CN-15): the audit copy of each access-log entry and sign-out.
+  "accesslog.entry": "info",
+  "auth.sign-out": "info",
   "store.call": "info",
   "store.call.failed": "warn",
 } as const satisfies Record<string, LogLevel>;
@@ -105,6 +108,9 @@ export const LOG_STEPS = [
   "store-call",
   "owner-deletion",
   "bill-reader",
+  // rules-access Bolt 12 (change note CN-15): the audit relay and the daily retention job.
+  "access-log-relay",
+  "access-log-retention",
 ] as const;
 
 /** A step name a log line may carry (NFR8.1). */

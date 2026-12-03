@@ -450,7 +450,7 @@ components:
       type: object
       required: [code, message]
       properties:
-        code: { type: string, enum: [NOT_SIGNED_IN, ROLE_DENIED, ORIGIN_REJECTED, VALIDATION_FAILED, MISSING_PROVENANCE, NOT_APPROVED, PROMOTION_GATE_FAILED, SCHEMA_VERSION_UNKNOWN, UNLISTED_FIELD, NOT_FOUND, STORE_UNAVAILABLE, INTERNAL] }
+        code: { type: string, enum: [NOT_SIGNED_IN, ROLE_DENIED, ORIGIN_REJECTED, VALIDATION_FAILED, MISSING_PROVENANCE, NOT_APPROVED, STEP_UP_REQUIRED, LIBRARY_BUSY, PROMOTION_GATE_FAILED, SCHEMA_VERSION_UNKNOWN, UNLISTED_FIELD, NOT_FOUND, RATE_LIMITED, STORE_UNAVAILABLE, INTERNAL] }
         message: { type: string }
 security:
   - staffSession: []
@@ -465,10 +465,45 @@ paths:
       summary: Receives the provider's response, verifies it, calls rules-access signIn (C13) and sets the hbc_staff cookie
       security: []
       responses: { '302': { description: signed in, redirect to the tools }, '401': { description: NOT_SIGNED_IN } }
+  /auth/step-up:
+    get:
+      summary: "Ask the provider for a fresh second factor for the current session (prompt=login, max_age=0); any signed-in role (CN-14, CN-15)"
+      x-roles: [ops, domain-admin, support]
+      responses: { '302': { description: redirect to the provider }, '401': { description: NOT_SIGNED_IN }, '429': { description: RATE_LIMITED } }
   /auth/sign-out:
     post:
-      summary: End the staff session and clear the hbc_staff cookie
+      summary: End the staff session and clear the hbc_staff cookie; a Link header names the provider's end-session address when it has one (CN-15)
       responses: { '204': { description: signed out } }
+  /health:
+    get:
+      summary: "Whether the process reaches its store; no data and no session (CN-14)"
+      security: []
+      responses: { '200': { description: the store answered }, '503': { description: STORE_UNAVAILABLE } }
+  /accounts:
+    get: { summary: "List staff accounts (name, roles, active); never the subject or issuer (BR9.4)", x-roles: [ops], responses: { '200': { description: accounts } } }
+    post:
+      summary: "Add a staff account; needs a recent second factor (BR9.4, BR9.5, NFR7.5)"
+      x-roles: [ops]
+      requestBody: { content: { application/json: { schema: { type: object, required: [displayName, issuer, subject, roles] } } } }
+      responses: { '201': { description: added }, '401': { description: STEP_UP_REQUIRED } }
+  /accounts/roles:
+    put:
+      summary: "Set an account's roles; the last active ops account keeps ops (BR9.7). The account ID is in the body"
+      x-roles: [ops]
+      requestBody: { content: { application/json: { schema: { type: object, required: [accountId, roles] } } } }
+      responses: { '204': { description: roles set }, '401': { description: STEP_UP_REQUIRED } }
+  /accounts/deactivate:
+    post:
+      summary: "Deactivate an account and end its sessions; never the last active ops account (BR9.6, BR9.7)"
+      x-roles: [ops]
+      requestBody: { content: { application/json: { schema: { type: object, required: [accountId] } } } }
+      responses: { '204': { description: deactivated }, '401': { description: STEP_UP_REQUIRED } }
+  /accounts/activate:
+    post:
+      summary: "Activate a deactivated account (BR9.4)"
+      x-roles: [ops]
+      requestBody: { content: { application/json: { schema: { type: object, required: [accountId] } } } }
+      responses: { '204': { description: activated }, '401': { description: STEP_UP_REQUIRED } }
   /rules/checks:
     get: { summary: "List checks with state and version", x-roles: [ops, domain-admin], responses: { '200': { description: checks } } }
   /rules/checks/{checkId}/state:
@@ -524,7 +559,7 @@ paths:
   /support-material:
     get: { summary: "Support material explaining data practices; no case lookup (FR15.3)", x-roles: [support, ops, domain-admin], responses: { '200': { description: support material } } }
   /access-log:
-    get: { summary: "Access log entries", x-roles: [ops], responses: { '200': { description: entries } } }
+    get: { summary: "Access log entries, newest first; every reading is itself logged (BR11.6, BR11.7)", x-roles: [ops], responses: { '200': { description: entries } } }
 ```
 
 ## C3 Bill-reader adapter (outbound)
@@ -775,6 +810,7 @@ Entered with the contracts unit (U1, Bolt 1) as its Functional Design requires (
 | CN-12 | Entered with bill-analysis (U4), Bolts 7 to 10, together with the last CN-8 part: `CheckOutcome` gains the optional `stateAtRun`, `reasonNotRun` (the fixed list `CHECK_REASONS_NOT_RUN`), `missingInput` and `results`; the new shapes `CheckResult`, `LineRef` and `ReferenceUsed` (lists limited to `REFERENCE_LISTS`, BR6.12) hold keys, numbers and IDs only, never bill text (`facts` values are numbers, dates, instants or keys; `resultKey` is the check code and a SHA-256 of the line or document keys); the money field policy lists `CheckResult.billed` and `CheckResult.expected` as signed, because a printed or expected balance due can be a refund. The case-processing stand-in may pass the bill stage to `buildBillModel` (`billStageFor`), and the container accepts a test snapshot | Adding optional fields, shapes and signed fields: additive | case-processing (U5), findings-report (U6), which receives the outcomes unchanged and never shows a shadow one |
 | CN-13 | Entered with rules-access (U9), Bolt 11. **C13 is reshaped** (`contracts/server/schemas/operations.ts`, `contracts/types/interfaces/units.ts`): `pinSnapshot` returns `{ snapshot, usedFallback }` (the one-hour fallback of the store-down case); `snapshotAt` and `grievanceTimelines` take a label `<number>.<yyyy-mm-dd>` (BR5.2) and `grievanceTimelines` returns a list of `{ step, days }`; `exportSnapshotFile` takes `{ staffId, staffSessionId? }` (ops, step-up, logged first); `proposeChange` takes a change set `{ staffId, edits (1 to 50,000), why, source, kind? }` instead of one target; `approveChange` takes an optional `selfApprovalReason` (required when the approver proposed the change) and `staffSessionId?`; `setCheckLive` takes `staffId` and `staffSessionId?` with the promotion record ID; `logAccess` takes the `outcome` and uses the fixed action and target-type lists; new operations `withdrawChange`, `listChecks`, `listChanges`, `listItems`, `listOverdue`, `signOut`, `authorize` (role check and access-log entry in one call), `addAccount`, `setRoles`, `deactivateAccount`, `activateAccount`, `listAccounts`, `readAccessLog`; `signIn` takes a verified identity `{ issuer, subject, strongSignIn }` and answers `{ staffId, staffSessionId, roles }`. **Two typed answers** are added to the error registry: `STEP_UP_REQUIRED` (401, browser code of the same name, a recent second factor is needed) and `LIBRARY_BUSY` (409, the library lock was not free in 30 s, try again). **The shared vocabulary and published shapes move to contracts with no change of meaning** (`contracts/server/vocabulary`, `contracts/server/schemas/snapshotContent.ts`): the 21 categories, device kinds, fee types, catalogue kinds, `DrugIdentity`, `AnalysisSettings`, `CatalogueEntryAsRead`, `KeywordRule`, `CatalogueContent` and `ReferenceItems`; bill-analysis re-exports them from the same import paths. `ReferenceItems` gains one optional field, `grievanceTimelines` (a list of `{ step, days }`, 1 to 365 days). **Declarations** (`contracts/server/declarations/checkDeclarations.ts`): the 33 `CheckDeclaration`s (no per-check threshold yet) and the `AnalysisSettingDeclaration` list; a test keeps them equal to bill-analysis's check list. **ID kinds** `StaffSessionId` (`sts_`) and `AccessLogId` (`alg_`), and the fixed lists of access-log actions (13) and target types (11). **Logger**: 17 rules-access events and the label field `changeKind` (kept only when its registered check accepts it, as CN-9). **Container**: `StandInContainer` gains `rulesAccess`, the real unit over an in-memory library, and case-processing can pin from it once per job (`pinFromRulesAccess`), recording the label and `rulesFallback` (`jobRules`); the stub snapshot stays the default | Reshaped operations and a changed return shape: breaking by shape, no consumer code existed beyond tests; the rest adds codes, kinds, lists and one optional field: additive | internal-ui (U11) and test-set-quality (U10), written against the new shapes; case-processing (U5, `usedFallback`); bill-analysis (U4, imports instead of defines) |
 | CN-14 | Entered with rules-access (U9), Bolt 11, for the C2 routes that Bolts 12 and 13 build: `PUT /rules/checks/{checkId}/state` ("switch now") answers 200 with the new library version, because the change is approved in the same action (C2 showed 202) and carries the typed reason; the reference-items route becomes change-set based (a single item or a file); new routes for catalogue entries, labelling settings, overdue items, accounts, the step-up sign-in, and `GET /health` (touches the store, no session). The error codes `STEP_UP_REQUIRED` and `LIBRARY_BUSY` are added to the C2 error list now (`scripts/openapi/build.ts`; `openapi/internal-api.json` regenerated). The route handlers themselves arrive with Bolts 12 and 13 | Adding routes, a status and two codes: additive (the 200 for the state route replaces an unbuilt 202) | internal-ui (U11) |
+| CN-15 | Entered with rules-access (U9), Bolt 12, with the C2 routes it builds (`units/rules-access/routes`, `app/internal/api/**`): `/auth/step-up` (GET, any signed-in role), `/health` (GET, no session), `/accounts` (GET, POST), `/accounts/roles` (PUT), `/accounts/deactivate` and `/accounts/activate` (POST), each account ID in the request body (`AddAccountBody`, `SetRolesBody`, `AccountRefBody` in `contracts/server/schemas/requests.ts`), never in a path; sign-out answers 204 with the provider's end-session address in a `Link` header, and a `STEP_UP_REQUIRED` answer names the step-up route in a `Link` header. **A new typed answer** `RATE_LIMITED` (429, raised by the route layer: 10 sign-in requests a minute per client address, 120 API requests a minute per session, NFR7.11), with the text `error.rate-limited`; it joins the C2 error list together with `STEP_UP_REQUIRED` and `LIBRARY_BUSY` (`scripts/openapi/build.ts`; `openapi/internal-api.json` regenerated). **Vocabulary**: `ACCESS_LOG_CHANNELS` (`web`, `command`). **Logger**: the events `accesslog.entry` (the audit copy) and `auth.sign-out`, the steps `access-log-relay` and `access-log-retention`, and the fields `accessLogId`, `entryAt`, `accessAction`, `accessTargetType`, `accessTargetId`, `accessOutcome` and `accessChannel`, each kept only when its registered check accepts it (as CN-9). **IDs**: `newSecretToken()` (256-bit, base64url) for the staff session token. **Container**: internal access is wired from `STAFF_*` settings (no provider configured means no one can sign in), seeds `SKELETON_STAFF_ACCOUNTS` in the skeleton and test profiles only, and registers the jobs `access-log-relay` (60 s, the JobRunner minimum) and `access-log-retention` (daily) | Adding routes, a code, a list, events, fields and jobs: additive | internal-ui (U11), which calls these routes; test-set-quality (U10), whose routes reuse the internal boundary; case-processing (U5), whose worker runs the two jobs |
 
 ## Open Questions
 

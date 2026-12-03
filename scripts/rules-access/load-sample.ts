@@ -22,24 +22,34 @@ if (!url) {
   );
   process.exit(1);
 }
-const store = new PgRulesAccessStore({ connectionString: url });
-try {
-  const liveChecks = process.argv.includes("--demo-states")
-    ? new Map(
-        CHECK_CODES.map((code) => checkIdOf(code))
-          .filter((id) => !FIXTURE_SHADOW_CHECKS.has(id))
-          .map((id) => [id, newId("PromotionId")] as const),
-      )
-    : undefined;
-  const report = await runLaunchLoad(store, {
-    files: SAMPLE_FILES.map(sampleBytes),
-    staffId: SAMPLE_STAFF_ID,
-    now: new Date(),
-    source: "SYNTHETIC - NOT REAL DATA (sample launch load)",
-    ...(liveChecks ? { liveChecks } : {}),
-  });
-  report.lines.forEach((line) => (report.exitCode === 0 ? console.log(line) : console.error(line)));
-  process.exitCode = report.exitCode;
-} finally {
-  await store.close();
+// tsx runs these files as CommonJS (the package has no "type": "module"), so there is no top-level await.
+async function main(url: string): Promise<void> {
+  const store = new PgRulesAccessStore({ connectionString: url });
+  try {
+    const liveChecks = process.argv.includes("--demo-states")
+      ? new Map(
+          CHECK_CODES.map((code) => checkIdOf(code))
+            .filter((id) => !FIXTURE_SHADOW_CHECKS.has(id))
+            .map((id) => [id, newId("PromotionId")] as const),
+        )
+      : undefined;
+    const report = await runLaunchLoad(store, {
+      files: SAMPLE_FILES.map(sampleBytes),
+      staffId: SAMPLE_STAFF_ID,
+      now: new Date(),
+      source: "SYNTHETIC - NOT REAL DATA (sample launch load)",
+      ...(liveChecks ? { liveChecks } : {}),
+    });
+    report.lines.forEach((line) =>
+      report.exitCode === 0 ? console.log(line) : console.error(line),
+    );
+    process.exitCode = report.exitCode;
+  } finally {
+    await store.close();
+  }
 }
+
+main(url).catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : "failed");
+  process.exitCode = 1;
+});

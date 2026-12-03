@@ -2,6 +2,7 @@ import "server-only";
 import pino, { type DestinationStream, type Logger } from "pino";
 import type { ErrorCode } from "@/contracts/types/errors";
 import type {
+  AccessLogId,
   ChangeId,
   CheckRunId,
   JobId,
@@ -49,6 +50,20 @@ export interface LogFields {
   readerVersion?: string;
   /** How a library change came about (CN-13); kept only when the registered value check accepts it. */
   changeKind?: string;
+  /** The access-log entry an audit copy carries (CN-15). */
+  accessLogId?: AccessLogId;
+  /** When the access-log entry was written, a UTC instant (CN-15; audit copy only). */
+  entryAt?: string;
+  /** An access-log action (CN-15); kept only when the registered value check accepts it. */
+  accessAction?: string;
+  /** An access-log target type (CN-15); kept only when the registered value check accepts it. */
+  accessTargetType?: string;
+  /** An access-log target: an ID or a snapshot label (CN-15); kept only when its check accepts it. */
+  accessTargetId?: string;
+  /** An access-log outcome (CN-15); kept only when the registered value check accepts it. */
+  accessOutcome?: string;
+  /** An access-log channel (CN-15); kept only when the registered value check accepts it. */
+  accessChannel?: string;
 }
 
 /**
@@ -63,6 +78,11 @@ export const VALIDATED_LABELS = [
   "readerName",
   "readerVersion",
   "changeKind",
+  "accessAction",
+  "accessTargetType",
+  "accessTargetId",
+  "accessOutcome",
+  "accessChannel",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
@@ -106,11 +126,14 @@ const ID_FIELDS: Record<string, IdKind> = {
   staffId: "StaffId",
   testBillId: "TestBillId",
   changeId: "ChangeId",
+  accessLogId: "AccessLogId",
 };
 
 const ANY_ID_PATTERNS = ID_KIND_NAMES.map(idPattern);
 const CORRELATION_PATTERN = /^req_[A-Za-z0-9_-]{22}$/;
 const VERSION_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+/** A UTC instant with millisecond precision, as the store writes it (CN-15). */
+const INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const STEP_SET: ReadonlySet<string> = new Set(LOG_STEPS);
 
 function isCount(value: unknown): value is number {
@@ -137,6 +160,9 @@ export function filterFields(fields: unknown): LogFields {
   const correlation = input.correlationId;
   if (typeof correlation === "string" && CORRELATION_PATTERN.test(correlation)) {
     out.correlationId = correlation;
+  }
+  if (typeof input.entryAt === "string" && INSTANT_PATTERN.test(input.entryAt)) {
+    out.entryAt = input.entryAt;
   }
   for (const [field, kind] of Object.entries(ID_FIELDS)) {
     const value = input[field];

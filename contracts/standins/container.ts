@@ -11,6 +11,7 @@ import type {
 import {
   isAdapterAllowed,
   readRuntimeConfig,
+  type ConfigEnv,
   type RuntimeConfig,
 } from "@/contracts/server/config/runtimeConfig";
 import {
@@ -29,6 +30,10 @@ import { SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
 import { createBillAnalysis, type BillAnalysisUnit } from "@/units/bill-analysis";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
 import { InMemoryRulesAccessStore } from "@/units/rules-access/store/memoryStore";
+import { readStaffAuthSettings } from "@/units/rules-access/auth/config";
+import { InternalAccess, type ProviderFetch } from "@/units/rules-access/auth/internalAccess";
+import { readSkeletonAccounts } from "@/units/rules-access/setup/skeletonAccounts";
+import { InMemoryAccessStore } from "@/units/rules-access/store/memoryAccessStore";
 import { loadApprovedReaders } from "@/units/bill-analysis/reading/approvedReaders";
 import { ReaderGateway, type ReaderEngine } from "@/units/bill-analysis/reading/gateway";
 import { ReaderPool } from "@/units/bill-analysis/reading/pool";
@@ -85,6 +90,12 @@ export interface ContainerOverrides {
   readonly billStageFor?: (sessionId: SessionId) => BillStage | undefined;
   /** Wraps an owner as session-privacy sees it, for example to make its first delete fail. */
   readonly wrapOwner?: (unit: DeletionOwner, owner: SessionDataOwner) => SessionDataOwner;
+  /** The staff sign-in settings' environment (STAFF_*, SKELETON_STAFF_ACCOUNTS); default `process.env`. */
+  readonly staffEnv?: ConfigEnv;
+  /** Routes staff provider calls to the in-process fake provider (tests). */
+  readonly staffFetch?: ProviderFetch;
+  /** The clock of internal access (tests). */
+  readonly staffNow?: () => Date;
 }
 
 /** Why the container refused to start; start-up failures are fatal. */
@@ -101,6 +112,34 @@ function readerEngine(config: RuntimeConfig, overrides: ContainerOverrides): Rea
   const pool = new ReaderPool({ command, args, name: "pdfjs-text+tesseract-js" });
   void pool.start(); // pages wait for the start; an unhealthy pool answers SERVICE_UNAVAILABLE
   return pool;
+}
+
+/**
+ * Internal access for the skeleton (rules-access Bolt 12): an in-memory access store, the staff
+ * sign-in settings from the environment (no provider configured means no one can sign in), and the
+ * synthetic accounts of SKELETON_STAFF_ACCOUNTS for the end-to-end tests.
+ */
+function internalAccess(config: RuntimeConfig, overrides: ContainerOverrides): InternalAccess {
+  const env = overrides.staffEnv ?? process.env;
+  const settings = readStaffAuthSettings(env, config.profile, config.siteOrigin);
+  if (!settings.ok) throw new StartupRefused(`staff sign-in refused: ${settings.error.reason}`);
+  const now = overrides.staffNow;
+  const store = new InMemoryAccessStore(now);
+  const accounts = readSkeletonAccounts(
+    env.SKELETON_STAFF_ACCOUNTS,
+    config.profile,
+    settings.value.oidc?.issuer.href.replace(/\/$/, ""),
+  );
+  if (!accounts.ok) throw new StartupRefused(`staff accounts refused: ${accounts.error.reason}`);
+  for (const account of accounts.value) {
+    if (!store.seedAccount(account)) throw new StartupRefused("staff accounts repeat a subject");
+  }
+  return new InternalAccess({
+    store,
+    settings: settings.value,
+    ...(now ? { now } : {}),
+    ...(overrides.staffFetch ? { fetch: overrides.staffFetch } : {}),
+  });
 }
 
 /**
@@ -151,7 +190,10 @@ export function createContainer(
     vault: new IdentifierVault(ring.value),
     gateway: gateway.value,
   });
-  const rulesAccess = createRulesAccess({ store: new InMemoryRulesAccessStore() });
+  const rulesAccess = createRulesAccess({
+    store: new InMemoryRulesAccessStore(),
+    access: internalAccess(config, overrides),
+  });
   const findingsReport = new FindingsReportStandIn();
   const feedbackInsights = new FeedbackInsightsStandIn();
   const caseProcessing = new CaseProcessingStandIn({
@@ -186,7 +228,12 @@ export function createContainer(
     owners,
     ownerDeletionPolicy: overrides.ownerDeletionPolicy,
   });
-  for (const job of [sessionPrivacy.idleSweep, feedbackInsights.deletionJob]) {
+  for (const job of [
+    sessionPrivacy.idleSweep,
+    feedbackInsights.deletionJob,
+    rulesAccess.access.relay,
+    rulesAccess.access.retention,
+  ]) {
     const registered = caseProcessing.runner.register(job);
     if (!registered.ok) throw new StartupRefused("scheduled job could not be registered (BR6.1)");
   }

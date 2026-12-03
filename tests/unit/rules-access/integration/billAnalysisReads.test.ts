@@ -5,11 +5,11 @@ import { RuleSnapshot } from "@/contracts/server/schemas/shapes";
 import { readSnapshotContent } from "@/units/bill-analysis/model/snapshotContent";
 import { FIXTURE_SNAPSHOT } from "@/units/bill-analysis/fixtures/snapshot";
 import { loadSampleLibrary } from "../../../fixtures/synthetic/rules-access/sampleLibrary";
-import { freshUnit } from "../helpers";
+import { NOW, freshUnit } from "../helpers";
 
 async function sampleSnapshot(fixtureStates: boolean) {
   const { unit } = freshUnit();
-  const loaded = await loadSampleLibrary(unit, { fixtureStates });
+  const loaded = await loadSampleLibrary(unit, { fixtureStates, now: NOW });
   if (!loaded.ok) throw new Error(`load failed: ${loaded.error.code} ${loaded.error.reason}`);
   const pinned = await unit.pinSnapshot();
   if (!pinned.ok) throw new Error(`pin failed: ${pinned.error.code}`);

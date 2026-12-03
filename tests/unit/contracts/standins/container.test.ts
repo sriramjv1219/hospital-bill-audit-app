@@ -79,11 +79,13 @@ describe("createContainer", () => {
     );
   });
 
-  it("registers the two scheduled jobs with the worker (D-CD9)", () => {
+  it("registers the scheduled jobs with the worker, rules-access's relay and retention among them (D-CD9)", () => {
     const c = createContainer(config("test"));
     expect(c.caseProcessing.runner.names()).toEqual([
       "session-idle-sweep",
       "consented-record-deletion",
+      "access-log-relay",
+      "access-log-retention",
     ]);
   });
 });

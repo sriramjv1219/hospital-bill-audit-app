@@ -38,6 +38,7 @@ const ERROR_TEXT = {
   "error.unlisted-field": "This file has a field we do not accept.",
   "error.step-up-required": "Please sign in again to confirm this action.",
   "error.library-busy": "The rule library is being changed by someone else. Please try again.",
+  "error.rate-limited": "Too many requests in a short time. Please wait a minute and try again.",
   "error.origin-rejected": "This request did not come from our site, so it was refused.",
   "error.not-implemented": "This part of the service is not available yet.",
   "error.internal": "Something went wrong on our side. Please try again.",
