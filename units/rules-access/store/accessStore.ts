@@ -25,6 +25,11 @@ export interface AccountPatch {
   readonly deactivatedAt?: string;
   /** Recovery only (BR9.9): the new identity subject. */
   readonly subject?: string;
+  /**
+   * Anonymising (NFR8.3): the display name and subject become the placeholder `former-<staff ID>`,
+   * with when and by whom. Only an inactive account is anonymised, and it never changes again.
+   */
+  readonly anonymise?: { readonly at: string; readonly by: StaffId };
 }
 
 /** What the daily retention run removed (NFR7.8; security-design.md section 5). */

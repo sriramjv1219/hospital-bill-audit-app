@@ -66,6 +66,11 @@ export const LOG_EVENTS = {
   // rules-access Bolt 12 (change note CN-15): the audit copy of each access-log entry and sign-out.
   "accesslog.entry": "info",
   "auth.sign-out": "info",
+  // rules-access Bolt 13 (change note CN-16): withdrawal, switch now, promotion and anonymising.
+  "library.change.withdrawn": "info",
+  "library.check.switched": "info",
+  "library.check.promoted": "info",
+  "auth.account.anonymised": "info",
   "store.call": "info",
   "store.call.failed": "warn",
 } as const satisfies Record<string, LogLevel>;

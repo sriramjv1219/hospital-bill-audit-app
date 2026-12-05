@@ -25,8 +25,13 @@ function routeFiles(): string[] {
     .map((file) => path.join(APP_INTERNAL_API, file));
 }
 
+/** The OpenAPI path of a route file: `[checkId]` folders are `{checkId}` path parameters. */
 const apiPathOf = (file: string) =>
-  `/${path.dirname(path.relative(APP_INTERNAL_API, file)).split(path.sep).join("/")}`;
+  `/${path
+    .dirname(path.relative(APP_INTERNAL_API, file))
+    .split(path.sep)
+    .map((segment) => segment.replace(/^\[(\w+)\]$/, "{$1}"))
+    .join("/")}`;
 
 describe("internal route coverage", () => {
   it("has one route file per built C2 path, exporting exactly its methods, each wrapped", () => {

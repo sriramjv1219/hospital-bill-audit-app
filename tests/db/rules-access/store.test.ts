@@ -6,12 +6,25 @@ import { PgRulesAccessStore } from "@/units/rules-access/store/pgStore";
 import type { LockLimits } from "@/units/rules-access/store/store";
 import { seedLibrary } from "../../unit/rules-access/performance/seed";
 import { describeStoreContract } from "../../unit/rules-access/store/storeContract";
+import { describeChangesContract } from "../../unit/rules-access/store/changesContract";
 import { BUILDER, NOW, applyEdits, refAdd } from "../../unit/rules-access/helpers";
 import { Pool } from "pg";
 import { adminUrl, createTestDatabase, describeDb, type TestDatabase } from "./dbHarness";
 
 describeDb("the PostgreSQL store", () => {
   describeStoreContract("PostgreSQL", async (limits: LockLimits) => {
+    const db = await createTestDatabase();
+    const store = new PgRulesAccessStore({ connectionString: db.url, limits, max: 6 });
+    return {
+      store,
+      cleanup: async () => {
+        await store.close();
+        await db.drop();
+      },
+    };
+  });
+
+  describeChangesContract("PostgreSQL", async (limits: LockLimits) => {
     const db = await createTestDatabase();
     const store = new PgRulesAccessStore({ connectionString: db.url, limits, max: 6 });
     return {

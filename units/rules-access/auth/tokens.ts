@@ -41,4 +41,5 @@ export function unseal(
 
 /** The two sealed cookies' purposes. */
 export const SESSION_PURPOSE = "hbc_staff";
+/** The login cookie's purpose: sealed apart, so one never opens as the other (security-design.md 1). */
 export const LOGIN_PURPOSE = "hbc_staff_login";

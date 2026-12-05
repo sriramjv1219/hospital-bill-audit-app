@@ -1,23 +1,32 @@
 import "server-only";
 import { Pool, types, type PoolClient, type PoolConfig } from "pg";
 import type { Result } from "@/contracts/types/errors";
-import type { ChangeId } from "@/contracts/types/ids";
+import type { ChangeId, PromotionId, StaffId } from "@/contracts/types/ids";
 import { fail, ok, okVoid } from "@/contracts/server/errors/result";
 import { log } from "@/contracts/server/log/logger";
 import { STORE_POLICY } from "@/contracts/server/retry/policies";
 import { withRetry } from "@/contracts/server/retry/withRetry";
 import { itemRef, listNameOf, type ItemType } from "@/units/rules-access/model/common";
 import type {
+  ChangeStatus,
+  ItemEdit,
   LibraryVersion,
   NewRevision,
+  PromotionRef,
   RuleChange,
   StoredRevision,
 } from "@/units/rules-access/model/library";
 import { mapStoreError } from "@/units/rules-access/store/errors";
 import {
   DEFAULT_LOCK_LIMITS,
+  LISTED_TARGETS,
   WRITE_BATCH,
+  changeCursor,
+  reviewCursor,
+  type ChangeCursor,
+  type ChangePage,
   type ItemPage,
+  type ReviewCursor,
   type LibraryTx,
   type LockLimits,
   type RulesAccessStore,
@@ -26,12 +35,15 @@ import {
 
 /** The advisory-lock key of the library-wide lock (one writer at a time, NFR3.4). */
 const LIBRARY_LOCK_KEY = 7_204_001;
+/** Every statement is cut off after 5 s, so a slow query never holds a connection (NFR3.4). */
 export const STATEMENT_TIMEOUT_MS = 5_000;
+/** A transaction left idle for 2 minutes is ended by the server, releasing its locks (NFR3.4). */
 export const IDLE_IN_TRANSACTION_MS = 120_000;
 
 // Keep dates as `yyyy-mm-dd` strings and instants as ISO strings, whatever the server's time zone.
 const DATE_OID = 1082;
 const TIMESTAMPTZ_OID = 1184;
+/** The `pg` type parsers: dates stay `yyyy-mm-dd` strings and instants ISO strings. */
 export const typeParsers = {
   getTypeParser: (oid: number, format?: "text" | "binary") => {
     if (oid === DATE_OID) return (value: string) => value;
@@ -97,9 +109,26 @@ function toChange(row: Row): RuleChange {
   return change as unknown as RuleChange;
 }
 
+const PROMOTION_COLUMNS =
+  "promotion_id, check_id, change_id, library_version, staff_id, staff_session_id, stepped_up_at, promoted_at";
+
+function toPromotion(row: Row): PromotionRef {
+  return {
+    promotionId: row.promotion_id as PromotionRef["promotionId"],
+    checkId: row.check_id as PromotionRef["checkId"],
+    changeId: row.change_id as PromotionRef["changeId"],
+    libraryVersion: row.library_version as number,
+    staffId: row.staff_id as PromotionRef["staffId"],
+    staffSessionId: row.staff_session_id as PromotionRef["staffSessionId"],
+    steppedUpAt: row.stepped_up_at as string,
+    promotedAt: row.promoted_at as string,
+  };
+}
+
 const REVISION_COLUMNS =
   "item_type, item_key, revision, value, ended, source, effective_from, owner, review_date, library_version";
 
+/** A pool or one of its clients inside a transaction: anything that runs a query. */
 export type Queryable = Pick<Pool | PoolClient, "query">;
 
 async function selectSnapshotRows(
@@ -274,6 +303,94 @@ export class PgRulesAccessStore implements RulesAccessStore {
       const page = rows.slice(0, input.limit);
       const next = rows.length > input.limit ? page[page.length - 1].itemKey : undefined;
       return { rows: page, ...(next ? { next } : {}) };
+    });
+  }
+
+  listChanges(input: {
+    status?: ChangeStatus;
+    after?: ChangeCursor;
+    limit: number;
+  }): Promise<Result<ChangePage>> {
+    return this.read(async (db) => {
+      const result = await db.query(
+        `SELECT change_id, kind, status, why, source, proposed_by, proposed_at, approved_by, approved_at,
+                self_approved, self_approval_reason, library_version, closed_reason,
+                jsonb_array_length(edits)::int AS edit_count,
+                (SELECT coalesce(jsonb_agg(jsonb_build_object('targetType', e->>'targetType',
+                          'targetKey', e->>'targetKey', 'operation', e->>'operation') ORDER BY n), '[]'::jsonb)
+                   FROM jsonb_array_elements(edits) WITH ORDINALITY AS t(e, n) WHERE n <= $4) AS targets
+           FROM rule_changes
+          WHERE ($1::text IS NULL OR status = $1)
+            AND ($2::timestamptz IS NULL OR (proposed_at, change_id COLLATE "C") < ($2::timestamptz, $3::text COLLATE "C"))
+          ORDER BY proposed_at DESC, change_id COLLATE "C" DESC
+          LIMIT $5`,
+        [
+          input.status ?? null,
+          input.after?.proposedAt ?? null,
+          input.after?.changeId ?? null,
+          LISTED_TARGETS,
+          input.limit + 1,
+        ],
+      );
+      const rows = result.rows.slice(0, input.limit).map((row) => {
+        const change: Omit<RuleChange, "edits"> & { edits?: unknown } = toChange({
+          ...row,
+          edits: [],
+        });
+        delete change.edits;
+        return {
+          change,
+          editCount: row.edit_count as number,
+          targets: row.targets as Pick<ItemEdit, "targetType" | "targetKey" | "operation">[],
+        };
+      });
+      const last = rows[rows.length - 1];
+      const next = result.rows.length > input.limit && last ? changeCursor(last.change) : undefined;
+      return { rows, ...(next ? { next } : {}) };
+    });
+  }
+
+  listReviewDue(input: {
+    day: string;
+    owners: readonly StaffId[];
+    after?: ReviewCursor;
+    limit: number;
+  }): Promise<Result<ItemPage>> {
+    return this.read(async (db) => {
+      const result = await db.query(
+        `WITH latest AS (
+           SELECT DISTINCT ON (item_type, item_key) ${REVISION_COLUMNS} FROM library_revisions
+            ORDER BY item_type, item_key, revision DESC)
+         SELECT * FROM latest
+          WHERE NOT ended AND (review_date < $1::date OR owner = ANY($2::text[]))
+            AND ($3::date IS NULL OR (review_date, item_type COLLATE "C", item_key COLLATE "C")
+                                     > ($3::date, $4::text COLLATE "C", $5::text COLLATE "C"))
+          ORDER BY review_date, item_type COLLATE "C", item_key COLLATE "C"
+          LIMIT $6`,
+        [
+          input.day,
+          [...input.owners],
+          input.after?.reviewDate ?? null,
+          input.after?.itemType ?? null,
+          input.after?.itemKey ?? null,
+          input.limit + 1,
+        ],
+      );
+      const rows = result.rows.map(toRevision);
+      const page = rows.slice(0, input.limit);
+      const last = page[page.length - 1];
+      const next = rows.length > input.limit && last ? reviewCursor(last) : undefined;
+      return { rows: page, ...(next ? { next } : {}) };
+    });
+  }
+
+  promotionsOf(checkId: string): Promise<Result<readonly PromotionRef[]>> {
+    return this.read(async (db) => {
+      const result = await db.query(
+        `SELECT ${PROMOTION_COLUMNS} FROM check_promotions WHERE check_id = $1 ORDER BY promoted_at, promotion_id`,
+        [checkId],
+      );
+      return result.rows.map(toPromotion);
     });
   }
 
@@ -480,6 +597,34 @@ class PgTx implements LibraryTx {
           ],
         );
       }
+    });
+  }
+
+  findPromotion(promotionId: PromotionId) {
+    return this.run(async () => {
+      const result = await this.client.query(
+        `SELECT ${PROMOTION_COLUMNS} FROM check_promotions WHERE promotion_id = $1`,
+        [promotionId],
+      );
+      return result.rows[0] ? toPromotion(result.rows[0]) : undefined;
+    });
+  }
+
+  insertPromotion(promotion: PromotionRef) {
+    return this.run(async () => {
+      await this.client.query(
+        `INSERT INTO check_promotions (${PROMOTION_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          promotion.promotionId,
+          promotion.checkId,
+          promotion.changeId,
+          promotion.libraryVersion,
+          promotion.staffId,
+          promotion.staffSessionId,
+          promotion.steppedUpAt,
+          promotion.promotedAt,
+        ],
+      );
     });
   }
 

@@ -1,6 +1,11 @@
 import "server-only";
 import { itemRef } from "@/units/rules-access/model/common";
-import { validateEdit, type EditRules } from "@/units/rules-access/model/editValidation";
+import {
+  rulesForEdit,
+  touchesRetiredCheck,
+  validateEdit,
+  type EditRules,
+} from "@/units/rules-access/model/editValidation";
 import type { ItemEdit, NewRevision, StoredRevision } from "@/units/rules-access/model/library";
 
 /** Why a plan could not be made: the change is stale or no longer valid (BR3.2). */
@@ -16,7 +21,9 @@ export type Plan =
  * an add is revision 1, a replace or an end is the highest revision plus 1. Every edit is checked
  * against the library as it stands now: its `beforeRevision` must still be the item's highest
  * revision, an add must name an item with no revision (`item-changed-since`), and its value must
- * still be valid (`invalid-since`). Nothing is written here.
+ * still be valid (`invalid-since`). A check edit may stay live only when it keeps the same promotion
+ * record (BR4.8; R-15), and a retired check is touched only by the declaration sync (BR4.3).
+ * Nothing is written here.
  *
  * `highest` and `latest` come from the store, by `type|key`.
  */
@@ -38,7 +45,15 @@ export function planRevisions(
         reason: "an item changed since the change was proposed",
       };
     }
-    const checked = validateEdit(edit, rules);
+    const previousRevision = latest.get(id);
+    if (touchesRetiredCheck(edit, previousRevision, rules)) {
+      return {
+        ok: false,
+        closedReason: "invalid-since",
+        reason: "a retired check changes only through the declaration sync",
+      };
+    }
+    const checked = validateEdit(edit, rulesForEdit(edit, previousRevision, rules));
     if (checked.problems.length > 0) {
       return { ok: false, closedReason: "invalid-since", reason: "an edit is no longer valid" };
     }

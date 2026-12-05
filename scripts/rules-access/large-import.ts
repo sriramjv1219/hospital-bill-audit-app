@@ -1,12 +1,15 @@
 // The builder's large import (plan Step 12; NFR7.7, NFR1.2): reads an import file too big for the
 // screen (up to 100,000,000 bytes) with the SAME validation code as the web route and stores it as
-// one proposed change. Nothing is applied: approval is a separate step (Bolt 13).
+// one proposed change. Nothing is applied: approval is a separate step (large-approval or the web).
+// The named staff account must be an active domain admin; the access-log entry (channel `command`)
+// is written before the proposal is stored, and when it cannot be written nothing is stored.
 //   RULES_ACCESS_SETUP_DATABASE_URL=... npm run rules-access:large-import -- \
 //     --file path/to/file.json --staff stf_... --why "reason" --source "where the values come from"
 // A refusal prints each bad item's position, key, field and reason (never a value) and exits 1.
 import { readFileSync } from "node:fs";
 import type { StaffId } from "@/contracts/types/ids";
-import { runLargeImport } from "@/units/rules-access/setup/commands";
+import { commandUnit, runLargeImport } from "@/units/rules-access/setup/commands";
+import { PgAccessStore } from "@/units/rules-access/store/pgAccessStore";
 import { PgRulesAccessStore } from "@/units/rules-access/store/pgStore";
 
 function arg(name: string): string | undefined {
@@ -34,8 +37,9 @@ async function main(
   source: string,
 ): Promise<void> {
   const store = new PgRulesAccessStore({ connectionString: url });
+  const access = new PgAccessStore({ connectionString: url, max: 1 });
   try {
-    const report = await runLargeImport(store, {
+    const report = await runLargeImport(commandUnit(store, access), {
       bytes: new Uint8Array(readFileSync(file)),
       staffId: staff as StaffId,
       why,
@@ -47,6 +51,7 @@ async function main(
     process.exitCode = report.exitCode;
   } finally {
     await store.close();
+    await access.close();
   }
 }
 

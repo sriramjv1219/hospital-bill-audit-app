@@ -13,6 +13,7 @@ export const RATE_LIMITS = {
   /** Refused sign-ins with no matching account: logged at most 100 a day per client address. */
   refused: { limit: 100, windowMs: 86_400_000 },
 } as const;
+/** Which limit a request counts against (NFR7.11). */
 export type RateScope = keyof typeof RATE_LIMITS;
 
 /** The answer of one counted request. */

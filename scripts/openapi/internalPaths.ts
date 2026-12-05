@@ -1,15 +1,19 @@
 // The C2 internal tools API paths (contract-summary.md, C2), with the request schemas the
 // contracts unit defines (plan Step 5). This table feeds the OpenAPI document, which internal-ui
 // builds against. rules-access builds the sign-in, health, account and access-log routes (Bolt 12,
-// CN-15, units/rules-access/routes); the other routes come with later units.
+// CN-15) and the rule-library routes (Bolt 13, CN-16; units/rules-access/routes); the test-set,
+// accuracy-run, promotion, dashboard and support routes come with test-set-quality (U10).
 import { z } from "zod";
 import type { ErrorCode } from "@/contracts/types/errors";
 import { ids } from "@/contracts/server/schemas/primitives";
 import {
   AccountRefBody,
   AddAccountBody,
+  ApproveChangeBody,
+  changeSetBodyFor,
   CheckStateBody,
   PromotionBody,
+  ProposeChangeBody,
   SetRolesBody,
 } from "@/contracts/server/schemas/requests";
 import { AccuracyRunResult } from "@/contracts/server/schemas/shapes";
@@ -40,6 +44,31 @@ const read = (summary: string, roles: StaffRoleName[]): InternalRoute => ({
   roles,
   success: { status: 200, description: "OK" },
   errors: [],
+});
+
+/** A rule-library list for ops and domain admins (rules-access Bolt 13; performance design 4). */
+const libraryList = (summary: string): InternalRoute => ({
+  ...read(summary, ["ops", "domain-admin"]),
+  errors: ["RATE_LIMITED"],
+});
+
+/** What a change-set route can refuse with (BR2.1 to BR2.4; CN-16). */
+const PROPOSE_ERRORS: readonly ErrorCode[] = [
+  "MISSING_PROVENANCE",
+  "PROMOTION_REQUIRED",
+  "NOT_APPROVED",
+  "LIBRARY_BUSY",
+  "RATE_LIMITED",
+];
+
+/** A change-set route: proposed, awaits approval (CN-16). */
+const propose = (summary: string, roles: StaffRoleName[], body: z.ZodType): InternalRoute => ({
+  summary,
+  changesState: true,
+  roles,
+  body,
+  success: { status: 202, description: "change proposed, awaits approval" },
+  errors: PROPOSE_ERRORS,
 });
 
 /** Every C2 path by OpenAPI path and method. */
@@ -138,46 +167,117 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       errors: ["STEP_UP_REQUIRED", "NOT_FOUND", "RATE_LIMITED"],
     },
   },
-  "/rules/checks": { GET: read("List checks with state and version.", ["ops", "domain-admin"]) },
+  "/accounts/anonymise": {
+    POST: {
+      summary:
+        "Anonymise a deactivated account: name and subject replaced, staff ID kept, logged (CN-16; NFR8.3).",
+      changesState: true,
+      roles: ["ops"],
+      body: AccountRefBody,
+      success: { status: 204, description: "anonymised" },
+      errors: ["STEP_UP_REQUIRED", "NOT_FOUND", "VALIDATION_FAILED", "RATE_LIMITED"],
+    },
+  },
+  "/rules/checks": {
+    GET: libraryList("List checks with state and version, a page at a time (NFR15)."),
+  },
   "/rules/checks/{checkId}/state": {
     PUT: {
-      summary: "Switch a check to shadow or off. Live is refused here; use /promotions (ADR-006).",
+      summary:
+        'Switch now: a check to shadow or off with a typed reason, proposed and approved at once (CN-14, CN-16; BR4.5, BR4.6). Live is refused here (PROMOTION_REQUIRED); use /promotions (ADR-006).',
       changesState: true,
       roles: ["ops"],
       params: checkParams,
       body: CheckStateBody,
-      success: { status: 202, description: "change proposed, awaits approval" },
-      errors: [],
+      success: { status: 200, description: "switched; the body names the new library version" },
+      errors: [
+        "STEP_UP_REQUIRED",
+        "PROMOTION_REQUIRED",
+        "NOT_FOUND",
+        "LIBRARY_BUSY",
+        "RATE_LIMITED",
+      ],
     },
   },
   "/rules/reference-items": {
-    GET: read("Reference data.", ["domain-admin", "ops"]),
-    POST: {
-      summary: "Propose a new or changed reference item; refused without provenance (FR14.2).",
-      changesState: true,
-      roles: ["domain-admin"],
-      success: { status: 202, description: "change proposed" },
-      errors: ["MISSING_PROVENANCE"],
-    },
+    GET: libraryList("Reference items, latest revision of each, a page at a time."),
+    POST: propose(
+      "Propose new or changed reference items; refused without provenance (FR14.2; BR2.1, BR2.2).",
+      ["domain-admin"],
+      changeSetBodyFor("reference-item"),
+    ),
+  },
+  "/rules/catalogue-entries": {
+    POST: propose(
+      "Propose new or changed catalogue entries (CN-16; BR2.1, BR2.2).",
+      ["domain-admin"],
+      changeSetBodyFor("catalogue-entry"),
+    ),
+  },
+  "/rules/labelling-settings": {
+    PUT: propose(
+      "Propose a change to the labelling settings (CN-16; BR2.1, BR5.6).",
+      ["domain-admin"],
+      changeSetBodyFor("labelling-settings"),
+    ),
+  },
+  "/rules/overdue": {
+    GET: libraryList(
+      "Items whose review date has passed or whose owner is inactive (CN-16; BR8.1, BR9.6).",
+    ),
   },
   "/rules/changes": {
-    GET: read("Pending and past rule changes with who, what, why and source (NFR15).", [
-      "ops",
-      "domain-admin",
-    ]),
+    GET: libraryList("Pending and past rule changes with who, what, why and source (NFR15)."),
+    POST: propose(
+      "Propose a change set of up to 2,000 edits of any item kind (CN-16; BR2.1); check edits need ops.",
+      ["ops", "domain-admin"],
+      ProposeChangeBody,
+    ),
   },
   "/rules/changes/{changeId}/approve": {
     POST: {
-      summary: "Approve a change; self-approval allowed and logged (D-US18).",
+      summary:
+        "Approve a change; self-approval needs a reason and is logged (D-US18; BR3.3); needs a recent second factor.",
       changesState: true,
       roles: ["ops", "domain-admin"],
       params: changeParams,
+      body: ApproveChangeBody,
       success: { status: 200, description: "approved, new library version" },
-      errors: ["NOT_APPROVED", "NOT_FOUND"],
+      errors: [
+        "STEP_UP_REQUIRED",
+        "NOT_APPROVED",
+        "NOT_FOUND",
+        "MISSING_PROVENANCE",
+        "LIBRARY_BUSY",
+        "RATE_LIMITED",
+      ],
+    },
+  },
+  "/rules/changes/{changeId}/withdraw": {
+    POST: {
+      summary: "Withdraw a pending change: its proposer or ops (CN-16; BR2.6).",
+      changesState: true,
+      roles: ["ops", "domain-admin"],
+      params: changeParams,
+      success: { status: 204, description: "withdrawn" },
+      errors: ["NOT_FOUND", "RATE_LIMITED"],
+    },
+  },
+  "/rules/declaration-sync": {
+    POST: {
+      summary:
+        "Run the declaration sync as its own approval and version, or none when nothing differs (CN-16; BR4.2, BR4.3; R-21).",
+      changesState: true,
+      roles: ["ops"],
+      success: { status: 200, description: "counts added, retired and revived" },
+      errors: ["STEP_UP_REQUIRED", "LIBRARY_BUSY", "RATE_LIMITED"],
     },
   },
   "/rules/snapshot-export": {
-    GET: read("Download a rule snapshot file for the offline runner (C13).", ["ops"]),
+    GET: {
+      ...read("Download a rule snapshot file for the offline runner (C13; BR5.9).", ["ops"]),
+      errors: ["STEP_UP_REQUIRED", "NOT_FOUND", "RATE_LIMITED"],
+    },
   },
   "/test-bills": {
     GET: read("List test bills with source and coverage fields, never content.", [

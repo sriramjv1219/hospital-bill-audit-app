@@ -11,6 +11,7 @@ import type {
   AccuracyRunId,
   CaseId,
   ChangeId,
+  CheckId,
   CheckRunId,
   CorrectionId,
   FileId,
@@ -268,6 +269,16 @@ export type ApproveChangeInput = In<typeof Ops.ApproveChangeInput>;
 export type WithdrawChangeInput = In<typeof Ops.WithdrawChangeInput>;
 /** Input of `setCheckLive` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type SetCheckLiveInput = In<typeof Ops.SetCheckLiveInput>;
+/** Input of `switchCheckState` (C13 rules-access; CN-16), derived from its schema (NFR7.1). */
+export type SwitchCheckStateInput = In<typeof Ops.SwitchCheckStateInput>;
+/** Input of `syncDeclarations` (C13 rules-access; CN-16), derived from its schema (NFR7.1). */
+export type SyncDeclarationsInput = In<typeof Ops.SyncDeclarationsInput>;
+/** A warning given with an accepted proposal (CN-16; BR4.8): a change to a live check that keeps it live. */
+export interface ProposalWarning {
+  readonly code: "live-threshold-change";
+  readonly checkId: CheckId;
+  readonly promotionRecordId: PromotionId;
+}
 /** Input of `signIn` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type SignInInput = In<typeof Ops.SignInInput>;
 /** Input of `signOut` (C13 rules-access), derived from its schema (NFR7.1). */
@@ -317,13 +328,26 @@ export interface RulesAccess {
   grievanceTimelines(
     input: GrievanceTimelinesInput,
   ): Promise<Result<readonly { step: string; days: number }[]>>;
-  /** Errors: MISSING_PROVENANCE, VALIDATION_FAILED, ROLE_DENIED. */
-  proposeChange(input: ProposeChangeInput): Promise<Result<{ changeId: ChangeId }>>;
+  /**
+   * A refusal for bad edits also carries `problems`: up to 100 failing edits by position (BR2.3).
+   * Errors: MISSING_PROVENANCE, VALIDATION_FAILED, UNLISTED_FIELD, PROMOTION_REQUIRED, ROLE_DENIED.
+   */
+  proposeChange(
+    input: ProposeChangeInput,
+  ): Promise<Result<{ changeId: ChangeId; warnings?: ProposalWarning[] }>>;
   /** Errors: NOT_APPROVED, MISSING_PROVENANCE, STEP_UP_REQUIRED, LIBRARY_BUSY. */
   approveChange(input: ApproveChangeInput): Promise<Result<{ ruleLibraryVersion: string }>>;
   withdrawChange(input: WithdrawChangeInput): Promise<Result<void>>;
-  /** Errors: PROMOTION_REQUIRED. */
+  /** Errors: PROMOTION_REQUIRED, ROLE_DENIED, STEP_UP_REQUIRED. */
   setCheckLive(input: SetCheckLiveInput): Promise<Result<void>>;
+  /** "Switch now" (CN-16; BR4.6): proposed and approved at once. Errors: PROMOTION_REQUIRED, ROLE_DENIED, STEP_UP_REQUIRED. */
+  switchCheckState(input: SwitchCheckStateInput): Promise<Result<{ ruleLibraryVersion: string }>>;
+  /** The declaration sync (CN-16; BR4.2, BR4.3): its own version, or none when nothing differs. */
+  syncDeclarations(
+    input: SyncDeclarationsInput,
+  ): Promise<
+    Result<{ added: number; retired: number; revived: number; ruleLibraryVersion?: string }>
+  >;
   /** Lists of the library for the internal tools (ops and domain admin). */
   listChecks(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
   listChanges(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
@@ -344,6 +368,8 @@ export interface RulesAccess {
   setRoles(input: SetRolesInput): Promise<Result<void>>;
   deactivateAccount(input: AccountRefInput): Promise<Result<void>>;
   activateAccount(input: AccountRefInput): Promise<Result<void>>;
+  /** Anonymises a deactivated account (CN-16; NFR8.3). Errors: ROLE_DENIED, STEP_UP_REQUIRED, VALIDATION_FAILED, NOT_FOUND. */
+  anonymiseAccount(input: AccountRefInput): Promise<Result<void>>;
   listAccounts(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
   readAccessLog(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
 }

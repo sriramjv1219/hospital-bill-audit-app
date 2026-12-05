@@ -39,7 +39,17 @@ export interface InternalSpec<S extends z.ZodType> {
   readonly authorizeInCall?: boolean;
   readonly rateLimit: RateLimitKind;
   readonly body?: "none" | "json";
-  /** Strict schema over `{ query, body }`; unknown fields are refused (NFR7.7). */
+  /**
+   * The largest JSON body the route reads: 64 KiB by default; the change-set routes take up to
+   * {@link MAX_CHANGE_SET_BYTES} (CN-16; NFR7.7).
+   */
+  readonly maxBodyBytes?: number;
+  /**
+   * True for routes with dynamic path segments (`{checkId}`, `{changeId}`): the input schema is then
+   * over `{ query, body, params }`, so a malformed ID in the path is refused like any other field.
+   */
+  readonly pathParams?: boolean;
+  /** Strict schema over `{ query, body }` (and `params`); unknown fields are refused (NFR7.7). */
   readonly input: S;
   /** `Set-Cookie` values sent on every answer of this route, success or failure. */
   readonly alwaysCookies?: readonly string[];
@@ -65,19 +75,55 @@ export interface InternalCall<I> {
   readonly siteOrigin: string;
 }
 
-/** A successful answer: status, optional JSON body, extra headers and cookies. */
+/** A successful answer: status, optional JSON or file body, extra headers and cookies. */
 export interface InternalReply {
   readonly status: number;
   readonly json?: unknown;
+  /** A file answer (the snapshot export); its `Content-Type` comes in `headers`. */
+  readonly bytes?: Uint8Array;
   readonly headers?: Readonly<Record<string, string>>;
   readonly cookies?: readonly string[];
 }
 
-export type InternalHandler = (request: Request) => Promise<Response>;
+/** What Next.js passes a route handler besides the request: the dynamic segments, as a promise. */
+export interface InternalRouteContext {
+  readonly params: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** A C2 route handler, as Next.js calls it: the request and, for dynamic segments, the params. */
+export type InternalHandler = (
+  request: Request,
+  context?: InternalRouteContext,
+) => Promise<Response>;
+
+/** The largest change-set body a C2 route reads: 2,000 edits with room to spare (CN-16). */
+export const MAX_CHANGE_SET_BYTES = 4_194_304;
+
+/** The most failing edits a refused change-set answer lists (BR2.3). */
+const MAX_PROBLEMS = 100;
+/** The longest text of one listed problem field. */
+const MAX_PROBLEM_TEXT = 200;
+
+/**
+ * The failing edits of a refused change set (BR2.3), if the unit gave any: position, key, field and
+ * reason, bounded in number and length. These describe the staff member's own edits, never data.
+ */
+function problemsOf(result: unknown): Record<string, unknown>[] | undefined {
+  const problems = (result as { problems?: unknown }).problems;
+  if (!Array.isArray(problems) || problems.length === 0) return undefined;
+  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_PROBLEM_TEXT) : "");
+  return problems.slice(0, MAX_PROBLEMS).map((p: Record<string, unknown>) => ({
+    position: typeof p.position === "number" ? p.position : -1,
+    key: text(p.key),
+    field: text(p.field),
+    reason: text(p.reason),
+  }));
+}
 
 /** Marks what {@link internalBoundary} produces, for the coverage test. */
 export const INTERNAL_BOUNDARY_MARKER = Symbol.for("hbc.routes.internal-boundary");
 
+/** True when `handler` was built with {@link internalBoundary} (the route coverage test, NFR7.6). */
 export function isInternalBoundaryHandler(handler: unknown): boolean {
   return (
     typeof handler === "function" &&
@@ -99,11 +145,14 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 /** The longest client address kept from the forwarding header. */
 const MAX_ADDRESS = 64;
 
+/** The shared rate-limit bucket of requests whose client address cannot be read. */
+export const UNKNOWN_ADDRESS = "unknown";
+
 /** The client address from the one forwarding header the host sets, or a shared bucket without one. */
 export function clientAddressOf(headers: Headers, headerName: string | undefined): string {
-  if (!headerName) return "unknown";
+  if (!headerName) return UNKNOWN_ADDRESS;
   const value = headers.get(headerName)?.split(",")[0]?.trim();
-  return value && value.length <= MAX_ADDRESS ? value : "unknown";
+  return value && value.length <= MAX_ADDRESS ? value : UNKNOWN_ADDRESS;
 }
 
 function respond(
@@ -111,9 +160,11 @@ function respond(
   json: unknown,
   headers: Readonly<Record<string, string>> = {},
   cookies: readonly string[] = [],
+  bytes?: Uint8Array,
 ): Response {
   const all = new Headers({ ...headers, ...SECURITY_HEADERS });
   for (const cookie of cookies) all.append("Set-Cookie", cookie);
+  if (bytes !== undefined) return new Response(bytes as BodyInit, { status, headers: all });
   if (json === undefined) return new Response(null, { status, headers: all });
   all.set("Content-Type", "application/json");
   return new Response(JSON.stringify(json), { status, headers: all });
@@ -123,17 +174,20 @@ function respond(
  * The shared boundary of every `/internal/api` route (security-design.md sections 2 and 3; D-CD8,
  * NFR7.4 to NFR7.11). In order: (1) the security headers, `Cache-Control: no-store` among them, on
  * every answer; (2) the Origin check on state-changing routes (`403 ORIGIN_REJECTED`); (3) the
- * per-address sign-in limit (`429 RATE_LIMITED`); (4) the staff session from `hbc_staff` only, never
- * the family cookie (`401 NOT_SIGNED_IN`); (5) the per-session API limit; (6) the deny-by-default role
- * check (`403 ROLE_DENIED`); (7) strict input (`422 VALIDATION_FAILED`); (8) the call, a thrown fault
- * becoming `INTERNAL`; (9) the error registry and text catalogue, the unit's reason never sent. A
- * `STEP_UP_REQUIRED` answer carries the step-up address in a `Link` header.
+ * per-address sign-in limit (`429 RATE_LIMITED`; in the launch profile a request with no readable
+ * client address is refused the same way, never put in the shared bucket); (4) the staff session
+ * from `hbc_staff` only, never the family cookie (`401 NOT_SIGNED_IN`); (5) the per-session API
+ * limit; (6) the deny-by-default role check (`403 ROLE_DENIED`); (7) strict input
+ * (`422 VALIDATION_FAILED`); (8) the call, a thrown fault becoming `INTERNAL`; (9) the error registry
+ * and text catalogue, the unit's reason never sent. A
+ * `STEP_UP_REQUIRED` answer carries the step-up address in a `Link` header; a refused change set
+ * also lists its failing edits as `problems` (BR2.3, CN-16).
  */
 export function internalBoundary<S extends z.ZodType>(
   spec: InternalSpec<S>,
   call: (args: InternalCall<z.output<S>>) => Promise<Result<InternalReply>>,
 ): InternalHandler {
-  const handler = async (request: Request): Promise<Response> => {
+  const handler = async (request: Request, context?: InternalRouteContext): Promise<Response> => {
     // Request headers and the URL are read before any try, so Next.js renders the route per
     // request and nothing it throws to stop a prerender is caught here (route-handlers.md).
     const originHeader = request.headers.get("origin");
@@ -145,11 +199,15 @@ export function internalBoundary<S extends z.ZodType>(
     // The route's own cookies are sent only once the Origin check has passed, so a cross-site POST
     // to sign-out cannot clear a staff cookie (D-CD8).
     let cookies: readonly string[] = [];
-    const answerFailure = (error: Parameters<typeof mapFailure>[0]): Response => {
+    const answerFailure = (
+      error: Parameters<typeof mapFailure>[0],
+      problems?: Record<string, unknown>[],
+    ): Response => {
       const mapped = mapFailure(error);
       const headers: Record<string, string> =
         error.code === "STEP_UP_REQUIRED" ? { Link: `<${STEP_UP_PATH}>; rel="step-up"` } : {};
-      return respond(mapped.status, mapped.body, headers, cookies);
+      const json = problems ? { ...mapped.body, problems } : mapped.body;
+      return respond(mapped.status, json, headers, cookies);
     };
     const failWith = (code: Parameters<typeof fail>[0], reason: string): Response => {
       log("route.failure", { code, correlationId });
@@ -166,8 +224,11 @@ export function internalBoundary<S extends z.ZodType>(
         return failWith("ORIGIN_REJECTED", "origin is not our site");
       }
       cookies = spec.alwaysCookies ?? [];
-      // 3. Sign-in limit, per client address
+      // 3. Sign-in limit, per client address. In the launch profile a request whose address cannot be
+      // read is refused, never counted in the shared bucket (NFR7.11; review R-02).
       if (spec.rateLimit === "sign-in") {
+        if (access.settings.requireClientAddress && clientAddress === UNKNOWN_ADDRESS)
+          return failWith("RATE_LIMITED", "no readable client address in the launch profile");
         const limited = await access.limit("sign-in", clientAddress);
         if (!limited.ok) return answerFailure(limited.error);
       }
@@ -195,11 +256,16 @@ export function internalBoundary<S extends z.ZodType>(
         }
       }
       // 7. Input
-      const body = spec.body === "json" ? await readJsonBody(request) : { ok: true as const };
+      const body =
+        spec.body === "json"
+          ? await readJsonBody(request, spec.maxBodyBytes)
+          : { ok: true as const };
       if (!body.ok) return failWith("VALIDATION_FAILED", "body could not be read");
+      const params = spec.pathParams ? { params: { ...((await context?.params) ?? {}) } } : {};
       const parsed = parseInput(spec.input, {
         query,
         body: "value" in body ? body.value : undefined,
+        ...params,
       });
       if (!parsed.ok) return failWith("VALIDATION_FAILED", "input did not match its schema");
       // 8. Call
@@ -231,13 +297,16 @@ export function internalBoundary<S extends z.ZodType>(
       // 9. Map
       if (result.ok) {
         const reply = result.value;
-        return respond(reply.status, reply.json, reply.headers, [
-          ...cookies,
-          ...(reply.cookies ?? []),
-        ]);
+        return respond(
+          reply.status,
+          reply.json,
+          reply.headers,
+          [...cookies, ...(reply.cookies ?? [])],
+          reply.bytes,
+        );
       }
       log("route.failure", { code: result.error.code, correlationId });
-      return answerFailure(result.error);
+      return answerFailure(result.error, problemsOf(result));
     } catch (error) {
       logFault("route.fault", error, { correlationId });
       return answerFailure(internal().error);

@@ -1,13 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { BillReaderAdapter, ScheduledJob } from "@/contracts/types/interfaces/c6";
-import {
-  bytes,
-  calendarDate,
-  fraction,
-  ids,
-  versionLabel,
-} from "@/contracts/server/schemas/primitives";
+import { bytes, fraction, ids, versionLabel } from "@/contracts/server/schemas/primitives";
 import {
   ACCESS_LOG_ACTIONS,
   ACCESS_LOG_TARGET_TYPES,
@@ -17,6 +11,8 @@ import { BillStage, CheckOutcome, RuleSnapshot } from "@/contracts/server/schema
 import {
   CaseConfirmationBody,
   DeclarationBody,
+  EditTargetType,
+  ItemEditInput,
   LineCorrectionBody,
   MarkBody,
   RatingBody,
@@ -222,22 +218,8 @@ export const GrievanceTimelinesInput = SnapshotAtInput;
 /** The staff roles (FR15.2). */
 export const StaffRole = z.enum(STAFF_ROLES);
 
-/** What a change edits: a check, a reference item, a catalogue entry or the labelling settings. */
-export const EditTargetType = z.enum([
-  "check",
-  "reference-item",
-  "catalogue-entry",
-  "labelling-settings",
-]);
-/** One edit inside a change set (rules-access entities.md ItemEdit). */
-export const ItemEditInput = z.strictObject({
-  targetType: EditTargetType,
-  targetKey: z.string().min(1).max(200),
-  operation: z.enum(["add", "replace", "end"]),
-  beforeRevision: z.int().min(1).optional(),
-  after: z.record(z.string(), z.unknown()).optional(),
-  endOn: calendarDate.optional(),
-});
+// `EditTargetType` and `ItemEditInput` live in requests.ts (the C2 change routes use them too).
+export { EditTargetType, ItemEditInput };
 /** How a change came about (rules-access entities.md RuleChange.kind). */
 export const ChangeKind = z.enum([
   "edit",
@@ -272,6 +254,19 @@ export const SetCheckLiveInput = z.strictObject({
   staffSessionId: ids.StaffSessionId.optional(),
   checkId: ids.CheckId,
   promotionRecordId: ids.PromotionId,
+});
+/** Input schema of `switchCheckState` (C13; CN-16): "switch now", ops with step-up, to shadow or off with a typed reason (BR4.5, BR4.6). */
+export const SwitchCheckStateInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  checkId: ids.CheckId,
+  state: z.enum(["shadow", "off"]),
+  reason: z.string().min(1).max(300),
+});
+/** Input schema of `syncDeclarations` (C13; CN-16): the declaration sync, ops with step-up (BR4.2, BR4.3). */
+export const SyncDeclarationsInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
 });
 /** The provider's verified identity (C4; BR9.1): the issuer and subject, and whether it met the strong sign-in definition. */
 export const SignInInput = z.strictObject({

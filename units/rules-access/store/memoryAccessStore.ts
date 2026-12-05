@@ -10,6 +10,7 @@ import type {
   StaffAccount,
   StaffSession,
 } from "@/units/rules-access/model/access";
+import { anonymisedPlaceholder } from "@/units/rules-access/model/access";
 import {
   ACCESS_LOG_RETENTION_DAYS,
   logCursor,
@@ -398,6 +399,15 @@ class MemoryAccountsTx implements AccountsTx {
   async updateAccount(staffId: StaffId, patch: AccountPatch): Promise<Result<void>> {
     const a = this.state.accounts.get(staffId);
     if (!a) return fail("NOT_FOUND", "accountId");
+    // As the table's guard: an anonymised account never changes again (NFR8.3).
+    if (a.anonymisedAt) return fail("INTERNAL", "the store refused the request");
+    if (patch.anonymise) {
+      if (a.active) return fail("INTERNAL", "the store refused the request");
+      a.displayName = anonymisedPlaceholder(staffId);
+      a.subject = anonymisedPlaceholder(staffId);
+      a.anonymisedAt = patch.anonymise.at;
+      a.anonymisedBy = patch.anonymise.by;
+    }
     if (patch.subject !== undefined) {
       const other = findIdentity(this.state, a.issuer, patch.subject);
       if (other && other.staffId !== staffId) return fail("VALIDATION_FAILED", "subject");

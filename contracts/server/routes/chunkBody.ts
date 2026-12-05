@@ -54,11 +54,15 @@ export function readChunkBody(request: Request): Promise<Result<Uint8Array>> {
 }
 
 /**
- * Reads a JSON body of at most 64 KiB. An empty body is `undefined`; text that is not valid
- * UTF-8 JSON is `VALIDATION_FAILED`, with no detail of what was wrong (NFR7.5).
+ * Reads a JSON body of at most `maxBytes`, 64 KiB unless a route names a larger limit (the C2
+ * change-set routes, CN-16). An empty body is `undefined`; text that is not valid UTF-8 JSON is
+ * `VALIDATION_FAILED`, with no detail of what was wrong (NFR7.5).
  */
-export async function readJsonBody(request: Request): Promise<Result<unknown>> {
-  const raw = await readBodyLimited(request, MAX_JSON_BODY_BYTES);
+export async function readJsonBody(
+  request: Request,
+  maxBytes: number = MAX_JSON_BODY_BYTES,
+): Promise<Result<unknown>> {
+  const raw = await readBodyLimited(request, maxBytes);
   if (!raw.ok) return raw;
   if (raw.value.byteLength === 0) return ok(undefined);
   try {

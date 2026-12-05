@@ -110,8 +110,69 @@ export const PlanBody = z.strictObject({ answer: z.string().min(1).max(64) });
 
 // ---------- C2 internal routes ----------
 
-/** `PUT /internal/api/rules/checks/{checkId}/state`: live is refused here (ADR-006). */
-export const CheckStateBody = z.strictObject({ state: z.enum(["shadow", "off"]) });
+/**
+ * `PUT /internal/api/rules/checks/{checkId}/state` ("switch now", CN-16; BR4.5, BR4.6): live is
+ * refused here (ADR-006), and the typed reason is required.
+ */
+export const CheckStateBody = z.strictObject({
+  state: z.enum(["shadow", "off"]),
+  reason: z.string().min(1).max(300),
+});
+
+// ---------- C2 rule changes (change note CN-16, rules-access Bolt 13) ----------
+
+/** What a change edits: a check, a reference item, a catalogue entry or the labelling settings. */
+export const EditTargetType = z.enum([
+  "check",
+  "reference-item",
+  "catalogue-entry",
+  "labelling-settings",
+]);
+/** One edit inside a change set (rules-access entities.md ItemEdit). */
+export const ItemEditInput = z.strictObject({
+  targetType: EditTargetType,
+  targetKey: z.string().min(1).max(200),
+  operation: z.enum(["add", "replace", "end"]),
+  beforeRevision: z.int().min(1).optional(),
+  after: z.record(z.string(), z.unknown()).optional(),
+  endOn: calendarDate.optional(),
+});
+/**
+ * The most edits one change set sent through a C2 route may hold: the most the web approval takes
+ * (rules-access BR2.1). A larger set goes through the builder's large-import command.
+ */
+export const MAX_ROUTE_EDITS = 2000;
+
+const changeSetFields = {
+  why: z.string().min(1).max(1000),
+  source: z.string().min(1).max(500),
+};
+
+/**
+ * The body of the C2 routes that propose a change to one kind of item (`/rules/reference-items`,
+ * `/rules/catalogue-entries`, `/rules/labelling-settings`; FR14.2, BR2.1): every edit names that kind.
+ */
+export function changeSetBodyFor(targetType: z.infer<typeof EditTargetType>) {
+  return z.strictObject({
+    edits: z
+      .array(ItemEditInput.extend({ targetType: z.literal(targetType) }))
+      .min(1)
+      .max(MAX_ROUTE_EDITS),
+    ...changeSetFields,
+  });
+}
+
+/** `POST /internal/api/rules/changes`: a change set of any item kinds, an edit or an import (BR2.1). */
+export const ProposeChangeBody = z.strictObject({
+  edits: z.array(ItemEditInput).min(1).max(MAX_ROUTE_EDITS),
+  ...changeSetFields,
+  kind: z.enum(["edit", "import"]).optional(),
+});
+
+/** `POST /internal/api/rules/changes/{changeId}/approve`: the reason is required for self-approval (BR3.3). */
+export const ApproveChangeBody = z.strictObject({
+  selfApprovalReason: z.string().min(1).max(300).optional(),
+});
 
 /** `POST /internal/api/promotions` (FR16.12). */
 export const PromotionBody = z.strictObject({

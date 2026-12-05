@@ -14,6 +14,7 @@ import type {
   StaffAccount,
   StaffSession,
 } from "@/units/rules-access/model/access";
+import { anonymisedPlaceholder } from "@/units/rules-access/model/access";
 import {
   logCursor,
   parseLogCursor,
@@ -38,10 +39,11 @@ const UNIQUE_VIOLATION = "23505";
 type Row = Record<string, unknown>;
 
 const ACCOUNT_COLUMNS =
-  "staff_id, display_name, roles, issuer, subject, active, created_at, created_by, deactivated_at";
+  "staff_id, display_name, roles, issuer, subject, active, created_at, created_by, deactivated_at, anonymised_at, anonymised_by";
 const SESSION_COLUMNS =
   "staff_session_id, token_hash, staff_id, started_at, last_activity_at, expires_at, last_second_factor_at, ended_at, end_reason";
-const LOG_COLUMNS = "access_log_id, staff_id, at, action, target_type, target_id, outcome, channel";
+const LOG_COLUMNS =
+  "access_log_id, staff_id, at, action, target_type, target_id, outcome, channel, marker";
 
 function toAccount(row: Row): StaffAccount {
   const account: Record<string, unknown> = {
@@ -55,6 +57,8 @@ function toAccount(row: Row): StaffAccount {
   };
   if (row.created_by) account.createdBy = row.created_by;
   if (row.deactivated_at) account.deactivatedAt = row.deactivated_at;
+  if (row.anonymised_at) account.anonymisedAt = row.anonymised_at;
+  if (row.anonymised_by) account.anonymisedBy = row.anonymised_by;
   return account as unknown as StaffAccount;
 }
 
@@ -84,6 +88,7 @@ function toEntry(row: Row): AccessLogEntry {
   };
   if (row.staff_id) entry.staffId = row.staff_id;
   if (row.target_id) entry.targetId = row.target_id;
+  if (row.marker) entry.marker = row.marker;
   return entry as unknown as AccessLogEntry;
 }
 
@@ -113,7 +118,7 @@ function constraintOf(error: unknown): string {
 
 async function insertEntry(db: Queryable, entry: AccessLogEntry): Promise<void> {
   await db.query(
-    `INSERT INTO access_log (${LOG_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    `INSERT INTO access_log (${LOG_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       entry.accessLogId,
       entry.staffId ?? null,
@@ -123,6 +128,7 @@ async function insertEntry(db: Queryable, entry: AccessLogEntry): Promise<void> 
       entry.targetId ?? null,
       entry.outcome,
       entry.channel,
+      entry.marker ?? null,
     ],
   );
   await db.query(
@@ -525,7 +531,7 @@ class PgAccountsTx implements AccountsTx {
   insertAccount(account: StaffAccount) {
     return this.run(async () => {
       await this.client.query(
-        `INSERT INTO staff_accounts (${ACCOUNT_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        `INSERT INTO staff_accounts (${ACCOUNT_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
           account.staffId,
           account.displayName,
@@ -536,6 +542,8 @@ class PgAccountsTx implements AccountsTx {
           account.createdAt,
           account.createdBy ?? null,
           account.deactivatedAt ?? null,
+          account.anonymisedAt ?? null,
+          account.anonymisedBy ?? null,
         ],
       );
     });
@@ -555,6 +563,12 @@ class PgAccountsTx implements AccountsTx {
     } else if (patch.active === false) {
       add("active", false);
       add("deactivated_at", patch.deactivatedAt ?? null);
+    }
+    if (patch.anonymise) {
+      add("display_name", anonymisedPlaceholder(staffId));
+      add("subject", anonymisedPlaceholder(staffId));
+      add("anonymised_at", patch.anonymise.at);
+      add("anonymised_by", patch.anonymise.by);
     }
     if (sets.length === 0) return ok(undefined);
     const result = await this.run(() =>

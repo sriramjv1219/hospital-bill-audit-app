@@ -1,6 +1,7 @@
 // Step 19 (API layer, Bolt 12): the internal C2 routes in process, through the process container and
 // the in-process fake provider (security-design.md sections 1 to 3; D-CD8; NFR7.4 to NFR7.11).
 // Synthetic data only: every account, subject and name is invented.
+import { readStaffAuthSettings, type StaffAuthSettings } from "@/units/rules-access/auth/config";
 import { captureLogs } from "../../contracts/harness/logCapture";
 import {
   body,
@@ -344,6 +345,58 @@ describe("sign-out, health and limits", () => {
     expect(limited.status).toBe(429);
     expect(await body(limited)).toMatchObject({ code: "RATE_LIMITED" });
     expect((await from("203.0.113.10")).status).toBe(302);
+  });
+
+  // Review R-02: in the launch profile the sign-in limit fails closed. The container refuses to build
+  // in the launch profile (BR10.6), so the launch settings are read here and given to its access.
+  const useLaunchSettings = () => {
+    const launch = readStaffAuthSettings(
+      { STAFF_CLIENT_ADDRESS_HEADER: "x-real-ip" },
+      "launch",
+      SITE,
+    );
+    if (!launch.ok) throw new Error(launch.error.reason);
+    const access = env.container.rulesAccess.access as unknown as { settings: StaffAuthSettings };
+    access.settings = {
+      ...access.settings,
+      clientAddressHeader: launch.value.clientAddressHeader,
+      requireClientAddress: launch.value.requireClientAddress,
+    };
+  };
+
+  it("launch profile: refuses a sign-in start whose client-address header is missing, with 429", async () => {
+    useLaunchSettings();
+    const answer = await new Browser().send("/auth/sign-in", "GET");
+    expect(answer.status).toBe(429);
+    expect(await body(answer)).toMatchObject({ code: "RATE_LIMITED" });
+    // The callback is sign-in limited too.
+    expect((await new Browser().send("/auth/callback", "GET", { query: "?code=x" })).status).toBe(
+      429,
+    );
+  });
+
+  it("launch profile: refuses a client-address header over 64 characters, never the shared bucket", async () => {
+    useLaunchSettings();
+    const answer = await new Browser().send("/auth/sign-in", "GET", {
+      headers: { "x-real-ip": "1".repeat(65) },
+    });
+    expect(answer.status).toBe(429);
+    expect(await body(answer)).toMatchObject({ code: "RATE_LIMITED" });
+  });
+
+  it("launch profile: lets a sign-in start with the header through, limited per address", async () => {
+    useLaunchSettings();
+    const from = (ip: string) =>
+      new Browser().send("/auth/sign-in", "GET", { headers: { "x-real-ip": ip } });
+    expect((await from("198.51.100.20")).status).toBe(302);
+    expect((await from("198.51.100.21")).status).toBe(302);
+  });
+
+  it("outside launch: a sign-in start with no header still uses the shared bucket", async () => {
+    await env.cleanup();
+    env = await routeEnv({ STAFF_CLIENT_ADDRESS_HEADER: "x-real-ip" });
+    expect(env.container.rulesAccess.access.settings.requireClientAddress).toBeUndefined();
+    expect((await new Browser().send("/auth/sign-in", "GET")).status).toBe(302);
   });
 
   it("refuses the 121st API request in a minute from one session", async () => {

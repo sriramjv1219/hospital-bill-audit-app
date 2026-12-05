@@ -64,6 +64,8 @@ export interface LogFields {
   accessOutcome?: string;
   /** An access-log channel (CN-15); kept only when the registered value check accepts it. */
   accessChannel?: string;
+  /** An access-log marker (CN-16): only `anonymised`; kept only when the registered check accepts it. */
+  accessMarker?: string;
 }
 
 /**
@@ -83,6 +85,7 @@ export const VALIDATED_LABELS = [
   "accessTargetId",
   "accessOutcome",
   "accessChannel",
+  "accessMarker",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
