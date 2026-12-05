@@ -102,8 +102,8 @@ Does this all look correct before I generate the artifact?
 
 Approve this exact plan (`code-generation-plan.md`, including its Testing Contract) and the unit test instructions (`unit-test-instructions.md`) for the rules-access unit?
 
-[Approval Fingerprint]: sha256:v3:8f6a63839f0c8a5ef51c849ce5fa1f1bbc6b26e2bf8fb34288045c895e55452b
-[Planned Source]: 7239cce9e7b2a44b9f4375288f28521b8497049e049291108326659b0b6c02c1
+[Approval Fingerprint]: sha256:v3:a74f54152cbd777dd97d6a530a5f605b2889a9ff327ed7768e00dee7b196352a
+[Planned Source]: f77003f51b631ed9884635cbf2957a29ccf0232a4fee0361125788488a260a4e
 
 - Approve Plan
 - Request Changes

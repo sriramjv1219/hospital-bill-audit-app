@@ -3,6 +3,7 @@
 
 ## Interpretations
 <!-- example: 2026-05-29T10:14:32Z — chose REST over GraphQL; the consuming team only needs CRUD, revisit if subscriptions land -->
+- 2026-12-05T11:10:52Z — rules-access Bolt 13 plan revised before building; the founder's two Bolt 12 review changes (NFR8.3 anonymise a deactivated account, launch profile refuses to start without STAFF_CLIENT_ADDRESS_HEADER) were folded into Steps 21, 24, 25 and 26 with change note CN-16, and the plan was re-approved because the approval binds to the plan text.
 
 ## Deviations
 <!-- example: 2026-05-29T10:14:32Z — skipped the optional caching layer the stage prose suggested; the dataset is small enough that it adds risk -->
@@ -32,3 +33,4 @@
 ## Open questions
 
 - 2026-11-30T10:40:00Z — bill-analysis: the review fixes applied in the plan (Q4 A) change approved design text in Functional Design, NFR Requirements, NFR Design and Infrastructure Design; list each at that stage's approval so the founder sees them.
+- 2026-12-05T16:29:36Z — rules-access: the Bolt 13 review fixes R-01 (large-import and launch load check the account and log first) and R-02 (launch boundary fails closed on a missing address header) are built and pass every local check but are NOT reviewed: the one re-check was spent, and restarting code-generation now would mark the four design stages skipped for every unit. Founder chose to commit now and review later: when the workflow reaches the code-generation approval, restart there, have the architecture reviewer check the fixes, and carry the change log from units/rules-access/README.md ("Changes after the Bolt 13 review") into code-summary.md.

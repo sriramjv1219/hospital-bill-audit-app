@@ -17,33 +17,36 @@ import type {
   SignOutInput,
   SnapshotAtInput,
   StaffRole,
+  SwitchCheckStateInput,
+  SyncDeclarationsInput,
+  ProposeChangeInput,
+  ApproveChangeInput,
+  WithdrawChangeInput,
+  SetCheckLiveInput,
+  ProposalWarning,
 } from "@/contracts/types/interfaces/units";
 import type { ChangeId, StaffId, StaffSessionId } from "@/contracts/types/ids";
 import type { RuleSnapshot } from "@/contracts/types/shapes";
-import { fail, notImplemented, ok } from "@/contracts/server/errors/result";
+import { fail, ok, okVoid } from "@/contracts/server/errors/result";
 import * as Ops from "@/contracts/server/schemas/operations";
 import { guarded, operation } from "@/units/rules-access/boundary";
 import type { AccessGate } from "@/units/rules-access/accessGate";
 import { newSecretToken } from "@/contracts/server/ids/newId";
 import { InternalAccess } from "@/units/rules-access/auth/internalAccess";
 import { InMemoryAccessStore } from "@/units/rules-access/store/memoryAccessStore";
-import {
-  readImportFile,
-  proposeImport,
-  type ImportContext,
-  type ImportFailure,
-  type ImportPlan,
+import type {
+  ImportContext,
+  ImportFailure,
+  ImportPlan,
 } from "@/units/rules-access/import/launchImport";
-import {
-  loadLaunchData,
-  type LaunchLoadInput,
-  type LaunchLoadReport,
-} from "@/units/rules-access/import/launchLoad";
+import type { LaunchLoadInput, LaunchLoadReport } from "@/units/rules-access/import/launchLoad";
 import { RulesLibrary, type RulesLibraryDeps } from "@/units/rules-access/library/rulesLibrary";
 import { decodeSnapshotFile, encodeSnapshotFile } from "@/units/rules-access/library/snapshotFile";
 import { registerRulesAccessLabels } from "@/units/rules-access/telemetry/events";
 import type { RulesAccessStore } from "@/units/rules-access/store/store";
 import type { StoredRevision } from "@/units/rules-access/model/library";
+import { ChangeService } from "@/units/rules-access/changes/service";
+import type { Actor } from "@/units/rules-access/changes/actor";
 
 /** What the rules-access unit is built with. */
 export interface RulesAccessDeps {
@@ -62,8 +65,14 @@ export interface RulesAccessDeps {
 
 const PAGE_SIZE = 200;
 
-/** The answer of an operation that belongs to a later group of the build plan. */
-const later = () => Promise.resolve(notImplemented());
+/** A web caller of a C13 operation. */
+function web(input: { staffId: StaffId; staffSessionId?: StaffSessionId }): Actor {
+  return {
+    channel: "web",
+    staffId: input.staffId,
+    ...(input.staffSessionId ? { staffSessionId: input.staffSessionId } : {}),
+  };
+}
 
 function row(revision: StoredRevision): Record<string, unknown> {
   return {
@@ -89,13 +98,17 @@ function row(revision: StoredRevision): Record<string, unknown> {
  * launch data path: `pinSnapshot`, `snapshotAt`, `grievanceTimelines`, `exportSnapshotFile`,
  * `loadSnapshotFile`, `listChecks` and `listItems`, plus the import and the builder's launch load.
  * Bolt 12 implements sign-in, roles, accounts and the access log (`signIn`, `signOut`,
- * `requireRole`, `logAccess`, `authorize`, the account operations and `readAccessLog`). The
- * operations of Bolt 13 (changes, approval and promotion) answer `NOT_IMPLEMENTED` until it lands.
+ * `requireRole`, `logAccess`, `authorize`, the account operations and `readAccessLog`). Bolt 13
+ * implements changes, approval, withdrawal, switch now, promotion, the declaration sync, the change
+ * and overdue lists, and anonymising an account (`proposeChange`, `approveChange`,
+ * `withdrawChange`, `switchCheckState`, `setCheckLive`, `syncDeclarations`, `listChanges`,
+ * `listOverdue`, `anonymiseAccount`). No operation answers `NOT_IMPLEMENTED`.
  */
 export class RulesAccessUnit implements RulesAccess {
   private readonly rules: RulesLibrary;
   private readonly gate: AccessGate;
   private readonly internal: InternalAccess;
+  private readonly changeService: ChangeService;
 
   constructor(private readonly deps: RulesAccessDeps) {
     registerRulesAccessLabels();
@@ -111,6 +124,18 @@ export class RulesAccessUnit implements RulesAccess {
       });
     this.gate = deps.gate ?? this.internal.gate;
     this.rules = new RulesLibrary({ store: deps.store, now: deps.now, ...deps.library });
+    this.changeService = new ChangeService({
+      store: deps.store,
+      gate: this.gate,
+      accounts: this.internal.store,
+      writer: this.internal.writer,
+      now: deps.now ?? (() => new Date()),
+    });
+  }
+
+  /** The change operations, for the builder's commands (command channel) and tests. */
+  get changes(): ChangeService {
+    return this.changeService;
   }
 
   /** Internal access, for the route handlers, the worker's jobs and tests. */
@@ -207,29 +232,36 @@ export class RulesAccessUnit implements RulesAccess {
   }
 
   /**
-   * W6 steps 1 to 6 for the launch files (Bolt 11): reads the file, builds one change set and stores
-   * it as a proposal (BR6.1); nothing is applied. The role check (domain admin) and the C2 route come
-   * with Bolt 13; the builder's command reaches this through `loadLaunchData`.
+   * W6 steps 1 to 6 for one import file: see {@link ChangeService.importFile}. The named staff member
+   * acts on the context's channel; an active domain-admin account is required, and the access-log
+   * entry is written before the proposal is stored (BR10.3, BR11.1, BR11.2; review R-01).
    */
-  async importFile(
+  importFile(
     bytes: Uint8Array,
     context: ImportContext,
     proposal: { staffId: StaffId; why: string; source: string },
   ): Promise<Result<{ changeId: ChangeId; plan: ImportPlan }> | ImportFailure> {
-    const plan = await readImportFile(this.deps.store, bytes, context);
-    if (!plan.ok) return plan;
-    const proposed = await proposeImport(this.deps.store, {
-      plan: plan.value,
-      ...proposal,
-      now: this.deps.now ? this.deps.now() : new Date(),
-    });
-    if (!proposed.ok) return proposed;
-    return ok({ changeId: proposed.value.changeId, plan: plan.value });
+    const actor: Actor =
+      context.channel === "web"
+        ? web({ staffId: proposal.staffId })
+        : { channel: "command", staffId: proposal.staffId };
+    return guarded(() =>
+      this.changeService.importFile(actor, bytes, context, {
+        why: proposal.why,
+        source: proposal.source,
+      }),
+    );
   }
 
-  /** The builder's launch load (BR6.6): see {@link loadLaunchData}. */
+  /**
+   * The builder's launch load (BR6.6) on the command channel, as `input.staffId`: see
+   * {@link ChangeService.launchLoad} (an active account with ops and domain admin; each change logged
+   * first; review R-01).
+   */
   loadLaunchData(input: LaunchLoadInput): Promise<Result<LaunchLoadReport> | ImportFailure> {
-    return loadLaunchData(this.deps.store, input);
+    return guarded(() =>
+      this.changeService.launchLoad({ channel: "command", staffId: input.staffId }, input),
+    );
   }
 
   // ---- Bolt 12: sign-in, roles and the access log (US10.2) ----
@@ -304,13 +336,113 @@ export class RulesAccessUnit implements RulesAccess {
     return operation(Ops.ListInput, input, (i) => this.internal.accounts.readLog(i, i));
   }
 
-  // ---- Bolt 13: not built yet; each answers NOT_IMPLEMENTED until its group lands ----
-  proposeChange: RulesAccess["proposeChange"] = later;
-  approveChange: RulesAccess["approveChange"] = later;
-  withdrawChange: RulesAccess["withdrawChange"] = later;
-  setCheckLive: RulesAccess["setCheckLive"] = later;
-  listChanges: RulesAccess["listChanges"] = later;
-  listOverdue: RulesAccess["listOverdue"] = later;
+  anonymiseAccount(input: AccountRefInput): Promise<Result<void>> {
+    return operation(Ops.AccountRefInput, input, (i) =>
+      this.internal.accounts.anonymise(i, i.accountId),
+    );
+  }
+
+  // ---- Bolt 13: changes, approval and promotion (US8.1, US8.2, US8.4) ----
+
+  /** W2: see {@link ChangeService.propose}. A refusal for bad edits carries `problems` (BR2.3). */
+  proposeChange(
+    input: ProposeChangeInput,
+  ): Promise<Result<{ changeId: ChangeId; warnings?: ProposalWarning[] }>> {
+    return operation(Ops.ProposeChangeInput, input, (i) =>
+      this.changeService.propose(web(i), {
+        edits: i.edits,
+        why: i.why,
+        source: i.source,
+        ...(i.kind ? { kind: i.kind } : {}),
+      }),
+    );
+  }
+
+  /** W3: see {@link ChangeService.approve}. */
+  approveChange(input: ApproveChangeInput): Promise<Result<{ ruleLibraryVersion: string }>> {
+    return operation(Ops.ApproveChangeInput, input, (i) =>
+      this.changeService.approve(web(i), {
+        changeId: i.changeId,
+        ...(i.selfApprovalReason ? { selfApprovalReason: i.selfApprovalReason } : {}),
+      }),
+    );
+  }
+
+  /** BR2.6: see {@link ChangeService.withdraw}. */
+  withdrawChange(input: WithdrawChangeInput): Promise<Result<void>> {
+    return operation(Ops.WithdrawChangeInput, input, (i) =>
+      this.changeService.withdraw(web(i), i.changeId),
+    );
+  }
+
+  /** Switch now (BR4.5, BR4.6; CN-16): see {@link ChangeService.switchState}. */
+  switchCheckState(input: SwitchCheckStateInput): Promise<Result<{ ruleLibraryVersion: string }>> {
+    return operation(Ops.SwitchCheckStateInput, input, async (i) => {
+      const switched = await this.changeService.switchState(web(i), i);
+      return switched.ok ? ok({ ruleLibraryVersion: switched.value.ruleLibraryVersion }) : switched;
+    });
+  }
+
+  /**
+   * The promotion route's door (BR4.7). A missing or malformed promotion record ID is
+   * `PROMOTION_REQUIRED`, checked before the strict shape, so no other answer hides it.
+   */
+  setCheckLive(input: SetCheckLiveInput): Promise<Result<void>> {
+    const record =
+      typeof input === "object" && input !== null
+        ? (input as { promotionRecordId?: unknown }).promotionRecordId
+        : undefined;
+    if (
+      typeof input === "object" &&
+      input !== null &&
+      !Ops.SetCheckLiveInput.shape.promotionRecordId.safeParse(record).success
+    )
+      return guarded(async () =>
+        fail("PROMOTION_REQUIRED", "a promotion record ID of the shape prm_ is required"),
+      );
+    return operation(Ops.SetCheckLiveInput, input, async (i) => {
+      const promoted = await this.changeService.promote(web(i), {
+        checkId: i.checkId,
+        promotionRecordId: i.promotionRecordId,
+      });
+      return promoted.ok ? okVoid() : promoted;
+    });
+  }
+
+  /** The declaration sync (BR4.2, BR4.3; R-21; CN-16). */
+  syncDeclarations(
+    input: SyncDeclarationsInput,
+  ): Promise<
+    Result<{ added: number; retired: number; revived: number; ruleLibraryVersion?: string }>
+  > {
+    return operation(Ops.SyncDeclarationsInput, input, (i) => this.changeService.sync(web(i)));
+  }
+
+  listChanges(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
+    return operation(Ops.ListInput, input, (i) => this.changeService.listChanges(web(i), i));
+  }
+
+  listOverdue(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
+    return operation(Ops.ListInput, input, (i) =>
+      this.changeService.listOverdue(web(i), i, () => this.inactiveAccounts()),
+    );
+  }
+
+  /** Every account that is not active, for the overdue list (BR9.6); the account list is small. */
+  private async inactiveAccounts(): Promise<Result<readonly StaffId[]>> {
+    const out: StaffId[] = [];
+    let after: string | undefined;
+    for (;;) {
+      const page = await this.internal.store.listAccounts({
+        ...(after ? { after } : {}),
+        limit: PAGE_SIZE,
+      });
+      if (!page.ok) return page;
+      for (const account of page.value.rows) if (!account.active) out.push(account.staffId);
+      if (!page.value.next) return ok(out);
+      after = page.value.next;
+    }
+  }
 }
 
 /** Builds the rules-access unit (C13). */

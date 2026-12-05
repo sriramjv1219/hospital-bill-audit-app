@@ -52,7 +52,10 @@ describe("approving a change (W3)", () => {
       labellingAdd(),
     ]);
     const done = await approve(store, id, BUILDER, "launch tidy-up");
-    expect(done).toEqual({ ok: true, value: { number: 1, label: "1.2026-12-02" } });
+    expect(done).toEqual({
+      ok: true,
+      value: { number: 1, label: "1.2026-12-02", publishedAt: NOW.toISOString() },
+    });
     const rows = await store.snapshotRows(1, "2026-12-31");
     expect(
       rows.ok && rows.value.rows.map((r) => [r.itemKey, r.revision, r.libraryVersion]),

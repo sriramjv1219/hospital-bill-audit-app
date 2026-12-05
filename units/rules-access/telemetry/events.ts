@@ -26,6 +26,10 @@ export const RULES_ACCESS_EVENTS = [
   "accesslog.retention",
   "accesslog.entry",
   "auth.sign-out",
+  "library.change.withdrawn",
+  "library.check.switched",
+  "library.check.promoted",
+  "auth.account.anonymised",
   "store.call",
   "store.call.failed",
 ] as const satisfies readonly LogEvent[];

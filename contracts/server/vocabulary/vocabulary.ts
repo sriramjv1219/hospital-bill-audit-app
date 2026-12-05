@@ -160,3 +160,12 @@ export type AccessLogTargetType = (typeof ACCESS_LOG_TARGET_TYPES)[number];
 export const ACCESS_LOG_CHANNELS = ["web", "command"] as const;
 /** An access-log channel. */
 export type AccessLogChannel = (typeof ACCESS_LOG_CHANNELS)[number];
+
+/**
+ * The fixed markers an access-log entry may carry (change note CN-16; rules-access security-design
+ * section 10): `anonymised` on the `account-deactivated` entry written when a deactivated account's
+ * display name and identity subject are replaced (NFR8.3). A marker is a fixed word, never free text.
+ */
+export const ACCESS_LOG_MARKERS = ["anonymised"] as const;
+/** An access-log marker. */
+export type AccessLogMarker = (typeof ACCESS_LOG_MARKERS)[number];

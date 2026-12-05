@@ -35,7 +35,11 @@
     "rules-access:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/migrate.ts",
     "rules-access:load-sample": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/load-sample.ts",
     "rules-access:large-import": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/large-import.ts",
-    "rules-access:first-account": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/first-account.ts"
+    "rules-access:launch-load": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/launch-load.ts",
+    "rules-access:first-account": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/first-account.ts",
+    "rules-access:large-approval": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/large-approval.ts",
+    "rules-access:pause": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/pause.ts",
+    "rules-access:declaration-sync": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/declaration-sync.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.1.1",

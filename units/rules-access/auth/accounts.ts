@@ -3,6 +3,7 @@ import type { Result } from "@/contracts/types/errors";
 import type { StaffId, StaffSessionId } from "@/contracts/types/ids";
 import type { Page, StaffRole } from "@/contracts/types/interfaces/units";
 import { fail, ok } from "@/contracts/server/errors/result";
+import { log } from "@/contracts/server/log/logger";
 import { newId } from "@/contracts/server/ids/newId";
 import type { EntryInput } from "@/units/rules-access/accesslog/entries";
 import { checkEntry } from "@/units/rules-access/accesslog/entries";
@@ -32,6 +33,7 @@ export function accountRow(account: StaffAccount): Record<string, unknown> {
     createdAt: account.createdAt,
     ...(account.createdBy ? { createdBy: account.createdBy } : {}),
     ...(account.deactivatedAt ? { deactivatedAt: account.deactivatedAt } : {}),
+    ...(account.anonymisedAt ? { anonymisedAt: account.anonymisedAt } : {}),
   };
 }
 
@@ -48,6 +50,7 @@ export async function logInTx(tx: AccountsTx, input: EntryInput, now: Date): Pro
     ...(input.targetId !== undefined ? { targetId: input.targetId } : {}),
     outcome: input.outcome,
     channel: input.channel,
+    ...(input.marker ? { marker: input.marker } : {}),
   });
   if (!entry.success) return fail("VALIDATION_FAILED", "entry");
   return tx.appendLog(entry.data);
@@ -204,6 +207,8 @@ export class AccountService {
       if (!target.ok) return target;
       if (!target.value) return fail("NOT_FOUND", "accountId");
       if (target.value.active) return fail("VALIDATION_FAILED", "the account is already active");
+      // NFR8.3: an anonymised account is never reactivated.
+      if (target.value.anonymisedAt) return fail("VALIDATION_FAILED", "the account was anonymised");
       const updated = await tx.updateAccount(accountId, { active: true });
       if (!updated.ok) return updated;
       return logInTx(
@@ -218,6 +223,51 @@ export class AccountService {
         },
         now,
       );
+    });
+  }
+
+  /**
+   * Anonymises a deactivated account (NFR8.3; security-design section 10): ops with a recent second
+   * factor. In one transaction under the accounts lock it replaces the display name and the identity
+   * subject with the placeholder `former-<staff ID>`, records when and by whom, ends any session the
+   * account still has, and writes an `account-deactivated` entry marked `anonymised`. The staff ID
+   * stays, so every change record still names who acted; the account can never be reactivated.
+   * Errors: ROLE_DENIED, STEP_UP_REQUIRED, NOT_FOUND, VALIDATION_FAILED (active or already anonymised).
+   */
+  async anonymise(caller: Caller, accountId: StaffId): Promise<Result<void>> {
+    const allowed = await this.opsWithStepUp(caller);
+    if (!allowed.ok) return allowed;
+    const now = this.now();
+    return this.store.withAccountsLock(async (tx) => {
+      const target = await tx.getAccount(accountId);
+      if (!target.ok) return target;
+      if (!target.value) return fail("NOT_FOUND", "accountId");
+      if (target.value.active)
+        return fail("VALIDATION_FAILED", "deactivate the account before anonymising it");
+      if (target.value.anonymisedAt)
+        return fail("VALIDATION_FAILED", "the account is already anonymised");
+      const updated = await tx.updateAccount(accountId, {
+        anonymise: { at: now.toISOString(), by: caller.staffId },
+      });
+      if (!updated.ok) return updated;
+      const ended = await tx.endSessionsOf(accountId, "deactivated", now.toISOString());
+      if (!ended.ok) return ended;
+      const logged = await logInTx(
+        tx,
+        {
+          staffId: caller.staffId,
+          action: "account-deactivated",
+          targetType: "staff-account",
+          targetId: accountId,
+          outcome: "allowed",
+          channel: "web",
+          marker: "anonymised",
+        },
+        now,
+      );
+      if (!logged.ok) return logged;
+      log("auth.account.anonymised", {});
+      return logged;
     });
   }
 

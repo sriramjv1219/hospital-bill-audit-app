@@ -25,7 +25,7 @@ Not verified: CodeQL (CI only); the new CI `database` job has not run on GitHub;
 6. The import file field is `itemId` (a field named `key` tripped the secret scan; the `.gitleaks.toml` change was not made).
 7. The CI database job starts PostgreSQL through `test-db.mjs`, not a `services:` block, to avoid a literal password in the workflow.
 
-## Bolt 12 (Group 2, Steps 13 to 20): done, waiting for your review and commit
+## Bolt 12 (Group 2, Steps 13 to 20): committed (66a21dd)
 
 Staff sign-in, roles and the access log (US10.2). The deny-all gate is replaced; the 11 Group 2 operations of C13 work (`signIn`, `signOut`, `requireRole`, `logAccess`, `authorize`, `addAccount`, `setRoles`, `deactivateAccount`, `activateAccount`, `listAccounts`, `readAccessLog`). The six Group 3 operations still answer `NOT_IMPLEMENTED`. Bolt 13 is not started.
 
@@ -150,7 +150,112 @@ Set both connection strings in your shell for the run only, and never commit the
 
 Bolt 11 choices 1 to 7 and Bolt 12 choices 2 to 9, 11 and 12 are confirmed as written. Two Bolt 12 choices are confirmed with a change, both carried into Bolt 13:
 
-- **Bolt 12, choice 1:** the rate limits and `RATE_LIMITED` are confirmed. In addition, the app refuses to start in the launch profile when `STAFF_CLIENT_ADDRESS_HEADER` is not set, so the shared fallback limit can never apply on the live site.
-- **Bolt 12, choice 10:** `SKELETON_STAFF_ACCOUNTS` is confirmed. NFR8.3 (anonymise a deactivated account: ops-only, step-up, logged, reactivation refused) is added to Bolt 13. This changes the plan, so the plan needs a fresh approval before Bolt 13 starts, and the new operation gets a contract change note.
+- **Bolt 12, choice 1:** the rate limits and `RATE_LIMITED` are confirmed. In addition, the app refuses to start in the launch profile when `STAFF_CLIENT_ADDRESS_HEADER` is not set, so the shared fallback limit can never apply on the live site. **Built in Bolt 13** (`auth/config.ts`; CN-16).
+- **Bolt 12, choice 10:** `SKELETON_STAFF_ACCOUNTS` is confirmed. NFR8.3 (anonymise a deactivated account: ops-only, step-up, logged, reactivation refused) is added to Bolt 13. This changes the plan, so the plan needs a fresh approval before Bolt 13 starts, and the new operation gets a contract change note. **Built in Bolt 13** (`anonymiseAccount`, `POST /accounts/anonymise`; CN-16).
 
 Still to do before launch: set the two optional analysis settings without a starting value (most consultant visits per day, repeat-test window), from Bolt 11 choice 5.
+
+## Bolt 13 (Group 3, Steps 21 to 28): done, waiting for your review and commit
+
+Changes, approval and promotion (US8.1, US8.2), with the anonymising of NFR8.3 and the launch start-up check. Every C13 operation of rules-access now works; none answers `NOT_IMPLEMENTED`. The new operations are `proposeChange`, `approveChange`, `withdrawChange`, `switchCheckState`, `setCheckLive`, `syncDeclarations`, `listChanges`, `listOverdue` and `anonymiseAccount`. This is the last group of the unit.
+
+### Files
+
+- Contracts (CN-16 in `contract-summary.md`, with the new and changed C2 paths):
+  - `operations.ts`: `SwitchCheckStateInput`, `SyncDeclarationsInput`; `EditTargetType` and `ItemEditInput` moved to `requests.ts` and re-exported unchanged.
+  - `requests.ts`: `CheckStateBody` gains `reason`; `changeSetBodyFor`, `ProposeChangeBody`, `ApproveChangeBody`, `MAX_ROUTE_EDITS`.
+  - `units.ts`: the three new operations, `ProposalWarning`, `proposeChange` answering `warnings?`.
+  - `vocabulary.ts`: `ACCESS_LOG_MARKERS`. `log/events.ts`, `log/logger.ts`: four events and the `accessMarker` field. `routes/chunkBody.ts`: `readJsonBody` takes an optional size limit.
+  - OpenAPI: `scripts/openapi/internalPaths.ts`; `openapi/internal-api.json` regenerated.
+- Migration `migrations/0004_changes.sql`: the insert-only `check_promotions` table, the anonymised columns and guard of `staff_accounts`, the `marker` column of `access_log`, and the change-list index.
+- Unit `units/rules-access/`:
+  - `changes/` (new): `actor.ts`, `changeSet.ts`, `ownChange.ts`, `service.ts`, `promotion.ts`, `declarationSync.ts`
+  - `model/` (`library.ts`, `access.ts`, `editValidation.ts`), `library/` (`publish.ts`, `planRevisions.ts`)
+  - `store/` (`store.ts`, `memoryStore.ts`, `pgStore.ts`, `accessStore.ts`, `memoryAccessStore.ts`, `pgAccessStore.ts`)
+  - `auth/` (`accounts.ts`: anonymise; `config.ts`: launch start-up check), `accesslog/` (`entries.ts`, `relay.ts`), `telemetry/events.ts`
+  - `routes/` (`boundary.ts`: path parameters, body limit, file answers, `problems`; `handlers.ts`: 13 new routes), `setup/commands.ts`, `index.ts`
+  - `README.md` (new)
+  - TSDoc only: `accesslog/rateLimit.ts`, `auth/tokens.ts`, `routes/cookies.ts`, `model/values.ts`
+- Routes: 12 new route files under `app/internal/api/`: `accounts/anonymise`, `rules/checks`, `rules/checks/[checkId]/state`, `rules/reference-items`, `rules/catalogue-entries`, `rules/labelling-settings`, `rules/overdue`, `rules/changes`, `rules/changes/[changeId]/approve`, `rules/changes/[changeId]/withdraw`, `rules/declaration-sync`, `rules/snapshot-export`.
+- Commands: `scripts/rules-access/large-approval.ts`, `pause.ts`, `declaration-sync.ts`; `package.json` (three scripts).
+- Config: `.env.example` (placeholders only: the launch rule for `STAFF_CLIENT_ADDRESS_HEADER`, `RULES_ACCESS_MIGRATION_DATABASE_URL`).
+- Tests:
+  - new: `tests/unit/rules-access/changes/` (`changeHarness.ts`, `changes.test.ts`, `promotionAndSync.test.ts`), `auth/anonymise.test.ts`, `model/changeShapes.test.ts`, `store/changesContract.ts`, `routes/ruleRoutes.test.ts`; `tests/db/rules-access/changeMigrations.test.ts`
+  - updated: `routes/coverage.test.ts`, `routes/routeHarness.ts`, `facade/facade.test.ts`, `auth/configAndScan.test.ts`, `library/publish.test.ts`, `store/accessStoreContract.ts`, `store/memoryStore.test.ts`, `tests/db/rules-access/store.test.ts`, `tests/unit/contracts/model/rulesAccessShapes.test.ts`
+
+### Results (Node v24.19.0)
+
+| Check | Result |
+|---|---|
+| `npm ci` | Passed |
+| `npm audit --audit-level=high` | Passed: no high or critical findings; 24 moderate, reported only (unchanged from Bolt 12) |
+| `npm audit signatures` | 731 packages verified |
+| Exact versions | Passed |
+| Accepted findings | 2, both current |
+| Lint, format check | Clean (no warnings) |
+| Type check (`next typegen && tsc --noEmit`) | Clean |
+| OpenAPI check | Documents match |
+| Client-import guard | Holds |
+| Jest | 108 suites; 1683 passed, 1 skipped |
+| Coverage | 92.22% of lines (floor 80%, unchanged) |
+| Database tests on real PostgreSQL (Docker) | 7 suites; 85 passed, 1 skipped |
+| Playwright, fresh build (`CI=1`) | 24 passed, on phone and desktop |
+
+The skipped tests are the opt-in 100,000-entry timing tests of Bolt 11. No dependency was added; the lockfile is unchanged.
+
+The Bolt 13 demo passes in the unit tests and through the routes:
+- A domain admin proposes a price fix (170 paise); reports keep the old value until it is approved.
+- Ops approves it; the next pin carries 170, and a snapshot rebuilt from the earlier label is unchanged.
+- A self-approval without a reason is refused; with one, it is allowed and marked self-approved.
+- A check is switched off with a reason and answers the new version; a switch to live is refused, and only `setCheckLive` with a promotion record makes a check live.
+
+The builder commands were run against the test database:
+- `migrate` applied 0001 to 0004.
+- `declaration-sync` after `load-sample` published nothing.
+- `pause` switched `chk_cal-01` off as version 9, and refused a switch to live with `PROMOTION_REQUIRED`.
+- `large-approval` refused a self-approval without a reason. With a reason, it refused the change, because the sample files' owner is not an account in that database.
+
+Secret scan (`gitleaks dir`, source folders): no findings in this unit. The one finding is a false positive on the key name `ceilingKey` in `units/bill-analysis/fixtures/snapshot.ts`, committed in Bolt 4.
+
+**Not verified:**
+- CodeQL (CI only).
+- The CI jobs on GitHub.
+- A full large approval of more than 2,000 edits on PostgreSQL. It is covered in-memory and by the Bolt 11 timing test only.
+- No real identity provider.
+- No internal screens (internal-ui, U11).
+- The promotion flow from test-set-quality (U10): it is exercised by calling `setCheckLive` directly, with invented promotion record IDs.
+
+### Choices to confirm at the approval step
+
+1. **Change statuses stay at the design's four:** `proposed`, `approved`, `withdrawn` and `stale`. A refused change is not stored, so the plan's "refused" is an answer, not a status.
+2. **The switch, promotion and declaration-sync records name the staff ID, not the display name.** For example, the source reads `state switch by stf_...`. This means anonymising an account removes the name everywhere.
+3. **Who proposes what (BR10.2, BR10.3):**
+   - Check edits through `proposeChange` are ops only; every other edit needs a domain admin.
+   - `proposeChange` takes the kinds `edit` and `import` only, and an added check must start as shadow (`PROMOTION_REQUIRED` otherwise).
+   - `approveChange` approves only `edit` and `import` changes. The other kinds are approved in the same action that makes them.
+4. **The declaration sync never runs inside another approval** (R-21 overrides BR4.2 (a)). It is its own change and version, or nothing when the stored checks already match. It runs from the facade `syncDeclarations`, the route `POST /rules/declaration-sync` (ops, step-up), or the builder's command. With an empty library it is refused.
+5. **The overdue list reads each item's latest revision**, not strictly the one in force, through its own store query. The reasons are `review-date-passed` and `owner-inactive`, oldest review date first.
+6. **"Threshold change on a live check" (R-15):** no check declares thresholds yet, so this means any replace that keeps a live check live under the same promotion record. It is allowed with a warning returned to the proposer.
+7. **Promotion (`setCheckLive`):**
+   - It keeps the `Result<void>` contract and is web only.
+   - The promotion's `steppedUpAt` is the session's last second factor, clamped to now.
+   - A record ID that is used before is refused with `PROMOTION_REQUIRED`, and so is a check that is already live, or retired.
+   - A check that is not declared is `NOT_FOUND`, in promotion and in "switch now" alike.
+8. **Access-log entries for library writes** use the action `write` and the target type `other`, with the change, promotion or check ID as the target. They are written before the action (BR11.2).
+9. **The `large-approval` and `pause` commands** use the command channel, so there is no step-up. They name an active account that holds the role, and each writes its log entry marked `command`.
+10. **Anonymising (NFR8.3):**
+    - It is ops only with step-up, for a deactivated account.
+    - The display name and the subject both become `former-<staffId>`, and the staff ID is kept.
+    - Any remaining session is ended.
+    - The log entry is `account-deactivated` with the marker `anonymised`.
+    - A second anonymising is `VALIDATION_FAILED`, and so is reactivating an anonymised account.
+11. **The C2 change routes:**
+    - A change set sent through a route holds at most 2,000 edits (the web approval's limit), in a body of up to 4 MiB. Larger sets use the commands.
+    - A refused change set's 422 answer adds `problems` (position, key, field and reason, up to 100) next to `code` and `message`.
+    - The reference-item, catalogue and labelling routes are domain-admin only. `POST /rules/changes` lets both library roles in, and the unit decides by what the edits touch.
+    - A malformed ID in the path is 422.
+12. **Routes not in the plan's list:** `POST /rules/changes` (general change sets), `POST /rules/changes/{changeId}/withdraw`, `POST /rules/declaration-sync` and `GET /rules/snapshot-export` (a file download; ops, step-up) are also built. Without them, these C13 operations had no route.
+13. **Contracts moves:** `EditTargetType` and `ItemEditInput` moved from `operations.ts` to `requests.ts`, unchanged and still exported from `operations.ts`, so the route bodies can use them without an import cycle. `readJsonBody` gained an optional size limit; its default stays 64 KiB.
+14. **Changes outside Bolt 13's own files:** TSDoc on a few Bolt 11 and 12 exports. Three unused-variable lint warnings were removed by rewriting the destructuring.
+15. **Gap found, not fixed: the Bolt 11 `large-import` command checks no account.** It does not check that the named staff account is active or holds a role, and it writes no access-log entry. The approval still refuses an inactive proposer (`MISSING_PROVENANCE`) or owner (stale). Recommended: route `large-import` through the same command unit as `large-approval`, so it checks the account and logs first, as a short follow-up before launch. It was not changed here because it is Bolt 11 behaviour you approved.
+16. **Traceability targets:** six NFRs and AC10.2.5 and AC10.2.6 are product or launch-checklist items. These are NFR3.3, NFR7.1, NFR7.13, NFR9.1, NFR18.2 and NFR19.1: encryption, backups, region, provider terms, alert rules and the security test. Their target is the "Waiting for the hosting decision" section of `units/rules-access/README.md`, not code.

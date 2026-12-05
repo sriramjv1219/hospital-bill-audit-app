@@ -104,3 +104,87 @@ export const LibraryVersion = z.strictObject({
 });
 /** A library version. */
 export type LibraryVersion = z.output<typeof LibraryVersion>;
+
+/** The most edits one approval may apply through the web; above it, the builder's command (performance design 3). */
+export const MAX_WEB_EDITS = 2_000;
+
+/**
+ * The change state machine (functional-spec W3; BR2.6, BR2.7, BR3.2, BR3.5). A change is stored only
+ * once it passed every proposal check (BR2.3), so a refused proposal is never stored and has no state.
+ * Only `proposed` moves, and only once.
+ */
+export const CHANGE_TRANSITIONS: Readonly<Record<ChangeStatus, readonly ChangeStatus[]>> =
+  Object.freeze({
+    proposed: ["approved", "withdrawn", "stale"],
+    approved: [],
+    withdrawn: [],
+    stale: [],
+  });
+
+/** Whether a change may move from `from` to `to` (BR2.7: a closed change never moves). */
+export function canMoveChange(from: ChangeStatus, to: ChangeStatus): boolean {
+  return CHANGE_TRANSITIONS[from].includes(to);
+}
+
+/** The states of a check (entities.md CheckDefinition.state), plus `retired` for an ended row (BR4.3). */
+export const CHECK_STATES = ["live", "shadow", "off"] as const;
+/** A check's state. */
+export type CheckState = (typeof CHECK_STATES)[number];
+/** Where a check stands: no stored row yet, one of its states, or retired. */
+export type CheckStanding = "none" | CheckState | "retired";
+/** How a check's state is changed (functional-spec section 5, state machine of a check). */
+export type CheckRoute = "ordinary" | "switch-now" | "promotion" | "sync";
+
+/**
+ * The check state machine (functional-spec section 5; BR4.1 to BR4.7): a new check gets a shadow row
+ * only from the declaration sync; shadow and off move freely by an ordinary change or switch now; live
+ * is reached only from shadow through the promotion route; a live check may go down to shadow or off;
+ * only the sync retires a check, and only the sync brings a retired one back (as shadow, when it is
+ * declared again). Keeping a state is not a transition and is not listed.
+ */
+const CHECK_MOVES: readonly (readonly [CheckStanding, CheckStanding, readonly CheckRoute[]])[] = [
+  ["none", "shadow", ["sync"]],
+  ["shadow", "off", ["ordinary", "switch-now"]],
+  ["off", "shadow", ["ordinary", "switch-now"]],
+  ["shadow", "live", ["promotion"]],
+  ["live", "shadow", ["ordinary", "switch-now"]],
+  ["live", "off", ["ordinary", "switch-now"]],
+  ["shadow", "retired", ["sync"]],
+  ["off", "retired", ["sync"]],
+  ["live", "retired", ["sync"]],
+  ["retired", "shadow", ["sync"]],
+];
+
+/** Whether a check may move from `from` to `to` by `route` (BR4.1: never live but by promotion). */
+export function canMoveCheck(from: CheckStanding, to: CheckStanding, route: CheckRoute): boolean {
+  return CHECK_MOVES.some(([f, t, routes]) => f === from && t === to && routes.includes(route));
+}
+
+/**
+ * The record of one promotion to live (BR4.7; NFR4.1, NFR7.5): the promotion record ID test-set-quality
+ * made, the check, the change and version that set it live, the ops user who promoted, their session
+ * and when that session last proved a second factor. Insert-only; one row per promotion record ID, so
+ * a promotion record sets a check live at most once.
+ */
+export const PromotionRef = z.strictObject({
+  promotionId: ids.PromotionId,
+  checkId: ids.CheckId,
+  changeId: ids.ChangeId,
+  libraryVersion: z.int().min(1),
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId,
+  /** The step-up marker: the session's last second factor, within the step-up window (NFR7.5). */
+  steppedUpAt: instant,
+  promotedAt: instant,
+});
+/** A promotion record reference. */
+export type PromotionRef = z.output<typeof PromotionRef>;
+
+/** A warning given with an accepted proposal (BR4.8; R-15): a threshold change on a live check. */
+export const ChangeWarning = z.strictObject({
+  code: z.literal("live-threshold-change"),
+  checkId: ids.CheckId,
+  promotionRecordId: ids.PromotionId,
+});
+/** A proposal warning. */
+export type ChangeWarning = z.output<typeof ChangeWarning>;

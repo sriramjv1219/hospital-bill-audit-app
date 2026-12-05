@@ -37,15 +37,19 @@ const implemented = [
   "activateAccount",
   "listAccounts",
   "readAccessLog",
-];
-const later = [
+  // Bolt 13:
   "proposeChange",
   "approveChange",
   "withdrawChange",
+  "switchCheckState",
   "setCheckLive",
+  "syncDeclarations",
   "listChanges",
   "listOverdue",
+  "anonymiseAccount",
 ];
+/** Every operation is built: none answers NOT_IMPLEMENTED any more (plan Step 26). */
+const later: string[] = [];
 
 shapeSuite("rules-access (C13)", () =>
   [...implemented, ...later].map((name): OperationSpec => ({
@@ -78,11 +82,14 @@ async function gatedUnit(gate?: AccessGate) {
 describe("the snapshot file for the offline runner (W7; BR5.9)", () => {
   it("is refused with no signed-in staff: the default gate (no accounts, no provider) denies every staff call", async () => {
     const u = await gatedUnit();
-    expect(await u.exportSnapshotFile({ staffId: BUILDER })).toMatchObject({
+    // The sample builder account exists (the launch load runs as it, review R-01); anyone else is
+    // unknown to the default store and refused.
+    const nobody = "stf_SyntheticUnknownOne001" as typeof BUILDER;
+    expect(await u.exportSnapshotFile({ staffId: nobody })).toMatchObject({
       ok: false,
       error: { code: "ROLE_DENIED" },
     });
-    expect(await u.listChecks({ staffId: BUILDER })).toMatchObject({
+    expect(await u.listChecks({ staffId: nobody })).toMatchObject({
       ok: false,
       error: { code: "ROLE_DENIED" },
     });

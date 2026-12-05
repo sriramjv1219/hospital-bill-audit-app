@@ -251,11 +251,20 @@ export interface ProposeImportInput {
   readonly why: string;
   readonly source: string;
   readonly now: Date;
+  /**
+   * Runs with the new change's ID just before the change is saved: the caller's access-log entry
+   * (BR11.1). When it fails, nothing is saved (BR11.2).
+   */
+  readonly beforeSave?: BeforeSave;
 }
+
+/** The access-log step a caller runs before a change is saved (BR11.1, BR11.2). */
+export type BeforeSave = (changeId: ChangeId) => Promise<Result<void>>;
 
 /**
  * W6 step 5: stores the import's change set as a `proposed` change of kind `import` (BR6.1). It
- * changes nothing a snapshot reads until it is approved (BR2.1).
+ * changes nothing a snapshot reads until it is approved (BR2.1). It checks no account: callers reach
+ * it through `ChangeService.importFile` or `ChangeService.launchLoad`, which do (BR10.3, BR11.1).
  */
 export async function proposeImport(
   store: RulesAccessStore,
@@ -273,6 +282,10 @@ export async function proposeImport(
     selfApproved: false,
   });
   if (!change.success) return fail("MISSING_PROVENANCE", "a change needs a reason and a source");
+  if (input.beforeSave) {
+    const logged = await input.beforeSave(change.data.changeId);
+    if (!logged.ok) return logged;
+  }
   const saved = await store.saveProposedChange(change.data);
   if (!saved.ok) return saved;
   log("library.import", {

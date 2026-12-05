@@ -504,29 +504,66 @@ paths:
       x-roles: [ops]
       requestBody: { content: { application/json: { schema: { type: object, required: [accountId] } } } }
       responses: { '204': { description: activated }, '401': { description: STEP_UP_REQUIRED } }
+  /accounts/anonymise:
+    post:
+      summary: "Anonymise a deactivated account: name and subject replaced by former-<staffId>, staff ID kept, logged; needs a recent second factor (CN-16; NFR8.3)"
+      x-roles: [ops]
+      requestBody: { content: { application/json: { schema: { type: object, required: [accountId] } } } }
+      responses: { '204': { description: anonymised }, '401': { description: STEP_UP_REQUIRED }, '422': { description: VALIDATION_FAILED, the account is active or already anonymised } }
   /rules/checks:
     get: { summary: "List checks with state and version", x-roles: [ops, domain-admin], responses: { '200': { description: checks } } }
   /rules/checks/{checkId}/state:
     put:
-      summary: "Switch a check to shadow or off. Live is refused here; use /promotions (ADR-006)"
+      summary: "Switch now: a check to shadow or off with a typed reason, proposed and approved in one action; needs a recent second factor. Live is refused here (PROMOTION_REQUIRED); use /promotions (ADR-006; CN-14, CN-16)"
       x-roles: [ops]
-      requestBody: { content: { application/json: { schema: { type: object, required: [state], properties: { state: { type: string, enum: [shadow, off] } } } } } }
-      responses: { '202': { description: change proposed, awaits approval }, '422': { description: VALIDATION_FAILED } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [state, reason], properties: { state: { type: string, enum: [shadow, off] }, reason: { type: string, maxLength: 300 } } } } } }
+      responses: { '200': { description: switched, the new library version }, '401': { description: STEP_UP_REQUIRED }, '422': { description: VALIDATION_FAILED } }
   /rules/reference-items:
-    get: { summary: "Reference data", x-roles: [domain-admin, ops], responses: { '200': { description: items } } }
+    get: { summary: "Reference items, latest revision of each, a page at a time", x-roles: [domain-admin, ops], responses: { '200': { description: items } } }
     post:
-      summary: "Propose a new or changed reference item; refused without source, effective dates, version, owner and review date (FR14.2)"
+      summary: "Propose a change set of reference items (1 to 2,000 edits); refused without source, effective dates, owner and review date (FR14.2; CN-14, CN-16). A refusal lists the failing edits as problems"
       x-roles: [domain-admin]
-      responses: { '202': { description: change proposed }, '422': { description: MISSING_PROVENANCE } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [edits, why, source] } } } }
+      responses: { '202': { description: change proposed, with any keep-live warnings }, '422': { description: MISSING_PROVENANCE or VALIDATION_FAILED with problems } }
+  /rules/catalogue-entries:
+    post:
+      summary: "Propose a change set of catalogue entries (CN-14, CN-16)"
+      x-roles: [domain-admin]
+      requestBody: { content: { application/json: { schema: { type: object, required: [edits, why, source] } } } }
+      responses: { '202': { description: change proposed }, '422': { description: MISSING_PROVENANCE or VALIDATION_FAILED with problems } }
+  /rules/labelling-settings:
+    put:
+      summary: "Propose a change to the labelling settings (CN-14, CN-16)"
+      x-roles: [domain-admin]
+      requestBody: { content: { application/json: { schema: { type: object, required: [edits, why, source] } } } }
+      responses: { '202': { description: change proposed }, '422': { description: MISSING_PROVENANCE or VALIDATION_FAILED with problems } }
+  /rules/overdue:
+    get: { summary: "Items whose review date has passed or whose owner is inactive (CN-14, CN-16)", x-roles: [ops, domain-admin], responses: { '200': { description: overdue items } } }
   /rules/changes:
     get: { summary: "Pending and past rule changes with who, what, why and source (NFR15)", x-roles: [ops, domain-admin], responses: { '200': { description: changes } } }
+    post:
+      summary: "Propose a change set of any item kinds, an edit or an import (1 to 2,000 edits); check edits need ops, other edits a domain admin (CN-16)"
+      x-roles: [ops, domain-admin]
+      requestBody: { content: { application/json: { schema: { type: object, required: [edits, why, source] } } } }
+      responses: { '202': { description: change proposed }, '403': { description: ROLE_DENIED }, '422': { description: MISSING_PROVENANCE or VALIDATION_FAILED with problems } }
   /rules/changes/{changeId}/approve:
     post:
-      summary: "Approve a change; self-approval allowed and logged (D-US18); publishes a new library version"
+      summary: "Approve a change; self-approval needs a reason and is logged (D-US18; BR3.3); needs a recent second factor; publishes a new library version"
       x-roles: [ops, domain-admin]
-      responses: { '200': { description: approved, new library version }, '409': { description: NOT_APPROVED, change already closed } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { selfApprovalReason: { type: string, maxLength: 300 } } } } } }
+      responses: { '200': { description: approved, new library version }, '401': { description: STEP_UP_REQUIRED }, '409': { description: NOT_APPROVED, change already closed } }
+  /rules/changes/{changeId}/withdraw:
+    post:
+      summary: "Withdraw a pending change: its proposer or ops (CN-16; BR2.6)"
+      x-roles: [ops, domain-admin]
+      responses: { '204': { description: withdrawn }, '404': { description: NOT_FOUND } }
+  /rules/declaration-sync:
+    post:
+      summary: "The declaration sync as its own approval and library version, or none when nothing differs; needs a recent second factor (CN-16; BR4.2, BR4.3; R-21)"
+      x-roles: [ops]
+      responses: { '200': { description: counts added, retired and revived, and the new version when one was published }, '401': { description: STEP_UP_REQUIRED } }
   /rules/snapshot-export:
-    get: { summary: "Download a rule snapshot file for the offline runner (C13)", x-roles: [ops], responses: { '200': { description: snapshot file with schemaVersion } } }
+    get: { summary: "Download a rule snapshot file for the offline runner (C13); needs a recent second factor", x-roles: [ops], responses: { '200': { description: snapshot file with schemaVersion }, '401': { description: STEP_UP_REQUIRED } } }
   /test-bills:
     get: { summary: "List test bills with source and coverage fields, never content", x-roles: [ops, domain-admin], responses: { '200': { description: bills } } }
     post: { summary: "Register a consented or synthetic test bill (FR16.2)", x-roles: [ops], responses: { '201': { description: registered } } }
@@ -811,6 +848,7 @@ Entered with the contracts unit (U1, Bolt 1) as its Functional Design requires (
 | CN-13 | Entered with rules-access (U9), Bolt 11. **C13 is reshaped** (`contracts/server/schemas/operations.ts`, `contracts/types/interfaces/units.ts`): `pinSnapshot` returns `{ snapshot, usedFallback }` (the one-hour fallback of the store-down case); `snapshotAt` and `grievanceTimelines` take a label `<number>.<yyyy-mm-dd>` (BR5.2) and `grievanceTimelines` returns a list of `{ step, days }`; `exportSnapshotFile` takes `{ staffId, staffSessionId? }` (ops, step-up, logged first); `proposeChange` takes a change set `{ staffId, edits (1 to 50,000), why, source, kind? }` instead of one target; `approveChange` takes an optional `selfApprovalReason` (required when the approver proposed the change) and `staffSessionId?`; `setCheckLive` takes `staffId` and `staffSessionId?` with the promotion record ID; `logAccess` takes the `outcome` and uses the fixed action and target-type lists; new operations `withdrawChange`, `listChecks`, `listChanges`, `listItems`, `listOverdue`, `signOut`, `authorize` (role check and access-log entry in one call), `addAccount`, `setRoles`, `deactivateAccount`, `activateAccount`, `listAccounts`, `readAccessLog`; `signIn` takes a verified identity `{ issuer, subject, strongSignIn }` and answers `{ staffId, staffSessionId, roles }`. **Two typed answers** are added to the error registry: `STEP_UP_REQUIRED` (401, browser code of the same name, a recent second factor is needed) and `LIBRARY_BUSY` (409, the library lock was not free in 30 s, try again). **The shared vocabulary and published shapes move to contracts with no change of meaning** (`contracts/server/vocabulary`, `contracts/server/schemas/snapshotContent.ts`): the 21 categories, device kinds, fee types, catalogue kinds, `DrugIdentity`, `AnalysisSettings`, `CatalogueEntryAsRead`, `KeywordRule`, `CatalogueContent` and `ReferenceItems`; bill-analysis re-exports them from the same import paths. `ReferenceItems` gains one optional field, `grievanceTimelines` (a list of `{ step, days }`, 1 to 365 days). **Declarations** (`contracts/server/declarations/checkDeclarations.ts`): the 33 `CheckDeclaration`s (no per-check threshold yet) and the `AnalysisSettingDeclaration` list; a test keeps them equal to bill-analysis's check list. **ID kinds** `StaffSessionId` (`sts_`) and `AccessLogId` (`alg_`), and the fixed lists of access-log actions (13) and target types (11). **Logger**: 17 rules-access events and the label field `changeKind` (kept only when its registered check accepts it, as CN-9). **Container**: `StandInContainer` gains `rulesAccess`, the real unit over an in-memory library, and case-processing can pin from it once per job (`pinFromRulesAccess`), recording the label and `rulesFallback` (`jobRules`); the stub snapshot stays the default | Reshaped operations and a changed return shape: breaking by shape, no consumer code existed beyond tests; the rest adds codes, kinds, lists and one optional field: additive | internal-ui (U11) and test-set-quality (U10), written against the new shapes; case-processing (U5, `usedFallback`); bill-analysis (U4, imports instead of defines) |
 | CN-14 | Entered with rules-access (U9), Bolt 11, for the C2 routes that Bolts 12 and 13 build: `PUT /rules/checks/{checkId}/state` ("switch now") answers 200 with the new library version, because the change is approved in the same action (C2 showed 202) and carries the typed reason; the reference-items route becomes change-set based (a single item or a file); new routes for catalogue entries, labelling settings, overdue items, accounts, the step-up sign-in, and `GET /health` (touches the store, no session). The error codes `STEP_UP_REQUIRED` and `LIBRARY_BUSY` are added to the C2 error list now (`scripts/openapi/build.ts`; `openapi/internal-api.json` regenerated). The route handlers themselves arrive with Bolts 12 and 13 | Adding routes, a status and two codes: additive (the 200 for the state route replaces an unbuilt 202) | internal-ui (U11) |
 | CN-15 | Entered with rules-access (U9), Bolt 12, with the C2 routes it builds (`units/rules-access/routes`, `app/internal/api/**`): `/auth/step-up` (GET, any signed-in role), `/health` (GET, no session), `/accounts` (GET, POST), `/accounts/roles` (PUT), `/accounts/deactivate` and `/accounts/activate` (POST), each account ID in the request body (`AddAccountBody`, `SetRolesBody`, `AccountRefBody` in `contracts/server/schemas/requests.ts`), never in a path; sign-out answers 204 with the provider's end-session address in a `Link` header, and a `STEP_UP_REQUIRED` answer names the step-up route in a `Link` header. **A new typed answer** `RATE_LIMITED` (429, raised by the route layer: 10 sign-in requests a minute per client address, 120 API requests a minute per session, NFR7.11), with the text `error.rate-limited`; it joins the C2 error list together with `STEP_UP_REQUIRED` and `LIBRARY_BUSY` (`scripts/openapi/build.ts`; `openapi/internal-api.json` regenerated). **Vocabulary**: `ACCESS_LOG_CHANNELS` (`web`, `command`). **Logger**: the events `accesslog.entry` (the audit copy) and `auth.sign-out`, the steps `access-log-relay` and `access-log-retention`, and the fields `accessLogId`, `entryAt`, `accessAction`, `accessTargetType`, `accessTargetId`, `accessOutcome` and `accessChannel`, each kept only when its registered check accepts it (as CN-9). **IDs**: `newSecretToken()` (256-bit, base64url) for the staff session token. **Container**: internal access is wired from `STAFF_*` settings (no provider configured means no one can sign in), seeds `SKELETON_STAFF_ACCOUNTS` in the skeleton and test profiles only, and registers the jobs `access-log-relay` (60 s, the JobRunner minimum) and `access-log-retention` (daily) | Adding routes, a code, a list, events, fields and jobs: additive | internal-ui (U11), which calls these routes; test-set-quality (U10), whose routes reuse the internal boundary; case-processing (U5), whose worker runs the two jobs |
+| CN-16 | Entered with rules-access (U9), Bolt 13, with the C13 operations and C2 routes it builds (`units/rules-access/changes`, `units/rules-access/routes`, `app/internal/api/**`). **C13** (`contracts/server/schemas/operations.ts`, `contracts/types/interfaces/units.ts`): the new operations `switchCheckState` ("switch now": `SwitchCheckStateInput`, shadow or off with a typed reason of 1 to 300 characters, ops with step-up, answers the new library version), `syncDeclarations` (`SyncDeclarationsInput`, ops with step-up, answers `{ added, retired, revived, ruleLibraryVersion? }`) and `anonymiseAccount` (`AccountRefInput`, ops with step-up, a deactivated account only); `proposeChange` answers `{ changeId, warnings? }` (`ProposalWarning`: a live check kept live, R-15), and its refusal for bad edits carries `problems` (up to 100, by position; BR2.3). `EditTargetType` and `ItemEditInput` move to `requests.ts` and are re-exported from `operations.ts` unchanged. **C2**: `/accounts/anonymise` (POST, ops, the account ID in the body), `/rules/catalogue-entries` (POST), `/rules/labelling-settings` (PUT), `/rules/overdue` (GET), `/rules/changes` (POST), `/rules/changes/{changeId}/withdraw` (POST) and `/rules/declaration-sync` (POST); `CheckStateBody` gains the required `reason`; the change-set bodies `changeSetBodyFor(targetType)`, `ProposeChangeBody` (both 1 to 2,000 edits, `MAX_ROUTE_EDITS`) and `ApproveChangeBody` (`selfApprovalReason`); the change-set routes read bodies up to 4 MiB (`readJsonBody` takes an optional limit, 64 KiB by default as before); a refused change set's 422 body adds `problems` (position, key, field, reason) next to `code` and `message`; `/rules/snapshot-export` is built as a file download. **Vocabulary**: `ACCESS_LOG_MARKERS` (`anonymised`), the only marker an access-log entry may carry, on `account-deactivated` only. **Logger**: the events `library.change.withdrawn`, `library.check.switched`, `library.check.promoted` and `auth.account.anonymised`, and the field `accessMarker`, kept only when its registered check accepts it (as CN-9). **Launch profile** (rules-access internal, NFR7.11): `readStaffAuthSettings` refuses the launch profile when `STAFF_CLIENT_ADDRESS_HEADER` is not set, and sets `requireClientAddress`, with which the internal boundary refuses (`429 RATE_LIMITED`) a sign-in-limited request whose header is missing or over 64 characters instead of counting it in the shared bucket; the other profiles keep the shared bucket. Both bind only when the launch composition root builds internal access through `readStaffAuthSettings`, which no launch start path does yet (the stand-in container refuses the launch profile first, BR10.6). **Store**: migration `0004_changes.sql` adds the insert-only `check_promotions` table, the anonymised columns of `staff_accounts` and the `marker` column of `access_log` (`openapi/internal-api.json` regenerated) | Adding operations, routes, fields, a list, events and a table: additive; `CheckStateBody.reason` is a new required field of a route that was never built before this note | internal-ui (U11), which calls these routes; test-set-quality (U10), whose promotion calls `setCheckLive` and whose routes reuse the internal boundary |
 
 ## Open Questions
 

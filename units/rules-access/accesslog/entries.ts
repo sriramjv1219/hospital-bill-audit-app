@@ -8,9 +8,11 @@ import { log, registerLogValueValidator } from "@/contracts/server/log/logger";
 import {
   ACCESS_LOG_ACTIONS,
   ACCESS_LOG_CHANNELS,
+  ACCESS_LOG_MARKERS,
   ACCESS_LOG_TARGET_TYPES,
   type AccessLogAction,
   type AccessLogChannel,
+  type AccessLogMarker,
   type AccessLogTargetType,
 } from "@/contracts/server/vocabulary/vocabulary";
 import type { IdKind } from "@/contracts/types/ids";
@@ -26,6 +28,8 @@ export interface EntryInput {
   readonly targetId?: string;
   readonly outcome: "allowed" | "denied";
   readonly channel: AccessLogChannel;
+  /** The fixed marker `anonymised`, only on an `account-deactivated` entry (NFR8.3; CN-16). */
+  readonly marker?: AccessLogMarker;
 }
 
 /** The ID kinds a target may be: every kind that is not scoped to a family's session (BR11.5). */
@@ -55,6 +59,12 @@ export function checkEntry(input: EntryInput): Result<void> {
     return fail("VALIDATION_FAILED", "targetType");
   if (!(ACCESS_LOG_CHANNELS as readonly string[]).includes(input.channel))
     return fail("VALIDATION_FAILED", "channel");
+  if (
+    input.marker !== undefined &&
+    (!(ACCESS_LOG_MARKERS as readonly string[]).includes(input.marker) ||
+      input.action !== "account-deactivated")
+  )
+    return fail("VALIDATION_FAILED", "marker");
   if (input.targetId === undefined) return okVoid();
   if (NO_TARGET_ACTIONS.has(input.action) || NO_TARGET_TYPES.has(input.targetType))
     return fail("VALIDATION_FAILED", "targetId");
@@ -78,6 +88,8 @@ export function registerAccessLogLabels(): void {
   registerLogValueValidator("accessOutcome", (v) => v === "allowed" || v === "denied");
   registerLogValueValidator("accessChannel", (v) => channels.has(v));
   registerLogValueValidator("accessTargetId", isAllowedTarget);
+  const markers = new Set<string>(ACCESS_LOG_MARKERS);
+  registerLogValueValidator("accessMarker", (v) => markers.has(v));
 }
 
 /**
@@ -103,6 +115,7 @@ export class AccessLogWriter {
       ...(input.targetId !== undefined ? { targetId: input.targetId } : {}),
       outcome: input.outcome,
       channel: input.channel,
+      ...(input.marker ? { marker: input.marker } : {}),
     };
     const parsed = AccessLogEntry.safeParse(entry);
     if (!parsed.success) return fail("VALIDATION_FAILED", "entry");

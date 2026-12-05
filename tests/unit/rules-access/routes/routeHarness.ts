@@ -90,6 +90,10 @@ export interface SendOptions {
   readonly headers?: Record<string, string>;
   /** Extra raw cookies, sent after the jar's. */
   readonly cookie?: string;
+  /** Values of the path's `{name}` segments, passed as Next.js passes them (a promise). */
+  readonly params?: Record<string, string>;
+  /** A raw body sent as JSON text, for size tests. */
+  readonly raw?: string;
 }
 
 /** A browser: keeps the cookies the routes set, as a browser would for our own site. */
@@ -121,16 +125,20 @@ export class Browser {
     const cookie = this.cookieHeader(options.cookie);
     if (cookie) headers.set("Cookie", cookie);
     let body: string | undefined;
-    if (options.json !== undefined) {
-      body = JSON.stringify(options.json);
+    if (options.json !== undefined || options.raw !== undefined) {
+      body = options.raw ?? JSON.stringify(options.json);
       headers.set("Content-Type", "application/json");
     }
-    const request = new Request(`${SITE}/internal/api${path}${options.query ?? ""}`, {
+    const params = options.params ?? {};
+    const concrete = path.replace(/\{(\w+)\}/g, (_m, name: string) =>
+      encodeURIComponent(params[name] ?? ""),
+    );
+    const request = new Request(`${SITE}/internal/api${concrete}${options.query ?? ""}`, {
       method,
       headers,
       body,
     });
-    return this.keep(await route(path, method)(request));
+    return this.keep(await route(path, method)(request, { params: Promise.resolve(params) }));
   }
 
   /** Follows the whole sign-in: start, the fake provider's answer, then the callback. */

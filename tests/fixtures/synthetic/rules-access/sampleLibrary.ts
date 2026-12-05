@@ -7,6 +7,7 @@ import { CHECK_CODES, checkIdOf } from "@/units/bill-analysis/checks/checkIds";
 import type { RulesAccessUnit } from "@/units/rules-access";
 import type { ImportFailure } from "@/units/rules-access/import/launchImport";
 import type { LaunchLoadReport } from "@/units/rules-access/import/launchLoad";
+import { InMemoryAccessStore } from "@/units/rules-access/store/memoryAccessStore";
 
 /*
  * SYNTHETIC - NOT REAL DATA. The sample launch files in this folder are invented values for
@@ -53,7 +54,28 @@ export function sampleBytes(name: string): Uint8Array {
  * path as real data. With `fixtureStates`, the checks take the states of bill-analysis's fixture
  * snapshot (live ones carry a made-up promotion ID): for tests and demos only, never for launch.
  */
-export function loadSampleLibrary(
+/**
+ * Makes sure the sample builder account exists, active, with ops and domain admin, when the unit's
+ * access store is the in-memory one: the launch load now runs as a named account (review R-01). A
+ * test that seeds its own builder account keeps it. A real store is never seeded here.
+ */
+async function ensureSampleBuilder(unit: RulesAccessUnit): Promise<void> {
+  const store = unit.access.store;
+  if (!(store instanceof InMemoryAccessStore)) return;
+  const existing = await store.getAccount(SAMPLE_STAFF_ID);
+  if (existing.ok && existing.value) return;
+  store.seedAccount({
+    staffId: SAMPLE_STAFF_ID,
+    displayName: "Synthetic Setup Owner",
+    roles: ["ops", "domain-admin"],
+    issuer: "https://fake-provider.test",
+    subject: "synthetic-sample-builder",
+    active: true,
+    createdAt: new Date(0).toISOString(),
+  });
+}
+
+export async function loadSampleLibrary(
   unit: RulesAccessUnit,
   options: { fixtureStates?: boolean; now?: Date; files?: readonly string[] } = {},
 ): Promise<Result<LaunchLoadReport> | ImportFailure> {
@@ -64,6 +86,7 @@ export function loadSampleLibrary(
           .map((id) => [id, newId("PromotionId")] as const),
       )
     : undefined;
+  await ensureSampleBuilder(unit);
   return unit.loadLaunchData({
     files: (options.files ?? SAMPLE_FILES).map(sampleBytes),
     staffId: SAMPLE_STAFF_ID,

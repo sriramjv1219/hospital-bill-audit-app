@@ -26,6 +26,11 @@ export interface StaffAuthSettings {
   readonly cookieKey: Buffer;
   /** The one forwarding header the host sets with the client address (Infrastructure Design). */
   readonly clientAddressHeader?: string;
+  /**
+   * True in the launch profile (NFR7.11; review R-02): a sign-in-limited request whose client address
+   * cannot be read from {@link clientAddressHeader} is refused, never counted in one shared bucket.
+   */
+  readonly requireClientAddress?: boolean;
   /** Where sign-out sends the browser after the provider's end-session page, if any. */
   readonly signedOutPath: string;
 }
@@ -37,7 +42,11 @@ const HEADER_NAME = /^[a-z0-9-]{1,64}$/;
  * are secrets that the platform's secret store places in the environment; nothing is committed and
  * `.env.example` holds placeholders only. In the launch profile a configured provider needs a cookie
  * key of its own and HTTPS; outside it, a missing key is replaced by a throwaway one per process, so
- * the skeleton and the tests never need a real secret.
+ * the skeleton and the tests never need a real secret. The launch profile also needs
+ * `STAFF_CLIENT_ADDRESS_HEADER`, and sets `requireClientAddress`, so the internal boundary refuses a
+ * sign-in-limited request whose header is missing or unreadable instead of counting it in the shared
+ * bucket: the sign-in rate limit is always per client address. The other profiles keep the shared
+ * fallback bucket.
  */
 export function readStaffAuthSettings(
   env: ConfigEnv,
@@ -59,9 +68,17 @@ export function readStaffAuthSettings(
   const header = env.STAFF_CLIENT_ADDRESS_HEADER?.toLowerCase();
   if (header !== undefined && header !== "" && !HEADER_NAME.test(header))
     return fail("VALIDATION_FAILED", "STAFF_CLIENT_ADDRESS_HEADER is not a header name");
+  // The launch profile never falls back to one shared sign-in rate-limit bucket (NFR7.11; Bolt 12
+  // choice 1): the host's client-address header must be named, or the app refuses to start.
+  if (launch && !header)
+    return fail(
+      "VALIDATION_FAILED",
+      "STAFF_CLIENT_ADDRESS_HEADER must be set in the launch profile",
+    );
   const base = {
     cookieKey,
     ...(header ? { clientAddressHeader: header } : {}),
+    ...(launch ? { requireClientAddress: true } : {}),
     signedOutPath: "/internal",
   };
   if (!issuerText) return ok(base);

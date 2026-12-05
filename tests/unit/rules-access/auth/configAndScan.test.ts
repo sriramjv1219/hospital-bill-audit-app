@@ -22,6 +22,7 @@ describe("staff sign-in settings", () => {
         STAFF_OIDC_ISSUER: "https://provider.test/realm",
         STAFF_OIDC_CLIENT_ID: "synthetic",
         STAFF_COOKIE_KEY: KEY,
+        STAFF_CLIENT_ADDRESS_HEADER: "X-Forwarded-For",
       },
       "launch",
       "https://site.test",
@@ -56,6 +57,7 @@ describe("staff sign-in settings", () => {
         STAFF_OIDC_CLIENT_ID: "c",
         STAFF_COOKIE_KEY: KEY,
         STAFF_OIDC_ALLOW_HTTP: "1",
+        STAFF_CLIENT_ADDRESS_HEADER: "x-real-ip",
       },
       "launch",
       "never",
@@ -77,6 +79,37 @@ describe("staff sign-in settings", () => {
     const s = readStaffAuthSettings(env, profile, SITE);
     expect(s.ok).toBe(false);
     expect(!s.ok && s.error.reason).toContain(reason);
+  });
+
+  // Step 24 (Bolt 12 choice 1): the launch profile never uses the shared sign-in rate-limit bucket.
+  it("refuses to start in the launch profile without STAFF_CLIENT_ADDRESS_HEADER, with or without a provider", () => {
+    for (const env of [
+      {},
+      { STAFF_OIDC_ISSUER: "https://p.test", STAFF_OIDC_CLIENT_ID: "c", STAFF_COOKIE_KEY: KEY },
+      { STAFF_CLIENT_ADDRESS_HEADER: "" },
+    ]) {
+      const s = readStaffAuthSettings(env, "launch", SITE);
+      expect(s).toMatchObject({ ok: false, error: { code: "VALIDATION_FAILED" } });
+      expect(!s.ok && s.error.reason).toContain("STAFF_CLIENT_ADDRESS_HEADER");
+    }
+  });
+
+  it("starts in the launch profile with the header set, and keeps the fallback in the other profiles", () => {
+    const launch = readStaffAuthSettings(
+      { STAFF_CLIENT_ADDRESS_HEADER: "X-Forwarded-For" },
+      "launch",
+      SITE,
+    );
+    expect(launch).toMatchObject({
+      ok: true,
+      value: { clientAddressHeader: "x-forwarded-for", requireClientAddress: true },
+    });
+    for (const profile of ["skeleton", "test", "reader-test"] as const) {
+      const s = readStaffAuthSettings({}, profile, SITE);
+      expect(s.ok).toBe(true);
+      expect(s.ok && s.value.clientAddressHeader).toBeUndefined();
+      expect(s.ok && s.value.requireClientAddress).toBeUndefined();
+    }
   });
 
   it("allows plain HTTP for the local fake provider outside launch only when asked", () => {

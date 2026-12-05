@@ -161,7 +161,11 @@ export const CatalogueValue = z
 /** A catalogue value. */
 export type CatalogueValue = z.output<typeof CatalogueValue>;
 
-/** The value of one labelling-settings revision (entities.md LabellingSettings). */
+/**
+ * The value of one labelling-settings revision (entities.md LabellingSettings; BR8.1): the 21
+ * categories, whether a medical-need finding is Complex, and an optional Complex value threshold in
+ * whole paise, set or removed by a normal change (BR8.2).
+ */
 export const LabellingValue = z.strictObject({
   complexCategories: z.array(Category).max(21),
   medicalNecessityIsComplex: z.boolean(),

@@ -1,0 +1,547 @@
+{
+  "stage": "code-generation",
+  "unit": "rules-access",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".env.example"
+    },
+    {
+      "path": ".github/workflows/checks.yml"
+    },
+    {
+      "path": ".gitignore"
+    },
+    {
+      "path": "app/internal/api/access-log/route.ts"
+    },
+    {
+      "path": "app/internal/api/accounts/activate/route.ts"
+    },
+    {
+      "path": "app/internal/api/accounts/anonymise/route.ts"
+    },
+    {
+      "path": "app/internal/api/accounts/deactivate/route.ts"
+    },
+    {
+      "path": "app/internal/api/accounts/roles/route.ts"
+    },
+    {
+      "path": "app/internal/api/accounts/route.ts"
+    },
+    {
+      "path": "app/internal/api/auth/callback/route.ts"
+    },
+    {
+      "path": "app/internal/api/auth/sign-in/route.ts"
+    },
+    {
+      "path": "app/internal/api/auth/sign-out/route.ts"
+    },
+    {
+      "path": "app/internal/api/auth/step-up/route.ts"
+    },
+    {
+      "path": "app/internal/api/health/route.ts"
+    },
+    {
+      "path": "app/internal/api/rules/catalogue-entries/route.ts"
+    },
+    {
+      "path": "app/internal/api/rules/changes/"
+    },
+    {
+      "path": "app/internal/api/rules/checks/"
+    },
+    {
+      "path": "app/internal/api/rules/declaration-sync/route.ts"
+    },
+    {
+      "path": "app/internal/api/rules/labelling-settings/route.ts"
+    },
+    {
+      "path": "app/internal/api/rules/overdue/route.ts"
+    },
+    {
+      "path": "app/internal/api/rules/reference-items/route.ts"
+    },
+    {
+      "path": "app/internal/api/rules/snapshot-export/route.ts"
+    },
+    {
+      "path": "contracts/server/declarations/checkDeclarations.ts"
+    },
+    {
+      "path": "contracts/server/errors/registry.ts"
+    },
+    {
+      "path": "contracts/server/ids/kinds.ts"
+    },
+    {
+      "path": "contracts/server/ids/newId.ts"
+    },
+    {
+      "path": "contracts/server/log/events.ts"
+    },
+    {
+      "path": "contracts/server/log/logger.ts"
+    },
+    {
+      "path": "contracts/server/routes/chunkBody.ts"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts"
+    },
+    {
+      "path": "contracts/server/schemas/primitives.ts"
+    },
+    {
+      "path": "contracts/server/schemas/requests.ts"
+    },
+    {
+      "path": "contracts/server/schemas/snapshotContent.ts"
+    },
+    {
+      "path": "contracts/server/vocabulary/vocabulary.ts"
+    },
+    {
+      "path": "contracts/standins/caseProcessing.ts"
+    },
+    {
+      "path": "contracts/standins/container.ts"
+    },
+    {
+      "path": "contracts/types/errors.ts"
+    },
+    {
+      "path": "contracts/types/ids.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/units.ts"
+    },
+    {
+      "path": "eslint.config.mjs"
+    },
+    {
+      "path": "jest.db.config.ts"
+    },
+    {
+      "path": "migrations/0001_roles.sql"
+    },
+    {
+      "path": "migrations/0002_library.sql"
+    },
+    {
+      "path": "migrations/0003_access.sql"
+    },
+    {
+      "path": "migrations/0004_changes.sql"
+    },
+    {
+      "path": "next.config.ts"
+    },
+    {
+      "path": "openapi/internal-api.json"
+    },
+    {
+      "path": "package-lock.json"
+    },
+    {
+      "path": "package.json"
+    },
+    {
+      "path": "playwright.config.ts"
+    },
+    {
+      "path": "scripts/openapi/build.ts"
+    },
+    {
+      "path": "scripts/openapi/internalPaths.ts"
+    },
+    {
+      "path": "scripts/rules-access/declaration-sync.ts"
+    },
+    {
+      "path": "scripts/rules-access/first-account.ts"
+    },
+    {
+      "path": "scripts/rules-access/large-approval.ts"
+    },
+    {
+      "path": "scripts/rules-access/large-import.ts"
+    },
+    {
+      "path": "scripts/rules-access/launch-load.ts"
+    },
+    {
+      "path": "scripts/rules-access/load-sample.ts"
+    },
+    {
+      "path": "scripts/rules-access/migrate.ts"
+    },
+    {
+      "path": "scripts/rules-access/pause.ts"
+    },
+    {
+      "path": "scripts/rules-access/test-db.mjs"
+    },
+    {
+      "path": "tests/db/rules-access/accessMigrations.test.ts"
+    },
+    {
+      "path": "tests/db/rules-access/accessStore.test.ts"
+    },
+    {
+      "path": "tests/db/rules-access/changeMigrations.test.ts"
+    },
+    {
+      "path": "tests/db/rules-access/dbHarness.ts"
+    },
+    {
+      "path": "tests/db/rules-access/launch.test.ts"
+    },
+    {
+      "path": "tests/db/rules-access/migrations.test.ts"
+    },
+    {
+      "path": "tests/db/rules-access/snapshotHelper.ts"
+    },
+    {
+      "path": "tests/db/rules-access/store.test.ts"
+    },
+    {
+      "path": "tests/db/rules-access/timing.test.ts"
+    },
+    {
+      "path": "tests/e2e/rules-access/staffSignIn.spec.ts"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/catalogue.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/device-caps.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/fakeProvider.ts"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/fakeProviderServer.ts"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/grievance-timelines.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/irdai-lists.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/nppa-ceilings.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/reference-misc.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/sampleLibrary.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/facade/journey.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/errors.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/primitives.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/rulesAccessShapes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessing.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/container.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/accesslog/accessLog.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/auth/anonymise.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/auth/authHarness.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/auth/configAndScan.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/auth/roleMatrix.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/auth/sessions.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/auth/signInFlow.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/changes/changeHarness.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/changes/changes.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/changes/promotionAndSync.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/facade/facade.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/helpers.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/import/launchImport.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/integration/billAnalysisReads.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/integration/caseProcessing.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/library/inForce.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/library/publish.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/library/snapshots.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/lint/boundaries.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/model/accessShapes.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/model/changeShapes.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/model/shapes.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/performance/seed.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/performance/timing.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/coverage.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/routeHarness.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/routes.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/ruleRoutes.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/setup/firstAccount.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/setup/importCommands.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/store/accessStoreContract.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/store/changesContract.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/store/memoryAccessStore.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/store/memoryStore.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/store/storeContract.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/store/storeSupport.test.ts"
+    },
+    {
+      "path": "text/catalogue.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/billModel.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/settings.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/snapshotContent.ts"
+    },
+    {
+      "path": "units/rules-access/README.md"
+    },
+    {
+      "path": "units/rules-access/accessGate.ts"
+    },
+    {
+      "path": "units/rules-access/accesslog/entries.ts"
+    },
+    {
+      "path": "units/rules-access/accesslog/rateLimit.ts"
+    },
+    {
+      "path": "units/rules-access/accesslog/relay.ts"
+    },
+    {
+      "path": "units/rules-access/accesslog/retention.ts"
+    },
+    {
+      "path": "units/rules-access/auth/accounts.ts"
+    },
+    {
+      "path": "units/rules-access/auth/config.ts"
+    },
+    {
+      "path": "units/rules-access/auth/gate.ts"
+    },
+    {
+      "path": "units/rules-access/auth/internalAccess.ts"
+    },
+    {
+      "path": "units/rules-access/auth/oidc.ts"
+    },
+    {
+      "path": "units/rules-access/auth/sessions.ts"
+    },
+    {
+      "path": "units/rules-access/auth/signIn.ts"
+    },
+    {
+      "path": "units/rules-access/auth/tokens.ts"
+    },
+    {
+      "path": "units/rules-access/boundary.ts"
+    },
+    {
+      "path": "units/rules-access/changes/actor.ts"
+    },
+    {
+      "path": "units/rules-access/changes/changeSet.ts"
+    },
+    {
+      "path": "units/rules-access/changes/declarationSync.ts"
+    },
+    {
+      "path": "units/rules-access/changes/ownChange.ts"
+    },
+    {
+      "path": "units/rules-access/changes/promotion.ts"
+    },
+    {
+      "path": "units/rules-access/changes/service.ts"
+    },
+    {
+      "path": "units/rules-access/import/launchImport.ts"
+    },
+    {
+      "path": "units/rules-access/import/launchLoad.ts"
+    },
+    {
+      "path": "units/rules-access/index.ts"
+    },
+    {
+      "path": "units/rules-access/library/canonicalJson.ts"
+    },
+    {
+      "path": "units/rules-access/library/inForce.ts"
+    },
+    {
+      "path": "units/rules-access/library/planRevisions.ts"
+    },
+    {
+      "path": "units/rules-access/library/publish.ts"
+    },
+    {
+      "path": "units/rules-access/library/rulesLibrary.ts"
+    },
+    {
+      "path": "units/rules-access/library/snapshotBuilder.ts"
+    },
+    {
+      "path": "units/rules-access/library/snapshotCache.ts"
+    },
+    {
+      "path": "units/rules-access/library/snapshotFile.ts"
+    },
+    {
+      "path": "units/rules-access/library/time.ts"
+    },
+    {
+      "path": "units/rules-access/model/access.ts"
+    },
+    {
+      "path": "units/rules-access/model/common.ts"
+    },
+    {
+      "path": "units/rules-access/model/editValidation.ts"
+    },
+    {
+      "path": "units/rules-access/model/library.ts"
+    },
+    {
+      "path": "units/rules-access/model/values.ts"
+    },
+    {
+      "path": "units/rules-access/routes/boundary.ts"
+    },
+    {
+      "path": "units/rules-access/routes/cookies.ts"
+    },
+    {
+      "path": "units/rules-access/routes/handlers.ts"
+    },
+    {
+      "path": "units/rules-access/setup/accounts.ts"
+    },
+    {
+      "path": "units/rules-access/setup/commands.ts"
+    },
+    {
+      "path": "units/rules-access/setup/skeletonAccounts.ts"
+    },
+    {
+      "path": "units/rules-access/store/accessStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/errors.ts"
+    },
+    {
+      "path": "units/rules-access/store/memoryAccessStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/memoryStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/migrate.ts"
+    },
+    {
+      "path": "units/rules-access/store/pgAccessStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/pgStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/store.ts"
+    },
+    {
+      "path": "units/rules-access/telemetry/events.ts"
+    }
+  ]
+}

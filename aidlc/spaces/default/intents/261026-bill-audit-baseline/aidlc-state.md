@@ -105,9 +105,11 @@
 
 
 
-- **Unit Pause Reason**: Bolt 12 done; waiting for the founder's review and commit
 
-- **Unit Next Action**: Founder commits Bolt 12, then says Start Bolt 13
+
+- **Unit Pause Reason**: Bolt 13 built; stopped for the founder to review and commit. Review of fixes R-01 and R-02 deferred to the code-generation approval.
+
+- **Unit Next Action**: After the founder commits Bolt 13, mark rules-access code generation complete and continue with the next unit; review R-01 and R-02 at the code-generation approval.
 
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
@@ -170,7 +172,7 @@ Per unit: [TBD]
 - **Current Stage**: functional-design
 - **Next Stage**: nfr-requirements
 - **Status**: Running
-- **Last Updated**: 2026-12-02T15:22:55Z
+- **Last Updated**: 2026-12-05T16:30:04Z
 
 ## Session Resume Point
 - **Last Completed Stage**: delivery-planning

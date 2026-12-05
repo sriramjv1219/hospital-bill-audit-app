@@ -1,6 +1,6 @@
 import "server-only";
 import { LABELLING_KEY, type ItemType } from "@/units/rules-access/model/common";
-import type { ItemEdit, Provenance } from "@/units/rules-access/model/library";
+import type { ItemEdit, Provenance, StoredRevision } from "@/units/rules-access/model/library";
 import { splitAfter, type ValueProblem } from "@/units/rules-access/model/values";
 
 /** What a checked edit gives back: its problems, and the parts to store when there are none. */
@@ -71,4 +71,46 @@ export function validateEdit(edit: ItemEdit, rules: EditRules = ORDINARY_EDIT_RU
     ...(problems.length === 0 && split.provenance ? { provenance: split.provenance } : {}),
     ...(problems.length === 0 && split.value ? { value: split.value } : {}),
   };
+}
+
+/**
+ * Whether an edit keeps a live check live (BR4.8; R-15): it replaces a check whose latest revision is
+ * live and not ended, and its new value stays live under the same promotion record. Such an edit (a
+ * threshold change, typically) is allowed outside a promotion and is answered with a warning.
+ */
+export function keepsLive(
+  edit: ItemEdit,
+  previous: Pick<StoredRevision, "value" | "ended"> | undefined,
+): boolean {
+  return (
+    edit.targetType === "check" &&
+    edit.operation === "replace" &&
+    previous !== undefined &&
+    !previous.ended &&
+    previous.value.state === "live" &&
+    edit.after?.state === "live" &&
+    typeof previous.value.promotionRecordId === "string" &&
+    edit.after.promotionRecordId === previous.value.promotionRecordId
+  );
+}
+
+/** The rules for one edit given the item's latest revision: a keep-live edit may stay live (R-15). */
+export function rulesForEdit(
+  edit: ItemEdit,
+  previous: Pick<StoredRevision, "value" | "ended"> | undefined,
+  rules: EditRules,
+): EditRules {
+  return keepsLive(edit, previous) ? { ...rules, allowLive: true } : rules;
+}
+
+/**
+ * Whether an edit touches a retired check outside the declaration sync (BR4.3): a retired check
+ * comes back only when it is declared again, through the sync.
+ */
+export function touchesRetiredCheck(
+  edit: ItemEdit,
+  previous: Pick<StoredRevision, "ended"> | undefined,
+  rules: EditRules,
+): boolean {
+  return edit.targetType === "check" && previous?.ended === true && !rules.declarationSync;
 }

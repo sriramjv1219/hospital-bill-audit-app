@@ -10,6 +10,7 @@ import { addDays, istDay } from "@/units/rules-access/library/time";
 import {
   readImportFile,
   proposeImport,
+  type BeforeSave,
   type ImportFailure,
 } from "@/units/rules-access/import/launchImport";
 import type { ItemEdit } from "@/units/rules-access/model/library";
@@ -49,15 +50,21 @@ export interface LaunchLoadReport {
 }
 
 /**
- * The builder's launch load (BR6.6; plan Step 9, Bolt 11 set-up command): each import file becomes
- * one change set that is proposed and then approved by the builder as a self-approval with a reason;
- * then the labelling settings (an ordinary change) and a shadow row for every declared check (the
- * rows the declaration sync would add, BR4.2). Bolt 13 replaces the manual steps with the approval
- * flow; the data path is the same. Stops at the first refusal and applies nothing after it.
+ * The data path of the builder's launch load (BR6.6; plan Step 9): each import file becomes one
+ * change set that is proposed and then approved by the builder as a self-approval with the reason
+ * "launch load"; then the labelling settings (an ordinary change) and a shadow row for every declared
+ * check (the rows the declaration sync would add, BR4.2). Stops at the first refusal and applies
+ * nothing after it.
+ *
+ * It checks no account itself. The launch load reaches it through `ChangeService.launchLoad`, which
+ * checks the named account and passes `beforeSave`, so each change's access-log entry is written
+ * before that change is saved (BR10.3, BR11.1, BR11.2). Only the sample loader for throwaway
+ * databases calls it without them (`runSampleLoad`).
  */
 export async function loadLaunchData(
   store: RulesAccessStore,
   input: LaunchLoadInput,
+  beforeSave?: BeforeSave,
 ): Promise<Result<LaunchLoadReport> | ImportFailure> {
   const changeIds: ChangeId[] = [];
   let version = 0;
@@ -88,6 +95,7 @@ export async function loadLaunchData(
       why: "launch load",
       source: input.source,
       now: input.now,
+      ...(beforeSave ? { beforeSave } : {}),
     });
     if (!proposed.ok) return proposed;
     const approved = await approve(proposed.value.changeId, "import");
@@ -120,6 +128,10 @@ export async function loadLaunchData(
     });
     if (!change.success)
       return fail("VALIDATION_FAILED", "the launch change did not match its shape");
+    if (beforeSave) {
+      const logged = await beforeSave(change.data.changeId);
+      if (!logged.ok) return logged;
+    }
     const saved = await store.saveProposedChange(change.data);
     if (!saved.ok) return saved;
     return ok(change.data.changeId);

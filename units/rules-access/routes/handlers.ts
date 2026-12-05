@@ -2,10 +2,20 @@ import "server-only";
 import { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
 import { ok } from "@/contracts/server/errors/result";
-import { AccountRefBody, AddAccountBody, SetRolesBody } from "@/contracts/server/schemas/requests";
+import { ids } from "@/contracts/server/schemas/primitives";
+import {
+  AccountRefBody,
+  AddAccountBody,
+  ApproveChangeBody,
+  changeSetBodyFor,
+  CheckStateBody,
+  ProposeChangeBody,
+  SetRolesBody,
+} from "@/contracts/server/schemas/requests";
 import type { StaffRole } from "@/contracts/types/interfaces/units";
 import {
   internalBoundary,
+  MAX_CHANGE_SET_BYTES,
   type Caller,
   type InternalHandler,
   type InternalReply,
@@ -18,10 +28,13 @@ import {
 } from "@/units/rules-access/routes/cookies";
 
 /*
- * The rules-access C2 routes of Bolt 12 (plan Step 19; contract-summary.md C2, CN-14, CN-15): staff
- * sign-in, the callback, step-up and sign-out, the health route, account management and the access
- * log. Each is built with {@link internalBoundary}. Account IDs travel in request bodies, never in a
- * path. The other C2 routes come with Bolt 13 (rules), test-set-quality (U10) and internal-ui (U11).
+ * The rules-access C2 routes (contract-summary.md C2, CN-14, CN-15, CN-16). Bolt 12 (plan Step 19):
+ * staff sign-in, the callback, step-up and sign-out, the health route, account management and the
+ * access log. Bolt 13 (plan Step 26): the rule lists, change sets for reference items, catalogue
+ * entries and labelling settings, approval and withdrawal, "switch now", the declaration sync, the
+ * snapshot export and anonymising an account. Each is built with {@link internalBoundary}. Account IDs
+ * travel in request bodies, never in a path. The test-set, accuracy-run, promotion, dashboard and
+ * support routes belong to test-set-quality (U10); promotion reaches `setCheckLive` from there.
  */
 
 const NO_BODY = z.undefined();
@@ -206,7 +219,7 @@ const setRoles = internalBoundary(
   },
 );
 
-const accountSwitch = (which: "deactivateAccount" | "activateAccount") =>
+const accountSwitch = (which: "deactivateAccount" | "activateAccount" | "anonymiseAccount") =>
   internalBoundary(
     {
       changesState: true,
@@ -241,6 +254,154 @@ const readAccessLog = internalBoundary(
   },
 );
 
+// ---------- Bolt 13: the rule library (plan Step 26; US8.1, US8.2, US8.4) ----------
+
+const CheckParams = z.strictObject({ checkId: ids.CheckId });
+const ChangeParams = z.strictObject({ changeId: ids.ChangeId });
+const RULE_READERS: readonly StaffRole[] = ["ops", "domain-admin"];
+
+/** A list route of the library for ops and domain admins (NFR15; performance design 4). */
+const libraryList = (which: "listChecks" | "listItems" | "listChanges" | "listOverdue") =>
+  internalBoundary(
+    {
+      changesState: false,
+      access: "session",
+      roles: RULE_READERS,
+      rateLimit: "api",
+      input: input(PageQuery, NO_BODY),
+    },
+    async ({ input: i, caller, container }) => {
+      const listed = await container.rulesAccess[which]({
+        staffId: callerOf(caller).staffId,
+        ...page(i.query),
+      });
+      return listed.ok ? json(200, listed.value) : listed;
+    },
+  );
+
+/**
+ * A change-set route (W2; FR14.2, BR2.1 to BR2.4): the change is proposed and waits for approval
+ * (202 with its ID and any keep-live warnings, R-15). A refusal lists the failing edits (BR2.3). The
+ * role check of the route lets both library roles in; the unit decides by what the edits touch (check
+ * edits need ops, everything else a domain admin; BR10.2).
+ */
+const proposeRoute = (bodySchema: z.ZodType, roles: readonly StaffRole[]) =>
+  internalBoundary(
+    {
+      changesState: true,
+      access: "session",
+      roles,
+      rateLimit: "api",
+      body: "json",
+      maxBodyBytes: MAX_CHANGE_SET_BYTES,
+      input: input(NO_QUERY, bodySchema),
+    },
+    async ({ input: i, caller, container }) => {
+      const proposed = await container.rulesAccess.proposeChange({
+        staffId: callerOf(caller).staffId,
+        ...(i.body as Omit<Parameters<typeof container.rulesAccess.proposeChange>[0], "staffId">),
+      });
+      return proposed.ok ? json(202, proposed.value) : proposed;
+    },
+  );
+
+const approveChange = internalBoundary(
+  {
+    changesState: true,
+    access: "session",
+    roles: RULE_READERS,
+    rateLimit: "api",
+    body: "json",
+    pathParams: true,
+    input: z.strictObject({ query: NO_QUERY, body: ApproveChangeBody, params: ChangeParams }),
+  },
+  async ({ input: i, caller, container }) => {
+    const approved = await container.rulesAccess.approveChange({
+      ...callerOf(caller),
+      changeId: i.params.changeId,
+      ...i.body,
+    });
+    return approved.ok ? json(200, approved.value) : approved;
+  },
+);
+
+const withdrawChange = internalBoundary(
+  {
+    changesState: true,
+    access: "session",
+    roles: RULE_READERS,
+    rateLimit: "api",
+    pathParams: true,
+    input: z.strictObject({ query: NO_QUERY, body: NO_BODY, params: ChangeParams }),
+  },
+  async ({ input: i, caller, container }) => {
+    const withdrawn = await container.rulesAccess.withdrawChange({
+      staffId: callerOf(caller).staffId,
+      changeId: i.params.changeId,
+    });
+    return withdrawn.ok ? empty() : withdrawn;
+  },
+);
+
+/** "Switch now" (BR4.5, BR4.6; CN-14, CN-16): proposed and approved at once, 200 with the new version. */
+const switchCheckState = internalBoundary(
+  {
+    changesState: true,
+    access: "session",
+    roles: ["ops"],
+    rateLimit: "api",
+    body: "json",
+    pathParams: true,
+    input: z.strictObject({ query: NO_QUERY, body: CheckStateBody, params: CheckParams }),
+  },
+  async ({ input: i, caller, container }) => {
+    const switched = await container.rulesAccess.switchCheckState({
+      ...callerOf(caller),
+      checkId: i.params.checkId,
+      ...i.body,
+    });
+    return switched.ok ? json(200, switched.value) : switched;
+  },
+);
+
+/** The declaration sync (BR4.2, BR4.3; R-21): its own approval and version, or none when nothing differs. */
+const declarationSync = internalBoundary(
+  {
+    changesState: true,
+    access: "session",
+    roles: ["ops"],
+    rateLimit: "api",
+    input: input(NO_QUERY, NO_BODY),
+  },
+  async ({ caller, container }) => {
+    const synced = await container.rulesAccess.syncDeclarations(callerOf(caller));
+    return synced.ok ? json(200, synced.value) : synced;
+  },
+);
+
+/** The rule snapshot file for the offline accuracy runner (C13; BR5.9): ops with a fresh second factor. */
+const snapshotExport = internalBoundary(
+  {
+    changesState: false,
+    access: "session",
+    roles: ["ops"],
+    rateLimit: "api",
+    input: input(NO_QUERY, NO_BODY),
+  },
+  async ({ caller, container }) => {
+    const file = await container.rulesAccess.exportSnapshotFile(callerOf(caller));
+    if (!file.ok) return file;
+    return ok({
+      status: 200,
+      bytes: file.value,
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Disposition": 'attachment; filename="rule-snapshot.json"',
+      },
+    });
+  },
+);
+
 /** Every built C2 route by OpenAPI path (under `/internal/api`) and method. */
 export const INTERNAL_ROUTES: Readonly<Record<string, Readonly<Record<string, InternalHandler>>>> =
   {
@@ -253,5 +414,27 @@ export const INTERNAL_ROUTES: Readonly<Record<string, Readonly<Record<string, In
     "/accounts/roles": { PUT: setRoles },
     "/accounts/deactivate": { POST: accountSwitch("deactivateAccount") },
     "/accounts/activate": { POST: accountSwitch("activateAccount") },
+    "/accounts/anonymise": { POST: accountSwitch("anonymiseAccount") },
     "/access-log": { GET: readAccessLog },
+    "/rules/checks": { GET: libraryList("listChecks") },
+    "/rules/checks/{checkId}/state": { PUT: switchCheckState },
+    "/rules/reference-items": {
+      GET: libraryList("listItems"),
+      POST: proposeRoute(changeSetBodyFor("reference-item"), ["domain-admin"]),
+    },
+    "/rules/catalogue-entries": {
+      POST: proposeRoute(changeSetBodyFor("catalogue-entry"), ["domain-admin"]),
+    },
+    "/rules/labelling-settings": {
+      PUT: proposeRoute(changeSetBodyFor("labelling-settings"), ["domain-admin"]),
+    },
+    "/rules/overdue": { GET: libraryList("listOverdue") },
+    "/rules/changes": {
+      GET: libraryList("listChanges"),
+      POST: proposeRoute(ProposeChangeBody, RULE_READERS),
+    },
+    "/rules/changes/{changeId}/approve": { POST: approveChange },
+    "/rules/changes/{changeId}/withdraw": { POST: withdrawChange },
+    "/rules/declaration-sync": { POST: declarationSync },
+    "/rules/snapshot-export": { GET: snapshotExport },
   };

@@ -300,5 +300,41 @@ export function describeAccessStoreContract(name: string, factory: AccessStoreFa
       expect(await store.hit(other, T0)).toEqual({ ok: true, value: 1 });
       expect(await store.hit(key, at(1))).toEqual({ ok: true, value: 1 });
     });
+
+    it("anonymises an inactive account for good and keeps the log marker (NFR8.3; CN-16)", async () => {
+      const account = syntheticAccount({ active: false, deactivatedAt: T0 });
+      const by = newId("StaffId");
+      expect((await store.withAccountsLock((tx) => tx.insertAccount(account))).ok).toBe(true);
+      const done = await store.withAccountsLock((tx) =>
+        tx.updateAccount(account.staffId, { anonymise: { at: at(1), by } }),
+      );
+      expect(done.ok).toBe(true);
+      const read = await store.getAccount(account.staffId);
+      expect(read.ok && read.value).toMatchObject({
+        staffId: account.staffId,
+        displayName: `former-${account.staffId}`,
+        subject: `former-${account.staffId}`,
+        active: false,
+        anonymisedAt: at(1),
+        anonymisedBy: by,
+      });
+      const old = await store.findAccountByIdentity(ISSUER, account.subject);
+      expect(old).toEqual({ ok: true, value: undefined });
+      const reactivate = await store.withAccountsLock((tx) =>
+        tx.updateAccount(account.staffId, { active: true }),
+      );
+      expect(reactivate.ok).toBe(false);
+      const entry = syntheticEntry({
+        action: "account-deactivated",
+        targetType: "staff-account",
+        targetId: account.staffId,
+        marker: "anonymised",
+      });
+      expect((await store.appendLog(entry)).ok).toBe(true);
+      const log = await store.readLog({ limit: 10 });
+      expect(log.ok && log.value.rows.find((e) => e.accessLogId === entry.accessLogId)).toEqual(
+        entry,
+      );
+    });
   });
 }

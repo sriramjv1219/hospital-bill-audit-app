@@ -25,6 +25,7 @@ export const LOG_AUDIT_SINK: AuditSink = {
         ...(e.targetId !== undefined ? { accessTargetId: e.targetId } : {}),
         accessOutcome: e.outcome,
         accessChannel: e.channel,
+        ...(e.marker ? { accessMarker: e.marker } : {}),
       });
     }
     return okVoid();

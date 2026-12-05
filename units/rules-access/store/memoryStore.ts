@@ -1,17 +1,25 @@
 import "server-only";
 import type { Result } from "@/contracts/types/errors";
-import type { ChangeId } from "@/contracts/types/ids";
+import type { ChangeId, PromotionId, StaffId } from "@/contracts/types/ids";
 import { fail, ok, okVoid } from "@/contracts/server/errors/result";
 import { itemRef, listNameOf, type ItemType } from "@/units/rules-access/model/common";
 import type {
+  ChangeStatus,
   LibraryVersion,
   NewRevision,
+  PromotionRef,
   RuleChange,
   StoredRevision,
 } from "@/units/rules-access/model/library";
 import {
   DEFAULT_LOCK_LIMITS,
+  LISTED_TARGETS,
+  changeCursor,
+  reviewCursor,
+  type ChangeCursor,
+  type ChangePage,
   type ItemPage,
+  type ReviewCursor,
   type LibraryTx,
   type LockLimits,
   type RulesAccessStore,
@@ -22,6 +30,7 @@ interface State {
   versions: LibraryVersion[];
   revisions: StoredRevision[];
   changes: Map<string, RuleChange>;
+  promotions: PromotionRef[];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -33,7 +42,7 @@ const clone = <T>(value: T): T => structuredClone(value);
  * limit, and a transaction that rolls back unless it succeeded.
  */
 export class InMemoryRulesAccessStore implements RulesAccessStore {
-  private state: State = { versions: [], revisions: [], changes: new Map() };
+  private state: State = { versions: [], revisions: [], changes: new Map(), promotions: [] };
   private tail: Promise<unknown> = Promise.resolve();
   /** Set by tests to make the next calls fail like a store that is down. */
   down = false;
@@ -110,6 +119,92 @@ export class InMemoryRulesAccessStore implements RulesAccessStore {
     return ok({ rows: page, ...(next ? { next } : {}) });
   }
 
+  async listChanges(input: {
+    status?: ChangeStatus;
+    after?: ChangeCursor;
+    limit: number;
+  }): Promise<Result<ChangePage>> {
+    const down = this.unavailable<ChangePage>();
+    if (down) return down;
+    const newestFirst = (a: RuleChange, b: RuleChange) =>
+      a.proposedAt !== b.proposedAt
+        ? a.proposedAt < b.proposedAt
+          ? 1
+          : -1
+        : a.changeId < b.changeId
+          ? 1
+          : a.changeId > b.changeId
+            ? -1
+            : 0;
+    const after = input.after;
+    const all = [...this.state.changes.values()]
+      .filter((c) => input.status === undefined || c.status === input.status)
+      .filter(
+        (c) =>
+          !after ||
+          c.proposedAt < after.proposedAt ||
+          (c.proposedAt === after.proposedAt && c.changeId < after.changeId),
+      )
+      .sort(newestFirst);
+    const page = all.slice(0, input.limit).map((c) => {
+      const { edits, ...rest } = clone(c);
+      return {
+        change: rest,
+        editCount: edits.length,
+        targets: edits.slice(0, LISTED_TARGETS).map((e) => ({
+          targetType: e.targetType,
+          targetKey: e.targetKey,
+          operation: e.operation,
+        })),
+      };
+    });
+    const last = page[page.length - 1];
+    const next = all.length > input.limit && last ? changeCursor(last.change) : undefined;
+    return ok({ rows: page, ...(next ? { next } : {}) });
+  }
+
+  async listReviewDue(input: {
+    day: string;
+    owners: readonly StaffId[];
+    after?: ReviewCursor;
+    limit: number;
+  }): Promise<Result<ItemPage>> {
+    const down = this.unavailable<ItemPage>();
+    if (down) return down;
+    const best = new Map<string, StoredRevision>();
+    for (const row of this.state.revisions) {
+      const id = itemRef(row.itemType, row.itemKey);
+      if ((best.get(id)?.revision ?? 0) < row.revision) best.set(id, row);
+    }
+    const key = (r: Pick<StoredRevision, "reviewDate" | "itemType" | "itemKey">) =>
+      [r.reviewDate, r.itemType, r.itemKey] as const;
+    const before = (a: readonly string[], b: readonly string[]) => {
+      for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i] < b[i];
+      return false;
+    };
+    const after = input.after;
+    const due = [...best.values()]
+      .filter((r) => !r.ended && (r.reviewDate < input.day || input.owners.includes(r.owner)))
+      .filter((r) => !after || before(key(after), key(r)))
+      .sort((a, b) => (before(key(a), key(b)) ? -1 : before(key(b), key(a)) ? 1 : 0));
+    const page = due.slice(0, input.limit).map(clone);
+    const last = page[page.length - 1];
+    const next = due.length > input.limit && last ? reviewCursor(last) : undefined;
+    return ok({ rows: page, ...(next ? { next } : {}) });
+  }
+
+  async promotionsOf(checkId: string): Promise<Result<readonly PromotionRef[]>> {
+    const down = this.unavailable<readonly PromotionRef[]>();
+    if (down) return down;
+    return ok(
+      clone(
+        this.state.promotions
+          .filter((p) => p.checkId === checkId)
+          .sort((a, b) => (a.promotedAt < b.promotedAt ? -1 : a.promotedAt > b.promotedAt ? 1 : 0)),
+      ),
+    );
+  }
+
   async withLibraryLock<T>(body: (tx: LibraryTx) => Promise<Result<T>>): Promise<Result<T>> {
     const down = this.unavailable<T>();
     if (down) return down;
@@ -150,6 +245,11 @@ export class InMemoryRulesAccessStore implements RulesAccessStore {
   }
 
   async close(): Promise<void> {}
+
+  /** Test-only: every promotion, in write order. */
+  dumpPromotions(): PromotionRef[] {
+    return clone(this.state.promotions);
+  }
 
   /** Test-only: every revision, in write order. */
   dump(): StoredRevision[] {
@@ -279,6 +379,22 @@ class MemoryTx implements LibraryTx {
       top.set(id, revision.revision);
       this.state.revisions.push({ ...clone(revision), libraryVersion });
     }
+    return okVoid();
+  }
+  async findPromotion(promotionId: PromotionId): Promise<Result<PromotionRef | undefined>> {
+    const found = this.state.promotions.find((p) => p.promotionId === promotionId);
+    return ok(found ? clone(found) : undefined);
+  }
+  async insertPromotion(promotion: PromotionRef): Promise<Result<void>> {
+    if (
+      this.state.promotions.some(
+        (p) => p.promotionId === promotion.promotionId || p.changeId === promotion.changeId,
+      )
+    )
+      return fail("INTERNAL", "a promotion record is used once");
+    if (promotion.steppedUpAt > promotion.promotedAt)
+      return fail("INTERNAL", "the step-up is after the promotion");
+    this.state.promotions.push(clone(promotion));
     return okVoid();
   }
   commitDespiteFailure(): void {

@@ -5,6 +5,7 @@ import { newId } from "@/contracts/server/ids/newId";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
 import { publishChange } from "@/units/rules-access/library/publish";
 import { proposeImport } from "@/units/rules-access/import/launchImport";
+import { InMemoryAccessStore } from "@/units/rules-access/store/memoryAccessStore";
 import type { ItemEdit } from "@/units/rules-access/model/library";
 import { RuleChange } from "@/units/rules-access/model/library";
 import { ORDINARY_EDIT_RULES, type EditRules } from "@/units/rules-access/model/editValidation";
@@ -129,6 +130,17 @@ export async function applyEdits(
 export function freshUnit(now: () => Date = () => NOW) {
   const store = new InMemoryRulesAccessStore();
   const unit: RulesAccessUnit = createRulesAccess({ store, now });
+  // The builder account the imports and the launch load run as (review R-01): active, ops and
+  // domain admin, in the unit's in-memory access store.
+  (unit.access.store as InMemoryAccessStore).seedAccount({
+    staffId: BUILDER,
+    displayName: "Synthetic Builder",
+    roles: ["ops", "domain-admin"],
+    issuer: "https://fake-provider.test",
+    subject: "synthetic-fresh-unit-builder",
+    active: true,
+    createdAt: NOW.toISOString(),
+  });
   return { store, unit };
 }
 
