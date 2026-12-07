@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -100,6 +101,41 @@ export function runRunner(
     { encoding: "utf8", timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024 },
   );
   return { status: run.status, stdout: run.stdout ?? "" };
+}
+
+/**
+ * Removes what the image's nonroot user wrote inside each run folder under `runsDir` (test only).
+ * On a Linux runner those files belong to that user, so the test's own user cannot delete them and
+ * the temp parent could not be removed. The same user inside the image can. Docker Desktop on the
+ * Mac maps ownership, so this matters only in CI. No network; nothing else is mounted.
+ */
+export function clearContainerFiles(image: string, runsDir: string): void {
+  if (!existsSync(runsDir)) return;
+  const script =
+    "const fs=require('fs'),p=require('path');" +
+    "for(const r of fs.readdirSync('/runs'))" +
+    "for(const e of fs.readdirSync(p.join('/runs',r)))" +
+    "fs.rmSync(p.join('/runs',r,e),{recursive:true,force:true})";
+  const run = spawnSync(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--network",
+      "none",
+      "--mount",
+      `type=bind,src=${runsDir},dst=/runs`,
+      "--entrypoint",
+      NODE_IN_IMAGE,
+      image,
+      "-e",
+      script,
+    ],
+    { encoding: "utf8", timeout: 120_000 },
+  );
+  if (run.status !== 0) {
+    throw new Error(`clearing the container's files failed: ${run.stderr ?? ""}`);
+  }
 }
 
 /** Container IDs still carrying the run label, removed or not. */

@@ -27,6 +27,7 @@ import { describeWithDocker } from "../../reader/docker";
 import {
   REPO_ROOT,
   accuracyImage,
+  clearContainerFiles,
   codeCommit,
   filesHolding,
   labelled,
@@ -70,14 +71,16 @@ describeWithDocker("accuracy-runner container", () => {
     if (!parent) return;
     // The job keeps the run logs only, never pages or detailed reports (cicd-pipeline section 5).
     const keep = process.env.ACCURACY_RESULTS_DIR;
+    const runs = path.join(parent, "runs");
     if (keep) {
       mkdirSync(keep, { recursive: true });
-      const runs = path.join(parent, "runs");
       for (const runId of existsSync(runs) ? readdirSync(runs) : []) {
         const log = path.join(runs, runId, "run-log.json");
         if (existsSync(log)) copyFileSync(log, path.join(keep, `${runId}.run-log.json`));
       }
     }
+    // On a Linux runner the container's files belong to its nonroot user; remove them as that user.
+    if (image) clearContainerFiles(image, runs);
     rmSync(parent, { recursive: true, force: true });
   });
 
