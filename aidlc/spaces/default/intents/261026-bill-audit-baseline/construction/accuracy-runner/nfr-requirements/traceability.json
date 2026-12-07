@@ -1,0 +1,28 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "accuracy-runner",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7", "NFR8", "NFR9", "NFR10", "NFR11", "NFR12", "NFR13", "NFR14", "NFR15", "NFR16", "NFR17", "NFR18", "NFR19", "NFR20", "NFR21"],
+  "coverage": [
+    { "id": "NFR1", "status": "N/A", "target": "First-insight speed is for families' reports in the app and worker; the runner is an offline tool with no family-facing path" },
+    { "id": "NFR2", "status": "N/A", "target": "Full-report speed is for families' reports in the app and worker; the runner has no family-facing path" },
+    { "id": "NFR3", "status": "N/A", "target": "Availability applies to deployed upload, processing and download; the runner is never deployed" },
+    { "id": "NFR4", "status": "OK", "target": "NFR4.1, NFR4.2, NFR4.3, NFR4.4, NFR4.5, NFR4.6" },
+    { "id": "NFR5", "status": "N/A", "target": "Finding explainability is built by findings-report; the runner only scores outcomes against labels" },
+    { "id": "NFR6", "status": "OK", "target": "NFR6.1" },
+    { "id": "NFR7", "status": "OK", "target": "NFR7.1, NFR7.2, NFR7.3, NFR7.4, NFR7.5, NFR7.6, NFR7.7, NFR7.8" },
+    { "id": "NFR8", "status": "OK", "target": "NFR8.1, NFR8.2, NFR8.3" },
+    { "id": "NFR9", "status": "OK", "target": "NFR9.1" },
+    { "id": "NFR10", "status": "N/A", "target": "Incident response is an operational process designed in the Operation phase" },
+    { "id": "NFR11", "status": "N/A", "target": "Device and network targets belong to family-ui; the runner has no screens" },
+    { "id": "NFR12", "status": "N/A", "target": "Accessibility belongs to family-ui and internal-ui; the runner has no screens" },
+    { "id": "NFR13", "status": "N/A", "target": "Rupee and date formatting is for user-facing text; the runner writes fractions, counts and IDs" },
+    { "id": "NFR14", "status": "N/A", "target": "Capacity at 10 times pilot volume applies to the deployed system; the runner's own run time is NFR4.5" },
+    { "id": "NFR15", "status": "N/A", "target": "Rule-change auditability is owned by rules-access; the runner only loads an exported snapshot" },
+    { "id": "NFR16", "status": "OK", "target": "NFR16.1, NFR16.2" },
+    { "id": "NFR17", "status": "N/A", "target": "Content safety applies to report and letter wording from findings-report; the runner writes no user-facing text" },
+    { "id": "NFR18", "status": "N/A", "target": "Queue monitoring applies to deployed processing; the runner is run by hand and reports its own figures and run log" },
+    { "id": "NFR19", "status": "OK", "target": "NFR19.1" },
+    { "id": "NFR20", "status": "OK", "target": "NFR20.1" },
+    { "id": "NFR21", "status": "N/A", "target": "Next.js telemetry is turned off once for the whole app in Bolt 1 (contracts NFR21.1); the runner does not start Next.js" }
+  ]
+}

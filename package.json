@@ -31,7 +31,7 @@
     "job:key-retirement": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs units/bill-analysis/jobs/keyRetirementMain.ts",
     "test:db:up": "node scripts/rules-access/test-db.mjs up",
     "test:db:down": "node scripts/rules-access/test-db.mjs down",
-    "test:db": "jest --config jest.db.config.ts tests/db/rules-access",
+    "test:db": "jest --config jest.db.config.ts tests/db/rules-access tests/db/accuracy-runner",
     "rules-access:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/migrate.ts",
     "rules-access:load-sample": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/load-sample.ts",
     "rules-access:large-import": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/large-import.ts",
@@ -39,7 +39,10 @@
     "rules-access:first-account": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/first-account.ts",
     "rules-access:large-approval": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/large-approval.ts",
     "rules-access:pause": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/pause.ts",
-    "rules-access:declaration-sync": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/declaration-sync.ts"
+    "rules-access:declaration-sync": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/declaration-sync.ts",
+    "accuracy:run": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs units/accuracy-runner/launcher/main.ts",
+    "accuracy:make-set": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/accuracy/make-set.ts",
+    "accuracy:snapshot": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/accuracy/snapshot.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.1.1",
@@ -66,6 +69,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "^10.1.8",

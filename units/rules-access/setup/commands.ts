@@ -8,6 +8,14 @@ import type { ImportFailure } from "@/units/rules-access/import/launchImport";
 import { readBuildProfile, type ConfigEnv } from "@/contracts/server/config/runtimeConfig";
 import { loadLaunchData, type LaunchLoadInput } from "@/units/rules-access/import/launchLoad";
 import type { RulesAccessStore } from "@/units/rules-access/store/store";
+import { z } from "zod";
+import { fail, ok } from "@/contracts/server/errors/result";
+import { ids } from "@/contracts/server/schemas/primitives";
+import { AccessLogWriter } from "@/units/rules-access/accesslog/entries";
+import { holdsRole } from "@/units/rules-access/auth/gate";
+import { operation } from "@/units/rules-access/boundary";
+import { RulesLibrary } from "@/units/rules-access/library/rulesLibrary";
+import { encodeSnapshotFile } from "@/units/rules-access/library/snapshotFile";
 
 /** What a builder command prints and how it ends; the scripts under `scripts/rules-access` print it. */
 export interface CommandReport {
@@ -226,5 +234,72 @@ export async function runDeclarationSync(
         ? `declaration-sync: ${added} added, ${retired} retired, ${revived} revived in ${ruleLibraryVersion}`
         : "declaration-sync: the stored checks already match the declarations; nothing published",
     ],
+  };
+}
+
+/**
+ * Why the snapshot export must not run here, or `undefined` when it may (accuracy-runner review
+ * R-01): it refuses the launch profile and a profile that cannot be read, as the sample loader does.
+ * The other builder commands (large import, large approval, pause, declaration sync) have no
+ * profile guard; this one is added for the export only, because it hands out the whole snapshot.
+ */
+export function snapshotExportRefusal(env: ConfigEnv = process.env): CommandReport | undefined {
+  const profile = readBuildProfile(env);
+  if (profile.ok && profile.value !== "launch") return undefined;
+  return {
+    exitCode: 1,
+    lines: [
+      "snapshot-export: refused: the snapshot export is for throwaway local and test databases, never the launch profile",
+    ],
+  };
+}
+
+const SnapshotExportInput = z.strictObject({ staffId: ids.StaffId });
+
+/**
+ * The builder's snapshot export (accuracy-runner Q10 A and review R-01; contract-summary CN-18): the
+ * rule-snapshot file of the latest library version, made on the builder's machine through the set-up
+ * path. It is a set-up command like {@link runLargeImport} and {@link runPause}, not a C13
+ * operation: it is on neither the `RulesAccess` interface nor the facade, so no code holding a
+ * `RulesAccess` object can reach it. It
+ *   1. refuses the launch profile and an unreadable one ({@link snapshotExportRefusal});
+ *   2. checks its input with a strict schema;
+ *   3. needs the named account to be active and hold ops (BR10.3), else `ROLE_DENIED`;
+ *   4. writes the access-log entry first, action `export` and channel `command`, and exports nothing
+ *      when it cannot be written (BR11.1, BR11.2);
+ *   5. answers the same bytes as the web `exportSnapshotFile` for the same library version.
+ * `store` and `access` are the set-up role's connections. The caller writes the bytes outside the
+ * repository.
+ */
+export async function runSnapshotExport(
+  store: RulesAccessStore,
+  access: AccessStore,
+  input: { staffId: StaffId },
+  env: ConfigEnv = process.env,
+): Promise<CommandReport & { readonly bytes?: Uint8Array }> {
+  const refused = snapshotExportRefusal(env);
+  if (refused) return refused;
+  const exported = await operation(SnapshotExportInput, input, async (i) => {
+    const account = await access.getAccount(i.staffId as StaffId);
+    if (!account.ok) return account;
+    if (!holdsRole(account.value, ["ops"])) return fail("ROLE_DENIED", "role");
+    const pinned = await new RulesLibrary({ store }).pin();
+    if (!pinned.ok) return pinned;
+    const logged = await new AccessLogWriter(access).write({
+      staffId: i.staffId as StaffId,
+      action: "export",
+      targetType: "rule-snapshot",
+      targetId: pinned.value.snapshot.ruleLibraryVersion,
+      outcome: "allowed",
+      channel: "command",
+    });
+    if (!logged.ok) return logged;
+    return ok(encodeSnapshotFile(pinned.value.snapshot));
+  });
+  if (!exported.ok) return failed("snapshot-export", exported);
+  return {
+    exitCode: 0,
+    lines: [`snapshot-export: ${exported.value.length} bytes`],
+    bytes: exported.value,
   };
 }

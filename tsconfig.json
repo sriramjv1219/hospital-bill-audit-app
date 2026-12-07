@@ -33,6 +33,8 @@
     "tests/**/*.ts",
     "tests/**/*.tsx",
     "units/**/*.ts",
+    "units/accuracy-runner/**/*.ts",
+    "scripts/accuracy/**/*.ts",
     "reader/**/*.ts"
   ],
   "exclude": ["node_modules", ".claude", "aidlc", "coverage", "playwright-report", "test-results"]

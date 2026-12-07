@@ -29,6 +29,41 @@ describe("reader trial helpers", () => {
     expect(accuracyOf(undefined, key).lines.correct).toBe(0);
   });
 
+  it("counts a line only when its cells are read exactly, with no surplus cell (TS-5)", async () => {
+    const key = await answerKey("final-bill-p2");
+    const cells = (l: Record<string, string>) =>
+      Object.entries(l).map(([field, text]) => ({ field, text }));
+    const surplus = accuracyOf(
+      { lineItems: key.lines.map((l) => ({ cells: [...cells(l), { field: "note", text: "x" }] })) },
+      key,
+    );
+    expect(surplus.lines).toEqual({ correct: 0, total: key.lines.length });
+    const oneShort = accuracyOf(
+      { lineItems: key.lines.slice(1).map((l) => ({ cells: cells(l) })) },
+      key,
+    );
+    expect(oneShort.lines).toEqual({ correct: key.lines.length - 1, total: key.lines.length });
+  });
+
+  it("scores duplicate key lines read once as one of two (TS-5)", () => {
+    const line = { description: "SYNTHETIC ward charge", amount: "100.00" };
+    const key = { header: {}, dischargeSummary: {}, totals: {}, lines: [line, { ...line }] };
+    const reading = {
+      lineItems: [
+        {
+          cells: Object.entries(line).map(([field, text]) => ({ field, text })),
+        },
+      ],
+    };
+    const acc = accuracyOf(reading, key as unknown as Parameters<typeof accuracyOf>[1]);
+    expect(acc.lines).toEqual({ correct: 1, total: 2 });
+    const twice = accuracyOf(
+      { lineItems: [...reading.lineItems, ...reading.lineItems] },
+      key as unknown as Parameters<typeof accuracyOf>[1],
+    );
+    expect(twice.lines).toEqual({ correct: 2, total: 2 });
+  });
+
   it("writes the trial table with the no-network and local-models columns", () => {
     const table = trialTable([
       {
@@ -44,6 +79,7 @@ describe("reader trial helpers", () => {
       },
     ]);
     expect(table).toContain("| x | 1 | 50.0% | 75.0% | 3 ms | 4 ms | yes | yes | no |");
+    expect(table).toContain("one to one (TS-5)");
   });
 
   it("runs the reader image with no network, read-only and a memory-backed /tmp", () => {

@@ -1,0 +1,153 @@
+{
+  "stage": "nfr-design",
+  "unit": "accuracy-runner",
+  "upstream_ids": [
+    "NFR4.1",
+
+    "NFR4.2",
+    "NFR4.3",
+    "NFR4.4",
+    "NFR4.5",
+    "NFR4.6",
+    "NFR6.1",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR7.7",
+    "NFR7.8",
+    "NFR7.12",
+    "NFR8.1",
+    "NFR8.2",
+    "NFR8.3",
+    "NFR9.1",
+    "NFR16.1",
+    "NFR16.2",
+    "NFR19.1",
+    "NFR20.1"
+  ],
+  "coverage": [
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "security-design.md section 4.1: one-to-one line matching by exact cells, extra lines counted, good-photo-only photo figure, shared with the reader trial"
+    },
+    {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "security-design.md section 4.2: line checks match by labelled line, whole-bill checks by bill; precision, missed rate and bill counts per check"
+    },
+    {
+      "id": "NFR4.3",
+      "status": "OK",
+      "target": "security-design.md section 4.2: checks run on the proven LabelledBill through runChecksOnLabelled; readings never reach labels"
+    },
+    {
+      "id": "NFR4.4",
+      "status": "OK",
+      "target": "security-design.md section 4.4: coverage counts from each scored bill's proven coverage.json"
+    },
+    {
+      "id": "NFR4.5",
+      "status": "OK",
+      "target": "security-design.md section 7: 4-process reader pool, about 3.8 s per page budget, timing in the run log, pool size as the first remedy"
+    },
+    {
+      "id": "NFR4.6",
+      "status": "OK",
+      "target": "security-design.md section 4.3: value and run-log note for every empty case; section 11: measured rule and photo-figure point handed to U10"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "security-design.md section 9: sorted bills, checks and keys, readings reassembled in page order; two real-reader runs in the container test"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "security-design.md section 1: --network none, --read-only, read-only mounts, writable /out plus in-memory /reader-tmp and /dev/shm only, temp, home and cache folders set in the image, model checksums at start (Q3 B, Q3a A)"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "security-design.md section 2: every bill file regenerated and compared byte for byte, extra files refused, no bypass (Q1 A, closes R-09)"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "security-design.md section 3: snapshot, manifest, then per-bill proof, label schemas and page limits, in that order"
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "security-design.md section 5.2: shared AccuracyRunResult check before writing; no file on failure"
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "security-design.md section 5.2: SHA-256 of the final bytes after the rename, printed by the launcher; section 11: U10 hand-off"
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "security-design.md section 1: launcher reads the commit and clean flag, passes CODE_COMMIT, tags accuracy-runner:<commit>"
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "security-design.md section 3: snapshot only through loadSnapshotFile; no store connection or staff credentials"
+    },
+    {
+      "id": "NFR7.8",
+      "status": "OK",
+      "target": "security-design.md section 10: no secrets; only run ID, commit and clean flag passed in"
+    },
+    {
+      "id": "NFR7.12",
+      "status": "N/A",
+      "target": "rules-access's own snapshot-file requirement, cited by this unit's NFR7.3 and NFR7.7; the runner relies on it through loadSnapshotFile (security-design.md section 3)"
+    },
+    {
+      "id": "NFR8.1",
+      "status": "OK",
+      "target": "security-design.md section 8: allow-list logger, reader and check messages reduced to reason codes; canary test in section 12"
+    },
+    {
+      "id": "NFR8.2",
+      "status": "OK",
+      "target": "security-design.md sections 5.1 and 5.4: local-only detail report, result file picked by printed path, pruning at start by the launcher"
+    },
+    {
+      "id": "NFR8.3",
+      "status": "OK",
+      "target": "security-design.md sections 5.2 and 8: C5 fields only, enforced by the strict schema"
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "security-design.md section 2.5: no real-bill code path; later reviewed change gated on residency and the home for real bills"
+    },
+    {
+      "id": "NFR16.1",
+      "status": "OK",
+      "target": "security-design.md section 9: reader versions from its self-check and checksums, rule and reference versions from the snapshot"
+    },
+    {
+      "id": "NFR16.2",
+      "status": "OK",
+      "target": "security-design.md section 3: only manifest-listed bills are opened"
+    },
+    {
+      "id": "NFR19.1",
+      "status": "OK",
+      "target": "security-design.md section 9: serviceApproved looked up in bill-analysis's approved-reader list"
+    },
+    {
+      "id": "NFR20.1",
+      "status": "OK",
+      "target": "security-design.md section 12: Jest cases per area on synthetic bills, plus the container test with jest.reader.config.ts"
+    }
+  ]
+}

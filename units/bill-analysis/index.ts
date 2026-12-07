@@ -171,3 +171,11 @@ export class BillAnalysisUnit implements BillAnalysis {
 export function createBillAnalysis(deps: BillAnalysisDeps): BillAnalysisUnit {
   return new BillAnalysisUnit(deps);
 }
+
+// ---------- C10 accuracy operations (change note CN-17) ----------
+
+export {
+  BillAnalysisAccuracyUnit,
+  createBillAnalysisAccuracy,
+  type AccuracyReaderSetup,
+} from "@/units/bill-analysis/accuracy/accuracyEntry";
