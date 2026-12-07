@@ -206,6 +206,49 @@ export interface BillAnalysis extends SessionDataOwner {
   >;
 }
 
+/** Input of `checkLabelledBill` (C10 accuracy operations, CN-17), derived from its schema (NFR7.1). */
+export type CheckLabelledBillInput = In<typeof Ops.CheckLabelledBillInput>;
+/** Input of `readAccuracyPage` (C10 accuracy operations, CN-17), derived from its schema (NFR7.1). */
+export type ReadAccuracyPageInput = In<typeof Ops.ReadAccuracyPageInput>;
+/** Input of `isReaderApprovedForRealBills` (C10 accuracy operations, CN-17), derived from its schema (NFR7.1). */
+export type ReaderApprovalInput = In<typeof Ops.ReaderApprovalInput>;
+/** The answer of `readAccuracyPage` (CN-17). */
+export type AccuracyPageReading = z.output<typeof Ops.AccuracyPageReading>;
+/** The answer of `checkClasses` (CN-17, Q8 B). */
+export type AccuracyCheckClasses = z.output<typeof Ops.AccuracyCheckClasses>;
+/** A check class as `checkClasses` gives it (CN-17, Q8 B). */
+export type AccuracyCheckClass = (typeof Ops.ACCURACY_CHECK_CLASSES)[number];
+/** A reader tier an accuracy run may read on (CN-17); never the real-bill tier. */
+export type AccuracyReaderTier = (typeof Ops.ACCURACY_READER_TIERS)[number];
+
+/**
+ * The reader the accuracy runner supplies (CN-17): its own reader processes, behind
+ * bill-analysis's reader gateway, which checks every page and every answer. Its answer is never
+ * trusted: the gateway parses it and refuses a reader it was not wired with.
+ */
+export interface AccuracyReaderEngine {
+  readonly name: string;
+  readPage(input: ReadAccuracyPageInput): Promise<Result<unknown>>;
+}
+
+/**
+ * C10 accuracy operations (change note CN-17), for the offline accuracy runner (U12): the checks
+ * on a labelled bill with no store or reader setup, one page read with a caller-supplied reader
+ * returning the read lines, the approved-reader lookup for real bills, and each check's class from
+ * bill-analysis's own check definitions (Q8 B). Additive: `BillAnalysis`
+ * is unchanged.
+ */
+export interface BillAnalysisAccuracy {
+  /** The same outcomes as `runChecksOnLabelled`. */
+  checkLabelledBill(input: CheckLabelledBillInput): Promise<Result<CheckOutcome[]>>;
+  /** Errors: VALIDATION_FAILED (no reader wired, or a refused page), READ_FAILED. */
+  readAccuracyPage(input: ReadAccuracyPageInput): Promise<Result<AccuracyPageReading>>;
+  /** True only when that exact reader version may read real bills (NFR9.1, NFR19.1). */
+  isReaderApprovedForRealBills(input: ReaderApprovalInput): Promise<Result<{ approved: boolean }>>;
+  /** Each check's class from bill-analysis's check definitions, sorted by check ID (Q8 B). */
+  checkClasses(): Promise<Result<AccuracyCheckClasses>>;
+}
+
 // ---------- C11 findings-report ----------
 
 /** Input of `buildFindings` (C11 findings-report), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */

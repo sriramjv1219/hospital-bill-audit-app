@@ -11,7 +11,13 @@ const createJestConfig = nextJest({ dir: "./" });
 
 const config: Config = {
   testEnvironment: "node",
-  testMatch: ["<rootDir>/tests/reader/**/*.test.ts"],
+  // The accuracy runner's container test shares this environment (accuracy-runner plan Step 18);
+  // each job passes its own folder, so the reader job never runs it and the runner job never runs
+  // the reader's tests.
+  testMatch: [
+    "<rootDir>/tests/reader/**/*.test.ts",
+    "<rootDir>/tests/accuracy-runner/container/**/*.test.ts",
+  ],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/$1",
     "^server-only$": "<rootDir>/tests/mocks/empty.js",

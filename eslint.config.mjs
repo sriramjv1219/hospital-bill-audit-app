@@ -112,6 +112,40 @@ const rulesAccessPaths = [
   openidRestriction,
 ];
 
+/**
+ * Import boundaries for the accuracy-runner unit (accuracy-runner code-generation plan Step 1;
+ * tech-stack-decisions TS-1; NFR7.7):
+ * - the runner reaches bill-analysis and rules-access only through their `index.ts` facades (C10,
+ *   C13), never their internals, so it measures exactly the code that ships;
+ * - the launcher imports nothing from the runner: only `shared/` and its own files (`isolation.ts`).
+ */
+const FACADE_ONLY = "accuracy-runner uses other units only through their index.ts facades (TS-1).";
+const accuracyFacadePatterns = [
+  {
+    group: ["@/units/bill-analysis/*", "@/units/bill-analysis/**", "**/bill-analysis/*"],
+    message: FACADE_ONLY,
+  },
+  {
+    group: ["@/units/rules-access/*", "@/units/rules-access/**", "**/rules-access/*"],
+    message: FACADE_ONLY,
+  },
+  { group: ["@/app/*", "@/app/**"], message: "accuracy-runner never imports the app." },
+];
+const launcherPatterns = [
+  {
+    group: [
+      "@/units/accuracy-runner/runner",
+      "@/units/accuracy-runner/runner/*",
+      "@/units/accuracy-runner/runner/**",
+      "../runner",
+      "../runner/*",
+      "../runner/**",
+    ],
+    message: "The launcher imports only accuracy-runner/shared and its own files (plan Step 1).",
+  },
+];
+const accuracyPaths = [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -269,6 +303,24 @@ const eslintConfig = defineConfig([
     // The test-set-quality unit is the only caller of `setCheckLive`; it may import the module.
     files: ["units/test-set-quality/**"],
     rules: { "no-restricted-imports": ["error", { paths: [pinoRestriction] }] },
+  },
+  {
+    files: ["units/accuracy-runner/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: accuracyPaths, patterns: accuracyFacadePatterns },
+      ],
+    },
+  },
+  {
+    files: ["units/accuracy-runner/launcher/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: accuracyPaths, patterns: [...accuracyFacadePatterns, ...launcherPatterns] },
+      ],
+    },
   },
   // Turns off ESLint rules that conflict with Prettier; must stay last among rule sets.
   prettierConfig,

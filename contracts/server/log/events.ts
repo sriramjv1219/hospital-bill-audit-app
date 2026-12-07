@@ -71,6 +71,18 @@ export const LOG_EVENTS = {
   "library.check.switched": "info",
   "library.check.promoted": "info",
   "auth.account.anonymised": "info",
+  // accuracy-runner (change note CN-17): the offline runner, its launcher and the screen summary.
+  "accuracy.run.started": "info",
+  "accuracy.run.completed": "info",
+  "accuracy.run.failed": "error",
+  "accuracy.bill.scored": "info",
+  "accuracy.bill.refused": "warn",
+  "accuracy.bill.failed": "warn",
+  "accuracy.cleanup": "info",
+  "accuracy.summary.count": "info",
+  "accuracy.summary.figure": "info",
+  "accuracy.summary.check": "info",
+  "accuracy.summary.result": "info",
   "store.call": "info",
   "store.call.failed": "warn",
 } as const satisfies Record<string, LogLevel>;

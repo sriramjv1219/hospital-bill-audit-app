@@ -66,6 +66,16 @@ export interface LogFields {
   accessChannel?: string;
   /** An access-log marker (CN-16): only `anonymised`; kept only when the registered check accepts it. */
   accessMarker?: string;
+  /** A figure between 0 and 1, such as an accuracy or a precision (CN-17). */
+  fraction?: number;
+  /** The name of an accuracy figure (CN-17); kept only when the registered value check accepts it. */
+  figure?: string;
+  /** An accuracy run ID (CN-17); kept only when the registered value check accepts it. */
+  runId?: string;
+  /** A SHA-256 fingerprint, 64 lowercase hex characters (CN-17). */
+  sha256?: string;
+  /** An absolute file path on the builder's machine, of plain characters only (CN-17). */
+  filePath?: string;
 }
 
 /**
@@ -86,6 +96,8 @@ export const VALIDATED_LABELS = [
   "accessOutcome",
   "accessChannel",
   "accessMarker",
+  "figure",
+  "runId",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
@@ -135,6 +147,10 @@ const ID_FIELDS: Record<string, IdKind> = {
 const ANY_ID_PATTERNS = ID_KIND_NAMES.map(idPattern);
 const CORRELATION_PATTERN = /^req_[A-Za-z0-9_-]{22}$/;
 const VERSION_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+/** An absolute path of plain characters (CN-17): no quotes, controls or other punctuation. */
+const FILE_PATH_PATTERN = /^\/[A-Za-z0-9 ._/-]{1,1023}$/;
+/** A SHA-256 fingerprint (CN-17). */
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 /** A UTC instant with millisecond precision, as the store writes it (CN-15). */
 const INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const STEP_SET: ReadonlySet<string> = new Set(LOG_STEPS);
@@ -163,6 +179,20 @@ export function filterFields(fields: unknown): LogFields {
   const correlation = input.correlationId;
   if (typeof correlation === "string" && CORRELATION_PATTERN.test(correlation)) {
     out.correlationId = correlation;
+  }
+  if (
+    typeof input.fraction === "number" &&
+    Number.isFinite(input.fraction) &&
+    input.fraction >= 0 &&
+    input.fraction <= 1
+  ) {
+    out.fraction = input.fraction;
+  }
+  if (typeof input.sha256 === "string" && SHA256_PATTERN.test(input.sha256)) {
+    out.sha256 = input.sha256;
+  }
+  if (typeof input.filePath === "string" && FILE_PATH_PATTERN.test(input.filePath)) {
+    out.filePath = input.filePath;
   }
   if (typeof input.entryAt === "string" && INSTANT_PATTERN.test(input.entryAt)) {
     out.entryAt = input.entryAt;

@@ -9,7 +9,8 @@ on:
   push:
     branches: [main]
   # Nightly on main: the reader checks with the full one-hour load run (bill-analysis
-  # Infrastructure Design section 3). The other jobs run on pull requests and pushes only.
+  # Infrastructure Design section 3) and the accuracy-runner image and container test
+  # (accuracy-runner CI/CD section 2). The other jobs run on pull requests and pushes only.
   schedule:
     - cron: "30 20 * * *"
 
@@ -241,6 +242,92 @@ jobs:
           path: reader-results/
           retention-days: 30
 
+  # Always runs and always reports, so it can be a required check (accuracy-runner Infrastructure
+  # Design cicd-pipeline.md sections 2 to 5; Code Generation Q1 A and Q2 A). When none of the paths
+  # it measures, loads or is built from changed it reports success with "no accuracy-runner paths
+  # changed"; otherwise, and nightly, it builds the runner image (never published), scans it with
+  # Trivy and runs the container test with synthetic bills. It holds no secret, reads the repository
+  # only and keeps the run logs only, never pages or detailed reports.
+  accuracy-runner:
+    name: accuracy runner (image build, Trivy scan, container test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Check out (full history, to find the changed paths)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Work out whether accuracy-runner paths changed
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
+          changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
+          if printf '%s\n' "$changed" | grep -Eq '^(units/accuracy-runner/|accuracy-runner/|tests/accuracy-runner/|jest\.reader\.config\.ts|scripts/synthetic-bills/|scripts/lib/reader-accuracy\.ts|scripts/reader-trial\.ts|scripts/lib/reader-run\.ts|reader/|units/bill-analysis/|units/rules-access/|contracts/|package\.json|package-lock\.json|\.nvmrc|tsconfig\.json|\.dockerignore|\.github/workflows/checks\.yml|scripts/accuracy/|scripts/lib/logic-digest\.mjs|scripts/check-logic-digest\.mjs|scripts/check-trivy\.mjs|scripts/lib/trivy-results\.mjs|scripts/reader-lock\.mjs|scripts/lib/reader-lock\.mjs|security/accepted-findings\.json)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no accuracy-runner paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node from .nvmrc
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the committed lockfile
+        if: steps.paths.outputs.run == 'true'
+        run: npm ci
+
+      - name: Reader lock matches the installed reader packages
+        if: steps.paths.outputs.run == 'true'
+        run: node scripts/reader-lock.mjs
+
+      - name: Build the accuracy-runner image (not published)
+        if: steps.paths.outputs.run == 'true'
+        run: docker build -f accuracy-runner/Dockerfile --build-arg CODE_COMMIT="$GITHUB_SHA" -t "accuracy-runner:$GITHUB_SHA" .
+
+      - name: Scan the accuracy-runner image with Trivy
+        if: steps.paths.outputs.run == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: accuracy-runner:${{ github.sha }}
+          format: json
+          output: accuracy-trivy-results.json
+          exit-code: "0"
+          version: v0.76.2
+
+      - name: Block unaccepted high and critical image findings
+        if: steps.paths.outputs.run == 'true'
+        run: node scripts/check-trivy.mjs accuracy-trivy-results.json security/accepted-findings.json
+
+      - name: Container test (no network, read-only root, synthetic bills)
+        if: steps.paths.outputs.run == 'true'
+        env:
+          CI: "true"
+          CODE_COMMIT: ${{ github.sha }}
+          ACCURACY_IMAGE: accuracy-runner:${{ github.sha }}
+          ACCURACY_RESULTS_DIR: accuracy-run-logs
+        run: npx jest -c jest.reader.config.ts tests/accuracy-runner/container
+
+      - name: Keep the run logs only
+        if: always() && steps.paths.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accuracy-run-logs
+          path: accuracy-run-logs/*.run-log.json
+          retention-days: 30
+          if-no-files-found: ignore
+
   # Always runs and always reports, so it can be a required check (rules-access Infrastructure Design
   # cicd-pipeline stage 4; Code Generation Q2 A). When no rules-access, migration or shared database
   # code changed it reports success with "no database paths changed"; otherwise it starts a throwaway
@@ -273,7 +360,7 @@ jobs:
           fi
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
           changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
-          if printf '%s\n' "$changed" | grep -Eq '^(units/rules-access/|migrations/|tests/db/|tests/unit/rules-access/|tests/fixtures/synthetic/rules-access/|scripts/rules-access/|contracts/server/(schemas|declarations|vocabulary|ids|retry|log)/|jest\.db\.config\.ts|package-lock\.json|\.github/workflows/checks\.yml)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(units/rules-access/|migrations/|tests/db/|tests/unit/rules-access/|tests/fixtures/synthetic/rules-access/|scripts/rules-access/|scripts/accuracy/|contracts/server/(schemas|declarations|vocabulary|ids|retry|log)/|jest\.db\.config\.ts|package-lock\.json|\.github/workflows/checks\.yml)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=short" >> "$GITHUB_OUTPUT"
           else
             echo "no database paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"

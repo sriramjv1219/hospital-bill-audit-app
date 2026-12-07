@@ -9,6 +9,10 @@
  *
  * Output: reader-results/trial/reader-trial.json and reader-trial.md (a build artifact, never
  * committed). The PaddleOCR candidate reads images only, so it is given the photos and scans.
+ *
+ * Line accuracy matches lines one to one (`matchPage`, accuracy-runner TS-5), the rule the accuracy
+ * runner scores with. The figures may go down against tables made before TS-5: a read line with
+ * surplus cells no longer counts, and duplicate lines read once count once.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -110,6 +114,7 @@ export function trialTable(rows: readonly TrialRow[]): string {
           `| ${r.candidate} | ${r.pages} | ${(r.lineAccuracy * 100).toFixed(1)}% | ${(r.valueAccuracy * 100).toFixed(1)}% | ${r.medianPageMs} ms | ${r.maxPageMs} ms | ${yes(r.noNetwork)} | ${yes(r.modelsFromLocalFiles)} | ${yes(r.isolated)} |`,
       )
       .join("\n") +
+    "\n\nLine accuracy matches lines one to one (TS-5), so it may be lower than in tables made before TS-5: surplus cells and duplicates no longer count." +
     "\n\nSynthetic bills only; accuracy on real bills is measured separately on the offline machine after the residency decision.\n"
   );
 }

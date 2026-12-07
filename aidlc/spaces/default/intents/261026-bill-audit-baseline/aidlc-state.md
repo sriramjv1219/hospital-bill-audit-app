@@ -97,9 +97,6 @@
 
 
 
-- **Active Unit**: rules-access
-
-- **Unit State**: paused
 
 
 
@@ -107,9 +104,22 @@
 
 
 
-- **Unit Pause Reason**: Bolt 13 built; stopped for the founder to review and commit. Review of fixes R-01 and R-02 deferred to the code-generation approval.
 
-- **Unit Next Action**: After the founder commits Bolt 13, mark rules-access code generation complete and continue with the next unit; review R-01 and R-02 at the code-generation approval.
+
+
+
+
+
+
+
+
+
+
+
+
+- **Parked**: 2026-12-07T06:35:01Z
+
+- **Parked At Stage**: functional-design
 
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
@@ -172,7 +182,7 @@ Per unit: [TBD]
 - **Current Stage**: functional-design
 - **Next Stage**: nfr-requirements
 - **Status**: Running
-- **Last Updated**: 2026-12-05T16:30:04Z
+- **Last Updated**: 2026-12-07T06:35:01Z
 
 ## Session Resume Point
 - **Last Completed Stage**: delivery-planning

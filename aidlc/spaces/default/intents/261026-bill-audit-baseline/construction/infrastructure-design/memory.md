@@ -4,6 +4,7 @@
 ## Interpretations
 <!-- example: 2026-05-29T10:14:32Z — chose REST over GraphQL; the consuming team only needs CRUD, revisit if subscriptions land -->
 - 2026-11-30T09:55:39Z — bill-analysis: library unit produces only cicd-pipeline.md, so the hosting requirements D-CD11 calls for (store, secret store, reader isolation, region, supervisor) were written as a requirements table in it rather than named services, because hosting is not decided.
+- 2026-12-06T17:02:41Z — accuracy-runner: a never-deployed packaging unit; 'infrastructure' is the builder's Mac, Docker Desktop and one unpublished image, and 'monitoring' is the run log, launcher summary and exit codes.
 
 ## Deviations
 <!-- example: 2026-05-29T10:14:32Z — skipped the optional caching layer the stage prose suggested; the dataset is small enough that it adds risk -->
@@ -15,3 +16,5 @@
 ## Open questions
 <!-- example: 2026-05-29T10:14:32Z — confirm the retention window with compliance before the next stage hardens the schema -->
 - bill-analysis: review 2 was READY with R-04 (Major: publishedDigest follow-up pull request re-triggers publishing, workflow-token pull requests skip required checks, job permissions unnamed), R-09 (Trivy accepted-findings matching), R-10 (release record retention; tag rule applies to production only) and R-11 (key-retirement retired-status source, grace period, permissions, build and tests) still open; carry them into this unit's Code Generation plan.
+- 2026-12-06T17:02:41Z — accuracy-runner: NFR Design review points R-11 (threat row omits /dev/shm, frozen file) and R-12 (how the test proves in-memory places are gone, now settled in cicd-pipeline section 3) carried to the stage approval.
+- 2026-12-06T17:10:14Z — accuracy-runner: design check passed on the second pass (first pass NOT-READY: test config match, /out ownership for nonroot on Linux runners, image recipe and build-time check-logic digest, path filter, NFR7.12 citation); two minor points left for the gate and Code Generation: add tsconfig.json to the path filter, and copy named folders only with a .dockerignore and a named generator-version source.

@@ -1,0 +1,24 @@
+# The build context for reader/Dockerfile and accuracy-runner/Dockerfile (accuracy-runner plan
+# Step 14). Everything is left out except the folders and files the Dockerfiles copy by name.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!contracts/
+!units/
+!scripts/
+!text/
+!reader/package.json
+!reader/package-lock.json
+!reader/reader-image.lock.json
+!reader/src/
+# Never sent, even when inside a named folder.
+**/node_modules
+**/.DS_Store
+**/*.partial
+.git
+aidlc
+.claude
+tests
+coverage
+PRDs

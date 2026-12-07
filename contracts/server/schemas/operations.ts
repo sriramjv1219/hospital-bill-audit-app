@@ -181,6 +181,66 @@ export const RunChecksOnLabelledInput = z.strictObject({
   snapshot: RuleSnapshot,
 });
 
+// ---------- C10 bill-analysis: the accuracy operations (CN-17) ----------
+
+/** The reader tiers an accuracy run may read on; never the real-bill tier (NFR9.1; CN-17). */
+export const ACCURACY_READER_TIERS = ["code-tests", "reader-test", "production-synthetic"] as const;
+
+/** `checkLabelledBill`: the same input as `runChecksOnLabelled`, with no store or reader (CN-17). */
+export const CheckLabelledBillInput = RunChecksOnLabelledInput;
+
+/** `readAccuracyPage`: one synthetic page for the caller-supplied reader (CN-17). */
+export const ReadAccuracyPageInput = z.strictObject({
+  pageImage: bytes,
+  pageNumber: z.int().min(1).max(1000),
+  documentType: z.string().min(1).max(64),
+});
+
+/** `isReaderApprovedForRealBills`: a reader name and exact version (CN-17; NFR19.1). */
+export const ReaderApprovalInput = z.strictObject({
+  readerName: versionLabel,
+  readerVersion: versionLabel,
+});
+
+/** One read cell: a field name and its text as printed (CN-17). */
+const AccuracyCell = z.strictObject({
+  field: z.string().min(1).max(64),
+  text: z.string().max(2000),
+});
+
+/**
+ * The answer of `readAccuracyPage` (CN-17): the page's state, the reader's name and version, and
+ * the header values, totals and line cells as read. The six restricted header values are never
+ * returned, and lines holding Indian script are counted as unread, as `readPage` stores them.
+ */
+export const AccuracyPageReading = z.strictObject({
+  state: z.enum(["read", "unreadable"]),
+  readerName: versionLabel,
+  readerVersion: versionLabel,
+  legibility: fraction,
+  headerFields: z.array(AccuracyCell).max(200),
+  totals: z.array(AccuracyCell).max(200),
+  lines: z.array(z.strictObject({ cells: z.array(AccuracyCell).max(64) })).max(2000),
+  unreadLineCount: z.int().min(0).max(4000),
+});
+
+/**
+ * The classes `checkClasses` gives (CN-17, Q8 B): a check's own class from bill-analysis's check
+ * definitions when it is "Likely error" or "Worth asking"; `no-class` when the definition gives
+ * neither (an "Explained" guidance check, or one whose class is decided per result), never a guess.
+ */
+export const ACCURACY_CHECK_CLASSES = ["likely-error", "worth-asking", "no-class"] as const;
+
+/** The answer of `checkClasses` (CN-17, Q8 B): one entry per check bill-analysis builds. */
+export const AccuracyCheckClasses = z
+  .array(
+    z.strictObject({
+      checkId: ids.CheckId,
+      checkClass: z.enum(ACCURACY_CHECK_CLASSES),
+    }),
+  )
+  .max(200);
+
 // ---------- C11 findings-report ----------
 
 /** Input schema of `buildFindings` (C11 findings-report); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
