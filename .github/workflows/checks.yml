@@ -31,10 +31,16 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `pull-requests: read` is for the report-only wording approval step (findings-report
+    # cicd-pipeline stage 7); the job holds no other permission.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Check out
+      - name: Check out (full history, for the changed paths and the base founder file)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Node from .nvmrc
@@ -45,6 +51,43 @@ jobs:
 
       - name: Install from the committed lockfile
         run: npm ci
+
+      # Report only (findings-report cicd-pipeline section 2, stage 7, Q4): on a pull request that
+      # touches a protected wording path, writes "founder approval missing" to the job summary
+      # when the founder's latest review is not an approval of the current head. Never fails the
+      # job; the release check is the blocking one.
+      - name: Wording approval (report only)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: >-
+          node scripts/check-wording-approval.mjs --mode report --repo "$GITHUB_REPOSITORY"
+          --pr "$PR_NUMBER" --founder-ref "$BASE_SHA"
+
+      # Report only (findings-report cicd-pipeline stage 8, Q4): a change to any file the
+      # check-logic digest lists means a real-bill release needs a new approved accuracy run.
+      - name: Rules change report
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
+          changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
+          printf '%s\n' "$changed" | node --input-type=module -e '
+            import { appendFileSync, readFileSync } from "node:fs";
+            import { LOGIC_PATHS } from "./scripts/lib/logic-digest.mjs";
+            const changed = readFileSync(0, "utf8").split("\n").filter(Boolean);
+            const hit = changed.some((f) => LOGIC_PATHS.some((p) => f === p || f.startsWith(p + "/")));
+            const text = hit
+              ? "rules change: an approved accuracy run is needed before a real-bill release\n"
+              : "no digest-listed file changed\n";
+            process.stdout.write(text);
+            if (hit && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);
+          '
 
       - name: Dependency audit (blocks high and critical)
         run: npm audit --audit-level=high
@@ -271,7 +314,7 @@ jobs:
           if [ "$EVENT" = "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
           changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
-          if printf '%s\n' "$changed" | grep -Eq '^(units/accuracy-runner/|accuracy-runner/|tests/accuracy-runner/|jest\.reader\.config\.ts|scripts/synthetic-bills/|scripts/lib/reader-accuracy\.ts|scripts/reader-trial\.ts|scripts/lib/reader-run\.ts|reader/|units/bill-analysis/|units/rules-access/|contracts/|package\.json|package-lock\.json|\.nvmrc|tsconfig\.json|\.dockerignore|\.github/workflows/checks\.yml|scripts/accuracy/|scripts/lib/logic-digest\.mjs|scripts/check-logic-digest\.mjs|scripts/check-trivy\.mjs|scripts/lib/trivy-results\.mjs|scripts/reader-lock\.mjs|scripts/lib/reader-lock\.mjs|security/accepted-findings\.json)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(units/accuracy-runner/|accuracy-runner/|tests/accuracy-runner/|jest\.reader\.config\.ts|scripts/synthetic-bills/|scripts/lib/reader-accuracy\.ts|scripts/reader-trial\.ts|scripts/lib/reader-run\.ts|reader/|units/bill-analysis/|units/rules-access/|units/findings-report/|contracts/|package\.json|package-lock\.json|\.nvmrc|tsconfig\.json|\.dockerignore|\.github/workflows/checks\.yml|scripts/accuracy/|scripts/lib/logic-digest\.mjs|scripts/check-logic-digest\.mjs|scripts/check-trivy\.mjs|scripts/lib/trivy-results\.mjs|scripts/reader-lock\.mjs|scripts/lib/reader-lock\.mjs|security/accepted-findings\.json)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "no accuracy-runner paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
@@ -402,3 +445,66 @@ jobs:
       - name: Remove the throwaway PostgreSQL
         if: always() && steps.paths.outputs.run == 'true'
         run: npm run test:db:down
+
+  # Always runs and always reports, so it can be a required check (findings-report Infrastructure
+  # Design cicd-pipeline stage 6 and section 3; plan Step 26). When no findings-report path changed
+  # it reports success with "no findings-report paths changed"; otherwise it runs the short
+  # performance form against the in-memory store with a configured delay and made-up bills.
+  # Nightly on main it runs the full form. The results are recorded against the targets; the
+  # release workflow runs the full form itself (R-11). It holds no credential.
+  findings-report-performance:
+    name: findings-report performance (build, reads, sizes, alerts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Check out (full history, to find the changed paths)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Work out whether findings-report paths changed
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
+          changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
+          if printf '%s\n' "$changed" | grep -Eq '^(units/findings-report/|text/|tests/perf/findings-report/|tests/fixtures/synthetic/findings-report/|jest\.findings-report-perf\.config\.ts|contracts/server/schemas/|package-lock\.json|\.github/workflows/checks\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=short" >> "$GITHUB_OUTPUT"
+          else
+            echo "no findings-report paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node from .nvmrc
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the committed lockfile
+        if: steps.paths.outputs.run == 'true'
+        run: npm ci
+
+      - name: Performance tests (made-up bills, delayed in-memory store)
+        if: steps.paths.outputs.run == 'true'
+        env:
+          FINDINGS_REPORT_PERF: ${{ steps.paths.outputs.perf }}
+        run: npx jest -c jest.findings-report-perf.config.ts
+
+      - name: Keep the performance results
+        if: always() && steps.paths.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: findings-report-performance
+          path: perf-results/findings-report.json
+          retention-days: 30
+          if-no-files-found: ignore

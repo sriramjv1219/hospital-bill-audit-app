@@ -275,6 +275,8 @@ export const rx03: CheckFn = (context, out) => {
           (s, r) => s + times(r.line.quantity?.value ?? 1, r.rate - lowest),
           ZERO,
         ),
+        // Each line carries its own overcharge above the lowest rate.
+        shares: rated.map((r) => [r.line, times(r.line.quantity?.value ?? 1, r.rate - lowest)]),
         facts: {
           lines: rated.length,
           rates: listFact(rated.map((r) => r.rate)),

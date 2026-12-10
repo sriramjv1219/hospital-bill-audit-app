@@ -9,6 +9,12 @@ import {
 } from "@/contracts/server/vocabulary/vocabulary";
 import { BillStage, CheckOutcome, RuleSnapshot } from "@/contracts/server/schemas/shapes";
 import {
+  Audience,
+  LetterType,
+  ReportBillDetailsInput,
+  RunPurpose,
+} from "@/contracts/server/schemas/reportContent";
+import {
   CaseConfirmationBody,
   DeclarationBody,
   EditTargetType,
@@ -243,20 +249,56 @@ export const AccuracyCheckClasses = z
 
 // ---------- C11 findings-report ----------
 
+// Reshaped by change note CN-19 (findings-report functional-spec section 15, R-10).
+
+/** The check run a build is for (CN-19): its ID, purpose and rule library version (BR1.4). */
+export const BuildRun = z.strictObject({
+  checkRunId: ids.CheckRunId,
+  purpose: RunPurpose,
+  ruleLibraryVersion: versionLabel,
+});
 /** Input schema of `buildFindings` (C11 findings-report); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const BuildFindingsInput = z.strictObject({
   sessionId,
-  outcomes: z.array(CheckOutcome),
+  run: BuildRun,
+  outcomes: z.array(CheckOutcome).max(200),
+  snapshot: RuleSnapshot,
+  billDetails: ReportBillDetailsInput,
+});
+/** A report revision number: a positive whole number (R-10). */
+export const RevisionNumber = z.int().min(1);
+/** Output schema of `buildFindings` (R-10): the finding IDs and the revision it opened. */
+export const BuildFindingsOutput = z.strictObject({
+  findingIds: z.array(ids.FindingId),
+  revision: RevisionNumber,
+});
+/**
+ * Input schema of `buildReport` (C11 findings-report; R-10): it names the revision `buildFindings`
+ * returned and that revision's check run; strict, an unknown field is VALIDATION_FAILED.
+ */
+export const BuildReportInput = z.strictObject({
+  sessionId,
+  checkRunId: ids.CheckRunId,
+  revision: RevisionNumber,
   snapshot: RuleSnapshot,
 });
-/** Input schema of `buildReport` (C11 findings-report); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const BuildReportInput = z.strictObject({ sessionId, snapshot: RuleSnapshot });
+/** Input schema of `reportContent` (C11 findings-report, CN-19); strict. */
+export const ReportContentInput = z.strictObject({
+  sessionId,
+  audience: Audience,
+  includeDisputePack: z.boolean(),
+});
 /** Input schema of `setMark` (C11 findings-report); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const SetMarkInput = MarkBody.extend({ sessionId, findingId: ids.FindingId });
-/** Letter kinds; a minimal list, owned and extended by findings-report's Functional Design. */
-export const LetterType = z.enum(["itemised-bill-request", "query", "grievance"]);
+/** Letter kinds: the five of findings-report's Functional Design (CN-19). */
+export { LetterType };
 /** Input schema of `generateLetter` (C11 findings-report); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const GenerateLetterInput = z.strictObject({ sessionId, letterType: LetterType });
+export const GenerateLetterInput = z.strictObject({
+  sessionId,
+  letterType: LetterType,
+  audience: Audience.optional(),
+});
+
 /** Input schema of `checkWording` (C11 findings-report); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const CheckWordingInput = z.strictObject({ text: z.string().max(20_000) });
 

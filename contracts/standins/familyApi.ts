@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { ErrorCode, Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
-import { notImplemented, ok } from "@/contracts/server/errors/result";
+import { fail, notImplemented, ok } from "@/contracts/server/errors/result";
 import {
   boundary,
   replyEmpty,
@@ -35,6 +35,7 @@ import {
   FirstLook,
   LinesView,
   Progress,
+  GeneratedLetter,
   ReportContent,
 } from "@/contracts/server/schemas/shapes";
 import type { StandInContainer } from "@/contracts/standins/container";
@@ -65,6 +66,8 @@ export interface RouteDoc {
   /** The route-specific error codes, on top of the ones every route can return. */
   readonly errors: readonly ErrorCode[];
   readonly params?: z.ZodObject;
+  /** Optional query parameters, each a string (for example `disputePack=true`). */
+  readonly query?: z.ZodObject;
   readonly body?: z.ZodType;
   readonly bodyType?: "json" | "bytes";
   /** Request headers the route reads, by name, with their description. */
@@ -475,12 +478,49 @@ const progress = sessionRead(
   (c, sessionId) => c.caseProcessing.progress(sessionId),
 );
 
-const report = sessionRead(
-  "Report content for on-device rendering and PDF, with rule and reference versions (ADR-007).",
-  ReportContent,
-  ["JOB_RUNNING"],
-  (c, sessionId) => c.findingsReport.reportContent(sessionId),
-);
+/** `GET /report?disputePack=true` adds the dispute pack (CN-19); no other query is accepted. */
+const reportQuery = z.strictObject({ disputePack: z.literal("true").optional() });
+
+/**
+ * The report (findings-report W4; CN-19). Built on every call, never cached. The audience is
+ * `patientDeceased: false` until family-ui and session-privacy supply the real one (plan Q2 A).
+ * No revision yet gives NOT_FOUND, answered as 409 JOB_RUNNING while the session's job runs.
+ */
+const report: FamilyRoute = {
+  doc: {
+    summary:
+      "Report content for on-device rendering and PDF, with rule, reference and content versions (ADR-007).",
+    implemented: true,
+    security: "session",
+    changesState: false,
+    gates: "all",
+    success: { status: 200, description: "OK", schema: ReportContent },
+    errors: ["JOB_RUNNING", "NOT_FOUND"],
+    query: reportQuery,
+  },
+  handler: boundary(
+    {
+      changesState: false,
+      session: "required",
+      gates: "all",
+      input: routeInput({ query: reportQuery }),
+      activity: false,
+    },
+    async ({ sessionId, input, container }) => {
+      const content = await container.findingsReport.reportContent({
+        sessionId,
+        audience: { patientDeceased: false },
+        includeDisputePack: input.query.disputePack === "true",
+      });
+      if (content.ok) return ok(replyJson(200, content.value));
+      if (content.error.code !== "NOT_FOUND") return content;
+      const preparing = await container.caseProcessing.isPreparing(sessionId);
+      return preparing.ok && preparing.value
+        ? fail("JOB_RUNNING", "the report is being built")
+        : content;
+    },
+  ),
+};
 
 const startProcessing: FamilyRoute = {
   doc: {
@@ -628,4 +668,5 @@ export const NOT_BUILT_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   "GET /case": CaseView,
   "GET /lines": LinesView,
   "GET /first-look": FirstLook,
+  "GET /letters/{letterType}": GeneratedLetter,
 };

@@ -158,7 +158,7 @@ describe("POST /api/consent and /api/declaration (US1.4 to US1.7)", () => {
 });
 
 describe("processing, progress, report and checklist", () => {
-  it("runs the skeleton journey: progress shows every step done and the stub report is ready", async () => {
+  it("runs the skeleton journey: progress shows every step done and the report is ready", async () => {
     const cookie = await openSession();
     await uploadFile(cookie, await fixture("skeleton-bill.pdf"));
     const started = await call(processingRoute.POST, "POST", "/processing", { cookie });
@@ -171,15 +171,22 @@ describe("processing, progress, report and checklist", () => {
     expect(body).toMatchObject({ jobState: "completed", reportReady: true, failedPages: 0 });
     expect((body.steps as { state: string }[]).every((s) => s.state === "done")).toBe(true);
 
-    const report = await jsonOf(await call(reportRoute.GET, "GET", "/report", { cookie }));
+    // The real findings-report unit builds the report on every call (CN-19, NFR7.4).
+    const response = await call(reportRoute.GET, "GET", "/report", { cookie });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const report = await jsonOf(response);
     expect(report).toMatchObject({
-      kind: "stand-in-test-report",
-      ruleLibraryVersion: STUB_RULE_LIBRARY_VERSION,
-      findingCount: 0,
+      schemaVersion: 1,
+      purpose: "full",
+      versions: { ruleLibraryVersion: STUB_RULE_LIBRARY_VERSION },
     });
-    expect((report.checks as { outcome: string }[]).every((c) => c.outcome === "not-run")).toBe(
-      true,
+    expect(report.disputePack).toBeUndefined();
+    const withPack = await jsonOf(
+      await call(reportRoute.GET, "GET", "/report?disputePack=true", { cookie }),
     );
+    expect(withPack.disputePack).toBeDefined();
+    const unknown = await call(reportRoute.GET, "GET", "/report?disputePack=yes", { cookie });
+    expect(unknown.status).toBe(422);
     // The original was deleted once read (US7.5, NFR8.3).
     expect(await env.leftovers()).toEqual(
       expect.not.arrayContaining([expect.stringMatching(/fil_/)]),
@@ -198,11 +205,24 @@ describe("processing, progress, report and checklist", () => {
     expect(files).toEqual([]);
   });
 
-  it("answers 404 for progress and 409 JOB_RUNNING for the report before any job", async () => {
+  it("answers 404 for progress and the report before any job", async () => {
     const cookie = await openSession();
     const progress = await call(progressRoute.GET, "GET", "/progress", { cookie });
     expect(progress.status).toBe(404);
     const report = await call(reportRoute.GET, "GET", "/report", { cookie });
+    expect(report.status).toBe(404);
+    expect((await jsonOf(report)).code).toBe("NOT_FOUND");
+  });
+
+  it("answers 409 JOB_RUNNING for the report while the job runs (CN-19)", async () => {
+    const cookie = await openSession();
+    await uploadFile(cookie, await fixture("skeleton-bill.pdf"));
+    const container = getContainer();
+    const preparing = jest
+      .spyOn(container.caseProcessing, "isPreparing")
+      .mockResolvedValue({ ok: true, value: true });
+    const report = await call(reportRoute.GET, "GET", "/report", { cookie });
+    preparing.mockRestore();
     expect(report.status).toBe(409);
     expect((await jsonOf(report)).code).toBe("JOB_RUNNING");
   });
@@ -258,7 +278,8 @@ describe("processing, progress, report and checklist", () => {
     await settle(first);
     const second = await openSession();
     const report = await call(reportRoute.GET, "GET", "/report", { cookie: second });
-    expect(report.status).toBe(409);
+    expect(report.status).toBe(404);
+    expect((await jsonOf(report)).code).toBe("NOT_FOUND");
   });
 });
 
@@ -281,7 +302,7 @@ describe("routes outside the skeleton (BR10.6)", () => {
       if (routePath.includes("{fileId}")) params.fileId = `fil_${"A".repeat(22)}`;
       if (routePath.includes("{lineId}")) params.lineId = `lin_${"A".repeat(22)}`;
       if (routePath.includes("{findingId}")) params.findingId = `fnd_${"A".repeat(22)}`;
-      if (routePath.includes("{letterType}")) params.letterType = "query";
+      if (routePath.includes("{letterType}")) params.letterType = "billing-query-list";
       const response = await call(route.handler, method, routePath, {
         cookie,
         params,

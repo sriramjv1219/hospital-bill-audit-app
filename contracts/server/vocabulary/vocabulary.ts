@@ -169,3 +169,21 @@ export type AccessLogChannel = (typeof ACCESS_LOG_CHANNELS)[number];
 export const ACCESS_LOG_MARKERS = ["anonymised"] as const;
 /** An access-log marker. */
 export type AccessLogMarker = (typeof ACCESS_LOG_MARKERS)[number];
+
+/**
+ * The six escalation-ladder steps, in ladder order (change note CN-21; findings-report BR13.1,
+ * R-26). `GrievanceTimeline.step` and the report's ladder use the same keys; an insurer, TPA or HR
+ * step is never one of them (AC4.9.3).
+ */
+export const GRIEVANCE_STEP_KEYS = [
+  "billing-desk",
+  "patient-relations",
+  "medical-superintendent",
+  "state-authority",
+  "nppa",
+  "consumer-commission",
+] as const;
+/** One of the six escalation-ladder step keys. */
+export const GrievanceStepKey = z.enum(GRIEVANCE_STEP_KEYS);
+/** An escalation-ladder step key. */
+export type GrievanceStepKey = z.output<typeof GrievanceStepKey>;

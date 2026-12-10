@@ -10,6 +10,7 @@ import {
   openSession,
   processAll,
   readFixture,
+  reportOf,
   testContainer,
   upload,
   type TestContainer,
@@ -130,7 +131,8 @@ describe("case-processing stand-in", () => {
       "pending",
       "pending",
     ]);
-    expect(code(await env.c.findingsReport.reportContent(sessionId))).toBe("JOB_RUNNING");
+    // No revision was built: the unit answers NOT_FOUND (findings-report section 13).
+    expect(code(await reportOf(env.c, sessionId))).toBe("NOT_FOUND");
     expect(code(await env.c.billAnalysis.viewCase(sessionId))).toBe("NOT_FOUND");
   });
 

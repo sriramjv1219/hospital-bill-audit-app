@@ -72,17 +72,25 @@ describe("the published reference lists (ReferenceItems)", () => {
   it("gains the optional grievance timelines and still refuses unlisted fields", () => {
     expect(ReferenceItems.safeParse(base).success).toBe(true);
     expect(
-      ReferenceItems.safeParse({ ...base, grievanceTimelines: [{ step: "Hospital", days: 7 }] })
+      ReferenceItems.safeParse({ ...base, grievanceTimelines: [{ step: "billing-desk", days: 7 }] })
         .success,
     ).toBe(true);
     expect(
-      ReferenceItems.safeParse({ ...base, grievanceTimelines: [{ step: "Hospital", days: 0 }] })
+      ReferenceItems.safeParse({ ...base, grievanceTimelines: [{ step: "billing-desk", days: 0 }] })
         .success,
     ).toBe(false);
     expect(
-      ReferenceItems.safeParse({ ...base, grievanceTimelines: [{ step: "H", days: 7, x: 1 }] })
-        .success,
+      ReferenceItems.safeParse({
+        ...base,
+        grievanceTimelines: [{ step: "billing-desk", days: 7, x: 1 }],
+      }).success,
     ).toBe(false);
+    // The step is one of the six ladder keys (CN-21, R-26): an insurer step is refused.
+    for (const step of ["Hospital", "insurer-grievance-cell", "insurance-ombudsman", "tpa"]) {
+      expect(
+        ReferenceItems.safeParse({ ...base, grievanceTimelines: [{ step, days: 7 }] }).success,
+      ).toBe(false);
+    }
     expect(ReferenceItems.safeParse({ ...base, extra: 1 }).success).toBe(false);
   });
 });

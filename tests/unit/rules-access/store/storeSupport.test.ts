@@ -156,7 +156,8 @@ describe("the builder's commands over the in-memory store", () => {
       source: "SYNTHETIC - NOT REAL DATA",
     });
     expect(ok.exitCode).toBe(0);
-    expect(ok.lines[0]).toMatch(/with 4 edits$/);
+    // The six ladder steps of the synthetic timelines file (change note CN-21).
+    expect(ok.lines[0]).toMatch(/with 6 edits$/);
     expect(await store.latestVersion()).toEqual({ ok: true, value: undefined });
     const refused = await runLargeImport(unit, {
       bytes: new TextEncoder().encode("{}"),

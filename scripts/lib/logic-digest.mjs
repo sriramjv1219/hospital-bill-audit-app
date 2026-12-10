@@ -1,7 +1,18 @@
 // The check-logic digest (bill-analysis Infrastructure Design section 1.1): a SHA-256 over the
 // sorted "path sha256" lines of every source file of the parsers, the bill model, the checks,
-// the check definitions and the analysis settings. The release workflow and the offline
-// accuracy runner both compute it with this module, so the two digests are made the same way.
+// the check definitions and the analysis settings, and of findings-report's grouping (BR2), money
+// (BR3), classing (BR4.3) and routing (BR6) modules (findings-report cicd-pipeline section 1.1,
+// R-04), plus everything else on the FindingClassifier's path that changes what the accuracy
+// runner scores (code review R-02): the shared screening steps (input check, wording-free
+// withholding and the category, BR1.2, BR1.4, BR2.6, with each check's default category in
+// build/screening/defaultCategories.ts), the line index (line order, case-total bills), the
+// classifier itself, and the contracts vocabulary, whose CATEGORIES order breaks ties between
+// categories (Step 29, founder decision 2). The wording profiles are not listed: they hold wording
+// only, so a wording-only edit is not a rules change (Step 29, founder decision 1).
+// These paths hold source files only, no tests or fixtures. The release workflow
+// and the offline accuracy runner both compute it with this module, so the two digests are made
+// the same way. A change to any listed file needs a new approved accuracy run before a real-bill
+// release.
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -13,6 +24,14 @@ export const LOGIC_PATHS = [
   "units/bill-analysis/corrections",
   "units/bill-analysis/checks",
   "units/bill-analysis/model/settings.ts",
+  "units/findings-report/build/grouping",
+  "units/findings-report/build/money",
+  "units/findings-report/build/classing",
+  "units/findings-report/build/routing",
+  "units/findings-report/build/screening",
+  "units/findings-report/build/lineIndex.ts",
+  "units/findings-report/classifier",
+  "contracts/server/vocabulary/vocabulary.ts",
 ];
 
 const SOURCE = /\.(ts|tsx|mjs|js|json)$/;

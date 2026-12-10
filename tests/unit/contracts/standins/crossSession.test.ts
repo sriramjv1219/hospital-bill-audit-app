@@ -4,6 +4,7 @@ import type { FileId, PageId, SessionId } from "@/contracts/types/ids";
 import {
   openSession,
   readFixture,
+  reportOf,
   testContainer,
   upload,
   type TestContainer,
@@ -91,10 +92,7 @@ describe("cross-session lookups", () => {
       [await env.c.billAnalysis.viewCase(other), await env.c.billAnalysis.viewCase(fresh)],
       [await env.c.billAnalysis.viewLines(other), await env.c.billAnalysis.viewLines(fresh)],
       [await env.c.caseProcessing.progress(other), await env.c.caseProcessing.progress(fresh)],
-      [
-        await env.c.findingsReport.reportContent(other),
-        await env.c.findingsReport.reportContent(fresh),
-      ],
+      [await reportOf(env.c, other), await reportOf(env.c, fresh)],
       [await env.c.findingsReport.firstLook(other), await env.c.findingsReport.firstLook(fresh)],
     ]);
     for (const [crossResult, missingResult] of pairs) expect(crossResult).toEqual(missingResult);

@@ -1,0 +1,10 @@
+[
+  {
+    "number": 41,
+    "state": "closed",
+    "merged_at": "2026-12-01T10:00:00Z",
+    "base": { "ref": "main" },
+    "head": { "ref": "wording-update", "sha": "head41b0000000000000000000000000000000000" },
+    "merge_commit_sha": "c0ffee0000000000000000000000000000000002"
+  }
+]

@@ -15,8 +15,8 @@ import type {
   CheckRunId,
   CorrectionId,
   FileId,
-  FindingId,
   JobId,
+  LineId,
   PageId,
   PromotionId,
   ReportId,
@@ -35,8 +35,12 @@ import type {
   LineView,
   LinesView,
   Progress,
+  ConsentedFinding,
+  GeneratedLetter,
+  ReportBillDetailsInput,
   ReportContent,
   RuleSnapshot,
+  WordingProblem,
 } from "@/contracts/types/shapes";
 import type {
   BetaHandoverSink,
@@ -204,6 +208,12 @@ export interface BillAnalysis extends SessionDataOwner {
   ): Promise<
     Result<{ case: CaseView; lines: LineView[]; clinicalSummary: Record<string, unknown> }>
   >;
+  /**
+   * The bill details a report needs (change note CN-20), for case-processing to pass to
+   * findings-report: documents, totals as printed, the could-not-be-assessed amount and every
+   * line as read. Never the patient name, UHID or other identifiers (NFR8.4).
+   */
+  reportDetails(sessionId: SessionId): Promise<Result<ReportBillDetailsInput>>;
 }
 
 /** Input of `checkLabelledBill` (C10 accuracy operations, CN-17), derived from its schema (NFR7.1). */
@@ -261,19 +271,66 @@ export type SetMarkInput = In<typeof Ops.SetMarkInput>;
 export type GenerateLetterInput = In<typeof Ops.GenerateLetterInput>;
 /** Input of `checkWording` (C11 findings-report), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type CheckWordingInput = In<typeof Ops.CheckWordingInput>;
+/** Input of `reportContent` (C11 findings-report, CN-19), derived from its schema (NFR7.1). */
+export type ReportContentInput = In<typeof Ops.ReportContentInput>;
+/** Output of `buildFindings` (C11 findings-report, R-10), derived from its schema (NFR7.1). */
+export type BuildFindingsOutput = In<typeof Ops.BuildFindingsOutput>;
+/** The run a build is for (CN-19), derived from its schema (NFR7.1). */
+export type BuildRun = In<typeof Ops.BuildRun>;
 
-/** C11: findings, the report and the wording guard. */
+/** The result of the device-side wording check (CN-19): banned terms and withholding phrases. */
+export interface CheckWordingResult {
+  readonly passes: boolean;
+  readonly problems: WordingProblem[];
+}
+
+/** C11: findings, the report and the wording guard (change note CN-19, R-10). */
 export interface FindingsReport extends SessionDataOwner {
-  buildFindings(input: BuildFindingsInput): Promise<Result<{ findingIds: FindingId[] }>>;
+  /** Opens a new revision and builds its findings; returns the revision for `buildReport` (R-10). */
+  buildFindings(input: BuildFindingsInput): Promise<Result<BuildFindingsOutput>>;
+  /** Completes and publishes exactly the revision named (R-10). */
   buildReport(input: BuildReportInput): Promise<Result<{ reportId: ReportId; revision: number }>>;
-  /** A count and topics only (D-US14). */
+  /** A count and topics plus the bill's own figures; no class or finding amount (D-US14, BR7.4). */
   firstLook(sessionId: SessionId): Promise<Result<FirstLook>>;
-  reportContent(sessionId: SessionId): Promise<Result<ReportContent>>;
+  reportContent(input: ReportContentInput): Promise<Result<ReportContent>>;
   setMark(input: SetMarkInput): Promise<Result<void>>;
   /** Returned, never stored (ADR-007). */
-  generateLetter(input: GenerateLetterInput): Promise<Result<{ text: string }>>;
-  checkWording(input: CheckWordingInput): Promise<Result<{ passes: boolean; problems: string[] }>>;
-  consentedExtract(sessionId: SessionId): Promise<Result<{ findings: unknown[] }>>;
+  generateLetter(input: GenerateLetterInput): Promise<Result<GeneratedLetter>>;
+  /** Pure; family-ui also bundles it for the browser (CN-19, TS-9). */
+  checkWording(input: CheckWordingInput): Promise<Result<CheckWordingResult>>;
+  consentedExtract(sessionId: SessionId): Promise<Result<{ findings: ConsentedFinding[] }>>;
+}
+
+/** One finding as the classifier gives it (CN-22, CN-IF2): no wording, no session. */
+export interface ClassifiedFinding {
+  readonly checkId: CheckId;
+  readonly groupKey: string;
+  readonly findingClass: "likely-error" | "worth-asking" | "explained";
+  readonly confidence: "high" | "medium" | "low";
+  readonly route:
+    | "ask-the-hospital"
+    | "explained-no-billing-concern"
+    | "complex-professional-advice"
+    | "you-can-sort-this-out";
+  readonly lineIds: readonly LineId[];
+  /** The finding's money in paise: its line shares plus its unallocated difference (BR3.2). */
+  readonly amount: number;
+  readonly unallocatedDifference: number;
+}
+
+/** Input of the `FindingClassifier` (CN-22). */
+export interface ClassifyInput {
+  readonly outcomes: readonly CheckOutcome[];
+  readonly billDetails: ReportBillDetailsInput;
+  readonly snapshot: RuleSnapshot;
+}
+
+/**
+ * The finding classifier the accuracy runner scores (change note CN-22, CN-IF2): the same
+ * grouping, money, class and route logic as the findings build, with no wording, session or store.
+ */
+export interface FindingClassifier {
+  classify(input: ClassifyInput): Promise<Result<{ findings: ClassifiedFinding[] }>>;
 }
 
 // ---------- C12 feedback-insights ----------

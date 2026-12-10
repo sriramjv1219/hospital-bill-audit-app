@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Request } from "@playwright/test";
 import {
   BASE_URL,
+  CONTENT_VERSION,
   FAILING_FIXTURE,
   filesLeft,
   passStartScreen,
@@ -14,12 +15,14 @@ import {
   uploadAndCheck,
 } from "./helpers";
 
-test("the full journey: upload, stub report, PDF on the device, discard", async ({ page }) => {
+test("the full journey: upload, report, PDF on the device, discard", async ({ page }) => {
   await passStartScreen(page);
   await uploadAndCheck(page, READABLE_FIXTURE);
   await expect(page.getByTestId("report-rule-version")).toHaveText("stand-in-0");
   await expect(page.getByTestId("report-reference-versions")).toContainText("stand-in-0");
-  await expect(page.getByTestId("report-checks")).toContainText("Not run");
+  await expect(page.getByTestId("report-content-version")).toHaveText(CONTENT_VERSION);
+  await expect(page.getByTestId("report-part-checks")).toHaveAttribute("data-state", "ready");
+  await expect(page.getByTestId("report-part-disclaimers")).toBeVisible();
   // The original was deleted once read (US7.5, NFR8.3).
   expect(await filesLeft()).toEqual([]);
   const oldCookie = await sessionCookie(page);
@@ -34,6 +37,7 @@ test("the full journey: upload, stub report, PDF on the device, discard", async 
   const pdf = await readFile(await download.path());
   expect(pdf.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
   expect(pdf.toString("latin1")).toContain("stand-in-0");
+  expect(pdf.toString("latin1")).toContain(CONTENT_VERSION);
   await expect(page.getByTestId("report-pdf-notice")).toBeVisible();
   const toServer = sent.filter((r) => r.url().startsWith(BASE_URL) && r.method() !== "GET");
   expect(toServer).toEqual([]);
@@ -58,7 +62,8 @@ test("a bill that cannot be read: page failed, original still deleted, checks no
   await uploadAndCheck(page, FAILING_FIXTURE);
   const progress = await page.request.get("/api/progress");
   expect(await progress.json()).toMatchObject({ failedPages: 1, reportReady: true });
-  await expect(page.getByTestId("report-checks")).toContainText("Not run");
+  await expect(page.getByTestId("report-part-checks")).toBeVisible();
+  await expect(page.getByTestId("report-part-limitations")).toBeVisible();
   expect(await filesLeft()).toEqual([]);
   await page.getByTestId("report-finish").click();
   await expect(page.getByTestId("report-ended")).toBeVisible();
@@ -97,7 +102,8 @@ test("two browser contexts see only their own data", async ({ browser }) => {
     await passStartScreen(b);
     expect(await sessionCookie(a)).not.toBe(await sessionCookie(b));
     // B has no job and no report; A's report is not visible to B.
-    expect((await b.request.get("/api/report")).status()).toBe(409);
+    // No job yet: 404 NOT_FOUND (409 JOB_RUNNING only while one is preparing).
+    expect((await b.request.get("/api/report")).status()).toBe(404);
     expect((await b.request.get("/api/progress")).status()).toBe(404);
     expect((await a.request.get("/api/report")).status()).toBe(200);
     await a.getByTestId("report-discard").click();

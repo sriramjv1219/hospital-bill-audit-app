@@ -10,7 +10,7 @@ import {
   type GrievanceTimeline,
   type KeywordRule,
 } from "@/contracts/server/schemas/snapshotContent";
-import { CATEGORIES } from "@/contracts/server/vocabulary/vocabulary";
+import { CATEGORIES, type GrievanceStepKey } from "@/contracts/server/vocabulary/vocabulary";
 import { splitReferenceKey } from "@/units/rules-access/model/common";
 import type { StoredRevision } from "@/units/rules-access/model/library";
 import {
@@ -80,7 +80,8 @@ export function buildContent(inForce: readonly StoredRevision[]): Result<Publish
         irdai.IV.push(value.name as string);
         break;
       case "grievance-timeline":
-        timelines.push({ step: value.step as string, days: value.days as number });
+        // The snapshot schema refuses a step outside the six keys (R-26).
+        timelines.push({ step: value.step as GrievanceStepKey, days: value.days as number });
         break;
       case "item-profile-restriction":
         profiles.push([parts.key, value]);

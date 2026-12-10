@@ -8,6 +8,7 @@ import {
   DEVICE_KINDS,
   DrugIdentity,
   FEE_TYPES,
+  GrievanceStepKey,
 } from "@/contracts/server/vocabulary/vocabulary";
 
 /*
@@ -88,7 +89,8 @@ export type CatalogueContent = z.output<typeof CatalogueContent>;
 
 /** One grievance step and its deadline in days (CN-13; findings-report confirms the shape). */
 export const GrievanceTimeline = z.strictObject({
-  step: z.string().min(1).max(100),
+  /** One of the six ladder step keys (change note CN-21; findings-report R-26). */
+  step: GrievanceStepKey,
   days: z.int().min(1).max(365),
 });
 /** A grievance timeline. */

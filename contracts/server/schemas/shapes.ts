@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { fraction, ids, instant, paise, versionLabel } from "@/contracts/server/schemas/primitives";
+import { Category } from "@/contracts/server/vocabulary/vocabulary";
 
 /*
  * Shared shapes from entities.md (C3, C5, C6). Each is declared once as a strict zod
@@ -172,10 +173,18 @@ export const Checklist = z.strictObject({
   ),
 });
 
-/** C1 first look: a count and topics only, no class label or rupee total (D-US14). */
+/**
+ * C1 first look: a count and topics only, no class label or finding amount (D-US14). Change note
+ * CN-19 adds, all optional, the bill's own figures (findings-report BR7.4, R-24): its total, the
+ * advances paid, the balance due and the three largest categories by amount read.
+ */
 export const FirstLook = z.strictObject({
   count: wholeCount,
   topics: z.array(z.string().max(64)),
+  totalBilled: paise("FirstLook.totalBilled").optional(),
+  advancesPaid: paise("FirstLook.advancesPaid").optional(),
+  balanceDue: paise("FirstLook.balanceDue").optional(),
+  largestCategories: z.array(Category).max(3).optional(),
 });
 
 /** C1 value as shown to the user, with its confidence. */
@@ -358,6 +367,15 @@ export const CheckResult = z.strictObject({
     .record(factName, factValue)
     .refine((facts) => Object.keys(facts).length <= 32, { message: "at most 32 facts" }),
   settlingDocument: checkKey.optional(),
+  /**
+   * The share of `affectedAmount` each line carries, line ID to paise (change note CN-20;
+   * findings-report BR3.1). No share is above its line's net amount; the part no line carries is
+   * the result's unallocated difference.
+   */
+  lineShares: z
+    .record(ids.LineId, paise("CheckResult.lineShares"))
+    .refine((shares) => Object.keys(shares).length <= 20_000, { message: "at most 20,000 shares" })
+    .optional(),
 });
 
 /**
@@ -377,22 +395,15 @@ export const CheckOutcome = z.strictObject({
 });
 
 /**
- * The report content rendered on the device and in the PDF (ADR-007). Owned by
- * findings-report (U6), whose Functional Design fixes the seven report parts; this is
- * the minimal stub shape. Text shown to people comes from the text catalogue by key.
+ * The report content rendered on the device and in the PDF (ADR-007) is `ReportContent` in
+ * `reportContent.ts` (change note CN-19), re-exported here with the other findings-report shapes.
  */
-export const ReportContent = z.strictObject({
-  reportId: ids.ReportId,
-  revision: z.int().min(1),
-  /** Always `stand-in-test-report` in the skeleton: says plainly it is test output (BR10.4). */
-  kind: z.enum(["stand-in-test-report"]),
-  summaryKey: z.string().min(1).max(64),
-  checks: z.array(z.strictObject({ checkId: ids.CheckId, outcome: z.enum(["not-run"]) })),
-  findingCount: wholeCount,
-  ruleLibraryVersion: versionLabel,
-  referenceDataVersions,
-  generatedAt: instant,
-});
+export {
+  GeneratedLetter,
+  ReportBillDetailsInput,
+  ReportContent,
+  WordingProblem,
+} from "@/contracts/server/schemas/reportContent";
 
 /**
  * A consistency issue in the bill model. Owned by bill-analysis (U4). Change note CN-8 adds, all

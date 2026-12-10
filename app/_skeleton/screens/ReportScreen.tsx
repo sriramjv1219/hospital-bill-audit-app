@@ -1,14 +1,24 @@
 "use client";
 
-// Report screen: the stub report from GET /api/report, labelled as a test report, with
-// the rule and reference versions (BR10.4, NFR5.1). "Download PDF" builds the PDF on this
-// device and sends nothing to the server (ADR-007, FR10.3; US5.4).
+// Report screen: the report content from GET /api/report, drawn minimally part by part with
+// the rule, reference and wording versions (findings-report plan Step 21; NFR5.1, NFR7.6). Every
+// text is a React text node, never markup. "Download PDF" builds the PDF on this device and sends
+// nothing to the server (ADR-007, FR10.3; US5.4). family-ui (U8) replaces this screen.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { t } from "@/text/catalogue";
 import { api } from "../api";
 import type { ReportView } from "../pdf";
+import { reportOutline, versionLines } from "../reportOutline";
 import { ErrorList } from "./ErrorList";
+
+/** The test IDs of the version lines, in `versionLines` order. */
+const VERSION_TEST_IDS = [
+  "report-rule-version",
+  "report-reference-versions",
+  "report-content-version",
+  "report-generated-at",
+];
 
 /** The file name of the downloaded PDF. */
 export const PDF_FILE_NAME = "hospital-bill-check-test-report.pdf";
@@ -85,36 +95,33 @@ export function ReportScreen() {
       <ErrorList messages={errors} testId="report-errors" />
       {!report && errors.length === 0 && <p role="status">{t("common.loading")}</p>}
       {report && (
-        <article className="card flex flex-col gap-3" data-testid="report-content">
-          <p
-            className="w-fit rounded-full border border-border-input px-3 py-1 text-sm font-semibold"
-            data-testid="report-stub-label"
+        <article className="card flex flex-col gap-4" data-testid="report-content">
+          {reportOutline(report).map((part) => (
+            <section
+              key={part.id}
+              className="flex flex-col gap-1"
+              aria-labelledby={`report-part-${part.id}`}
+              data-testid={`report-part-${part.id}`}
+              data-state={part.stillChecking ? "still-checking" : "ready"}
+            >
+              <h2 id={`report-part-${part.id}`} className="text-lg font-semibold">
+                {part.heading}
+              </h2>
+              {part.paragraphs.map((text, i) => (
+                <p key={i}>{text}</p>
+              ))}
+            </section>
+          ))}
+          <dl
+            className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm"
+            data-testid="report-versions"
           >
-            {t("report.stub-label")}
-          </p>
-          <p data-testid="report-summary">{t("report.stub-summary")}</p>
-          <h2 className="text-lg font-semibold">{t("report.checks-heading")}</h2>
-          <ul className="flex flex-col gap-1" data-testid="report-checks">
-            {report.checks.map((check) => (
-              <li key={check.checkId} className="flex justify-between gap-4">
-                <span>{check.checkId}</span>
-                <span>{t("report.check-not-run")}</span>
-              </li>
+            {versionLines(report).map((line, i) => (
+              <div key={i} className="contents">
+                <dt>{line.label}</dt>
+                <dd data-testid={VERSION_TEST_IDS[i]}>{line.value}</dd>
+              </div>
             ))}
-          </ul>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt>{t("report.finding-count")}</dt>
-            <dd data-testid="report-finding-count">{report.findingCount}</dd>
-            <dt>{t("report.rule-version")}</dt>
-            <dd data-testid="report-rule-version">{report.ruleLibraryVersion}</dd>
-            <dt>{t("report.reference-versions")}</dt>
-            <dd data-testid="report-reference-versions">
-              {Object.entries(report.referenceDataVersions)
-                .map(([name, version]) => `${name} ${version}`)
-                .join(", ")}
-            </dd>
-            <dt>{t("report.generated-at")}</dt>
-            <dd>{report.generatedAt}</dd>
           </dl>
         </article>
       )}

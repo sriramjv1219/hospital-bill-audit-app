@@ -7,6 +7,7 @@
 import type { z } from "zod";
 import type * as S from "@/contracts/server/schemas/shapes";
 import type * as R from "@/contracts/server/schemas/requests";
+import type * as RC from "@/contracts/server/schemas/reportContent";
 
 /** Money in whole paise, INR; signed only where the money field policy allows (BR2.1, BR2.2). */
 export type Paise = number;
@@ -63,8 +64,32 @@ export type ReferenceUsed = z.output<typeof S.ReferenceUsed>;
 export type CheckResult = z.output<typeof S.CheckResult>;
 /** Type of the `CheckOutcome` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type CheckOutcome = z.output<typeof S.CheckOutcome>;
-/** Type of the `ReportContent` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
-export type ReportContent = z.output<typeof S.ReportContent>;
+/** Type of the `ReportContent` shape, derived from its schema in contracts/server/schemas/reportContent.ts (CN-19). */
+export type ReportContent = z.output<typeof RC.ReportContent>;
+/** Type of the `ReportBillDetailsInput` shape (CN-19), derived from its schema. */
+export type ReportBillDetailsInput = z.output<typeof RC.ReportBillDetailsInput>;
+/** Type of the `BillDocumentRef` shape (CN-19), derived from its schema. */
+export type BillDocumentRef = z.output<typeof RC.BillDocumentRef>;
+/** Type of the `LineDigest` shape (CN-19), derived from its schema. */
+export type LineDigest = z.output<typeof RC.LineDigest>;
+/** Type of the `UnreadLineDigest` shape (CN-19), derived from its schema. */
+export type UnreadLineDigest = z.output<typeof RC.UnreadLineDigest>;
+/** Type of the `GeneratedLetter` shape (CN-19), derived from its schema. */
+export type GeneratedLetter = z.output<typeof RC.GeneratedLetter>;
+/** Type of the `LetterType` value (CN-19), derived from its schema. */
+export type LetterType = z.output<typeof RC.LetterType>;
+/** Type of the `Audience` shape (CN-19), derived from its schema. */
+export type Audience = z.output<typeof RC.Audience>;
+/** Type of the `WordingProblem` shape (CN-19), derived from its schema. */
+export type WordingProblem = z.output<typeof RC.WordingProblem>;
+/** Type of the `ConsentedFinding` shape (CN-19, BR14.2), derived from its schema. */
+export type ConsentedFinding = z.output<typeof RC.ConsentedFinding>;
+/** Type of the `Paragraph` shape (CN-19), derived from its schema. */
+export type Paragraph = z.output<typeof RC.Paragraph>;
+/** Type of the `RunPurpose` value (CN-19), derived from its schema. */
+export type RunPurpose = z.output<typeof RC.RunPurpose>;
+/** Type of a finding mark value (FR11.1), derived from its schema. */
+export type FindingMarkValue = z.output<typeof RC.FindingMarkValue>;
 /** Type of the `ConsistencyIssue` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type ConsistencyIssue = z.output<typeof S.ConsistencyIssue>;
 

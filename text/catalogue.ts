@@ -44,7 +44,7 @@ const ERROR_TEXT = {
   "error.internal": "Something went wrong on our side. Please try again.",
 } as const;
 
-/** Labels and sentences on the skeleton screens and in the stub report. */
+/** Labels and sentences on the skeleton screens and around the report's own wording. */
 const SCREEN_TEXT = {
   "app.title": "Hospital Bill Check",
   "app.skeleton-note": "Test version: use made-up bills only. Never upload a real bill.",
@@ -99,12 +99,20 @@ const SCREEN_TEXT = {
   "progress.job-failed": "The check could not finish. Please start again.",
   "progress.open-report": "See the report",
   "report.heading": "Your report",
-  "report.stub-label": "Test report",
-  "report.stub-summary":
-    "This is a test report from the walking skeleton. No real checks have run yet, so it lists every check as not run.",
+  // The skeleton report screen's part headings (findings-report plan Step 21). The parts' own
+  // wording comes from the report content; family-ui replaces these with its real screens.
+  "report.part.limitations": "What this check can and cannot tell you",
+  "report.part.summary": "Summary",
+  "report.part.breakdown": "Bill Breakdown",
+  "report.part.findings": "What we found",
+  "report.part.appendix": "Every line we read",
   "report.checks-heading": "Checks",
-  "report.check-not-run": "Not run",
-  "report.finding-count": "Things worth asking about",
+  "report.checks-performed": "Checks we ran",
+  "report.part.next-steps": "What to do next",
+  "report.part.desk-summary": "For the billing desk",
+  "report.part.disclaimers": "Please note",
+  "report.still-checking": "Still checking. This part will appear when the check finishes.",
+  "report.content-version": "Wording version",
   "report.rule-version": "Rule library version",
   "report.reference-versions": "Reference data versions",
   "report.generated-at": "Prepared at",

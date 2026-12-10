@@ -44,8 +44,14 @@ export const SESSION_KEYED_ENTITIES: readonly SessionKeyedEntity[] = Object.free
   },
   { entity: "CheckRun", ownerUnit: "bill-analysis", children: ["CheckOutcome"] },
   { entity: "ProcessingJob", ownerUnit: "case-processing", children: [] },
+  // findings-report's six entities (change note CN-19; findings-report BR14.3).
   { entity: "Finding", ownerUnit: "findings-report", children: ["FindingMark"] },
-  { entity: "ReportContent", ownerUnit: "findings-report", children: [] },
+  {
+    entity: "ReportRevision",
+    ownerUnit: "findings-report",
+    children: ["ReportBillDetails", "WithheldFinding"],
+  },
+  { entity: "FirstLookSummary", ownerUnit: "findings-report", children: [] },
   { entity: "FindingRating", ownerUnit: "feedback-insights", children: [] },
   { entity: "PlanAnswer", ownerUnit: "feedback-insights", children: [] },
   { entity: "InterestClickFlag", ownerUnit: "feedback-insights", children: [] },

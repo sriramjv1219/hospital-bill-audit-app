@@ -12,6 +12,7 @@ import { PDF_FILE_NAME, ReportScreen } from "@/app/_skeleton/screens/ReportScree
 import { StartScreen } from "@/app/_skeleton/screens/StartScreen";
 import { UploadScreen } from "@/app/_skeleton/screens/UploadScreen";
 import { TEXT } from "@/text/catalogue";
+import markupReport from "@/tests/fixtures/synthetic/findings-report/report-content-markup.json";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -66,17 +67,20 @@ const PROGRESS_DONE = {
   failedPages: 0,
 };
 
-const REPORT = {
-  reportId: `rep_${"A".repeat(22)}`,
-  revision: 1,
-  kind: "stand-in-test-report",
-  summaryKey: "report.stub-summary",
-  checks: [{ checkId: "chk_duplicate-charges", outcome: "not-run" }],
-  findingCount: 0,
-  ruleLibraryVersion: "stand-in-0",
-  referenceDataVersions: { "reference-prices": "stand-in-0" },
-  generatedAt: "2026-11-22T10:00:00.000Z",
-};
+/** A synthetic report whose first line description holds markup and script text (NFR7.6). */
+const REPORT = markupReport;
+const MARKUP = markupReport.lineAppendix.rows[0].textAsRead;
+const PART_IDS = [
+  "limitations",
+  "summary",
+  "breakdown",
+  "findings",
+  "appendix",
+  "checks",
+  "next-steps",
+  "desk-summary",
+  "disclaimers",
+];
 
 beforeAll(() => {
   if (!globalThis.crypto?.subtle) {
@@ -284,17 +288,57 @@ describe("ReportScreen", () => {
     URL.revokeObjectURL = jest.fn();
   });
 
-  it("shows the stub report with its test-report label and versions", async () => {
+  it("shows every report part in order with its heading, and every version", async () => {
     fakeFetch({ "GET /api/report": { status: 200, body: REPORT } });
     render(<ReportScreen />);
-    expect(await screen.findByTestId("report-stub-label")).toHaveTextContent(
-      TEXT["report.stub-label"],
+    const content = await screen.findByTestId("report-content");
+    const parts = Array.from(content.querySelectorAll("[data-testid^='report-part-']"));
+    expect(parts.map((p) => p.getAttribute("data-testid"))).toEqual(
+      PART_IDS.map((id) => `report-part-${id}`),
     );
-    expect(screen.getByTestId("report-rule-version")).toHaveTextContent("stand-in-0");
+    expect(parts.every((p) => p.getAttribute("data-state") === "ready")).toBe(true);
+    expect(
+      screen.getByRole("heading", { level: 2, name: TEXT["report.part.summary"] }),
+    ).toBeVisible();
+    expect(screen.getByTestId("report-part-checks")).toHaveTextContent(
+      `${TEXT["report.checks-performed"]}: The same charge appears more than once (chk_dup-01)`,
+    );
+    expect(screen.getByTestId("report-part-next-steps")).toHaveTextContent(
+      "Expect a reply within 2 days",
+    );
+    expect(screen.getByTestId("report-rule-version")).toHaveTextContent("1.2026-12-02");
     expect(screen.getByTestId("report-reference-versions")).toHaveTextContent(
-      "reference-prices stand-in-0",
+      "nppa-ceiling 2026-11",
     );
-    expect(screen.getByTestId("report-checks")).toHaveTextContent(TEXT["report.check-not-run"]);
+    expect(screen.getByTestId("report-content-version")).toHaveTextContent("text-2026.12.2");
+    expect(screen.getByTestId("report-generated-at")).toHaveTextContent("9 Dec 2026, 10:04 IST");
+  });
+
+  it("shows markup from the bill as literal text nodes, never as elements (NFR7.6)", async () => {
+    fakeFetch({ "GET /api/report": { status: 200, body: REPORT } });
+    const { container } = render(<ReportScreen />);
+    const appendix = await screen.findByTestId("report-part-appendix");
+    expect(appendix).toHaveTextContent(MARKUP);
+    expect(container.querySelector("script, img")).toBeNull();
+    expect((window as unknown as { __markup?: number }).__markup).toBeUndefined();
+    // Every paragraph holds a single text node and no child element.
+    for (const p of Array.from(container.querySelectorAll("[data-testid^='report-part-'] p"))) {
+      expect(p.children).toHaveLength(0);
+      expect(Array.from(p.childNodes).every((n) => n.nodeType === Node.TEXT_NODE)).toBe(true);
+    }
+  });
+
+  it("shows the still-checking text for a part that is not ready", async () => {
+    const pending = {
+      ...REPORT,
+      lineAppendix: { ...REPORT.lineAppendix, state: "still-checking" },
+    };
+    fakeFetch({ "GET /api/report": { status: 200, body: pending } });
+    render(<ReportScreen />);
+    const appendix = await screen.findByTestId("report-part-appendix");
+    expect(appendix).toHaveAttribute("data-state", "still-checking");
+    expect(appendix).toHaveTextContent(TEXT["report.still-checking"]);
+    expect(appendix).not.toHaveTextContent("GLOVES STERILE 7.5");
   });
 
   it("builds the PDF on the device and sends nothing to the server", async () => {

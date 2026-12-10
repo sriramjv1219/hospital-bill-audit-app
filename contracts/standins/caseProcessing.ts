@@ -261,15 +261,35 @@ export class CaseProcessingStandIn implements CaseProcessing {
     job.steps.checks = "running";
     const checks = await this.deps.analysis.runChecks({ sessionId, snapshot });
     if (!this.endStep(job, "checks", checks.ok) || this.stopped(job)) return;
-    const outcomes: CheckOutcome[] = checks.ok ? checks.value.outcomes : [];
+    if (!checks.ok) return;
+    const outcomes: CheckOutcome[] = checks.value.outcomes;
+    const checkRunId = checks.value.checkRunId;
 
+    // The findings step (findings-report W1; CN-19, R-10): the bill details, then one full run.
+    // The 50 s rule and the step alert stay needs on the real case-processing (U5).
     job.steps.findings = "running";
-    const findings = await this.deps.findings.buildFindings({ sessionId, outcomes, snapshot });
+    const billDetails = await this.deps.analysis.reportDetails(sessionId);
+    const findings = billDetails.ok
+      ? await this.deps.findings.buildFindings({
+          sessionId,
+          run: { checkRunId, purpose: "full", ruleLibraryVersion: snapshot.ruleLibraryVersion },
+          outcomes,
+          snapshot,
+          billDetails: billDetails.value,
+        })
+      : billDetails;
     if (!this.endStep(job, "findings", findings.ok) || this.stopped(job)) return;
+    if (!findings.ok) return;
     job.firstLookReady = true;
 
+    // The report step completes exactly the revision buildFindings opened (R-10).
     job.steps.report = "running";
-    const report = await this.deps.findings.buildReport({ sessionId, snapshot });
+    const report = await this.deps.findings.buildReport({
+      sessionId,
+      checkRunId,
+      revision: findings.value.revision,
+      snapshot,
+    });
     if (!this.endStep(job, "report", report.ok)) return;
     job.reportReady = true;
     job.state = "completed";

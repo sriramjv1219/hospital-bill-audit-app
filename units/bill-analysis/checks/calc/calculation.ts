@@ -174,6 +174,8 @@ export const cal02: CheckFn = (context, out) => {
             billed,
             expected,
             affected: abs(billed - expected),
+            // A subtotal difference belongs to no one line: it is unallocated (R-11).
+            shares: "none",
             facts: { sectionIndex: index + 1, subtotalPage: subtotal.position.page },
           }),
       );
@@ -256,6 +258,8 @@ export const cal03: CheckFn = (context, out) => {
       billed,
       expected,
       affected: differences[closest],
+      // A bill-total difference belongs to no one line: it is unallocated (R-11).
+      shares: "none",
       facts: {
         basis: subtotals.length > 0 ? "subtotals" : `lines-${bases[closest].name}`,
         totalField: afterDiscount ? "netTotal" : "grossTotal",

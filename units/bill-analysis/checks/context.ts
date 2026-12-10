@@ -131,6 +131,39 @@ export interface ResultDraft {
   readonly reference?: ReferenceUsed;
   readonly facts?: Readonly<Record<string, string | number | bigint>>;
   readonly settlingDocument?: string;
+  /**
+   * Each line's own part of the affected amount (C10, CN-20; BR3.1), computed the way the check
+   * computes its affected amount. Left out, the affected amount is spread over the result's lines
+   * in order, each up to its own net amount. `"none"` gives no shares: the whole amount is the
+   * finding's unallocated difference (CAL-02, CAL-03; R-11).
+   */
+  readonly shares?: readonly (readonly [BillLine, bigint])[] | "none";
+}
+
+/**
+ * The line shares of one result (C10, CN-20; R-11). A share is never below ₹0 nor above its line's
+ * net amount, and the shares together never pass the affected amount; whatever is left is the
+ * finding's unallocated difference, so no valid finding is withheld for a share above net.
+ */
+export function lineSharesOf(
+  lines: readonly BillLine[],
+  affected: bigint,
+  shares: ResultDraft["shares"],
+): Record<string, number> | undefined {
+  if (shares === "none" || lines.length === 0) return undefined;
+  const pairs = shares ?? lines.map((l) => [l, big(Math.max(0, l.netAmount.value ?? 0))] as const);
+  const allowed = new Set(lines.map((l) => l.lineId));
+  const out: Record<string, number> = {};
+  let remaining = affected;
+  for (const [line, wanted] of pairs) {
+    if (!allowed.has(line.lineId) || line.lineId in out) continue;
+    const net = big(Math.max(0, line.netAmount.value ?? 0));
+    let share = wanted < ZERO ? ZERO : wanted > net ? net : wanted;
+    if (share > remaining) share = remaining;
+    remaining -= share;
+    out[line.lineId] = toNumber(share);
+  }
+  return out;
 }
 
 /** Collects one check's results, the results that wait and the parts that could not run. */
@@ -172,13 +205,16 @@ export class OutcomeBuilder {
     const difference =
       billed !== undefined && expected !== undefined ? abs(billed - expected) : undefined;
     const affected = kind === "guidance" ? ZERO : maxBig(draft.affected ?? ZERO, ZERO);
+    const shown = uniqueLines(lines);
+    const lineShares =
+      kind === "guidance" ? undefined : lineSharesOf(shown, affected, draft.shares);
     this.results.push({
       resultKey: resultKey(this.code, draft.key),
       kind,
       suggestedClass: draft.suggestedClass,
       confidence: draft.confidence,
       whoToAsk: draft.whoToAsk ?? "ask-the-hospital",
-      lineRefs: uniqueLines(lines).map((l) => this.context.lineRef(l)),
+      lineRefs: shown.map((l) => this.context.lineRef(l)),
       documentRefs: docs,
       ...(billed !== undefined ? { billed: toNumber(billed) } : {}),
       ...(expected !== undefined ? { expected: toNumber(expected) } : {}),
@@ -187,6 +223,7 @@ export class OutcomeBuilder {
       ...(draft.reference ? { reference: draft.reference } : {}),
       facts,
       ...(draft.settlingDocument ? { settlingDocument: draft.settlingDocument } : {}),
+      ...(lineShares ? { lineShares: lineShares as CheckResult["lineShares"] } : {}),
     });
   }
 }

@@ -45,7 +45,8 @@ const gatewayOnlyModules = [
 ].map((name) => ({ name, message: ONLY_GATEWAY }));
 const tlsModules = ["node:tls", "tls"].map((name) => ({
   name,
-  message: "Only units/bill-analysis/net/tls.ts may import node:tls (NFR7.6).",
+  message:
+    "Only units/bill-analysis/net/tls.ts and units/findings-report/store/tls.ts may import node:tls (NFR7.6, NFR7.3).",
 }));
 const readerProgramPatterns = [
   { group: ["@/reader/*", "**/reader/src/*", "**/reader/src/**"], message: ONLY_GATEWAY },
@@ -145,6 +146,39 @@ const launcherPatterns = [
   },
 ];
 const accuracyPaths = [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare];
+
+/**
+ * Import boundaries for the findings-report unit (findings-report code-generation plan Step 1;
+ * security-design section 1; TS-9):
+ * - findings-report never imports the app, bill-analysis or accuracy-runner, and reaches
+ *   rules-access only through its `index.ts` facade;
+ * - `checkWording/**` and `wording/wordingRules.ts` are pure and browser-safe: they import only
+ *   `wording/wordingRules.ts` and their own files, never `server-only`, `node:*` or `contracts/server`;
+ * - only `units/findings-report/store/tls.ts` may import `node:tls` (NFR7.3).
+ */
+const findingsReportPatterns = [
+  { group: ["@/app/*", "@/app/**"], message: "units/findings-report never imports the app." },
+  {
+    group: ["@/units/bill-analysis", "@/units/bill-analysis/*", "@/units/bill-analysis/**"],
+    message: "findings-report never imports bill-analysis; it receives C10 data (TS-9).",
+  },
+  {
+    group: ["@/units/accuracy-runner", "@/units/accuracy-runner/*", "@/units/accuracy-runner/**"],
+    message: "findings-report never imports accuracy-runner (TS-9).",
+  },
+  {
+    group: ["@/units/rules-access/*", "@/units/rules-access/**"],
+    message: "findings-report reaches rules-access only through its index.ts facade (C13).",
+  },
+];
+const PURE_WORDING =
+  "checkWording and wording/wordingRules.ts are pure and browser-safe: they import only wording/wordingRules.ts (TS-9).";
+const pureWordingPatterns = [
+  { regex: "^(server-only|node:.*|fs|path|os|crypto|tls|net|http|https)$", message: PURE_WORDING },
+  { regex: "^@/(?!units/findings-report/wording/wordingRules$)", message: PURE_WORDING },
+  { regex: "^\\.\\./", message: PURE_WORDING },
+];
+const findingsReportPaths = [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare];
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -319,6 +353,46 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": [
         "error",
         { paths: accuracyPaths, patterns: [...accuracyFacadePatterns, ...launcherPatterns] },
+      ],
+    },
+  },
+  {
+    files: ["units/findings-report/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [...findingsReportPaths, ...tlsModules], patterns: findingsReportPatterns },
+      ],
+    },
+  },
+  {
+    files: ["units/findings-report/store/tls.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: findingsReportPaths, patterns: findingsReportPatterns },
+      ],
+    },
+  },
+  {
+    files: [
+      "units/findings-report/checkWording/**",
+      "units/findings-report/wording/wordingRules.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [...findingsReportPaths, ...tlsModules],
+          patterns: [...findingsReportPatterns, ...pureWordingPatterns],
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        { name: "fetch", message: PURE_WORDING },
+        { name: "localStorage", message: PURE_WORDING },
+        { name: "sessionStorage", message: PURE_WORDING },
+        { name: "indexedDB", message: PURE_WORDING },
       ],
     },
   },
