@@ -22,7 +22,7 @@ COPY reader/reader-image.lock.json ./reader-image.lock.json
 # The program folder is made read-only here: the distroless image has no shell to run chmod.
 RUN chmod -R a-w /app
 
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe
 ENV NODE_ENV=production READER_TMP=/tmp NEXT_TELEMETRY_DISABLED=1
 # The program folder belongs to root and stays read-only for the unprivileged nonroot user
 # (uid 65532), which the image runs as by default.

@@ -354,9 +354,19 @@ describe("clean-up while a third build opens", () => {
     const { store, publisher } = setUp();
     expect((await fullBuild(publisher, request(1))).ok).toBe(true);
     let third: Awaited<ReturnType<RevisionPublisher["buildFindings"]>> | undefined;
+    let thirdStarted = false;
     store.before = async (method) => {
-      if (method === "deleteRevisionsBelow" && !third)
+      if (method !== "deleteRevisionsBelow" || thirdStarted) return;
+      // Start the third build once only, and hold the fake clock while it runs. Otherwise, on a
+      // slow machine, the clock moves on, build 2's clean-up call times out, and its retry would
+      // start a second third build that races the first (seen once in CI).
+      thirdStarted = true;
+      clock.busy += 1;
+      try {
         third = await publisher.buildFindings(request(3));
+      } finally {
+        clock.busy -= 1;
+      }
     };
     expect((await fullBuild(publisher, request(2))).ok).toBe(true);
     // The third build opens above build 2's revision; the exact number depends on timing.

@@ -11,7 +11,7 @@
     "runtime": {
       "image": "gcr.io/distroless/nodejs24-debian13",
       "tag": "nonroot",
-      "digest": "sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121",
+      "digest": "sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe",
       "use": "final reader image; Node 24 (the exact patch version is checked and printed by tests/reader/isolation.test.ts)"
     },
     "python": {
