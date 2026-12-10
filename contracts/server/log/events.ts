@@ -85,6 +85,18 @@ export const LOG_EVENTS = {
   "accuracy.summary.result": "info",
   "store.call": "info",
   "store.call.failed": "warn",
+  // findings-report (change note CN-23; security-design section 9): named as the design writes
+  // them. None carries bill content: counts, durations, codes and validated labels only.
+  "report-build-completed": "info",
+  "report-build-failed": "error",
+  "report-publish-refused": "warn",
+  "report-content-served": "info",
+  "report-content-failed": "warn",
+  "first-look-served": "info",
+  "letter-generated": "info",
+  "finding-withheld": "warn",
+  "timeline-missing": "warn",
+  "letter-wording-failed": "error",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */

@@ -36,6 +36,6 @@ describe("text catalogue", () => {
       expect(value.trim().length).toBeGreaterThan(0);
       expect(value).not.toMatch(/don't pay|do not pay|withhold|refuse to pay/i);
     }
-    expect(t("report.stub-label")).toBe("Test report");
+    expect(t("report.still-checking")).toMatch(/^Still checking/);
   });
 });

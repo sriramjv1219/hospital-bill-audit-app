@@ -1,6 +1,6 @@
 // Step 11: the Trivy image-scan check (Infrastructure Design R-09) and the check-logic digest
 // (Infrastructure Design section 1.1).
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -9,7 +9,12 @@ import {
   trivyFindingId,
   vulnerabilitiesOf,
 } from "@/scripts/lib/trivy-results.mjs";
-import { digestOf, logicFiles, main as digestMain } from "@/scripts/lib/logic-digest.mjs";
+import {
+  digestOf,
+  LOGIC_PATHS,
+  logicFiles,
+  main as digestMain,
+} from "@/scripts/lib/logic-digest.mjs";
 
 const TODAY = "2026-11-30";
 const report = (...vulns: { VulnerabilityID: string; PkgName: string; Severity: string }[]) => ({
@@ -160,6 +165,92 @@ describe("check-logic digest", () => {
     expect(digestOf(await logicFiles(dir))).toBe(before);
     await writeFile(path.join(dir, "units/bill-analysis/parse/a.ts"), "export const a = 2;\n");
     expect(digestOf(await logicFiles(dir))).not.toBe(before);
+  });
+
+  it("covers findings-report's grouping, money, classing, routing and classify-path files only (R-04, review R-02, Step 29)", async () => {
+    expect(LOGIC_PATHS).toEqual(
+      expect.arrayContaining([
+        "units/findings-report/build/grouping",
+        "units/findings-report/build/money",
+        "units/findings-report/build/classing",
+        "units/findings-report/build/routing",
+        "units/findings-report/build/screening",
+        "units/findings-report/build/lineIndex.ts",
+        "units/findings-report/classifier",
+        // Founder decision 2: CATEGORIES order breaks ties between categories (BR2.6).
+        "contracts/server/vocabulary/vocabulary.ts",
+      ]),
+    );
+    // Founder decision 1: the profiles hold wording only, so they are not a rules change.
+    expect(LOGIC_PATHS.some((p) => p.includes("wording"))).toBe(false);
+    const listed = (await logicFiles(process.cwd())).map((f) => f.path);
+    expect(listed).toContain("contracts/server/vocabulary/vocabulary.ts");
+    expect(listed.filter((p) => p.startsWith("contracts/"))).toEqual([
+      "contracts/server/vocabulary/vocabulary.ts",
+    ]);
+    const findingsReport = listed.filter((p) => p.startsWith("units/findings-report/"));
+    expect(findingsReport).toEqual(
+      expect.arrayContaining([
+        "units/findings-report/build/grouping/grouping.ts",
+        "units/findings-report/build/money/money.ts",
+        "units/findings-report/build/classing/classing.ts",
+        "units/findings-report/build/routing/routing.ts",
+        "units/findings-report/build/routing/checkTraits.ts",
+        "units/findings-report/build/screening/screening.ts",
+        "units/findings-report/build/screening/defaultCategories.ts",
+        "units/findings-report/build/lineIndex.ts",
+        "units/findings-report/classifier/findingClassifier.ts",
+      ]),
+    );
+    // The wording (profiles included), the finding builder itself, tests and fixtures stay out.
+    for (const p of findingsReport) {
+      expect(p).toMatch(
+        /^units\/findings-report\/(build\/(grouping|money|classing|routing|screening)\/|build\/lineIndex\.ts$|classifier\/)/,
+      );
+    }
+    expect(listed.some((p) => p.startsWith("tests/"))).toBe(false);
+  });
+
+  it("lists every findings-report file the FindingClassifier runs, apart from named non-scoring ones (review R-02)", async () => {
+    // Follows the runtime imports (not `import type`) from the classifier through the unit.
+    const NOT_SCORING: Record<string, string> = {
+      "units/findings-report/boundary.ts": "the server-only marker; no logic",
+      "units/findings-report/format/dateTime.ts": "the line index uses it for location text only",
+      "units/findings-report/wording/labels.ts":
+        "the line index uses it for location text only; FAMILY_DOCUMENTS is defined in checkTraits",
+    };
+    const IMPORT =
+      /^\s*(?:import|export)\s+(?!type\b)[^;]*?\s*from\s*"@\/(units\/findings-report\/[^"]+)"|^\s*import\s+"@\/(units\/findings-report\/[^"]+)"/gm;
+    const root = process.cwd();
+    const seen = new Set<string>();
+    const queue = ["units/findings-report/classifier/findingClassifier.ts"];
+    while (queue.length > 0) {
+      const file = queue.shift()!;
+      if (seen.has(file)) continue;
+      seen.add(file);
+      const source = await readFile(path.join(root, file), "utf8");
+      for (const m of source.matchAll(IMPORT)) {
+        const spec = m[1] ?? m[2];
+        for (const candidate of [`${spec}.ts`, `${spec}/index.ts`]) {
+          const found = await stat(path.join(root, candidate)).then(
+            (s) => s.isFile(),
+            () => false,
+          );
+          if (found) {
+            queue.push(candidate);
+            break;
+          }
+        }
+      }
+    }
+    expect(seen.size).toBeGreaterThan(5);
+    // Step 29: the classifier reads each check's default category from the rules table, not the
+    // wording profiles, so a wording-only edit cannot change what is scored.
+    expect([...seen].filter((f) => f.includes("/wording/profiles/"))).toEqual([]);
+    expect(seen).toContain("units/findings-report/build/screening/defaultCategories.ts");
+    const listed = new Set((await logicFiles(root)).map((f) => f.path));
+    const missing = [...seen].filter((f) => !listed.has(f) && !(f in NOT_SCORING)).sort();
+    expect(missing).toEqual([]);
   });
 
   it("prints the digest, and the list with --list", async () => {

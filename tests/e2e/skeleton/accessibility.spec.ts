@@ -1,6 +1,8 @@
 // Automated accessibility check (WCAG 2.2 AA rules) on the four skeleton screens
 // (NFR12.1, TS-7). The progress screen is held in its running state by answering
 // /api/progress with a made-up running job, so the scan sees it before it moves on.
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { passStartScreen, READABLE_FIXTURE, uploadAndCheck } from "./helpers";
@@ -56,5 +58,37 @@ test("the start, upload, progress and report screens have no WCAG 2.2 AA violati
 
   await page.getByTestId("report-discard").click();
   await expect(page.getByTestId("report-ended")).toBeVisible();
+  await expectNoViolations(page);
+});
+
+test("the report screen with every part, findings and a still-checking part has no violations", async ({
+  page,
+}) => {
+  // A synthetic report content with a finding, the ladder and the next-time tips, and one part
+  // still checking, so the scan sees every kind of part the screen draws (findings-report Step 22).
+  const report = JSON.parse(
+    await readFile(
+      path.resolve(
+        __dirname,
+        "../../fixtures/synthetic/findings-report/report-content-markup.json",
+      ),
+      "utf8",
+    ),
+  );
+  report.billingDeskSummary = { ...report.billingDeskSummary, state: "still-checking" };
+  await page.route("**/api/report", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Cache-Control": "no-store" },
+      body: JSON.stringify(report),
+    }),
+  );
+  await page.goto("/report");
+  await expect(page.getByTestId("report-part-findings")).toBeVisible();
+  await expect(page.getByTestId("report-part-desk-summary")).toHaveAttribute(
+    "data-state",
+    "still-checking",
+  );
   await expectNoViolations(page);
 });

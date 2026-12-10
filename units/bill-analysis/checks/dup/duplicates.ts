@@ -64,6 +64,14 @@ function duplicateKey(context: CheckContext, line: BillLine, withRate = true): K
 const repeatsAmount = (lines: readonly BillLine[]) =>
   lines.slice(1).reduce((s, l) => s + big(l.netAmount.value ?? 0), ZERO);
 
+/** The line shares of a repeat: the first line ₹0, every repeat its own net (C10, CN-20). */
+const repeatShares = (lines: readonly BillLine[]) =>
+  lines.map((l, i) => [l, i === 0 ? ZERO : big(l.netAmount.value ?? 0)] as const);
+
+/** Each line's own net amount as its share. */
+const netShares = (lines: readonly BillLine[]) =>
+  lines.map((l) => [l, big(Math.max(0, l.netAmount.value ?? 0))] as const);
+
 /**
  * DUP-01: the same item with the same date, quantity, rate and amount on two lines of one bill.
  * Likely error (High) when the item is at most once a day or every line shares the hospital's
@@ -118,6 +126,7 @@ export const dup01: CheckFn = (context, out) => {
         billed: repeatsAmount(counted) + big(counted[0].netAmount.value ?? 0),
         expected: big(counted[0].netAmount.value ?? 0),
         affected: repeatsAmount(counted),
+        shares: repeatShares(counted),
         facts: {
           repeats: counted.length - 1,
           serviceDate: counted[0].serviceDate!.value!,
@@ -179,6 +188,7 @@ export const dup06: CheckFn = (context, out) => {
         billed: big(line.netAmount.value!) * BigInt(2),
         expected: big(line.netAmount.value!),
         affected: big(line.netAmount.value!),
+        shares: repeatShares([match.line, line]),
         facts: { serviceDate: line.serviceDate!.value!, comparison: "cross-bill" },
       });
     }
@@ -288,6 +298,9 @@ export const dup07: CheckFn = (context, out) => {
       billed: big(carry.netAmount.value!) * BigInt(2),
       expected: big(carry.netAmount.value!),
       affected: likely ? big(carry.netAmount.value!) : partial,
+      // The carried-forward line is the first counted; the repeat is the later carry or the
+      // lines listed again.
+      shares: twice ? repeatShares(carries) : [[carry, ZERO], ...netShares(listed)],
       facts: {
         pattern,
         interimTotal: total,
@@ -368,6 +381,7 @@ export const dup03: CheckFn = (context, out) => {
         confidence: "medium",
         lines: run,
         affected: repeatsAmount(run),
+        shares: repeatShares(run),
         facts: {
           days: listFact([...days].sort(byText)),
           windowDays: window,
@@ -417,15 +431,19 @@ export const dup04: CheckFn = (context, out) => {
     }
     let remaining = allowed;
     let affected = ZERO;
+    const shares: (readonly [BillLine, bigint])[] = [];
     for (const line of group) {
       const q = thousandths(line.quantity?.value ?? 1);
       if (q <= remaining) {
         remaining -= q;
+        shares.push([line, ZERO]);
         continue;
       }
       const extra = q - remaining;
       remaining = ZERO;
-      affected += q === ZERO ? ZERO : roundDiv(big(line.netAmount.value!) * extra, q);
+      const share = q === ZERO ? ZERO : roundDiv(big(line.netAmount.value!) * extra, q);
+      affected += share;
+      shares.push([line, share]);
     }
     out.add({
       key: group.map((l) => l.lineKey),
@@ -433,6 +451,7 @@ export const dup04: CheckFn = (context, out) => {
       confidence: "medium",
       lines: group,
       affected,
+      shares,
       facts: {
         visits: Number(count) / 1000,
         maxPerDay: max,
@@ -526,6 +545,7 @@ function packageAndItems(
     confidence: "medium",
     lines: [...packages, ...items],
     affected: items.reduce((s, l) => s + big(Math.max(0, l.netAmount.value ?? 0)), ZERO),
+    shares: [...packages.map((l) => [l, ZERO] as const), ...netShares(items)],
     facts: {
       itemisedSections: [...new Set(items.map((l) => categoryKey(l.category)))]
         .sort(byText)

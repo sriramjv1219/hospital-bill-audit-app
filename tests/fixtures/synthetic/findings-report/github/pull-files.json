@@ -1,0 +1,9 @@
+[
+  { "filename": "units/findings-report/wording/labels.ts", "status": "modified" },
+  {
+    "filename": "units/findings-report/archive/oldLabels.ts",
+    "previous_filename": "units/findings-report/wording/oldLabels.ts",
+    "status": "renamed"
+  },
+  { "filename": "app/report/page.tsx", "status": "modified" }
+]

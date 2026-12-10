@@ -3,8 +3,9 @@ import type { Result } from "@/contracts/types/errors";
 import type { ChangeId, StaffId } from "@/contracts/types/ids";
 import { newId } from "@/contracts/server/ids/newId";
 import { CHECK_DECLARATIONS } from "@/contracts/server/declarations/checkDeclarations";
-import { fail, ok } from "@/contracts/server/errors/result";
+import { fail, ok, okVoid } from "@/contracts/server/errors/result";
 import { log } from "@/contracts/server/log/logger";
+import { GRIEVANCE_STEP_KEYS } from "@/contracts/server/vocabulary/vocabulary";
 import { publishChange } from "@/units/rules-access/library/publish";
 import { addDays, istDay } from "@/units/rules-access/library/time";
 import {
@@ -42,6 +43,38 @@ export interface LaunchLoadInput {
    */
   readonly liveChecks?: ReadonlyMap<string, string>;
 }
+
+/**
+ * The launch library must hold a grievance timeline for each of the six ladder steps (change note
+ * CN-21; findings-report R-26, BR13.1). Every file is read first; when all of them read cleanly and
+ * a step is missing, the load is refused before anything is applied. A file that does not read is
+ * left to the load itself, which stops at it exactly as before.
+ */
+async function checkLadderSteps(
+  store: RulesAccessStore,
+  files: readonly Uint8Array[],
+): Promise<Result<void>> {
+  const steps = new Set<string>();
+  for (const bytes of files) {
+    const plan = await readImportFile(store, bytes, { channel: "command" });
+    if (!plan.ok) return okVoid();
+    for (const edit of plan.value.edits) {
+      if (edit.targetType !== "reference-item" || !edit.targetKey.startsWith(TIMELINE_PREFIX))
+        continue;
+      const value = (edit.after as { value?: { step?: unknown } } | undefined)?.value;
+      if (typeof value?.step === "string") steps.add(value.step);
+    }
+  }
+  const missing = GRIEVANCE_STEP_KEYS.filter((step) => !steps.has(step));
+  if (missing.length === 0) return okVoid();
+  log("library.import", { code: "VALIDATION_FAILED" });
+  return fail(
+    "VALIDATION_FAILED",
+    `the launch library lacks a grievance timeline for: ${missing.join(", ")}`,
+  );
+}
+
+const TIMELINE_PREFIX = "grievance-timeline/";
 
 /** What the launch load did. */
 export interface LaunchLoadReport {
@@ -85,6 +118,9 @@ export async function loadLaunchData(
     if (published.ok) version = published.value.number;
     return published;
   };
+
+  const ladder = await checkLadderSteps(store, input.files);
+  if (!ladder.ok) return ladder;
 
   for (const bytes of input.files) {
     const plan = await readImportFile(store, bytes, { channel: "command" });

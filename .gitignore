@@ -132,6 +132,8 @@ aidlc/diagnostics/
 .claude/settings.local.json
 # END AI-DLC:gitignore
 reader-results/
+# findings-report performance results (tests/perf/findings-report; kept as a CI artifact only)
+perf-results/
 
 # rules-access database tests: the throwaway database connection (random password, never committed)
 .rules-access-test-db.json

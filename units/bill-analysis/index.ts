@@ -17,6 +17,7 @@ import type {
   ExtractionResult,
   LineView,
   LinesView,
+  ReportBillDetailsInput,
 } from "@/contracts/types/shapes";
 import { entitiesOwnedBy } from "@/contracts/server/registry/sessionKeyed";
 import * as Ops from "@/contracts/server/schemas/operations";
@@ -39,6 +40,7 @@ import { CheckRunRepository } from "@/units/bill-analysis/store/checkRunReposito
 import { SessionQueue } from "@/units/bill-analysis/store/sessionQueue";
 import type { IdentifierVault } from "@/units/bill-analysis/vault/identifierVault";
 import { consentedExtract, viewCase, viewLines } from "@/units/bill-analysis/views/views";
+import { reportDetails } from "@/units/bill-analysis/views/reportDetails";
 
 /** What the bill-analysis unit is built with (logical-components.md BillAnalysisFacade). */
 export interface BillAnalysisDeps {
@@ -145,6 +147,11 @@ export class BillAnalysisUnit implements BillAnalysis {
 
   viewLines(sessionId: SessionId): Promise<Result<LinesView>> {
     return operation(ids.SessionId, sessionId, (sid) => viewLines(this.models, sid));
+  }
+
+  /** C10 `reportDetails` (CN-20): the bill details findings-report builds a report from. */
+  reportDetails(sessionId: SessionId): Promise<Result<ReportBillDetailsInput>> {
+    return operation(ids.SessionId, sessionId, (sid) => reportDetails(this.models, sid));
   }
 
   consentedExtract(

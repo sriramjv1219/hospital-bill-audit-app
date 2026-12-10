@@ -87,8 +87,8 @@ Answers used for the bill-analysis code plan. During code generation the workflo
 
 Approve this exact plan (`code-generation-plan.md`, including its Testing Contract) and the unit test instructions (`unit-test-instructions.md`) for the bill-analysis unit?
 
-[Approval Fingerprint]: sha256:v3:f0792510da15ac64c81901cda46a8888a4bec84c915bd76dd82d596246f9f592
-[Planned Source]: b712f30b6a725a25e0ffba5b50b151bdf0dc009e2a3386e6178c9853c84e22f1
+[Approval Fingerprint]: sha256:v3:0316213b9a177b4cac60e61f6fd241316d542aa4048b44f93e2073275e6c9034
+[Planned Source]: c3f9d09247efea80f0fce0a80fed9711e6b992f43d699a92ed0e7f092cf056ce
 
 - Approve Plan
 - Request Changes

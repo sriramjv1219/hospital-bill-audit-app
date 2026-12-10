@@ -57,6 +57,7 @@ export const BILL_ANALYSIS = {
   viewCase: false,
   viewLines: false,
   consentedExtract: false,
+  reportDetails: false,
   deleteSessionData: false,
 } as const satisfies Record<
   Exclude<MethodNames<BillAnalysis>, "listSessionKeyedEntities">,
@@ -81,10 +82,11 @@ export const FINDINGS_REPORT = {
   buildReport: false,
   firstLook: false,
   reportContent: false,
-  setMark: true,
-  generateLetter: true,
+  // The real findings-report unit implements every operation (findings-report plan Step 19).
+  setMark: false,
+  generateLetter: false,
   checkWording: false,
-  consentedExtract: true,
+  consentedExtract: false,
   deleteSessionData: false,
 } as const satisfies Record<
   Exclude<MethodNames<FindingsReport>, "listSessionKeyedEntities">,

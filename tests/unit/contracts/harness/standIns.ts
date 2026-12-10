@@ -97,6 +97,15 @@ export async function upload(
   return fileId;
 }
 
+/** The session's report content as the stand-in `/report` asks for it (C11 `reportContent`, CN-19). */
+export function reportOf(c: StandInContainer, sessionId: SessionId) {
+  return c.findingsReport.reportContent({
+    sessionId,
+    audience: { patientDeceased: false },
+    includeDisputePack: false,
+  });
+}
+
 /** Starts processing and waits for the job to settle. */
 export async function processAll(c: StandInContainer, sessionId: SessionId) {
   const started = await c.caseProcessing.startJob({ sessionId, from: "read" });

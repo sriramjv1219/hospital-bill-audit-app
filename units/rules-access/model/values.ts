@@ -11,6 +11,7 @@ import {
   Category,
   DEVICE_KINDS,
   FEE_TYPES,
+  GrievanceStepKey,
   REFERENCE_LISTS,
   type ReferenceListName,
 } from "@/contracts/server/vocabulary/vocabulary";
@@ -69,8 +70,9 @@ const REFERENCE_VALUES: Record<Exclude<ReferenceListName, "analysis-setting">, z
   "irdai-list-ii": z.strictObject({ name: text200 }),
   "irdai-list-iii": z.strictObject({ name: text200 }),
   "irdai-list-iv": z.strictObject({ name: text200 }),
+  // One of the six ladder step keys (change note CN-21; findings-report R-26, BR13.1).
   "grievance-timeline": z.strictObject({
-    step: z.string().min(1).max(100),
+    step: GrievanceStepKey,
     days: z.int().min(1).max(365),
   }),
   "item-profile-restriction": z.strictObject({

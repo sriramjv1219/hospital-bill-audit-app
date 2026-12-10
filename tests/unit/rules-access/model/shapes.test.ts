@@ -187,6 +187,9 @@ describe("one edit's value (BR1.7, BR1.8, BR4.1, BR4.9)", () => {
     ).toEqual([]);
     expect(validateEdit(refAdd("gst-rate", "k1", { rate: 0.12 })).problems).toEqual([]);
     expect(validateEdit(labellingAdd()).problems).toEqual([]);
+    expect(
+      validateEdit(refAdd("grievance-timeline", "k1", { step: "billing-desk", days: 2 })).problems,
+    ).toEqual([]);
   });
 
   it.each([
@@ -200,8 +203,13 @@ describe("one edit's value (BR1.7, BR1.8, BR4.1, BR4.9)", () => {
     ],
     ["a negative cap", refAdd("nppa-device-cap", "k1", { capPaise: -1 })],
     ["a rate over 1", refAdd("gst-rate", "k1", { rate: 1.2 })],
-    ["a timeline of 0 days", refAdd("grievance-timeline", "k1", { step: "x", days: 0 })],
-    ["a timeline of 366 days", refAdd("grievance-timeline", "k1", { step: "x", days: 366 })],
+    ["a timeline of 0 days", refAdd("grievance-timeline", "k1", { step: "nppa", days: 0 })],
+    ["a timeline of 366 days", refAdd("grievance-timeline", "k1", { step: "nppa", days: 366 })],
+    // R-26: only the six ladder step keys; an insurer step is never one (BR6.4).
+    [
+      "a step outside the six keys",
+      refAdd("grievance-timeline", "k1", { step: "insurer-grievance-cell", days: 15 }),
+    ],
     [
       "a quantity over 100,000",
       refAdd("typical-consumable-quantity", "k1", { maxPerDay: 100_001 }),

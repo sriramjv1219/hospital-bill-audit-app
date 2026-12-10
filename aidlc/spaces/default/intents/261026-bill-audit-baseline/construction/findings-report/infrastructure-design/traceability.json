@@ -1,0 +1,236 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "findings-report",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR6.1",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR7.7",
+    "NFR7.8",
+    "NFR7.9",
+    "NFR8.1",
+    "NFR8.2",
+    "NFR8.3",
+    "NFR8.4",
+    "NFR8.5",
+    "NFR8.6",
+    "NFR9.1",
+    "NFR11.1",
+    "NFR11.2",
+    "NFR11.3",
+    "NFR12.1",
+    "NFR13.1",
+    "NFR14.1",
+    "NFR16.1",
+    "NFR17.1",
+    "NFR17.2",
+    "NFR17.3",
+    "NFR18.1",
+    "NFR18.2",
+    "NFR18.3",
+    "NFR19.1",
+    "NFR20.1"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "Stage 6 build timing at 2,000 and 20,000 lines; full run inside the release workflow (section 1.1); worker and item-size rows of section 6"
+    },
+    {
+      "id": "NFR1.2",
+      "status": "OK",
+      "target": "Stage 6 first-look timing; session store speed row of section 6"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "Stage 6 report content and letter timing; session store speed row of section 6"
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "Stage 2 attempt-rule tests; section 4 store conformance suite (interleaved race, cross-session) at every pull request and at hosting acceptance; section 1.1 conformance run entry; atomic-operation row of section 6"
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "Stage 2 W1 tests (live outcomes only); section 1.1 check-logic digest with the approved accuracy run"
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "Stage 2 W1 tests: incomplete findings withheld"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "Stage 2 reproducibility and property tests"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "Stage 2 cross-session and late-write tests; section 4 conformance suite; session store protection row of section 6"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "Stage 2 schema refusal tests; item-size row of section 6 (256 KB chunks)"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "Stage 2 TLS-minimum test against a local test server; section 4 acceptance checklist (encryption at rest, TLS); session store protection and secret store rows of section 6; section 5 secrets"
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "Stage 3 dynamic-route check; stage 5 response-header tests; stage 10 post-deploy probe; app server row of section 6"
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "Stage 3 checkWording import check; stage 5 network-capture test"
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "Stage 3 lint rule against raw HTML; stage 5 literal markup test"
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "Stage 2 finding ID tests"
+    },
+    {
+      "id": "NFR7.8",
+      "status": "OK",
+      "target": "Stage 3 check that no internal route imports findings-report"
+    },
+    {
+      "id": "NFR7.9",
+      "status": "OK",
+      "target": "Stage 11 pre-launch third-party security test and its scope in section 5"
+    },
+    {
+      "id": "NFR8.1",
+      "status": "OK",
+      "target": "Stage 2 canary log scan; stage 3 logger-list check; logs and metrics row of section 6"
+    },
+    {
+      "id": "NFR8.2",
+      "status": "OK",
+      "target": "Stage 2 deletion tests; section 4 conformance suite (listing and deletion by session ID)"
+    },
+    {
+      "id": "NFR8.3",
+      "status": "OK",
+      "target": "Stage 2 test: no letter stored or logged"
+    },
+    {
+      "id": "NFR8.4",
+      "status": "OK",
+      "target": "Stage 2 data-inventory test with the six identifiers and the canary name"
+    },
+    {
+      "id": "NFR8.5",
+      "status": "OK",
+      "target": "Stage 2 test: audience never written"
+    },
+    {
+      "id": "NFR8.6",
+      "status": "OK",
+      "target": "Stage 2 extract shape test"
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "Section 1.1 region check (decided region named by the session store configuration); section 4 acceptance checklist; region row of section 6"
+    },
+    {
+      "id": "NFR11.1",
+      "status": "OK",
+      "target": "Section 3.1 gzip size test (2,000 lines, 300 KB); stage 6 recorded sizes up to 20,000 lines; app server compression row of section 6; stage 10 probe"
+    },
+    {
+      "id": "NFR11.2",
+      "status": "OK",
+      "target": "Section 3.1 letter-page chunk check on the production build (15 KB compressed), switched on with family-ui's letter page"
+    },
+    {
+      "id": "NFR11.3",
+      "status": "OK",
+      "target": "Stage 6 checkWording timing on the target phone profile"
+    },
+    {
+      "id": "NFR12.1",
+      "status": "OK",
+      "target": "Stage 2 W2 tests: breakdown text rows; class and confidence as words"
+    },
+    {
+      "id": "NFR13.1",
+      "status": "OK",
+      "target": "Stage 2 formatter tests; stage 3 no-family-facing-string-outside-catalogue check"
+    },
+    {
+      "id": "NFR14.1",
+      "status": "OK",
+      "target": "Stage 6 load at the busy-hour rate (10 minutes on pull requests, one hour nightly and at release); worker row of section 6"
+    },
+    {
+      "id": "NFR16.1",
+      "status": "OK",
+      "target": "Section 1.1 check-logic digest extended to findings-report's grouping, classing, routing and money modules, with findingsReportExercised on approved runs (Q3 A); stage 8 rules-change report; change note CN-IF2"
+    },
+    {
+      "id": "NFR17.1",
+      "status": "OK",
+      "target": "Stage 2 catalogue tests: wording guard, reading ease, disclaimers"
+    },
+    {
+      "id": "NFR17.2",
+      "status": "OK",
+      "target": "Section 2 founder wording approval: testable rule, release check on every plan with integrity hashes on the release record, plus CODEOWNERS and the main rule on a public repository (Q1 A); stage 7"
+    },
+    {
+      "id": "NFR17.3",
+      "status": "OK",
+      "target": "Stage 2 content-version digest test; section 1.1 content version in the release record"
+    },
+    {
+      "id": "NFR18.1",
+      "status": "OK",
+      "target": "Logs and metrics row of section 6; stage 3 logger-list check"
+    },
+    {
+      "id": "NFR18.2",
+      "status": "OK",
+      "target": "Section 3 alert rule definitions and injection of each content-gap event; stage 10 alert routing check"
+    },
+    {
+      "id": "NFR18.3",
+      "status": "OK",
+      "target": "Section 3 alert injection for build failures and the speed alerts with sample floors; stage 10 alert routing check; weekly timing summary in the logs and metrics row of section 6"
+    },
+    {
+      "id": "NFR19.1",
+      "status": "OK",
+      "target": "Stage 3 outbound-call check: only the store client and rules-access"
+    },
+    {
+      "id": "NFR20.1",
+      "status": "OK",
+      "target": "Stage 1 Jest with the 80% line floor; stage 2 code tests on synthetic bills, including the wording approval script's recorded-response tests"
+    }
+  ]
+}

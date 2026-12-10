@@ -1,7 +1,7 @@
 import "server-only";
 import type { Result } from "@/contracts/types/errors";
 import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
-import type { PinnedSnapshot } from "@/contracts/types/interfaces/units";
+import type { FindingClassifier, PinnedSnapshot } from "@/contracts/types/interfaces/units";
 import type { BillStage, RuleSnapshot } from "@/contracts/types/shapes";
 import type {
   BetaHandoverSink,
@@ -25,10 +25,18 @@ import { TempFileStore } from "@/contracts/server/store/tempFileStore";
 import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
 import { DocumentIntakeStandIn } from "@/contracts/standins/documentIntake";
 import { FeedbackInsightsStandIn } from "@/contracts/standins/feedbackInsights";
-import { FindingsReportStandIn } from "@/contracts/standins/findingsReport";
+import { ok } from "@/contracts/server/errors/result";
+import { bindFindingClassifier } from "@/contracts/standins/findingClassifier";
+import { STUB_RULE_SNAPSHOT } from "@/contracts/standins/stubSnapshot";
 import { SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
 import { createBillAnalysis, type BillAnalysisUnit } from "@/units/bill-analysis";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
+import {
+  createFindingsReport,
+  InMemoryReportStore,
+  registerFindingsReportLabels,
+  type FindingsReportUnit,
+} from "@/units/findings-report";
 import { InMemoryRulesAccessStore } from "@/units/rules-access/store/memoryStore";
 import { readStaffAuthSettings } from "@/units/rules-access/auth/config";
 import { InternalAccess, type ProviderFetch } from "@/units/rules-access/auth/internalAccess";
@@ -46,8 +54,8 @@ import { KeyRing } from "@/units/bill-analysis/vault/keyRing";
 import { InMemorySecretStore, throwawayKeys } from "@/units/bill-analysis/vault/secretStore";
 
 /**
- * Every part the skeleton wires, sharing one process (functional-spec.md section 7): six
- * stand-ins and the real bill-analysis (U4) and rules-access (U9) units.
+ * Every part the skeleton wires, sharing one process (functional-spec.md section 7): the
+ * stand-ins and the real bill-analysis (U4), findings-report (U6) and rules-access (U9) units.
  */
 export interface StandInContainer {
   readonly config: RuntimeConfig;
@@ -60,7 +68,10 @@ export interface StandInContainer {
   /** The real rules-access unit over an in-memory library (synthetic data only until a store is chosen). */
   readonly rulesAccess: RulesAccessUnit;
   readonly caseProcessing: CaseProcessingStandIn;
-  readonly findingsReport: FindingsReportStandIn;
+  /** The real findings-report unit over an in-memory report store (synthetic data only). */
+  readonly findingsReport: FindingsReportUnit;
+  /** The finding classifier, bound at its composition point (CN-22, R-17). */
+  readonly findingClassifier: FindingClassifier;
   readonly feedbackInsights: FeedbackInsightsStandIn;
   /** The owners session-privacy deletes through, as wired (after any test wrapping). */
   readonly owners: Readonly<Record<DeletionOwner, SessionDataOwner>>;
@@ -143,7 +154,7 @@ function internalAccess(config: RuntimeConfig, overrides: ContainerOverrides): I
 }
 
 /**
- * Wires bill-analysis and the six stand-ins and checks at start-up (fails fast): no stand-in is
+ * Wires bill-analysis, findings-report, rules-access and the stand-ins and checks at start-up (fails fast): no stand-in is
  * wired in the launch profile (BR10.6); the reader gateway's readers are on the profile's
  * allow-list and approved for its tier (BR9.4, NFR19.1); a current identifier key is held
  * (bill-analysis NFR7.2); every registry owner is wired and declares exactly its registry entries
@@ -172,6 +183,7 @@ export function createContainer(
   });
   if (!gateway.ok) throw new StartupRefused(`reader gateway refused: ${gateway.error.reason}`);
   registerBillAnalysisLabels(approved.value);
+  registerFindingsReportLabels();
   const store = new InMemoryBillAnalysisStore();
   // A throwaway key generated now: the skeleton and the tests handle synthetic bills only.
   const keys = throwawayKeys();
@@ -194,7 +206,25 @@ export function createContainer(
     store: new InMemoryRulesAccessStore(),
     access: internalAccess(config, overrides),
   });
-  const findingsReport = new FindingsReportStandIn();
+  const findingsReport = createFindingsReport({
+    store: new InMemoryReportStore(),
+    rulesAccess: {
+      // A snapshot case-processing pins without this container's library (the stub `stand-in-0`,
+      // or one a test passes) has no library version behind it here, so its timelines are the
+      // snapshot's own (none for the stub: the ladder shows the fallback text, BR13.1). Every
+      // other version is read from the real rules-access unit (C13).
+      grievanceTimelines: async (input) => {
+        const fixed = overrides.snapshot ?? STUB_RULE_SNAPSHOT;
+        if (input.ruleLibraryVersion !== fixed.ruleLibraryVersion)
+          return rulesAccess.grievanceTimelines(input);
+        const items = fixed.referenceItems as {
+          grievanceTimelines?: readonly { step: string; days: number }[];
+        };
+        return ok(items.grievanceTimelines ?? []);
+      },
+    },
+  });
+  const findingClassifier = bindFindingClassifier();
   const feedbackInsights = new FeedbackInsightsStandIn();
   const caseProcessing = new CaseProcessingStandIn({
     intake: documentIntake,
@@ -247,6 +277,7 @@ export function createContainer(
     rulesAccess,
     caseProcessing,
     findingsReport,
+    findingClassifier,
     feedbackInsights,
     owners,
     shutdown: () => {

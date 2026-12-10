@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "notice": "Alert rules of findings-report security-design.md section 13 (NFR18.2, NFR18.3), written against the metric event names of section 9; where alerts are sent, and who receives them, is set in Observability Setup.",
+  "rules": [
+    {
+      "id": "content-gap",
+      "kind": "count",
+      "events": ["finding-withheld", "timeline-missing", "letter-wording-failed"],
+      "atLeast": 1,
+      "windowMinutes": 1440,
+      "urgency": "next-business-day"
+    },
+    {
+      "id": "builds-failing",
+      "kind": "count",
+      "events": ["report-build-failed"],
+      "atLeast": 3,
+      "windowMinutes": 60,
+      "urgency": "same-working-day"
+    },
+    {
+      "id": "build-slow",
+      "kind": "percentile",
+      "events": ["report-build-completed"],
+      "percentile": 90,
+      "above": 4000,
+      "windowMinutes": 60,
+      "minEvents": 20,
+      "maxLineCount": 2000,
+      "urgency": "same-working-day"
+    },
+    {
+      "id": "report-or-letter-slow",
+      "kind": "percentile",
+      "events": ["report-content-served", "letter-generated"],
+      "percentile": 95,
+      "above": 400,
+      "windowMinutes": 60,
+      "minEvents": 100,
+      "urgency": "same-working-day"
+    },
+    {
+      "id": "first-look-slow",
+      "kind": "percentile",
+      "events": ["first-look-served"],
+      "percentile": 95,
+      "above": 160,
+      "windowMinutes": 60,
+      "minEvents": 100,
+      "urgency": "same-working-day"
+    }
+  ]
+}

@@ -22,6 +22,7 @@ import {
   Progress,
   ReportContent,
 } from "@/contracts/server/schemas/shapes";
+import markupReport from "@/tests/fixtures/synthetic/findings-report/report-content-markup.json";
 import { fakeId } from "../harness/builders";
 
 function code(schema: Parameters<typeof parseInput>[0], value: unknown) {
@@ -140,19 +141,11 @@ describe("shapes are strict at every depth", () => {
     };
     expect(code(Progress, progress)).toBe("OK");
     expect(code(Progress, { ...progress, failedPages: -1 })).toBe("VALIDATION_FAILED");
-    const report = {
-      reportId: fakeId("rep_"),
-      revision: 1,
-      kind: "stand-in-test-report",
-      summaryKey: "report.stub-summary",
-      checks: [{ checkId: "chk_duplicate-charges", outcome: "not-run" }],
-      findingCount: 0,
-      ruleLibraryVersion: "stand-in-0",
-      referenceDataVersions: { "reference-prices": "stand-in-0" },
-      generatedAt: "2026-11-15T10:00:00Z",
-    };
-    expect(code(ReportContent, report)).toBe("OK");
-    expect(code(ReportContent, { ...report, kind: "real-report" })).toBe("VALIDATION_FAILED");
+    // The synthetic markup fixture the screen, PDF and Playwright tests use is a valid report
+    // content (CN-19); an extra field or another schema version is refused.
+    expect(code(ReportContent, markupReport)).toBe("OK");
+    expect(code(ReportContent, { ...markupReport, kind: "real-report" })).toBe("VALIDATION_FAILED");
+    expect(code(ReportContent, { ...markupReport, schemaVersion: 2 })).toBe("VALIDATION_FAILED");
   });
 });
 

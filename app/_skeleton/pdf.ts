@@ -1,8 +1,10 @@
-// A small text-only PDF writer (Q2 A): builds the stub report's PDF on the device, so
+// A small text-only PDF writer (Q2 A): builds the report's PDF on the device, so
 // nothing is sent back to the server (ADR-007, FR10.3; US5.4). Loaded only when the user
 // taps "Download PDF". It writes PDF 1.4 with the standard Helvetica font, so no font is
 // embedded or downloaded; text outside printable ASCII is replaced.
+import type { ReportContent } from "@/contracts/types/shapes";
 import { t } from "@/text/catalogue";
+import { reportOutline, versionLines } from "./reportOutline";
 
 /** A4 in points, with the margins and type size the writer uses. */
 const PAGE_WIDTH = 595;
@@ -22,6 +24,8 @@ const REPLACEMENTS: Record<string, string> = {
   "”": '"',
   "–": "-",
   "—": "-",
+  // The rupee sign is not in the standard Helvetica encoding.
+  "₹": "Rs ",
   " ": " ",
 };
 
@@ -109,38 +113,23 @@ export function buildTextPdf(title: string, paragraphs: readonly string[]): Uint
   return toBytes(out);
 }
 
-/** The stub report's content as the screen receives it from `GET /api/report`. */
-export interface ReportView {
-  readonly reportId: string;
-  readonly revision: number;
-  readonly kind: string;
-  readonly checks: readonly { readonly checkId: string; readonly outcome: string }[];
-  readonly findingCount: number;
-  readonly ruleLibraryVersion: string;
-  readonly referenceDataVersions: Readonly<Record<string, string>>;
-  readonly generatedAt: string;
-}
+/** The report content as the screen receives it from `GET /api/report` (CN-19). */
+export type ReportView = ReportContent;
 
-/** The report's paragraphs, with the test-report label and every version (BR10.4, NFR5.1). */
+/**
+ * The report's paragraphs: each part's heading, then its text runs, then every version (NFR5.1,
+ * NFR17.3). Text from the bill is written as PDF text, never interpreted (NFR7.6).
+ */
 export function reportParagraphs(report: ReportView): string[] {
-  const references = Object.entries(report.referenceDataVersions)
-    .map(([name, version]) => `${name} ${version}`)
-    .join(", ");
   return [
-    `${t("app.title")} - ${t("report.stub-label")}`,
-    t("report.stub-summary"),
+    `${t("app.title")} - ${t("report.heading")}`,
+    ...reportOutline(report).flatMap((part) => ["", `${part.heading}:`, ...part.paragraphs]),
     "",
-    `${t("report.checks-heading")}:`,
-    ...report.checks.map((check) => `- ${check.checkId}: ${t("report.check-not-run")}`),
-    "",
-    `${t("report.finding-count")}: ${report.findingCount}`,
-    `${t("report.rule-version")}: ${report.ruleLibraryVersion}`,
-    `${t("report.reference-versions")}: ${references}`,
-    `${t("report.generated-at")}: ${report.generatedAt}`,
+    ...versionLines(report).map((line) => `${line.label}: ${line.value}`),
   ];
 }
 
-/** The stub report as a PDF, built on this device. */
+/** The report as a PDF, built on this device. */
 export function buildReportPdf(report: ReportView): Uint8Array {
-  return buildTextPdf(`${t("app.title")} - ${t("report.stub-label")}`, reportParagraphs(report));
+  return buildTextPdf(`${t("app.title")} - ${t("report.heading")}`, reportParagraphs(report));
 }

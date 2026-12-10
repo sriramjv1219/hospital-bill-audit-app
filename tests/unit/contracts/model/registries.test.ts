@@ -22,16 +22,26 @@ function fullWiring(): WiredOwners {
     "document-intake": owner(["UploadedFile", "DocumentChecklist"]),
     "bill-analysis": owner(["ExtractionResult", "Case", "CheckRun"]),
     "case-processing": owner(["ProcessingJob"]),
-    "findings-report": owner(["Finding", "ReportContent"]),
+    "findings-report": owner(["Finding", "ReportRevision", "FirstLookSummary"]),
     "feedback-insights": owner(["FindingRating", "PlanAnswer", "InterestClickFlag"]),
   };
 }
 
 describe("session-keyed entity registry", () => {
-  it("has 12 unique entities", () => {
+  it("has 13 unique entities", () => {
     const names = SESSION_KEYED_ENTITIES.map((e) => e.entity);
-    expect(names).toHaveLength(12);
-    expect(new Set(names).size).toBe(12);
+    expect(names).toHaveLength(13);
+    expect(new Set(names).size).toBe(13);
+  });
+
+  it("lists findings-report's six entities with their owner (CN-19, BR14.3)", () => {
+    const mine = SESSION_KEYED_ENTITIES.filter((e) => e.ownerUnit === "findings-report");
+    expect(mine.map((e) => [e.entity, [...e.children]])).toEqual([
+      ["Finding", ["FindingMark"]],
+      ["ReportRevision", ["ReportBillDetails", "WithheldFinding"]],
+      ["FirstLookSummary", []],
+    ]);
+    expect(mine.flatMap((e) => [e.entity, ...e.children])).toHaveLength(6);
   });
 
   it("is frozen so it cannot be changed at runtime", () => {

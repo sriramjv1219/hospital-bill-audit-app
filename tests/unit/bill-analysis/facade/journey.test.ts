@@ -1,6 +1,6 @@
 // Step 26: the whole unit through the facade, in-process, on the skeleton's case-processing path
 // (read, bill model, checks, findings, report) with the fixture snapshot: every live check gives an
-// outcome, the run is stored, the stub report is still produced, a confirmation and a correction
+// outcome, the run is stored, the findings-report unit builds the report, a confirmation and a correction
 // re-run the checks (S9), and deletion leaves nothing. Synthetic bills only.
 import path from "node:path";
 import { newId } from "@/contracts/server/ids/newId";
@@ -14,6 +14,7 @@ import {
   openSession,
   processAll,
   readFixture,
+  reportOf,
   testContainer,
   upload,
   type TestContainer,
@@ -63,10 +64,15 @@ describe("the skeleton path with the real checks", () => {
     expect(outcomes.filter((o) => o.stateAtRun === "live")).toHaveLength(LIVE);
     expect(outcomes.filter((o) => o.stateAtRun === "shadow")).toHaveLength(33 - LIVE);
     for (const o of outcomes) expect(CheckOutcome.safeParse(o).success).toBe(true);
-    const report = await env.c.findingsReport.reportContent(sessionId);
+    // The real findings-report unit now builds the report (findings-report plan Step 19).
+    const report = await reportOf(env.c, sessionId);
     expect(report).toMatchObject({
       ok: true,
-      value: { kind: "stand-in-test-report", ruleLibraryVersion: SNAPSHOT.ruleLibraryVersion },
+      value: {
+        schemaVersion: 1,
+        purpose: "full",
+        versions: { ruleLibraryVersion: SNAPSHOT.ruleLibraryVersion },
+      },
     });
     const view = await env.c.billAnalysis.viewCase(sessionId);
     expect(view.ok && view.value.billStage).toBe("at-discharge");

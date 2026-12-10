@@ -371,4 +371,26 @@ describe("the builder's launch load (BR6.6)", () => {
     const latest = await store.latestVersion();
     expect(latest.ok && latest.value?.number).toBe(1);
   });
+
+  it("refuses a launch library missing any of the six ladder steps, applying nothing (R-26)", async () => {
+    const { store, unit } = freshUnit();
+    const timelines = JSON.parse(new TextDecoder().decode(sampleBytes("grievance-timelines.json")));
+    const withoutNppa = enc({
+      ...timelines,
+      items: timelines.items.filter((i: { value: { step: string } }) => i.value.step !== "nppa"),
+    });
+    const loaded = await unit.loadLaunchData({
+      files: SAMPLE_FILES.map((f) =>
+        f === "grievance-timelines.json" ? withoutNppa : sampleBytes(f),
+      ),
+      staffId: BUILDER,
+      now: NOW,
+      source: "SYNTHETIC - NOT REAL DATA",
+    });
+    expect(loaded).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION_FAILED", reason: expect.stringContaining("nppa") },
+    });
+    expect(await store.latestVersion()).toEqual({ ok: true, value: undefined });
+  });
 });

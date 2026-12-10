@@ -1,0 +1,421 @@
+{
+  "schemaVersion": 1,
+  "reportId": "rep_hX5XuHq3yc-5X4p93ZApzQ",
+  "revision": 1,
+  "purpose": "full",
+  "versions": {
+    "ruleLibraryVersion": "1.2026-12-02",
+    "referenceDataVersions": { "nppa-ceiling": "2026-11" },
+    "contentVersion": "text-2026.12.2",
+    "generatedAt": "2026-12-09T04:34:08.087Z",
+    "generatedAtText": "9 Dec 2026, 10:04 IST"
+  },
+  "limitations": [
+    {
+      "segments": [
+        {
+          "text": "We read your bill with a computer. Some lines may be read wrongly, so check each point against your bill."
+        }
+      ]
+    },
+    {
+      "segments": [
+        {
+          "text": "We check hospital billing only. We do not judge the care given or what your insurance covers."
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "state": "ready",
+    "headline": {
+      "segments": [{ "text": "We found some points you may want to ask the hospital about." }]
+    },
+    "scopeStatement": {
+      "segments": [{ "text": "This checks hospital billing only, not insurance coverage." }]
+    },
+    "topThree": [
+      {
+        "rank": 1,
+        "findingId": "fnd_9IN7gGVDFjiFO4q0J0-tsw",
+        "plainName": "The same charge appears more than once",
+        "amountText": "₹1,650",
+        "whatToDo": {
+          "segments": [
+            {
+              "text": "Please check whether this charge was billed more than once and remove any repeat."
+            }
+          ]
+        }
+      }
+    ],
+    "reconciledTotalText": "Money that may be affected, each rupee counted once: ₹1,650"
+  },
+  "billBreakdown": {
+    "state": "ready",
+    "totalRead": true,
+    "billTotal": 180000,
+    "likelyErrors": 165000,
+    "worthAsking": 0,
+    "explained": 15000,
+    "notAssessed": 0,
+    "rows": [
+      { "part": "likely-errors", "label": "Likely errors", "amountText": "₹1,650" },
+      { "part": "worth-asking", "label": "Worth asking", "amountText": "₹0" },
+      { "part": "explained", "label": "Explained", "amountText": "₹150" },
+      { "part": "not-assessed", "label": "Could not be assessed", "amountText": "₹0" }
+    ]
+  },
+  "findingsByCategory": {
+    "state": "ready",
+    "groups": [
+      {
+        "category": "Medical Consumables",
+        "findings": [
+          {
+            "findingId": "fnd_9IN7gGVDFjiFO4q0J0-tsw",
+            "plainName": "The same charge appears more than once",
+            "checkIdText": "chk_dup-01",
+            "categoryText": "Medical Consumables",
+            "classText": "Likely error",
+            "confidenceText": "High",
+            "amountText": "₹1,650",
+            "evidence": [
+              {
+                "lineId": "lin_0000000000000000000001",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 1",
+                "textAsRead": "<script>window.__markup=1</script><img src=x onerror=\"window.__markup=2\"> & GLOVES",
+                "amountText": "₹0",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000002",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 2",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000003",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 3",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000004",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 4",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000005",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 5",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000006",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 6",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000007",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 7",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000008",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 8",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000009",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 9",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000010",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 10",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000011",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 11",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              },
+              {
+                "lineId": "lin_0000000000000000000012",
+                "locationText": "Bill 4521, 12 Mar 2026, page 1, line 12",
+                "textAsRead": "GLOVES STERILE 7.5",
+                "amountText": "₹150",
+                "referenceText": "The bill's own arithmetic"
+              }
+            ],
+            "routeText": "Ask the hospital",
+            "explanation": {
+              "segments": [
+                {
+                  "text": "We look for lines with the same item, date, quantity and rate. Two such lines may be one charge billed twice."
+                }
+              ]
+            },
+            "observation": {
+              "segments": [
+                {
+                  "text": "Bill 4521, 12 Mar 2026, page 1, line 1: <script>window.__markup=1</script><img src=x onerror=\"window.__markup=2\"> & GLOVES. This charge appears more than once on the same day."
+                }
+              ]
+            },
+            "potentialConcern": {
+              "segments": [{ "text": "You may be charged twice for one item." }]
+            },
+            "followUpActions": [
+              {
+                "ask": {
+                  "segments": [
+                    {
+                      "text": "Please check whether this charge was billed more than once and remove any repeat."
+                    }
+                  ]
+                },
+                "whomText": "The hospital billing desk",
+                "attachText": "Bring: The bill",
+                "byWhenText": "Before you pay the final bill, or any time after"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "folded": { "label": "Other things you may ask about (0)", "findings": [] }
+  },
+  "lineAppendix": {
+    "state": "ready",
+    "rows": [
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 1",
+        "textAsRead": "<script>window.__markup=1</script><img src=x onerror=\"window.__markup=2\"> & GLOVES",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 2",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 3",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 4",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 5",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 6",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 7",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 8",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 9",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 10",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 11",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      },
+      {
+        "locationText": "Bill 4521, 12 Mar 2026, page 1, line 12",
+        "textAsRead": "GLOVES STERILE 7.5",
+        "categoryText": "Medical Consumables",
+        "amountText": "₹150",
+        "findingRefs": ["The same charge appears more than once (chk_dup-01)"],
+        "unread": false
+      }
+    ]
+  },
+  "checks": {
+    "state": "ready",
+    "performed": ["The same charge appears more than once (chk_dup-01)"],
+    "notRun": []
+  },
+  "nextSteps": {
+    "state": "ready",
+    "letters": [
+      { "letterType": "billing-query-list", "title": "Questions about the bill", "order": 1 },
+      {
+        "letterType": "revised-bill-or-refund",
+        "title": "Request for a revised bill or refund",
+        "order": 2
+      },
+      { "letterType": "grievance-escalation", "title": "Request to review the bill", "order": 3 }
+    ],
+    "ladder": {
+      "steps": [
+        {
+          "step": "billing-desk",
+          "whoText": "The hospital billing desk",
+          "deadlineText": "Expect a reply within 2 days"
+        },
+        {
+          "step": "patient-relations",
+          "whoText": "Patient relations or the help desk",
+          "deadlineText": "Expect a reply within 7 days"
+        },
+        {
+          "step": "medical-superintendent",
+          "whoText": "The medical superintendent or grievance officer",
+          "deadlineText": "Expect a reply within 15 days"
+        },
+        {
+          "step": "state-authority",
+          "whoText": "Your State's health authority",
+          "deadlineText": "Expect a reply within 30 days",
+          "whenApplicable": "Where your State has one"
+        },
+        {
+          "step": "nppa",
+          "whoText": "The National Pharmaceutical Pricing Authority (NPPA)",
+          "deadlineText": "Expect a reply within 30 days",
+          "whenApplicable": "For drug and device prices"
+        },
+        {
+          "step": "consumer-commission",
+          "whoText": "The Consumer Commission (https://edaakhil.nic.in)",
+          "deadlineText": "Expect a reply within 90 days"
+        }
+      ],
+      "afterPaymentStatement": {
+        "segments": [
+          {
+            "text": "You can still raise any of these points after the bill is paid. Paying the bill does not stop you from asking."
+          }
+        ]
+      }
+    },
+    "nextTimeTips": [
+      {
+        "segments": [
+          { "text": "Ask for an " },
+          {
+            "text": "itemised bill",
+            "glossaryTermId": "itemised-bill",
+            "inlineExplanation": "a bill that lists each charge on its own line"
+          },
+          { "text": " before you pay the final bill." }
+        ]
+      },
+      {
+        "segments": [
+          { "text": "Keep every receipt for " },
+          {
+            "text": "advances",
+            "glossaryTermId": "advance",
+            "inlineExplanation": "money paid before the final bill"
+          },
+          { "text": " and payments in one place." }
+        ]
+      },
+      {
+        "segments": [{ "text": "Ask for a written estimate when a stay is planned, and keep it." }]
+      },
+      { "segments": [{ "text": "Ask for the invoice or sticker for any implant used." }] }
+    ]
+  },
+  "disclaimers": [
+    {
+      "segments": [
+        {
+          "text": "This report is for your information. It is not legal, medical or financial advice. The hospital may have reasons we cannot see."
+        }
+      ]
+    },
+    { "segments": [{ "text": "This checks hospital billing only, not insurance coverage." }] }
+  ],
+  "billingDeskSummary": {
+    "state": "ready",
+    "source": "top-three",
+    "heading": "Billing Desk Summary",
+    "pleaseCorrect": [
+      {
+        "findingId": "fnd_9IN7gGVDFjiFO4q0J0-tsw",
+        "text": "Bill 4521, 12 Mar 2026, page 1, line 1: please remove the repeated charge (₹1,650)"
+      }
+    ],
+    "pleaseExplain": [],
+    "moreCount": 0,
+    "chooseText": "You can choose which points to raise"
+  },
+  "checklist": { "items": [], "emptyText": "You have not chosen any points to ask about yet." }
+}

@@ -327,15 +327,15 @@ describe("rebuilding a label (BR5.3)", () => {
     const { store, unit } = (await import("../helpers")).freshUnit();
     await applyEdits(store, [
       labellingAdd(),
-      refAdd("grievance-timeline", "2-insurer", { step: "Insurer", days: 15 }),
-      refAdd("grievance-timeline", "1-hospital", { step: "Hospital", days: 7 }),
+      refAdd("grievance-timeline", "2-patient-relations", { step: "patient-relations", days: 15 }),
+      refAdd("grievance-timeline", "1-billing-desk", { step: "billing-desk", days: 7 }),
     ]);
     const timelines = await unit.grievanceTimelines({ ruleLibraryVersion: "1.2026-12-02" });
     expect(timelines).toEqual({
       ok: true,
       value: [
-        { step: "Hospital", days: 7 },
-        { step: "Insurer", days: 15 },
+        { step: "billing-desk", days: 7 },
+        { step: "patient-relations", days: 15 },
       ],
     });
     expect(await unit.grievanceTimelines({ ruleLibraryVersion: "7.2026-12-02" })).toMatchObject({
@@ -529,7 +529,7 @@ describe("labels and the shared reading shapes", () => {
       labellingAdd(),
       refAdd("nppa-ceiling", "k", price(100), { unit: "tablet" }),
       refAdd("irdai-list-iii", "n", { name: "Synthetic item" }),
-      refAdd("grievance-timeline", "1-a", { step: "Hospital", days: 7 }),
+      refAdd("grievance-timeline", "1-a", { step: "billing-desk", days: 7 }),
       refAdd("abbreviation", "inj", { expansion: "injection" }),
     ]);
     const snapshot = await library.at("1.2026-12-02");

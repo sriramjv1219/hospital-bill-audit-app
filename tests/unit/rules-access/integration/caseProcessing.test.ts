@@ -7,6 +7,7 @@ import {
   openSession,
   processAll,
   readFixture,
+  reportOf,
   testContainer,
   upload,
   type TestContainer,
@@ -34,8 +35,11 @@ describe("case-processing and the rules library", () => {
     const sessionId = await run();
     expect(env.c.rulesAccess).toBeDefined();
     expect(env.c.caseProcessing.jobRules(sessionId)).toEqual({ rulesFallback: false });
-    const report = await env.c.findingsReport.reportContent(sessionId);
-    expect(report).toMatchObject({ ok: true, value: { ruleLibraryVersion: "stand-in-0" } });
+    const report = await reportOf(env.c, sessionId);
+    expect(report).toMatchObject({
+      ok: true,
+      value: { versions: { ruleLibraryVersion: "stand-in-0" } },
+    });
   });
 
   it("fails the job, with a retry, on an empty library (BR5.5)", async () => {
@@ -64,11 +68,16 @@ describe("case-processing and the rules library", () => {
     const rules = env.c.caseProcessing.jobRules(sessionId);
     expect(rules?.ruleLibraryVersion).toMatch(/^\d+\.\d{4}-\d{2}-\d{2}$/);
     expect(rules?.rulesFallback).toBe(false);
-    const report = await env.c.findingsReport.reportContent(sessionId);
+    // The ladder's deadlines come from the pinned version's six grievance timelines (R-26).
+    const report = await reportOf(env.c, sessionId);
     expect(report).toMatchObject({
       ok: true,
-      value: { ruleLibraryVersion: rules?.ruleLibraryVersion },
+      value: { versions: { ruleLibraryVersion: rules?.ruleLibraryVersion } },
     });
+    expect(
+      report.ok &&
+        report.value.nextSteps.ladder.steps.every((s) => s.deadlineText.startsWith("Expect")),
+    ).toBe(true);
   });
 
   it("records rulesFallback when the pin came from the one-hour fallback", async () => {

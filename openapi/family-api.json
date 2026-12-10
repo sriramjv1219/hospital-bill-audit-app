@@ -2784,6 +2784,51 @@
                         "type": "string",
                         "maxLength": 64
                       }
+                    },
+                    "totalBilled": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000000000
+                    },
+                    "advancesPaid": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000000000
+                    },
+                    "balanceDue": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000000000
+                    },
+                    "largestCategories": {
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "Room & Boarding",
+                          "ICU/HDU",
+                          "Nursing",
+                          "Professional Fees",
+                          "OT & Procedure",
+                          "Anaesthesia",
+                          "Pharmacy (drugs)",
+                          "Medical Consumables",
+                          "Implants & Devices",
+                          "Laboratory",
+                          "Radiology & Imaging",
+                          "Other Diagnostics",
+                          "Blood & Blood Products",
+                          "Physiotherapy & Allied",
+                          "Diet & Nutrition",
+                          "Package",
+                          "Administrative & Registration",
+                          "Non-medical/Personal",
+                          "Taxes",
+                          "Discounts/Adjustments",
+                          "Other"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -2850,9 +2895,20 @@
     },
     "/report": {
       "get": {
-        "summary": "Report content for on-device rendering and PDF, with rule and reference versions (ADR-007).",
+        "summary": "Report content for on-device rendering and PDF, with rule, reference and content versions (ADR-007).",
         "operationId": "getReport",
         "x-skeleton": "implemented",
+        "parameters": [
+          {
+            "name": "disputePack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "const": "true"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2861,6 +2917,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "schemaVersion": {
+                      "type": "number",
+                      "const": 1
+                    },
                     "reportId": {
                       "type": "string",
                       "maxLength": 26,
@@ -2871,83 +2931,1932 @@
                       "minimum": 1,
                       "maximum": 9007199254740991
                     },
-                    "kind": {
+                    "purpose": {
                       "type": "string",
                       "enum": [
-                        "stand-in-test-report"
+                        "first-look",
+                        "full"
                       ]
                     },
-                    "summaryKey": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 64
+                    "versions": {
+                      "type": "object",
+                      "properties": {
+                        "ruleLibraryVersion": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[A-Za-z0-9._-]+$"
+                        },
+                        "referenceDataVersions": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[A-Za-z0-9._-]+$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[A-Za-z0-9._-]+$"
+                          }
+                        },
+                        "contentVersion": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[A-Za-z0-9._-]+$"
+                        },
+                        "generatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "generatedAtText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "ruleLibraryVersion",
+                        "referenceDataVersions",
+                        "contentVersion",
+                        "generatedAt",
+                        "generatedAtText"
+                      ],
+                      "additionalProperties": false
                     },
-                    "checks": {
+                    "limitations": {
+                      "minItems": 1,
+                      "maxItems": 20,
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "checkId": {
-                            "type": "string",
-                            "maxLength": 64,
-                            "pattern": "^chk_[a-z0-9]+(?:-[a-z0-9]+)*$"
-                          },
-                          "outcome": {
-                            "type": "string",
-                            "enum": [
-                              "not-run"
-                            ]
+                          "segments": {
+                            "minItems": 1,
+                            "maxItems": 200,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 4000
+                                },
+                                "glossaryTermId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                },
+                                "inlineExplanation": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
-                          "checkId",
-                          "outcome"
+                          "segments"
                         ],
                         "additionalProperties": false
                       }
                     },
-                    "findingCount": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "ruleLibraryVersion": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 64,
-                      "pattern": "^[A-Za-z0-9._-]+$"
-                    },
-                    "referenceDataVersions": {
+                    "summary": {
                       "type": "object",
-                      "propertyNames": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64,
-                        "pattern": "^[A-Za-z0-9._-]+$"
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "still-checking"
+                          ]
+                        },
+                        "headline": {
+                          "type": "object",
+                          "properties": {
+                            "segments": {
+                              "minItems": 1,
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  },
+                                  "glossaryTermId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                  },
+                                  "inlineExplanation": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "segments"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "scopeStatement": {
+                          "type": "object",
+                          "properties": {
+                            "segments": {
+                              "minItems": 1,
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  },
+                                  "glossaryTermId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                  },
+                                  "inlineExplanation": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "segments"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "topThree": {
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "rank": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 3
+                              },
+                              "findingId": {
+                                "type": "string",
+                                "maxLength": 26,
+                                "pattern": "^fnd_[A-Za-z0-9_-]{22}$"
+                              },
+                              "plainName": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "amountText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "whatToDo": {
+                                "type": "object",
+                                "properties": {
+                                  "segments": {
+                                    "minItems": 1,
+                                    "maxItems": 200,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 4000
+                                        },
+                                        "glossaryTermId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64,
+                                          "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                        },
+                                        "inlineExplanation": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "text"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "segments"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "rank",
+                              "findingId",
+                              "plainName",
+                              "amountText",
+                              "whatToDo"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "reconciledTotalText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        }
                       },
-                      "additionalProperties": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64,
-                        "pattern": "^[A-Za-z0-9._-]+$"
+                      "required": [
+                        "state",
+                        "scopeStatement",
+                        "topThree"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "billBreakdown": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "still-checking"
+                          ]
+                        },
+                        "totalRead": {
+                          "type": "boolean"
+                        },
+                        "billTotal": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000000000
+                        },
+                        "likelyErrors": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000000000
+                        },
+                        "worthAsking": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000000000
+                        },
+                        "explained": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000000000
+                        },
+                        "notAssessed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000000000
+                        },
+                        "rows": {
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "part": {
+                                "type": "string",
+                                "enum": [
+                                  "likely-errors",
+                                  "worth-asking",
+                                  "explained",
+                                  "not-assessed"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "amountText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "part",
+                              "label",
+                              "amountText"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "message": {
+                          "type": "object",
+                          "properties": {
+                            "segments": {
+                              "minItems": 1,
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  },
+                                  "glossaryTermId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                  },
+                                  "inlineExplanation": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "segments"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "rows"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "findingsByCategory": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "still-checking"
+                          ]
+                        },
+                        "groups": {
+                          "maxItems": 21,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "category": {
+                                "type": "string",
+                                "enum": [
+                                  "Room & Boarding",
+                                  "ICU/HDU",
+                                  "Nursing",
+                                  "Professional Fees",
+                                  "OT & Procedure",
+                                  "Anaesthesia",
+                                  "Pharmacy (drugs)",
+                                  "Medical Consumables",
+                                  "Implants & Devices",
+                                  "Laboratory",
+                                  "Radiology & Imaging",
+                                  "Other Diagnostics",
+                                  "Blood & Blood Products",
+                                  "Physiotherapy & Allied",
+                                  "Diet & Nutrition",
+                                  "Package",
+                                  "Administrative & Registration",
+                                  "Non-medical/Personal",
+                                  "Taxes",
+                                  "Discounts/Adjustments",
+                                  "Other"
+                                ]
+                              },
+                              "findings": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "findingId": {
+                                      "type": "string",
+                                      "maxLength": 26,
+                                      "pattern": "^fnd_[A-Za-z0-9_-]{22}$"
+                                    },
+                                    "plainName": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 120
+                                    },
+                                    "checkIdText": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "categoryText": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "classText": {
+                                      "type": "string",
+                                      "enum": [
+                                        "Likely error",
+                                        "Worth asking",
+                                        "Explained"
+                                      ]
+                                    },
+                                    "confidenceText": {
+                                      "type": "string",
+                                      "enum": [
+                                        "High",
+                                        "Medium",
+                                        "Low"
+                                      ]
+                                    },
+                                    "amountText": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "evidence": {
+                                      "maxItems": 20000,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "lineId": {
+                                            "type": "string",
+                                            "maxLength": 26,
+                                            "pattern": "^lin_[A-Za-z0-9_-]{22}$"
+                                          },
+                                          "locationText": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400
+                                          },
+                                          "textAsRead": {
+                                            "type": "string",
+                                            "maxLength": 2000
+                                          },
+                                          "amountText": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
+                                          },
+                                          "referenceText": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400
+                                          }
+                                        },
+                                        "required": [
+                                          "locationText",
+                                          "referenceText"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "routeText": {
+                                      "type": "string",
+                                      "enum": [
+                                        "Ask the hospital",
+                                        "Explained — no billing concern",
+                                        "Complex — consider professional advice",
+                                        "You can sort this out"
+                                      ]
+                                    },
+                                    "explanation": {
+                                      "type": "object",
+                                      "properties": {
+                                        "segments": {
+                                          "minItems": 1,
+                                          "maxItems": 200,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "text": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 4000
+                                              },
+                                              "glossaryTermId": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64,
+                                                "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                              },
+                                              "inlineExplanation": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 200
+                                              }
+                                            },
+                                            "required": [
+                                              "text"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "segments"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "observation": {
+                                      "type": "object",
+                                      "properties": {
+                                        "segments": {
+                                          "minItems": 1,
+                                          "maxItems": 200,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "text": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 4000
+                                              },
+                                              "glossaryTermId": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64,
+                                                "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                              },
+                                              "inlineExplanation": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 200
+                                              }
+                                            },
+                                            "required": [
+                                              "text"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "segments"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "potentialConcern": {
+                                      "type": "object",
+                                      "properties": {
+                                        "segments": {
+                                          "minItems": 1,
+                                          "maxItems": 200,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "text": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 4000
+                                              },
+                                              "glossaryTermId": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64,
+                                                "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                              },
+                                              "inlineExplanation": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 200
+                                              }
+                                            },
+                                            "required": [
+                                              "text"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "segments"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "followUpActions": {
+                                      "minItems": 1,
+                                      "maxItems": 20,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "ask": {
+                                            "type": "object",
+                                            "properties": {
+                                              "segments": {
+                                                "minItems": 1,
+                                                "maxItems": 200,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "text": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 4000
+                                                    },
+                                                    "glossaryTermId": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 64,
+                                                      "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                                    },
+                                                    "inlineExplanation": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 200
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "text"
+                                                  ],
+                                                  "additionalProperties": false
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "segments"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "whomText": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 120
+                                          },
+                                          "attachText": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400
+                                          },
+                                          "byWhenText": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200
+                                          }
+                                        },
+                                        "required": [
+                                          "ask",
+                                          "whomText"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "mark": {
+                                      "type": "string",
+                                      "enum": [
+                                        "will-ask",
+                                        "not-pursuing"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "findingId",
+                                    "plainName",
+                                    "checkIdText",
+                                    "categoryText",
+                                    "classText",
+                                    "confidenceText",
+                                    "amountText",
+                                    "evidence",
+                                    "routeText",
+                                    "explanation",
+                                    "observation",
+                                    "potentialConcern",
+                                    "followUpActions"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "category",
+                              "findings"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "folded": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "findings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "findingId": {
+                                    "type": "string",
+                                    "maxLength": 26,
+                                    "pattern": "^fnd_[A-Za-z0-9_-]{22}$"
+                                  },
+                                  "plainName": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 120
+                                  },
+                                  "checkIdText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "categoryText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "classText": {
+                                    "type": "string",
+                                    "enum": [
+                                      "Likely error",
+                                      "Worth asking",
+                                      "Explained"
+                                    ]
+                                  },
+                                  "confidenceText": {
+                                    "type": "string",
+                                    "enum": [
+                                      "High",
+                                      "Medium",
+                                      "Low"
+                                    ]
+                                  },
+                                  "amountText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "evidence": {
+                                    "maxItems": 20000,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "lineId": {
+                                          "type": "string",
+                                          "maxLength": 26,
+                                          "pattern": "^lin_[A-Za-z0-9_-]{22}$"
+                                        },
+                                        "locationText": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400
+                                        },
+                                        "textAsRead": {
+                                          "type": "string",
+                                          "maxLength": 2000
+                                        },
+                                        "amountText": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64
+                                        },
+                                        "referenceText": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400
+                                        }
+                                      },
+                                      "required": [
+                                        "locationText",
+                                        "referenceText"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "routeText": {
+                                    "type": "string",
+                                    "enum": [
+                                      "Ask the hospital",
+                                      "Explained — no billing concern",
+                                      "Complex — consider professional advice",
+                                      "You can sort this out"
+                                    ]
+                                  },
+                                  "explanation": {
+                                    "type": "object",
+                                    "properties": {
+                                      "segments": {
+                                        "minItems": 1,
+                                        "maxItems": 200,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 4000
+                                            },
+                                            "glossaryTermId": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64,
+                                              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                            },
+                                            "inlineExplanation": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 200
+                                            }
+                                          },
+                                          "required": [
+                                            "text"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "segments"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "observation": {
+                                    "type": "object",
+                                    "properties": {
+                                      "segments": {
+                                        "minItems": 1,
+                                        "maxItems": 200,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 4000
+                                            },
+                                            "glossaryTermId": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64,
+                                              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                            },
+                                            "inlineExplanation": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 200
+                                            }
+                                          },
+                                          "required": [
+                                            "text"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "segments"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "potentialConcern": {
+                                    "type": "object",
+                                    "properties": {
+                                      "segments": {
+                                        "minItems": 1,
+                                        "maxItems": 200,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 4000
+                                            },
+                                            "glossaryTermId": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64,
+                                              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                            },
+                                            "inlineExplanation": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 200
+                                            }
+                                          },
+                                          "required": [
+                                            "text"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "segments"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "followUpActions": {
+                                    "minItems": 1,
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "ask": {
+                                          "type": "object",
+                                          "properties": {
+                                            "segments": {
+                                              "minItems": 1,
+                                              "maxItems": 200,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "text": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 4000
+                                                  },
+                                                  "glossaryTermId": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 64,
+                                                    "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                                  },
+                                                  "inlineExplanation": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  }
+                                                },
+                                                "required": [
+                                                  "text"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "segments"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "whomText": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 120
+                                        },
+                                        "attachText": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400
+                                        },
+                                        "byWhenText": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "ask",
+                                        "whomText"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "mark": {
+                                    "type": "string",
+                                    "enum": [
+                                      "will-ask",
+                                      "not-pursuing"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "findingId",
+                                  "plainName",
+                                  "checkIdText",
+                                  "categoryText",
+                                  "classText",
+                                  "confidenceText",
+                                  "amountText",
+                                  "evidence",
+                                  "routeText",
+                                  "explanation",
+                                  "observation",
+                                  "potentialConcern",
+                                  "followUpActions"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "findings"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "groups",
+                        "folded"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "lineAppendix": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "still-checking"
+                          ]
+                        },
+                        "rows": {
+                          "maxItems": 40000,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "locationText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400
+                              },
+                              "textAsRead": {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              "categoryText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "amountText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "explanation": {
+                                "type": "object",
+                                "properties": {
+                                  "segments": {
+                                    "minItems": 1,
+                                    "maxItems": 200,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 4000
+                                        },
+                                        "glossaryTermId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64,
+                                          "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                        },
+                                        "inlineExplanation": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "text"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "segments"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "findingRefs": {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "unread": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "locationText",
+                              "categoryText",
+                              "findingRefs",
+                              "unread"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "rows"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "still-checking"
+                          ]
+                        },
+                        "performed": {
+                          "maxItems": 200,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "notRun": {
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "needs-a-document",
+                                  "still-being-tested",
+                                  "waiting-for-confirmation",
+                                  "needs-more-details",
+                                  "could-not-compare",
+                                  "not-at-this-stage",
+                                  "something-went-wrong"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "checks": {
+                                "maxItems": 200,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "plainName": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 120
+                                    },
+                                    "checkIdText": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "documentType": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    }
+                                  },
+                                  "required": [
+                                    "plainName"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "label",
+                              "checks"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "performed",
+                        "notRun"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "nextSteps": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "still-checking"
+                          ]
+                        },
+                        "letters": {
+                          "maxItems": 5,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "letterType": {
+                                "type": "string",
+                                "enum": [
+                                  "itemised-bill-request",
+                                  "billing-query-list",
+                                  "implant-package-request",
+                                  "revised-bill-or-refund",
+                                  "grievance-escalation"
+                                ]
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "order": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 5
+                              }
+                            },
+                            "required": [
+                              "letterType",
+                              "title",
+                              "order"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "nppaPointer": {
+                          "type": "object",
+                          "properties": {
+                            "segments": {
+                              "minItems": 1,
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  },
+                                  "glossaryTermId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                  },
+                                  "inlineExplanation": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "segments"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "ladder": {
+                          "type": "object",
+                          "properties": {
+                            "steps": {
+                              "maxItems": 6,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "step": {
+                                    "type": "string",
+                                    "enum": [
+                                      "billing-desk",
+                                      "patient-relations",
+                                      "medical-superintendent",
+                                      "state-authority",
+                                      "nppa",
+                                      "consumer-commission"
+                                    ]
+                                  },
+                                  "whoText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "deadlineText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  },
+                                  "whenApplicable": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "step",
+                                  "whoText",
+                                  "deadlineText"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "afterPaymentStatement": {
+                              "type": "object",
+                              "properties": {
+                                "segments": {
+                                  "minItems": 1,
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 4000
+                                      },
+                                      "glossaryTermId": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                      },
+                                      "inlineExplanation": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "text"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "segments"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "steps",
+                            "afterPaymentStatement"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "nextTimeTips": {
+                          "maxItems": 40,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "segments": {
+                                "minItems": 1,
+                                "maxItems": 200,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 4000
+                                    },
+                                    "glossaryTermId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                    },
+                                    "inlineExplanation": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "segments"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "complexNote": {
+                          "type": "object",
+                          "properties": {
+                            "segments": {
+                              "minItems": 1,
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  },
+                                  "glossaryTermId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                  },
+                                  "inlineExplanation": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "segments"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "letters",
+                        "ladder",
+                        "nextTimeTips"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "disclaimers": {
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "segments": {
+                            "minItems": 1,
+                            "maxItems": 200,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 4000
+                                },
+                                "glossaryTermId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                },
+                                "inlineExplanation": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "segments"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "generatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    "billingDeskSummary": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "still-checking"
+                          ]
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "will-ask",
+                            "top-three"
+                          ]
+                        },
+                        "heading": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "pleaseCorrect": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "findingId": {
+                                "type": "string",
+                                "maxLength": 26,
+                                "pattern": "^fnd_[A-Za-z0-9_-]{22}$"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 220
+                              }
+                            },
+                            "required": [
+                              "findingId",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "pleaseExplain": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "findingId": {
+                                "type": "string",
+                                "maxLength": 26,
+                                "pattern": "^fnd_[A-Za-z0-9_-]{22}$"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 220
+                              }
+                            },
+                            "required": [
+                              "findingId",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "moreCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "moreText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "chooseText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "source",
+                        "heading",
+                        "pleaseCorrect",
+                        "pleaseExplain",
+                        "moreCount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "checklist": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "findingId": {
+                                "type": "string",
+                                "maxLength": 26,
+                                "pattern": "^fnd_[A-Za-z0-9_-]{22}$"
+                              },
+                              "plainName": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "amountText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "findingId",
+                              "plainName",
+                              "amountText"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "emptyText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "disputePack": {
+                      "type": "object",
+                      "properties": {
+                        "evidenceIndex": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "maxLength": 26,
+                                "pattern": "^lin_[A-Za-z0-9_-]{22}$"
+                              },
+                              "locationText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400
+                              },
+                              "textAsRead": {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              "amountText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "referenceText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400
+                              }
+                            },
+                            "required": [
+                              "locationText",
+                              "referenceText"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "letters": {
+                          "maxItems": 5,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "letterType": {
+                                "type": "string",
+                                "enum": [
+                                  "itemised-bill-request",
+                                  "billing-query-list",
+                                  "implant-package-request",
+                                  "revised-bill-or-refund",
+                                  "grievance-escalation"
+                                ]
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "body": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 20000
+                              },
+                              "disclaimer": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 22100
+                              },
+                              "contentVersion": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "pattern": "^[A-Za-z0-9._-]+$"
+                              }
+                            },
+                            "required": [
+                              "letterType",
+                              "title",
+                              "body",
+                              "disclaimer",
+                              "text",
+                              "contentVersion"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "ladder": {
+                          "type": "object",
+                          "properties": {
+                            "steps": {
+                              "maxItems": 6,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "step": {
+                                    "type": "string",
+                                    "enum": [
+                                      "billing-desk",
+                                      "patient-relations",
+                                      "medical-superintendent",
+                                      "state-authority",
+                                      "nppa",
+                                      "consumer-commission"
+                                    ]
+                                  },
+                                  "whoText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "deadlineText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  },
+                                  "whenApplicable": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "step",
+                                  "whoText",
+                                  "deadlineText"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "afterPaymentStatement": {
+                              "type": "object",
+                              "properties": {
+                                "segments": {
+                                  "minItems": 1,
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 4000
+                                      },
+                                      "glossaryTermId": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                                      },
+                                      "inlineExplanation": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "text"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "segments"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "steps",
+                            "afterPaymentStatement"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "evidenceIndex",
+                        "letters",
+                        "ladder"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
+                    "schemaVersion",
                     "reportId",
                     "revision",
-                    "kind",
-                    "summaryKey",
+                    "purpose",
+                    "versions",
+                    "limitations",
+                    "summary",
+                    "billBreakdown",
+                    "findingsByCategory",
+                    "lineAppendix",
                     "checks",
-                    "findingCount",
-                    "ruleLibraryVersion",
-                    "referenceDataVersions",
-                    "generatedAt"
+                    "nextSteps",
+                    "disclaimers",
+                    "billingDeskSummary",
+                    "checklist"
                   ],
                   "additionalProperties": false
                 }
@@ -2966,6 +4875,16 @@
           },
           "403": {
             "description": "GATE_NOT_PASSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -3231,15 +5150,71 @@
               "type": "string",
               "enum": [
                 "itemised-bill-request",
-                "query",
-                "grievance"
+                "billing-query-list",
+                "implant-package-request",
+                "revised-bill-or-refund",
+                "grievance-escalation"
               ]
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "not in the skeleton"
+            "description": "not in the skeleton",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "letterType": {
+                      "type": "string",
+                      "enum": [
+                        "itemised-bill-request",
+                        "billing-query-list",
+                        "implant-package-request",
+                        "revised-bill-or-refund",
+                        "grievance-escalation"
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "body": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20000
+                    },
+                    "disclaimer": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 22100
+                    },
+                    "contentVersion": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z0-9._-]+$"
+                    }
+                  },
+                  "required": [
+                    "letterType",
+                    "title",
+                    "body",
+                    "disclaimer",
+                    "text",
+                    "contentVersion"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "401": {
             "description": "SESSION_INVALID",

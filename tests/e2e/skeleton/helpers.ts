@@ -48,8 +48,12 @@ export async function uploadAndCheck(page: Page, fixture: string): Promise<void>
   await expect(page.getByTestId("upload-row-state")).toHaveText("Uploaded");
   await page.getByTestId("upload-start-check").click();
   await expect(page).toHaveURL(/\/report$/);
-  await expect(page.getByTestId("report-stub-label")).toHaveText("Test report");
+  await expect(page.getByTestId("report-content")).toBeVisible();
+  await expect(page.getByTestId("report-part-summary")).toBeVisible();
 }
+
+/** The wording version the report shows (units/findings-report/wording/contentVersion.ts). */
+export const CONTENT_VERSION = "text-2026.12.2";
 
 /** The current `hbc_session` value in the page's browser context. */
 export async function sessionCookie(page: Page): Promise<string> {

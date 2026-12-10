@@ -8,9 +8,19 @@
   "items": [
     {
       "list": "grievance-timeline",
-      "itemId": "1-hospital-grievance-officer",
+      "itemId": "1-billing-desk",
       "value": {
-        "step": "Hospital grievance officer",
+        "step": "billing-desk",
+        "days": 2
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "grievance-timeline",
+      "itemId": "2-patient-relations",
+      "value": {
+        "step": "patient-relations",
         "days": 7
       },
       "effectiveFrom": "2026-01-01",
@@ -18,9 +28,9 @@
     },
     {
       "list": "grievance-timeline",
-      "itemId": "2-insurer-grievance-cell",
+      "itemId": "3-medical-superintendent",
       "value": {
-        "step": "Insurer grievance cell",
+        "step": "medical-superintendent",
         "days": 15
       },
       "effectiveFrom": "2026-01-01",
@@ -28,9 +38,9 @@
     },
     {
       "list": "grievance-timeline",
-      "itemId": "3-insurance-ombudsman",
+      "itemId": "4-state-authority",
       "value": {
-        "step": "Insurance ombudsman",
+        "step": "state-authority",
         "days": 30
       },
       "effectiveFrom": "2026-01-01",
@@ -38,10 +48,20 @@
     },
     {
       "list": "grievance-timeline",
-      "itemId": "4-consumer-forum",
+      "itemId": "5-nppa",
       "value": {
-        "step": "Consumer forum",
-        "days": 60
+        "step": "nppa",
+        "days": 30
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "grievance-timeline",
+      "itemId": "6-consumer-commission",
+      "value": {
+        "step": "consumer-commission",
+        "days": 90
       },
       "effectiveFrom": "2026-01-01",
       "reviewDate": "2027-01-01"

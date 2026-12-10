@@ -151,8 +151,8 @@ X. Other (please specify)
 
 Approve this exact plan (`code-generation-plan.md`, including its Testing Contract) and the unit test instructions (`unit-test-instructions.md`) for the accuracy-runner unit?
 
-[Approval Fingerprint]: sha256:v3:f01aa297ff971ed9053002ebc22c2aa64bec1f37c7016b77aa2f95052481544d
-[Planned Source]: 566fced5ff8bcc605f974e53e0bcff77cf1c1ae0024e67301e276549b5dd148b
+[Approval Fingerprint]: sha256:v3:8755a92309718ed0ebb9173bfe1bdd86bc87bfd93512be3e82d54eadc56ca455
+[Planned Source]: c3f9d09247efea80f0fce0a80fed9711e6b992f43d699a92ed0e7f092cf056ce
 
 - Approve Plan
 - Request Changes

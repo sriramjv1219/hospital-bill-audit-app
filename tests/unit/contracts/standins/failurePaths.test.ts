@@ -10,6 +10,7 @@ import {
   openSession,
   processAll,
   readFixture,
+  reportOf,
   testContainer,
   upload,
   type TestContainer,
@@ -37,8 +38,9 @@ describe("Bolt 1 failure paths", () => {
     const progress = await env.c.caseProcessing.progress(sessionId);
     expect(progress.ok && progress.value.failedPages).toBe(1);
     expect(await env.c.tempFiles.listFiles(sessionId)).toEqual(ok([]));
-    const report = await env.c.findingsReport.reportContent(sessionId);
-    expect(report.ok && report.value.checks.every((c) => c.outcome === "not-run")).toBe(true);
+    // The report is still built, with no finding from the unread page (findings-report W4).
+    const report = await reportOf(env.c, sessionId);
+    expect(report.ok && report.value.findingsByCategory.groups).toEqual([]);
     await env.c.sessionPrivacy.discardEverything(sessionId);
     expect(await env.leftovers()).toEqual([]);
     expect(logs.raw()).not.toContain("marked to fail reading");
@@ -191,7 +193,7 @@ describe("Bolt 1 failure paths", () => {
     await env.c.caseProcessing.jobSettled(sessionId);
     expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDED");
     expect(code(await env.c.billAnalysis.viewCase(sessionId))).toBe("NOT_FOUND");
-    expect(code(await env.c.findingsReport.reportContent(sessionId))).toBe("JOB_RUNNING");
+    expect(code(await reportOf(env.c, sessionId))).toBe("NOT_FOUND");
     expect(code(await env.c.caseProcessing.progress(sessionId))).toBe("NOT_FOUND");
     expect(await env.leftovers()).toEqual([]);
   });

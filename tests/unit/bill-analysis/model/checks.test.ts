@@ -116,6 +116,8 @@ describe("check result shapes (contracts CN-8, CN-12)", () => {
         "facts",
         "kind",
         "lineRefs",
+        // Line ID to paise only (change note CN-20): no text.
+        "lineShares",
         "reference",
         "resultKey",
         "settlingDocument",

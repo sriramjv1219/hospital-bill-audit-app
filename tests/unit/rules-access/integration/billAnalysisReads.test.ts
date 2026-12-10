@@ -73,7 +73,8 @@ describe("the published snapshot and bill-analysis's reader", () => {
     const items = snapshot.referenceItems as {
       grievanceTimelines?: { step: string; days: number }[];
     };
-    expect(items.grievanceTimelines).toHaveLength(4);
-    expect(items.grievanceTimelines?.[0]).toEqual({ step: "Hospital grievance officer", days: 7 });
+    // The six ladder step keys (change note CN-21; findings-report R-26).
+    expect(items.grievanceTimelines).toHaveLength(6);
+    expect(items.grievanceTimelines?.[0]).toEqual({ step: "billing-desk", days: 2 });
   });
 });

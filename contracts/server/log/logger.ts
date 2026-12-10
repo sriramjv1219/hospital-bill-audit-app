@@ -76,7 +76,28 @@ export interface LogFields {
   sha256?: string;
   /** An absolute file path on the builder's machine, of plain characters only (CN-17). */
   filePath?: string;
+  /** How many bill lines a report build read (CN-23). */
+  lineCount?: number;
+  /** How many findings a report build made (CN-23). */
+  findingCount?: number;
+  /** How many findings a report build withheld (CN-23). */
+  withheldCount?: number;
+  /** A report revision number (CN-23). */
+  revision?: number;
+  /** A finding field or fact name (CN-23); kept only when the registered value check accepts it. */
+  fieldName?: string;
+  /** A letter template ID (CN-23); kept only when the registered value check accepts it. */
+  templateId?: string;
+  /** An escalation-ladder step key (CN-23); kept only when the registered value check accepts it. */
+  stepKey?: string;
+  /** A check run's purpose (CN-23); kept only when the registered value check accepts it. */
+  runPurpose?: string;
+  /** A letter type (CN-23); kept only when the registered value check accepts it. */
+  letterType?: string;
 }
+
+/** The whole-number count fields beside `count` (CN-23). */
+const COUNT_FIELDS = ["lineCount", "findingCount", "withheldCount", "revision"] as const;
 
 /**
  * The label fields whose values a provider unit checks (change note CN-9). The contracts
@@ -98,6 +119,12 @@ export const VALIDATED_LABELS = [
   "accessMarker",
   "figure",
   "runId",
+  // findings-report (CN-23).
+  "fieldName",
+  "templateId",
+  "stepKey",
+  "runPurpose",
+  "letterType",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
@@ -172,6 +199,10 @@ export function filterFields(fields: unknown): LogFields {
   if (typeof input.step === "string" && STEP_SET.has(input.step)) out.step = input.step;
   if (isCount(input.durationMs)) out.durationMs = Math.round(input.durationMs);
   if (isCount(input.count) && Number.isInteger(input.count)) out.count = input.count;
+  for (const field of COUNT_FIELDS) {
+    const value = input[field];
+    if (isCount(value) && Number.isInteger(value)) out[field] = value;
+  }
   const version = input.ruleLibraryVersion;
   if (typeof version === "string" && VERSION_PATTERN.test(version) && !looksLikeAnyId(version)) {
     out.ruleLibraryVersion = version;

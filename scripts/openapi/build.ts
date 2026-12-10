@@ -121,6 +121,16 @@ function pathParameters(params: z.ZodObject | undefined): Json[] {
   }));
 }
 
+function queryParameters(query: z.ZodObject | undefined): Json[] {
+  if (!query) return [];
+  return Object.entries(query.shape).map(([name, schema]) => ({
+    name,
+    in: "query",
+    required: false,
+    schema: jsonSchema((schema as z.ZodOptional<z.ZodType>).unwrap(), "input"),
+  }));
+}
+
 function requestBody(doc: RouteDoc): Json | undefined {
   if (doc.bodyType === "bytes") {
     return {
@@ -161,6 +171,7 @@ function familyOperation(apiPath: string, method: string, route: FamilyRoute): J
   const { doc } = route;
   const parameters = [
     ...pathParameters(doc.params),
+    ...queryParameters(doc.query),
     ...Object.entries(doc.requestHeaders ?? {}).map(([name, description]) => ({
       name,
       in: "header",
