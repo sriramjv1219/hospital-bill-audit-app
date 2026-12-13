@@ -1,0 +1,448 @@
+{
+  "stage": "code-generation",
+  "unit": "feedback-insights",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".github/workflows/checks.yml"
+    },
+    {
+      "path": "app/api/findings/"
+    },
+    {
+      "path": "contracts/server/guard/lateWriteGuard.ts"
+    },
+    {
+      "path": "contracts/server/log/events.ts"
+    },
+    {
+      "path": "contracts/server/log/logger.ts"
+    },
+    {
+      "path": "contracts/server/registry/sessionKeyed.ts"
+    },
+    {
+      "path": "contracts/server/registry/standIns.ts"
+    },
+    {
+      "path": "contracts/server/routes/boundary.ts"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts"
+    },
+    {
+      "path": "contracts/server/schemas/requests.ts"
+    },
+    {
+      "path": "contracts/server/schemas/shapes.ts"
+    },
+    {
+      "path": "contracts/server/schemas/snapshotContent.ts"
+    },
+    {
+      "path": "contracts/server/store/guardedSessionStore.ts"
+    },
+    {
+      "path": "contracts/server/vocabulary/feedback.ts"
+    },
+    {
+      "path": "contracts/server/vocabulary/vocabulary.ts"
+    },
+    {
+      "path": "contracts/standins/container.ts"
+    },
+    {
+      "path": "contracts/standins/familyApi.ts"
+    },
+    {
+      "path": "contracts/standins/feedbackInsights.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/units.ts"
+    },
+    {
+      "path": "contracts/types/shapes.ts"
+    },
+    {
+      "path": "eslint.config.mjs"
+    },
+    {
+      "path": "jest.feedback-insights-perf.config.ts"
+    },
+    {
+      "path": "migrations/records/0001_roles.sql"
+    },
+    {
+      "path": "migrations/records/0002_tables.sql"
+    },
+    {
+      "path": "migrations/records/0003_functions.sql"
+    },
+    {
+      "path": "migrations/records/0004_grants.sql"
+    },
+    {
+      "path": "openapi/family-api.json"
+    },
+    {
+      "path": "package.json"
+    },
+    {
+      "path": "scripts/feedback-insights/.gitkeep"
+    },
+    {
+      "path": "scripts/feedback-insights/insurance-total.ts"
+    },
+    {
+      "path": "scripts/feedback-insights/migrate.ts"
+    },
+    {
+      "path": "scripts/feedback-insights/seed-total.ts"
+    },
+    {
+      "path": "scripts/feedback-insights/store-check.ts"
+    },
+    {
+      "path": "scripts/openapi/build.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/clock.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/commands.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/deletionJob.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/hardening.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/migrations.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/recordDbHarness.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/roleMatrix.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/roles.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/store.test.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/timing.test.ts"
+    },
+    {
+      "path": "tests/e2e/feedback-insights/.gitkeep"
+    },
+    {
+      "path": "tests/e2e/feedback-insights/feedback-routes.spec.ts"
+    },
+    {
+      "path": "tests/fixtures/synthetic/feedback-insights/.gitkeep"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/clinical-terms.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/rules-access/sampleLibrary.ts"
+    },
+    {
+      "path": "tests/perf/feedback-insights/perf-smoke.perf.test.ts"
+    },
+    {
+      "path": "tests/perf/feedback-insights/routes.perf.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/views.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/views/clinicalTerms.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/routes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/operationTables.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/guardedSessionStore.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/lateWriteGuard.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/infra/logger.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/registries.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/rulesAccessShapes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/shapeSuite.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/architecture/credentials.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/architecture/imports.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/architecture/logVocabulary.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/architecture/routes.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/architecture/sessionWrites.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/architecture/sources.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/consent/consentHarness.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/consent/consentedRecordWriter.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/deletion/deletionJob.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/facade/facade.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/facade/realUnits.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/feedback/feedbackService.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/insurance/insuranceCounter.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/integration/consentedClose.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/logicHarness.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/model/schemas.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/quality/qualityViewQuery.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/ratelimit/rateLimiter.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/record/recordBuilder.property.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/record/recordBuilder.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/record/syntheticExtracts.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/routes/feedbackRoutes.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/security/logScan.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/session/sessionDataDeleter.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/store/conformance.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/store/inMemoryRecordStore.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/store/migrate.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/store/pgClients.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/store/pgPool.test.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/store/syntheticRecords.ts"
+    },
+    {
+      "path": "tests/unit/feedback-insights/telemetry/alertEvaluator.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/architecture/textAndEvents.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/build/findingBuilder.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/build/scenarios.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/facade/facade.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/model/logVocabulary.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/publish/publisher.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/read/content.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/read/lettersAndSession.test.ts"
+    },
+    {
+      "path": "tests/unit/findings-report/read/readDuringPublish.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/integration/clinicalTerms.test.ts"
+    },
+    {
+      "path": "units/accuracy-runner/shared/logLabels.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/buildBillModel.ts"
+    },
+    {
+      "path": "units/bill-analysis/index.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/billModel.ts"
+    },
+    {
+      "path": "units/bill-analysis/telemetry/labels.ts"
+    },
+    {
+      "path": "units/bill-analysis/views/clinicalTerms.ts"
+    },
+    {
+      "path": "units/bill-analysis/views/views.ts"
+    },
+    {
+      "path": "units/feedback-insights/boundary.ts"
+    },
+    {
+      "path": "units/feedback-insights/consent/.gitkeep"
+    },
+    {
+      "path": "units/feedback-insights/consent/consentedRecordWriter.ts"
+    },
+    {
+      "path": "units/feedback-insights/deletion/.gitkeep"
+    },
+    {
+      "path": "units/feedback-insights/deletion/deletionJob.ts"
+    },
+    {
+      "path": "units/feedback-insights/facade/feedbackInsightsUnit.ts"
+    },
+    {
+      "path": "units/feedback-insights/feedback/feedbackService.ts"
+    },
+    {
+      "path": "units/feedback-insights/index.ts"
+    },
+    {
+      "path": "units/feedback-insights/insurance/insuranceCounter.ts"
+    },
+    {
+      "path": "units/feedback-insights/model/record.ts"
+    },
+    {
+      "path": "units/feedback-insights/model/sessionRows.ts"
+    },
+    {
+      "path": "units/feedback-insights/model/storeRows.ts"
+    },
+    {
+      "path": "units/feedback-insights/quality/.gitkeep"
+    },
+    {
+      "path": "units/feedback-insights/quality/qualityViewQuery.ts"
+    },
+    {
+      "path": "units/feedback-insights/ratelimit/rateLimiter.ts"
+    },
+    {
+      "path": "units/feedback-insights/record/.gitkeep"
+    },
+    {
+      "path": "units/feedback-insights/record/recordBuilder.ts"
+    },
+    {
+      "path": "units/feedback-insights/session/sessionDataDeleter.ts"
+    },
+    {
+      "path": "units/feedback-insights/session/sessionFeedbackStore.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/inMemoryRecordStore.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/migrate.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/pg/deletionClient.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/pg/pgRecordStore.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/pg/pool.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/pg/readerClient.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/pg/totalClient.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/pg/writerClient.ts"
+    },
+    {
+      "path": "units/feedback-insights/store/recordStore.ts"
+    },
+    {
+      "path": "units/feedback-insights/telemetry/alertEvaluator.ts"
+    },
+    {
+      "path": "units/feedback-insights/telemetry/alerts.json"
+    },
+    {
+      "path": "units/feedback-insights/telemetry/labels.ts"
+    },
+    {
+      "path": "units/findings-report/telemetry/labels.ts"
+    },
+    {
+      "path": "units/rules-access/accesslog/entries.ts"
+    },
+    {
+      "path": "units/rules-access/library/snapshotBuilder.ts"
+    },
+    {
+      "path": "units/rules-access/model/values.ts"
+    },
+    {
+      "path": "units/rules-access/telemetry/events.ts"
+    }
+  ]
+}

@@ -36,7 +36,7 @@ rules:
     category: validation
     appliesTo: "Finding, buildReport, ChecksPart"
     trigger: "a finding is assembled"
-    logic: "IF check ID, category, class, confidence, amount, evidence (line and page, or a document reference, and a regulatory reference), route or explanation is missing THEN keep it out of every list, record it as a WithheldFinding (check ID, line IDs, line shares), list its check under something-went-wrong with the text 'we found something here but could not show it', count its money under could-not-be-assessed (BR5.2), and log event finding-withheld with checkId and fieldName, never bill content."
+    logic: "IF check ID, category, class, confidence, amount, evidence (line and page, or a document reference, and a regulatory reference), route or explanation is missing THEN keep it out of every list, record it as a WithheldFinding (check ID, line IDs, line shares, affected amount and unallocated difference, so money on no line is not lost), list its check under something-went-wrong with the text 'we found something here but could not show it', count its money under could-not-be-assessed (BR5.2), and log event finding-withheld with checkId and fieldName, never bill content."
     violation: "A test that removes each field in turn and finds the finding still shown, its check listed as performed, its money under explained, or bill text in the log, fails."
     source: "FR8.12; AC4.9.1; AC4.9.9; AC4.11.3"
   - id: BR1.3
@@ -52,9 +52,9 @@ rules:
     category: validation
     appliesTo: "buildFindings, buildReport"
     trigger: "either operation is called"
-    logic: "IF any LineRef names a line not in the bill details OR the run's ruleLibraryVersion (given in the buildFindings input with the check run ID) differs from the snapshot's OR buildReport's checkRunId does not match the building revision THEN return VALIDATION_FAILED and keep the current revision."
-    violation: "A mismatched input that produces a revision fails the test."
-    source: "NFR6; R-01; Q10 A"
+    logic: "buildFindings: IF any LineRef names a line not in the bill details OR the run's ruleLibraryVersion (given in the buildFindings input with the check run ID) differs from the snapshot's THEN return VALIDATION_FAILED before anything is stored. buildReport is given { sessionId, checkRunId, revision, snapshot } (CN-19): IF the named revision does not exist, is not in state building, carries another checkRunId, or the snapshot's ruleLibraryVersion differs from the one the revision was opened with THEN return VALIDATION_FAILED. buildReport completes exactly the revision buildFindings returned and never looks up 'the building revision for a check run'. In every case the current revision stays current."
+    violation: "A mismatched input that produces a revision, or a buildReport that completes a revision it was not given, fails the test."
+    source: "NFR6; R-01; Q10 A; CN-19 (R-10)"
   - id: BR1.5
     statement: "No log line, error reason or metric holds a line description, amount, hospital name or finding wording."
     category: constraint
@@ -76,7 +76,7 @@ rules:
     category: constraint
     appliesTo: "buildFindings, buildReport, ReportContent"
     trigger: "a build is repeated"
-    logic: "Every ordering, merge and choice uses a fixed key; no random value, clock or service call shapes the content; generatedAt is the only time."
+    logic: "Every ordering, merge and choice uses a fixed key; no random value, clock or service call shapes the content; generatedAt is the only time. Finding text is worded once at W1 and stored (BR11.4), so serving the same revision again gives the same finding text and the same letter sentences."
     violation: "Two builds of one synthetic case that differ in anything but generatedAt fail the test."
     source: "NFR6; AC4.9.4; D-US23"
 
@@ -94,8 +94,8 @@ rules:
     category: policy
     appliesTo: "Finding.groupKey"
     trigger: "two or more candidates share a group key"
-    logic: "groupKey = checkId + billKey of the first evidence line's bill (its bill number, else its file key, as bill-analysis builds lineKey) + item key, where item key = reference.itemKey, else the first line's catalogueEntryKey, else its description lower-cased with spaces and punctuation removed; a result with no line, or with no item key, uses its resultKey (built by bill-analysis from the check and stable line or document keys) and never merges. Class and confidence are not part of the key."
-    violation: "A drug overpriced on three days in one bill shown as three findings, two different drugs merged, or a finding whose ID changes after its confidence changes, fails the test."
+    logic: "First sort the result's lineRefs into reading order (bill document order, then page, then lineNumber, each line once), so the order in which they arrive never changes the key; the first evidence line is the first line in that order. A result whose lines span two bills takes the bill of that first line. groupKey = checkId + billKey of the first evidence line's bill (its bill number, else its file key, as bill-analysis builds lineKey) + item key, where item key = reference.itemKey, else the first line's catalogueEntryKey, else its description lower-cased with spaces and punctuation removed; a result with no line, or with no item key, uses its resultKey (built by bill-analysis from the check and stable line or document keys) and never merges. Class and confidence are not part of the key."
+    violation: "A drug overpriced on three days in one bill shown as three findings, two different drugs merged, a finding whose ID changes after its confidence changes, or a key that changes when the same lineRefs arrive in another order, fails the test."
     source: "FR8.13; Q2 A; bill-analysis rule 3.2 (lineKey)"
   - id: BR2.3
     statement: "A merged finding's evidence is every line of its results, each once; its line shares come from its results (BR3.1); its class is the strongest of its results' classes and its confidence the lowest among the results of that class."
@@ -216,27 +216,27 @@ rules:
     violation: "A low-confidence Likely error counted under likely errors fails the test."
     source: "FR8.15; AC4.11.1; AC4.11.6; Q3 A"
   - id: BR5.2
-    statement: "Could not be assessed is bill-analysis's unassessed amount, which holds every unread line and never a calculation difference, plus the money of any withheld finding."
+    statement: "Could not be assessed is bill-analysis's unassessed amount, which holds every unread line and never a calculation difference, plus the money of any withheld finding, on lines or not, plus any part of the gap between the bill total and its lines that no finding explains (BR5.3)."
     category: calculation
-    appliesTo: "BillBreakdownPart.notAssessed"
+    appliesTo: "BillBreakdownPart.notAssessed, WithheldFinding"
     trigger: "the breakdown is built"
-    logic: "notAssessed = ReportBillDetails.unassessedAmount + withheld money, where withheld money is counted line by line like BR3.3 (each line once, and only the part not already counted for a shown finding)."
-    violation: "An unread line's money, or a withheld finding's money, outside could-not-be-assessed fails the test."
-    source: "AC4.11.5; AC4.11.3; bill-analysis rule 3.8 (unassessed amount)"
+    logic: "notAssessed = ReportBillDetails.unassessedAmount + withheld line money + withheld totals money + unexplained gap. Withheld line money is counted line by line like BR3.3 (each line once, and only the part not already counted for a shown finding); a withheld finding with no line shares but with lines spreads its amount over them in reading order, each up to its own net amount. Withheld totals money is the withheld findings' unallocated differences (a calculation difference with no line, for example), taken after the shown findings' totals money and together capped at what is left of max(gap, 0). The unexplained gap is defined in BR5.3. With no readable total (BR5.7) the withheld unallocated money is added uncapped."
+    violation: "An unread line's money, a withheld finding's line money, or a withheld totals finding's money outside could-not-be-assessed fails the test; in particular a withheld calculation finding whose ₹1,000 shows under explained fails."
+    source: "AC4.11.5; AC4.11.3; bill-analysis rule 3.8 (unassessed amount); Q3 A"
   - id: BR5.3
-    statement: "The gap between the bill total and its lines belongs to the calculation findings on the totals, counted once, and any gap no finding explains is explained."
+    statement: "The gap between the bill total and its lines belongs to the calculation findings on the totals, counted once; any positive gap no finding explains is the part of the total that could not be matched to read lines, and goes to could not be assessed (Q3 A)."
     category: calculation
     appliesTo: "BillBreakdownPart, Finding.unallocatedDifference"
     trigger: "the breakdown is built"
-    logic: "readLines = sum of net amounts of the read lines on bills counted in the case total (credits included); gap = billTotal - readLines - unassessedAmount. totals money = the findings' unallocated differences, strongest class first, together capped at max(gap, 0). The rest of the gap, max(gap, 0) - totals money, is a rounding or allowed difference within the calculation tolerance and goes to explained. A negative gap (a printed total below its lines) lowers explained."
-    violation: "A synthetic bill whose printed total is ₹1,000 above its lines, with a ₹1,000 calculation finding, that shows the ₹1,000 in two parts fails the test."
+    logic: "readLines = sum of net amounts of the read lines on bills counted in the case total (credits included); gap = billTotal - readLines - unassessedAmount. totals money = the shown findings' unallocated differences, strongest class first, together capped at max(gap, 0); withheld totals money then takes what is left (BR5.2). unexplained gap = max(gap, 0) - totals money - withheld totals money, and it goes to could-not-be-assessed, never to explained: nothing in this unit can prove that a gap is only rounding, because the calculation check may be in shadow, off or short of data, and its finding may have been withheld or merged. A negative gap (a printed total below its lines) lowers explained (BR5.4)."
+    violation: "A synthetic bill whose printed total is ₹1,000 above its lines, with a ₹1,000 calculation finding, that shows the ₹1,000 in two parts fails the test; the same bill with the calculation check in shadow that shows the ₹1,000 under explained fails the test."
     source: "FR8.14; FR8.15; Q3 A"
   - id: BR5.4
     statement: "Explained is worked out from the read lines on its own, every part is at least 0, and the four parts add up to the bill total exactly, to the paisa."
     category: constraint
     appliesTo: "BillBreakdownPart"
     trigger: "the breakdown is built"
-    logic: "explained = readLines - line money of shown findings - withheld money + (gap - totals money) when gap >= 0, or readLines - line money - withheld money + gap when gap < 0. Then assert: each part >= 0; line money <= the sum of the positive read line amounts; totals money <= max(gap, 0); likelyErrors + worthAsking + explained + notAssessed = billTotal. IF explained would fall below 0 (flagged money already offset by credits, or by a printed total below the lines) THEN take the shortfall from worth-asking first, then likely-error, set explained to 0, and add the note 'Some amounts we flagged are already offset by credits or by the bill's own total' to the breakdown message; each finding still shows its own amount. Any other failed assertion returns INTERNAL and the coordinator offers a retry."
+    logic: "explained = readLines - line money of shown findings - withheld line money when gap >= 0 (the whole positive gap is in the flagged parts or could-not-be-assessed, BR5.2 and BR5.3), or readLines - line money - withheld line money + gap when gap < 0. Then assert: each part >= 0; line money <= the sum of the positive read line amounts; totals money <= max(gap, 0); likelyErrors + worthAsking + explained + notAssessed = billTotal. IF explained would fall below 0 (flagged money already offset by credits, or by a printed total below the lines) THEN take the shortfall from worth-asking first, then likely-error, set explained to 0, and add the note 'Some amounts we flagged are already offset by credits or by the bill's own total' to the breakdown message; each finding still shows its own amount. Any other failed assertion returns INTERNAL and the coordinator offers a retry."
     violation: "A property test over the synthetic corpus, including bills with credits, totals differences and withheld findings, finds a negative part, a breakdown that does not add up, or money counted twice."
     source: "FR8.15; AC4.11.2"
   - id: BR5.5
@@ -346,9 +346,9 @@ rules:
     category: constraint
     appliesTo: "ReportRevision"
     trigger: "buildReport"
-    logic: "W1 first deletes any older building revision of the session (left by a crashed worker), then writes the new revision as building, tagged with its checkRunId; W2 completes only the building revision with that checkRunId. When all parts are written, switch it to current and delete the previous revision and its findings and bill details in one step; a failed build leaves the previous revision current. Marks are kept (BR2.5)."
-    violation: "A reader seeing a half-built revision, or two current revisions, fails the test."
-    source: "FR10.5; contracts rule 3"
+    logic: "W1 opens the next revision number as building, tagged with its checkRunId, clears any older building revision of the session (left by a stopped worker), and returns { findingIds, revision }. W2 is given that revision and checkRunId with the snapshot (BR1.4) and completes only that revision; a build may write and switch only while its revision is the latest one opened for the session, so a stopped worker's late write is refused. When all parts are written, switch it to current in one step, which for a first-look run also replaces the session's FirstLookSummary (BR7.1); then delete the older revisions with their findings, withheld findings and bill details. A failed build deletes its own revision and leaves the previous revision and the previous first look current. Marks are kept (BR2.5)."
+    violation: "A reader seeing a half-built revision, two current revisions, or a first look newer than the current revision after a failed build, fails the test."
+    source: "FR10.5; contracts rule 3; CN-19 (R-10)"
   - id: BR8.2
     statement: "A report uses one rule version throughout and shows it with the reference-data and content versions."
     category: constraint
@@ -374,12 +374,12 @@ rules:
     violation: "A report or letter without the full disclaimer fails the test."
     source: "FR13.1; AC5.2.5"
   - id: BR8.5
-    statement: "During the first look, parts that need the full run are marked still checking and carry no finding data at all; only content that does not depend on findings is ready."
+    statement: "During the first look, parts that need the full run are marked still checking and carry no finding data at all, both when the revision is built and every time it is served; only content that does not depend on findings is ready."
     category: policy
-    appliesTo: "PartState"
-    trigger: "a revision with purpose first-look"
-    logic: "IF purpose is first-look THEN summary, Bill Breakdown, findings, appendix, checks, Billing Desk Summary and checklist are still-checking with empty lists and no amounts, classes or finding names; next steps carry only the ladder and the tips, with no letter offers, no NPPA pointer and no Complex note; limitations and disclaimers are ready. A full revision has every part ready. A test scans every first-look ReportContent for a class label or a rupee amount and fails on any."
-    violation: "A first-look ReportContent holding a class label, a rupee amount or a finding name fails the test."
+    appliesTo: "PartState, reportContent, generateLetter"
+    trigger: "a revision with purpose first-look is built or served"
+    logic: "IF purpose is first-look THEN summary, Bill Breakdown, findings, appendix, checks, Billing Desk Summary and checklist are still-checking with empty lists and no amounts, classes, finding names or finding IDs (the summary keeps only its scope statement); next steps carry only the ladder and the tips, with no letter offers, no NPPA pointer and no Complex note; limitations and disclaimers are ready. The serve path branches on the revision's purpose before it reads a finding: W4 never computes a Top 3, desk summary, checklist or mark view and never adds a dispute pack for a first-look revision, whatever the marks or includeDisputePack say, and W6 returns VALIDATION_FAILED for every letter type ('letters are ready once the full check has finished'). Because first-look content carries no finding ID, the family has nothing to mark from it. A full revision has every part ready. A test scans every first-look ReportContent, as built and as served by reportContent with marks present and includeDisputePack true, for a class label, a rupee amount, a finding name or a finding ID, and fails on any."
+    violation: "A first-look ReportContent, as built or as served, holding a class label, a rupee amount, a finding name or a finding ID, or a letter returned for a first-look revision, fails the test."
     source: "AC5.2.6; D-US14; AC3.3.5"
   - id: BR8.6
     statement: "Before the first revision exists, reportContent returns NOT_FOUND; the family screens show 'still checking' while a job runs."
@@ -436,7 +436,7 @@ rules:
     category: policy
     appliesTo: "DeskSummary"
     trigger: "the summary is built, and again when a mark changes"
-    logic: "eligible = will-ask findings of class likely-error or worth-asking that are not low confidence and not guidance; IF eligible is not empty THEN items = eligible, ELSE items = the Top 3 as recomputed when served (BR11.4); order by BR9.2 ranking; keep the first 8; moreCount = the rest; each item is the check profile's desk sentence with bill number and date, line, page and amount; IF the source is the Top 3 THEN add the text 'You can choose which points to raise' with a link back to the findings. A finding marked Not pursuing, or one with low confidence, is never included."
+    logic: "eligible = will-ask findings of kind finding and class likely-error or worth-asking that are not low confidence; IF eligible is not empty THEN items = eligible, ELSE items = the Top 3 as recomputed when served (BR11.4); order by BR9.2 ranking; keep the first 8; moreCount = the rest; each item is the finding's stored deskSentence (Finding.deskSentence, worded at W1 from the check profile with bill number and date, line, page and amount), never re-worded when served; IF the source is the Top 3 THEN add the text 'You can choose which points to raise' with a link back to the findings. A finding marked Not pursuing, or one with low confidence, is never included."
     violation: "A summary with more than 8 items, an item over 220 characters, or a low-confidence item fails the test."
     source: "FR10.2; AC5.3.1; AC5.3.4; AC5.3.7 to AC5.3.9; D-US22; Q8 A"
   - id: BR9.4
@@ -462,7 +462,7 @@ rules:
     category: constraint
     appliesTo: "generateLetter"
     trigger: "a letter is asked for"
-    logic: "letter = template body with the date in IST, the hospital name (else a placeholder), bill numbers and dates, and one letter sentence per chosen finding citing its bill line, page and amount; the family's own name, the patient's name and UHID are placeholders."
+    logic: "letter = template body with the date in IST, the hospital name (else a placeholder), bill numbers and dates, and one letter sentence per chosen finding citing its bill line, page and amount; the family's own name, the patient's name and UHID are placeholders. Each letter sentence is the finding's stored letterSentence (Finding.letterSentence), worded and checked once at W1; generating a letter only fills the template's slots and never re-words a finding, so the same revision always gives the same sentences."
     violation: "Two calls for one case giving different text (apart from the date) fail the test."
     source: "FR9.4; FR9.6; AC5.6.1; AC5.6.3; Q5 A"
   - id: BR10.2
@@ -470,8 +470,8 @@ rules:
     category: policy
     appliesTo: "generateLetter, LetterOffer"
     trigger: "letters are offered or generated"
-    logic: "chosen = will-ask findings not low confidence, ELSE findings meeting BR9.1; billing-query-list uses chosen; revised-bill-or-refund uses chosen Likely errors and is offered when there is one; grievance-escalation is offered whenever the report has any finding of kind finding; itemised-bill-request and implant-package-request are offered when a finding's CheckProfile.letterKinds or settlingDocument names them, and list those findings."
-    violation: "A Not pursuing finding in a letter, or a missing grievance letter on a report with findings, fails the test."
+    logic: "letterable = findings of kind finding and class likely-error or worth-asking (never guidance, never Explained). chosen = will-ask findings that are letterable and not low confidence, ELSE findings meeting BR9.1 (letterable, not low confidence, not marked Not pursuing); chosen is in BR9.2 order. billing-query-list uses chosen; revised-bill-or-refund uses chosen Likely errors and is offered when there is one; grievance-escalation is offered whenever the report has any finding of kind finding, and when chosen is empty it lists the letterable findings not marked Not pursuing; itemised-bill-request and implant-package-request are offered when a letterable finding not marked Not pursuing has Finding.letterKinds naming them (set at W1 from CheckProfile.letterKinds or settlingDocument), and list those findings. A finding marked Will ask that is guidance, Explained or low confidence is therefore in the checklist (BR11.2) but in no letter. Letters exist only for a full revision (BR8.5)."
+    violation: "A Not pursuing, guidance, Explained or low-confidence finding in a letter, a missing grievance letter on a report with findings, or a letter call that fails because a guidance finding is marked Will ask, fails the test."
     source: "FR9.4; FR9.5; AC5.7.2; Q6 A"
   - id: BR10.3
     statement: "Letters are offered in a fixed order, with the revised bill or refund letter first when the bill is already paid."
@@ -528,7 +528,7 @@ rules:
     category: policy
     appliesTo: "Checklist"
     trigger: "reportContent"
-    logic: "items = every finding marked will-ask, Explained and low-confidence ones included, in BR9.2 order; IF none THEN emptyText from the catalogue."
+    logic: "items = every finding marked will-ask, Explained, low-confidence and guidance ones included, in one total order: the BR9.2 score, where an Explained, low-confidence or guidance finding has likelihood 0 and so scores 0, then the BR9.2 tie-break (larger amount, then likely-error before worth-asking before explained, then plainName alphabetically, then findingId). So every scored finding comes first in ranking order and the rest follow by amount; IF none THEN emptyText from the catalogue."
     violation: "A Not pursuing finding in the checklist, or an empty checklist with no text, fails the test."
     source: "AC6.1.1 to AC6.1.3"
   - id: BR11.3
@@ -544,8 +544,8 @@ rules:
     category: policy
     appliesTo: "reportContent"
     trigger: "reportContent"
-    logic: "Read the current revision's stored content; recompute the Top 3 from the candidates and the marks held now (BR9.1, BR9.2), so a finding just marked Not pursuing drops out; build the desk summary from that same list (BR9.3); apply marks to FindingView.mark and the checklist; apply the audience variant to guidance; nothing else changes."
-    violation: "A mark change not shown on the next reportContent, or a Top 3 finding marked Not pursuing still in the Top 3 or the summary, fails the test."
+    logic: "Read the current revision: its stored findings, evidence, bill details and report head (breakdown, checks, ladder, letter offers and pointers). IF its purpose is first-look THEN serve the still-checking parts only, as in BR8.5, and stop. ELSE the candidates for the Top 3 are the revision's stored findings that meet BR9.1 with the marks held now; rank them (BR9.2) and keep three, so a finding just marked Not pursuing drops out and the next candidate moves up; build the desk summary from the eligible Will ask findings or that same Top 3 (BR9.3); apply marks to FindingView.mark and the checklist (BR11.2); apply the audience variant to the fixed guidance and tips. Every finding text served (plain name, explanation, observation, concern, follow-up actions, the Top 3 whatToDo, which is the first follow-up ask, the desk sentence and the letter sentence) is the text stored with the finding at W1; serving never re-words a finding from the live catalogue, so a finding served after a catalogue change reads as it was built. Nothing is written."
+    violation: "A mark change not shown on the next reportContent, a Top 3 finding marked Not pursuing still in the Top 3 or the summary, or a served finding text that differs from the text stored at W1, fails the test."
     source: "FR11.1; AC6.1.1"
 
   # ---------- BR12 Wording and plain language ----------
@@ -562,8 +562,8 @@ rules:
     category: constraint
     appliesTo: "checkWording, every template and generated text"
     trigger: "build time and every merge; wording review before launch"
-    logic: "Match case-insensitively, with any spacing and apostrophe, the three phrases and their common forms: do not pay, don't pay, not to pay, no need to pay; refuse, refuses, refused or refusing to pay; withhold, withholds, withheld or withholding (the) payment; stop payment. The wording review of every template and fixed text against FR13.3 stays as the backstop for anything a pattern cannot catch."
-    violation: "The phrase test finds a match, or the review finds encouragement to withhold payment."
+    logic: "Match case-insensitively, with any spacing and apostrophe, the three phrases and their common forms: do not pay, don't pay, not to pay, no need to pay; refuse, refuses, refused or refusing to pay; withhold, withholds, withheld or withholding (the) payment; stop payment. Also match the delay and conditional forms: delay, delays, delayed or delaying (the) payment or paying; postpone, postpones, postponed or postponing (the) payment or paying; hold, holds, held or holding (back or off) (the) payment or paying; hold off paying; pay only after; only pay after; wait to pay or wait before paying. No fixed text ties the timing of an ask to paying the bill (for example 'before you pay the final bill'); timings name the person or the ladder step instead. The wording review of every template and fixed text against FR13.3 stays as the backstop for anything a pattern cannot catch, and its checklist has a line asking whether any text, alone or read with the ladder, could make a family delay payment or discharge."
+    violation: "The phrase test finds a match, a fixed text ties an ask's timing to paying the bill, or the review finds encouragement to withhold or delay payment."
     source: "FR13.3; AC5.10.3; AC5.10.5; C10"
   - id: BR12.3
     statement: "A non-objective finding uses 'appears', 'may', 'we could not find' or 'worth asking'; only a high-confidence Likely error may be stated plainly."
@@ -574,13 +574,13 @@ rules:
     violation: "A Worth asking finding without a hedge word fails the test."
     source: "FR13.2; AC5.10.2; PRD §13.1.5"
   - id: BR12.4
-    statement: "Every finding and letter sentence about a finding cites its bill line and page."
+    statement: "Every finding and letter sentence about a finding cites its bill line and page, and each evidence line shows the text as read; no image or crop of the bill is made or kept."
     category: constraint
-    appliesTo: "Finding.observation, letter sentences"
-    trigger: "a finding is worded"
-    logic: "The observation and each letter sentence include the location text of the first evidence line, or the document name for a document check. The build checks this with the expected location text as context, internally, as in BR12.3."
-    violation: "A finding without its line and page fails the test."
-    source: "FR13.2; AC5.10.2; AC5.6.3"
+    appliesTo: "Finding.observation, letter sentences, EvidenceView"
+    trigger: "a finding is worded, and its evidence is served"
+    logic: "The observation and each letter sentence include the location text of the first evidence line, or the document name for a document check. The build checks this with the expected location text as context, internally, as in BR12.3. Each EvidenceView of a line carries its location text (bill, page and line), the line's descriptionAsRead as textAsRead, its share as amountText and the reference text; a document-level finding carries the document location and the reference. findings-report never makes, stores or returns an image, crop or page picture of the bill; showing the page image beside the evidence, on the device, is family-ui's part (N/A here)."
+    violation: "A finding without its line and page, an evidence line without its text as read, or any image or crop of the bill produced or stored by findings-report, fails the test."
+    source: "FR13.2; AC5.10.2; AC5.6.3; AC4.9.8"
   - id: BR12.5
     statement: "Every generated finding text, summary item and letter is checked before it is returned; one that fails is withheld and logged."
     category: validation
@@ -652,8 +652,8 @@ rules:
     category: constraint
     appliesTo: "EscalationLadder.afterPaymentStatement"
     trigger: "buildReport"
-    logic: "Include the after-payment guidance on every report, paid or not; BR12.2 applies."
-    violation: "A report without the statement fails the test."
+    logic: "Include the after-payment guidance on every report, paid or not; BR12.2 applies, including its delay and conditional-payment forms and its rule that no timing is tied to paying the bill; the wording review's payment-timing line covers the ladder and the tips."
+    violation: "A report without the statement, or ladder or tip wording that suggests delaying payment or discharge, fails the test."
     source: "AC5.8.3"
   - id: BR13.3
     statement: "Every report has informational 'What to do next time' tips, phrased for the family when the patient has passed away."
@@ -702,7 +702,7 @@ rules:
 | BR5 Bill Breakdown | BR5.1 to BR5.7 | Four parts that add up exactly, unread and withheld money, arithmetic differences, the no-findings message, text rows, a bill with no readable total |
 | BR6 Routes | BR6.1 to BR6.5 | Four routes, the Complex label, Complex wording, whom to ask, the settling document |
 | BR7 First look | BR7.1 to BR7.4 | Count, category topics, no class and no finding amount, the bill's own totals and largest categories |
-| BR8 Report | BR8.1 to BR8.9 | Revisions matched by check run, one rule version, seven parts, disclaimer, still-checking parts with no finding data, checks run and not run (withheld ones included), appendix, partial runs |
+| BR8 Report | BR8.1 to BR8.9 | Revisions named by number and check run and switched whole with the first look, one rule version, seven parts, disclaimer, still-checking parts with no finding data, checks run and not run (withheld ones included), appendix, partial runs |
 | BR9 Top 3 and summary | BR9.1 to BR9.5 | Actionable set, score and tie-break, Billing Desk Summary selection, order and one-page limit |
 | BR10 Letters | BR10.1 to BR10.7 | Fixed templates, which findings, order, NPPA pointer, separate disclaimer, never stored, bereaved wording |
 | BR11 Marks | BR11.1 to BR11.4 | Marks, checklist, dispute pack, applying marks when served |

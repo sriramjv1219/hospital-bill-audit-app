@@ -105,6 +105,6 @@ describe("log events and labels are on the logger's fixed lists (NFR8.1)", () =>
     }
     const register = read(path.join(UNIT_DIR, "telemetry/labels.ts"));
     for (const label of ["fieldName", "templateId", "stepKey", "runPurpose", "letterType"])
-      expect(register).toContain(`registerLogValueValidator("${label}"`);
+      expect(register).toContain(`registerLogValueValidator("findings-report", "${label}"`);
   });
 });

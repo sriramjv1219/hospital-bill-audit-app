@@ -5,8 +5,8 @@ import { GRIEVANCE_STEP_KEYS } from "@/contracts/server/vocabulary/vocabulary";
 
 /*
  * The value checks for findings-report's five log labels (change note CN-23; security-design
- * section 9). It never registers `checkId`: `registerLogValueValidator` replaces an earlier check,
- * and bill-analysis already registers the check-ID list the findings' check IDs come from.
+ * section 9), under this unit's name (change note CN-29). It never registers `checkId`:
+ * bill-analysis already registers the check-ID list the findings' check IDs come from.
  */
 
 /**
@@ -47,9 +47,9 @@ export function registerFindingsReportLabels(): void {
   const steps = new Set<string>(GRIEVANCE_STEP_KEYS);
   const purposes = new Set<string>(RUN_PURPOSES);
   const letters = new Set<string>(LETTER_TYPES);
-  registerLogValueValidator("fieldName", (v) => fieldNames.has(v));
-  registerLogValueValidator("templateId", (v) => templates.has(v));
-  registerLogValueValidator("stepKey", (v) => steps.has(v));
-  registerLogValueValidator("runPurpose", (v) => purposes.has(v));
-  registerLogValueValidator("letterType", (v) => letters.has(v));
+  registerLogValueValidator("findings-report", "fieldName", (v) => fieldNames.has(v));
+  registerLogValueValidator("findings-report", "templateId", (v) => templates.has(v));
+  registerLogValueValidator("findings-report", "stepKey", (v) => steps.has(v));
+  registerLogValueValidator("findings-report", "runPurpose", (v) => purposes.has(v));
+  registerLogValueValidator("findings-report", "letterType", (v) => letters.has(v));
 }

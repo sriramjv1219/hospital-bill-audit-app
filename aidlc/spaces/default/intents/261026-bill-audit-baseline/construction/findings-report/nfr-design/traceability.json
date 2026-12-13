@@ -1,12 +1,12 @@
 {
   "stage": "nfr-design",
   "unit": "findings-report",
-  "upstream_ids": ["NFR1.1", "NFR1.2", "NFR2.1", "NFR3.1", "NFR4.1", "NFR5.1", "NFR6.1", "NFR7.1", "NFR7.2", "NFR7.3", "NFR7.4", "NFR7.5", "NFR7.6", "NFR7.7", "NFR7.8", "NFR7.9", "NFR8.1", "NFR8.2", "NFR8.3", "NFR8.4", "NFR8.5", "NFR8.6", "NFR9.1", "NFR11.1", "NFR11.2", "NFR11.3", "NFR12.1", "NFR13.1", "NFR14.1", "NFR16.1", "NFR17.1", "NFR17.2", "NFR17.3", "NFR18.1", "NFR18.2", "NFR18.3", "NFR19.1", "NFR20.1"],
+  "upstream_ids": ["NFR1.1", "NFR1.2", "NFR2.1", "NFR3.1", "NFR4.1", "NFR5.1", "NFR6.1", "NFR7.1", "NFR7.2", "NFR7.3", "NFR7.4", "NFR7.5", "NFR7.6", "NFR7.7", "NFR7.8", "NFR7.9", "NFR8.1", "NFR8.2", "NFR8.3", "NFR8.4", "NFR8.5", "NFR8.6", "NFR9.1", "NFR11.1", "NFR11.2", "NFR11.3", "NFR12.1", "NFR13.1", "NFR14.1", "NFR16.1", "NFR17.1", "NFR17.2", "NFR17.3", "NFR18.1", "NFR18.2", "NFR18.3", "NFR19.1", "NFR20.1", "NFR21.1"],
   "coverage": [
     { "id": "NFR1.1", "status": "OK", "target": "security-design.md sections 10 and 11: linear passes and maps; 50 s build deadline; 30 s P90 for 20,000 lines (Q1 A); timing test" },
     { "id": "NFR1.2", "status": "OK", "target": "security-design.md section 11: first look is one small document read; FirstLookReader" },
     { "id": "NFR2.1", "status": "OK", "target": "security-design.md section 11: content built in memory from three store reads; letter from one template" },
-    { "id": "NFR3.1", "status": "OK", "target": "security-design.md sections 10 and 12: reads follow the current pointer; conditional publish refuses late builds; deadline-bounded retries; RevisionPublisher" },
+    { "id": "NFR3.1", "status": "OK", "target": "security-design.md sections 10 and 12: reads follow the current pointer; conditional publish refuses late builds; deadline-bounded retries shared by both build calls; buildReport completes exactly the revision buildFindings returned (CN-19, R-10 A); sweep at open below the new number except the current one (R-11 A); chunks of at most 256 KB (R-12 A); RevisionPublisher" },
     { "id": "NFR4.1", "status": "OK", "target": "security-design.md section 15: live outcomes only in FindingBuilder" },
     { "id": "NFR5.1", "status": "OK", "target": "security-design.md section 15: citations on every shown finding; incomplete findings withheld" },
     { "id": "NFR6.1", "status": "OK", "target": "security-design.md section 15: no random value, pinned timelines, whole-number scores; times used for control only; twice-run test" },
@@ -40,6 +40,7 @@
     { "id": "NFR18.2", "status": "OK", "target": "security-design.md section 13: content-gap alert from a single occurrence, next business day" },
     { "id": "NFR18.3", "status": "OK", "target": "security-design.md section 13: count-based build-failure alert and 1-hour speed alerts with sample floors; weekly timing summary (Q2 A)" },
     { "id": "NFR19.1", "status": "OK", "target": "security-design.md section 8: outbound calls only to the store and rules-access (architecture test); no AI service" },
-    { "id": "NFR20.1", "status": "OK", "target": "security-design.md section 16: tests table, two edge cases per workflow, property tests, synthetic bills only" }
+    { "id": "NFR20.1", "status": "OK", "target": "security-design.md section 16: tests table, two edge cases per workflow, property tests, synthetic bills only" },
+    { "id": "NFR21.1", "status": "N/A", "target": "Owned by the contracts unit (telemetry turned off once for the whole app in Bolt 1); no pattern in this unit" }
   ]
 }

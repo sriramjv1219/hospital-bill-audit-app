@@ -55,6 +55,9 @@ export const SESSION_KEYED_ENTITIES: readonly SessionKeyedEntity[] = Object.free
   { entity: "FindingRating", ownerUnit: "feedback-insights", children: [] },
   { entity: "PlanAnswer", ownerUnit: "feedback-insights", children: [] },
   { entity: "InterestClickFlag", ownerUnit: "feedback-insights", children: [] },
+  // The consented record's write token and the feedback rate counter (change note CN-25).
+  { entity: "RecordWriteToken", ownerUnit: "feedback-insights", children: [] },
+  { entity: "FeedbackRateCount", ownerUnit: "feedback-insights", children: [] },
   // Deleted last, by session-privacy itself (functional-spec.md section 3, step 7).
   {
     entity: "Session",

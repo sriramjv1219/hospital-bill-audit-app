@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ErrorCode, Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
 import { fail, notImplemented, ok } from "@/contracts/server/errors/result";
+import { log } from "@/contracts/server/log/logger";
 import {
   boundary,
   replyEmpty,
@@ -134,6 +135,168 @@ function notBuilt(
     },
   };
 }
+
+// ---------- Feedback (feedback-insights U7; CN-26, CN-37, CN-38) ----------
+
+/** The largest body a feedback route reads (security-design section 4; CN-37). */
+export const FEEDBACK_MAX_BODY_BYTES = 1024;
+
+/** The feedback operations a `feedback.call` line names (CN-38). */
+type FeedbackRouteOperation = "rateFinding" | "clearRating" | "recordPlan" | "addInsuranceInterest";
+
+/** Counts the call against the session's feedback rate limit (NFR7.5; CN-37). */
+const feedbackRateLimit = (sessionId: SessionId, container: StandInContainer) =>
+  container.feedbackRateLimiter.check(sessionId);
+
+/** Runs a feedback call and logs `feedback.call` with its operation and duration only (CN-38). */
+async function timedFeedback<T>(
+  operation: FeedbackRouteOperation,
+  call: () => Promise<Result<T>>,
+): Promise<Result<T>> {
+  const started = Date.now();
+  let code: ErrorCode | undefined = "INTERNAL";
+  try {
+    const result = await call();
+    code = result.ok ? undefined : result.error.code;
+    return result;
+  } finally {
+    // The outcome code feeds the feedback error-rate alert (monitoring-design); success has none.
+    log("feedback.call", {
+      feedbackOperation: operation,
+      durationMs: Date.now() - started,
+      ...(code === undefined ? {} : { code }),
+    });
+  }
+}
+
+const FEEDBACK_ERRORS: readonly ErrorCode[] = ["RATE_LIMITED"];
+
+const rateFinding: FamilyRoute = {
+  doc: {
+    summary: "Rate a finding with an optional fixed reason; replaces an earlier rating (FR12.1).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "rating saved" },
+    errors: [...FEEDBACK_ERRORS, "NOT_FOUND"],
+    params: findingParams,
+    body: RatingBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      maxBodyBytes: FEEDBACK_MAX_BODY_BYTES,
+      rateLimit: feedbackRateLimit,
+      input: routeInput({ params: findingParams, body: RatingBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const saved = await timedFeedback("rateFinding", () =>
+        container.feedbackInsights.rateFinding({
+          sessionId,
+          findingId: input.params.findingId,
+          ...input.body,
+        }),
+      );
+      return saved.ok ? ok(replyEmpty(204)) : saved;
+    },
+  ),
+};
+
+const clearRating: FamilyRoute = {
+  doc: {
+    summary: "Clear the rating of a finding; succeeds whether or not one was saved (CN-26).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "no rating is kept" },
+    errors: [...FEEDBACK_ERRORS, "NOT_FOUND"],
+    params: findingParams,
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      maxBodyBytes: FEEDBACK_MAX_BODY_BYTES,
+      rateLimit: feedbackRateLimit,
+      input: routeInput({ params: findingParams }),
+    },
+    async ({ sessionId, input, container }) => {
+      const cleared = await timedFeedback("clearRating", () =>
+        container.feedbackInsights.clearRating({ sessionId, findingId: input.params.findingId }),
+      );
+      return cleared.ok ? ok(replyEmpty(204)) : cleared;
+    },
+  ),
+};
+
+const recordPlan: FamilyRoute = {
+  doc: {
+    summary:
+      '"What do you plan to do next": one of five codes; replaces an earlier answer (FR12.2).',
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "answer saved" },
+    errors: FEEDBACK_ERRORS,
+    body: PlanBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      maxBodyBytes: FEEDBACK_MAX_BODY_BYTES,
+      rateLimit: feedbackRateLimit,
+      input: routeInput({ body: PlanBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const saved = await timedFeedback("recordPlan", () =>
+        container.feedbackInsights.recordPlan({ sessionId, answer: input.body.answer }),
+      );
+      return saved.ok ? ok(replyEmpty(204)) : saved;
+    },
+  ),
+};
+
+const insuranceInterest: FamilyRoute = {
+  doc: {
+    summary:
+      "Add one to the anonymous Insurance Check total, once per session; 204 whether counted or already counted (FR12.4).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "counted or already counted" },
+    errors: FEEDBACK_ERRORS,
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      maxBodyBytes: FEEDBACK_MAX_BODY_BYTES,
+      rateLimit: feedbackRateLimit,
+      input: routeInput(),
+    },
+    async ({ sessionId, container }) => {
+      const counted = await timedFeedback("addInsuranceInterest", () =>
+        container.feedbackInsights.addInsuranceInterest(sessionId),
+      );
+      // The same answer for counted and not counted, so eligibility cannot be told (W3).
+      return counted.ok ? ok(replyEmpty(204)) : counted;
+    },
+  ),
+};
 
 // ---------- Session, consent and declarations ----------
 
@@ -634,30 +797,15 @@ export const FAMILY_API = {
       body: MarkBody,
     }),
   },
-  "/findings/{findingId}/rating": {
-    PUT: notBuilt("Rate a finding with a fixed reason (FR12.1).", {
-      changesState: true,
-      params: findingParams,
-      body: RatingBody,
-    }),
-  },
+  "/findings/{findingId}/rating": { PUT: rateFinding, DELETE: clearRating },
   "/letters/{letterType}": {
     GET: notBuilt("Generate a letter for the current findings; returned, never stored (FR9.4).", {
       changesState: false,
       params: letterParams,
     }),
   },
-  "/plan": {
-    PUT: notBuilt('"What do you plan to do next" (FR12.2).', {
-      changesState: true,
-      body: PlanBody,
-    }),
-  },
-  "/insurance-interest": {
-    POST: notBuilt("Add one to the anonymous Insurance Check total, once per session (FR12.4).", {
-      changesState: true,
-    }),
-  },
+  "/plan": { PUT: recordPlan },
+  "/insurance-interest": { POST: insuranceInterest },
 } as const satisfies Record<string, Partial<Record<HttpMethod, FamilyRoute>>>;
 
 /** The HTTP methods C1 uses. */

@@ -1,7 +1,12 @@
 import "server-only";
-import type { Result } from "@/contracts/types/errors";
+import type { ErrorCode, Result } from "@/contracts/types/errors";
 import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
-import type { FindingClassifier, PinnedSnapshot } from "@/contracts/types/interfaces/units";
+import type {
+  BillAnalysis,
+  FindingClassifier,
+  FindingsReport,
+  PinnedSnapshot,
+} from "@/contracts/types/interfaces/units";
 import type { BillStage, RuleSnapshot } from "@/contracts/types/shapes";
 import type {
   BetaHandoverSink,
@@ -21,15 +26,25 @@ import {
 import type { DeletionOwner } from "@/contracts/server/registry/sessionKeyed";
 import { checkWiring } from "@/contracts/server/registry/wiring";
 import type { RetryPolicy } from "@/contracts/server/retry/policies";
+import { InMemoryGuardedSessionStore } from "@/contracts/server/store/guardedSessionStore";
+import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
 import { TempFileStore } from "@/contracts/server/store/tempFileStore";
 import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
 import { DocumentIntakeStandIn } from "@/contracts/standins/documentIntake";
-import { FeedbackInsightsStandIn } from "@/contracts/standins/feedbackInsights";
 import { ok } from "@/contracts/server/errors/result";
 import { bindFindingClassifier } from "@/contracts/standins/findingClassifier";
 import { STUB_RULE_SNAPSHOT } from "@/contracts/standins/stubSnapshot";
 import { SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
 import { createBillAnalysis, type BillAnalysisUnit } from "@/units/bill-analysis";
+import {
+  createFeedbackInsights,
+  createFeedbackRateLimiter,
+  InMemoryRecordStore,
+  registerFeedbackInsightsLabels,
+  systemClock,
+  type FeedbackInsightsUnit,
+  type FeedbackRateLimiter,
+} from "@/units/feedback-insights";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
 import {
   createFindingsReport,
@@ -55,7 +70,8 @@ import { InMemorySecretStore, throwawayKeys } from "@/units/bill-analysis/vault/
 
 /**
  * Every part the skeleton wires, sharing one process (functional-spec.md section 7): the
- * stand-ins and the real bill-analysis (U4), findings-report (U6) and rules-access (U9) units.
+ * stand-ins and the real bill-analysis (U4), findings-report (U6), feedback-insights (U7) and
+ * rules-access (U9) units.
  */
 export interface StandInContainer {
   readonly config: RuntimeConfig;
@@ -72,7 +88,10 @@ export interface StandInContainer {
   readonly findingsReport: FindingsReportUnit;
   /** The finding classifier, bound at its composition point (CN-22, R-17). */
   readonly findingClassifier: FindingClassifier;
-  readonly feedbackInsights: FeedbackInsightsStandIn;
+  /** The real feedback-insights unit over in-memory stores (synthetic data only until a store is chosen). */
+  readonly feedbackInsights: FeedbackInsightsUnit;
+  /** The feedback routes' rate limit, on feedback-insights's guarded session store (NFR7.5; CN-37). */
+  readonly feedbackRateLimiter: FeedbackRateLimiter;
   /** The owners session-privacy deletes through, as wired (after any test wrapping). */
   readonly owners: Readonly<Record<DeletionOwner, SessionDataOwner>>;
   /** Ends the reader processes, if any (reader-test profile; tests and shutdown). */
@@ -107,6 +126,10 @@ export interface ContainerOverrides {
   readonly staffFetch?: ProviderFetch;
   /** The clock of internal access (tests). */
   readonly staffNow?: () => Date;
+  /** Makes feedback-insights's session and record stores fail with the code it answers (NFR1.3 tests). */
+  readonly feedbackStoreFault?: (operation: string) => ErrorCode | undefined;
+  /** Slows each call of feedback-insights's session store until it settles (route load test). */
+  readonly feedbackStoreDelay?: (operation: string) => Promise<void>;
 }
 
 /** Why the container refused to start; start-up failures are fatal. */
@@ -154,7 +177,7 @@ function internalAccess(config: RuntimeConfig, overrides: ContainerOverrides): I
 }
 
 /**
- * Wires bill-analysis, findings-report, rules-access and the stand-ins and checks at start-up (fails fast): no stand-in is
+ * Wires bill-analysis, findings-report, feedback-insights, rules-access and the stand-ins and checks at start-up (fails fast): no stand-in is
  * wired in the launch profile (BR10.6); the reader gateway's readers are on the profile's
  * allow-list and approved for its tier (BR9.4, NFR19.1); a current identifier key is held
  * (bill-analysis NFR7.2); every registry owner is wired and declares exactly its registry entries
@@ -184,6 +207,7 @@ export function createContainer(
   if (!gateway.ok) throw new StartupRefused(`reader gateway refused: ${gateway.error.reason}`);
   registerBillAnalysisLabels(approved.value);
   registerFindingsReportLabels();
+  registerFeedbackInsightsLabels();
   const store = new InMemoryBillAnalysisStore();
   // A throwaway key generated now: the skeleton and the tests handle synthetic bills only.
   const keys = throwawayKeys();
@@ -225,7 +249,26 @@ export function createContainer(
     },
   });
   const findingClassifier = bindFindingClassifier();
-  const feedbackInsights = new FeedbackInsightsStandIn();
+  // feedback-insights sees bill-analysis and findings-report only through their C10 and C11 types.
+  const feedbackSessionStore = new InMemoryGuardedSessionStore("feedback-insights", {
+    clock: systemClock,
+    fault: overrides.feedbackStoreFault,
+    delay: overrides.feedbackStoreDelay,
+  });
+  const caseReader: BillAnalysis = billAnalysis;
+  const findingsReader: FindingsReport = findingsReport;
+  const feedbackInsights = createFeedbackInsights({
+    sessionStore: feedbackSessionStore,
+    guard: new LateWriteGuard(),
+    records: new InMemoryRecordStore({ clock: systemClock, fault: overrides.feedbackStoreFault }),
+    caseReader,
+    findingsReader,
+    clock: systemClock,
+  });
+  const feedbackRateLimiter = createFeedbackRateLimiter({
+    sessionStore: feedbackSessionStore,
+    clock: systemClock,
+  });
   const caseProcessing = new CaseProcessingStandIn({
     intake: documentIntake,
     analysis: billAnalysis,
@@ -279,6 +322,7 @@ export function createContainer(
     findingsReport,
     findingClassifier,
     feedbackInsights,
+    feedbackRateLimiter,
     owners,
     shutdown: () => {
       if (engine instanceof ReaderPool) engine.stop();

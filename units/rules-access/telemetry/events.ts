@@ -41,5 +41,5 @@ export const RULES_ACCESS_EVENTS = [
  */
 export function registerRulesAccessLabels(): void {
   const kinds = new Set<string>(CHANGE_KINDS);
-  registerLogValueValidator("changeKind", (value) => kinds.has(value));
+  registerLogValueValidator("rules-access", "changeKind", (value) => kinds.has(value));
 }

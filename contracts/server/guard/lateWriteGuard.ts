@@ -2,7 +2,7 @@ import "server-only";
 import type { Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
 import type { ClosedSessionMarker } from "@/contracts/types/shapes";
-import { fail, okVoid } from "@/contracts/server/errors/result";
+import { fail, ok, okVoid } from "@/contracts/server/errors/result";
 
 /** How long a closed-session marker is kept: longer than any request's time limit. */
 export const MARKER_TTL_MS = 24 * 60 * 60 * 1000;
@@ -68,6 +68,44 @@ export class LateWriteGuard {
       const waiting = this.waiters.get(sessionId) ?? [];
       waiting.push(resolve);
       this.waiters.set(sessionId, waiting);
+    });
+  }
+
+  /**
+   * Records the local closed marker (a second call keeps the first) and resolves when no write for
+   * the session is in flight, or at `deadlineAt` (an instant on `clock`), whichever is first
+   * (change note CN-36). It never fails silently: at the deadline it answers `{ drained: false }`.
+   * The guarded session store, not this in-process guard, is the authority on "deletion has
+   * started" across processes.
+   */
+  closeWithin(
+    sessionId: SessionId,
+    options: { deadlineAt: number; clock: { now(): number } },
+  ): Promise<Result<{ drained: boolean }>> {
+    const { deadlineAt, clock } = options;
+    if (!Number.isFinite(deadlineAt)) {
+      return Promise.resolve(fail("VALIDATION_FAILED", "deadlineAt"));
+    }
+    const now = clock.now();
+    this.purgeExpired(now);
+    if (!this.closed.has(sessionId)) this.closed.set(sessionId, now);
+    if (!this.inFlight.has(sessionId)) return Promise.resolve(ok({ drained: true }));
+    const remaining = deadlineAt - now;
+    if (remaining <= 0) return Promise.resolve(ok({ drained: false }));
+    return new Promise((resolve) => {
+      const wake = () => {
+        clearTimeout(timer);
+        resolve(ok({ drained: true }));
+      };
+      const waiting = this.waiters.get(sessionId) ?? [];
+      waiting.push(wake);
+      this.waiters.set(sessionId, waiting);
+      const timer = setTimeout(() => {
+        const still = (this.waiters.get(sessionId) ?? []).filter((w) => w !== wake);
+        if (still.length > 0) this.waiters.set(sessionId, still);
+        else this.waiters.delete(sessionId);
+        resolve(ok({ drained: false }));
+      }, remaining);
     });
   }
 

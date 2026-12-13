@@ -4,6 +4,10 @@ This document describes how findings-report is built, tested and released. findi
 
 Hosting is not decided (OQ2), so section 6 records what findings-report needs from the chosen host as requirements, not as named services. This document adds to the existing automatic checks (`.github/workflows/checks.yml`) and to the release workflow designed for bill-analysis. It replaces neither.
 
+Updated on 2026-12-11 after the review in `reviews/review-03.md`. Release records are now kept as assets of each tag's GitHub Release, and store conformance entries are committed under `release/store-acceptance/` (the founder's answer of 2026-12-11, section 1.1). A missing or mismatched record fails closed.
+
+**Review labels.** A bare "R-nn" in this document means a finding of `reviews/review-01.md` in this folder. Findings from other reviews name their source: "review-03 R-nn" for `reviews/review-03.md` in this folder, "NFR Design review-02 R-nn" for `nfr-design/reviews/review-02.md`, and "Functional Design R-nn" for that stage's reviews.
+
 ## Sources
 
 - What has to be built, tested and protected:
@@ -16,7 +20,8 @@ Hosting is not decided (OQ2), so section 6 records what findings-report needs fr
 - The existing release workflow, check-logic digest, approved accuracy runs and release record: `construction/bill-analysis/infrastructure-design/cicd-pipeline.md` (sections 1.1 and 1.2).
 - Team practice on merges, releases, accepted findings and checks: `aidlc/spaces/default/memory/team.md`.
 - Answers Q1 to Q3 and the decisions applied directly: `infrastructure-design-questions.md` in this folder.
-- Review findings settled here: `reviews/review-01.md` in this folder (R-01 to R-14).
+- Review findings settled here: `reviews/review-01.md` in this folder (R-01 to R-14) and `reviews/review-03.md` in this folder (review-03 R-01 to R-06), with the founder's answer of 2026-12-11 on where release records live.
+- The FindingClassifier interface and its binding: change note CN-22 in `inception/contract-design/contract-summary.md`.
 
 ## 1. Stages and gates
 
@@ -39,6 +44,11 @@ Hosting is not decided (OQ2), so section 6 records what findings-report needs fr
 **Stage 2, code tests in Jest:**
 - each workflow W1 to W8, with a happy path and at least two error or edge cases from functional-spec section 13;
 - the attempt rules with a fake store: dead store and the 50 s deadline, two builds starting at once, a step timeout with a retry while the first build writes, a late first-look build, clean-up while a third build opens, and no left-over revision after clean-up;
+- the revision tie between the two build calls (review-03 R-03, NFR Design section 10):
+  - a step retry that shares the first build's check run ID, where each `buildReport` acts only on the revision its own `buildFindings` returned;
+  - `buildReport` refusing, with VALIDATION_FAILED, a revision that is missing, no longer building, from another check run or for another rule library version;
+  - a stopped worker's revision numbered above the current one, removed at the next open;
+- no stored item over 256 KB at 2,000 and 20,000 lines and at the schema's longest descriptions, including the header. The limit is checked on each item as serialised for the store, keys and metadata included, the same measure as section 4's item-size case;
 - the store conformance suite on the in-memory store (section 4);
 - cross-session reads and marks, and late writes after the closed-session marker;
 - the store client's TLS minimum (R-06): against a local test server, it refuses a plain connection and one offering only TLS below 1.2 (NFR7.3);
@@ -85,13 +95,23 @@ These are added to the release-gate checks of bill-analysis Infrastructure Desig
   - the wording approval script;
   - `founder.json`.
 
-  The founder's production approval is given on the release record, which shows these three hashes and whether each changed since the previous release record (section 2).
+  The founder's production approval is given on the release record, which shows these three hashes and whether each changed since the previous release record (section 2). A changed workflow could write a false record, so the founder does not rely on the record alone. When approving, the founder computes the three SHA-256 values from the repository content at the tag and compares them with the record. Either run `git show <tag>:<path>` piped to `shasum -a 256` for each file, or download the three files from the tag's page.
+- **Where release records live (review-03 R-01; founder's answer of 2026-12-11: GitHub Release asset).**
+  - Each release record is a JSON file, `release-record.json`. The release workflow attaches it as an asset of the GitHub Release it creates for the tag. Build artifacts expire (7 and 30 days in `checks.yml`, 90 at most), but release assets do not.
+  - The release workflow is the only writer. In one run it creates the tag, the GitHub Release and the asset. It also writes the asset's SHA-256 into the release notes, so a replaced asset shows as a mismatch. Its token needs `contents: write` for this; the pull-request jobs keep `contents: read`.
+  - The previous record is read by tag. The release workflow finds the latest earlier release tag on `main`, downloads that release's `release-record.json`, and checks it against the hash in that release's notes.
+  - Store conformance entries live in the repository, under `release/store-acceptance/`, one JSON file per acceptance run, committed through a pull request (section 4). The release workflow reads them as they are at the release commit, and copies the entry it used into the new release record, so each record is complete on its own.
+  - **Fails closed.** No tag is made when any of these holds:
+    - after the first release, the previous record is missing or unreadable, or does not match the hash in its release notes;
+    - for a release that enables the `production-real` tier, no entry under `release/store-acceptance/` matches the release's store kind, store version and store configuration digest;
+    - for such a release, the matching entry names a run that is not a successful `store-acceptance` run from `main`. The release workflow checks this from the run's record on GitHub (`actions: read`).
+  - **A lost record.** If an earlier record is lost or damaged, the founder sets a new baseline in the same way as for the first release (section 2). The new record says so, with the date and the founder's reason. That release cannot enable `production-real` until the founder has approved that baseline.
 - **Check-logic digest (Q3 A, R-04).**
   - `scripts/check-logic-digest.mjs` also covers findings-report's grouping (BR2), classing (BR3), routing (BR4.3) and money (BR6) modules. The digest lists source files only, not tests or fixtures. The paths are set in Code Generation inside `scripts/lib/logic-digest.mjs`.
-  - Each approved accuracy run entry gains a field `findingsReportExercised`. It is true only when the run scored finding classes through findings-report's own grouping and classing.
+  - Each approved accuracy run entry gains a field `findingsReportExercised`. accuracy-runner owns it and writes it into its run entries (section 7). This unit's release check only reads it, through `scripts/lib/approved-runs.mjs`. It is true only when the run scored finding classes through findings-report's own grouping and classing.
   - A release that enables the `production-real` tier needs an approved run whose digest equals the release's and whose `findingsReportExercised` is true.
   - So after any change to those modules, a real-bill release waits for a new approved run that measured them. A synthetic-only release is not affected.
-- **Conformance run (Q2 A, R-03).** A release that enables the `production-real` tier needs a conformance run entry in the release record (section 4) whose store kind, store version and store configuration digest equal the release's store configuration. Otherwise no tag is made.
+- **Conformance run (Q2 A, R-03).** A release that enables the `production-real` tier needs a conformance entry under `release/store-acceptance/` at the release commit (section 4). Its store kind, store version and store configuration digest must equal the release's store configuration, and it must name a successful `store-acceptance` run from `main`. The release workflow copies that entry into the new release record. Otherwise no tag is made ("Where release records live" above).
 - **Region (R-07).** A release that enables the `production-real` tier needs the decided-region setting, and the session store configuration must name that region.
 - **Content version.** The release record also carries the text catalogue's `contentVersion` and its content digest (NFR17.3).
 - **Performance (R-11).** The release workflow runs the full stage 6 itself on the release commit. It does not reuse an earlier run. Those results must meet:
@@ -140,7 +160,14 @@ The workflow token needs only `contents: read` and `pull-requests: read`. Pull-r
 
 **Reading from the last release.** The check reads `founder.json` as it was at the last release tag, not as changed in the release itself. So changing the founder's ID needs the founder's approval under the previous ID.
 
-**The first release (R-01).** With no earlier tag, there is no baseline. The first release record therefore shows the founder's numeric ID, the script hash and the workflow hash. The founder confirms them as correct when giving the first production approval. Later releases compare against that record.
+**The first release (R-01, review-03 R-06 c).** With no earlier tag, there is no baseline and no previous record. In that case:
+- the check reads `founder.json` as it is at the release commit;
+- it lists every protected commit from the repository's first commit;
+- the merged pull request that creates `founder.json` is the first approved commit. It must meet rule conditions 1 to 6, approved by the account that file names;
+- protected commits before that pull request cannot meet the rule, because no founder ID existed yet. They are listed in the first release record as "before founder approval", and the founder's approval of the first release covers them as a baseline;
+- protected commits after that pull request must each pass the rule.
+
+The first release record also shows the founder's numeric ID, the script hash and the workflow hash. The founder checks them against the repository at the tag (section 1.1) and confirms them when giving the first production approval. Later releases compare against that record, read from the previous tag's GitHub Release (section 1.1).
 
 **On pull requests.** The same script runs in report-only mode and writes "founder approval missing" in the job summary. The builder sees it before merging.
 
@@ -153,9 +180,10 @@ On a private repository on GitHub Free neither is available. Only a paid plan wo
 **Why no family is affected.** Staging deploys from `main` but only ever holds synthetic bills. Production and every real-bill environment deploy only release tags. Unapproved wording can sit on `main`, but it cannot reach a family through a release made by this workflow.
 
 **Residual risk (R-01).** On a private repository on GitHub Free, the builder is the repository's administrator. They could edit the release workflow on `main` to skip the check, or tag by hand. GitHub cannot stop this without a paid plan or a public repository. Detection rests with the founder:
-- every release record shows whether the workflow, script or founder file changed since the previous record;
+- every release record shows whether the workflow, script or founder file changed since the previous record. Records are kept as GitHub Release assets and do not expire (section 1.1);
 - production deploys only tags with a release record;
-- the founder gives each production approval on that record.
+- the founder gives each production approval on that record, after checking the three hashes against the repository at the tag;
+- a missing or mismatched record stops the release (section 1.1).
 
 A change the founder did not approve is visible at that point. This is detection by a person, not prevention. The risk is accepted for a one-builder team and recorded with a reason and an expiry within 90 days, as team practice requires. It goes in `security/accepted-findings.json` if its format can hold a process risk (checked in Code Generation), otherwise in the release record. It is reviewed when a second person gets write access.
 
@@ -176,7 +204,13 @@ A change the founder did not approve is visible at that point. This is detection
 ### 3.1 Size checks (stage 4, R-05)
 
 - **Report payload.** A Jest test builds the report content for the 2,000-line synthetic bill, serialises it as the `/report` route does and gzips it with Node's `zlib`. It fails above 300 KB. Sizes up to 20,000 lines are recorded by stage 6.
-- **Letter-page chunk.** The producer is a Playwright check on the production build. It opens the report page and the letter page, records every script response each page loads, and gzips their bodies. The scripts loaded only by the letter page must total at most 15 KB compressed. That total is where the `checkWording` chunk shows. The check reads what the browser actually loads, so it does not depend on `next build`'s printed output.
+- **Letter-page chunk (review-03 R-06 a).** NFR11.2 limits what `checkWording` itself adds, not the whole letter page, so the check measures a difference:
+  1. It makes two production builds of the app: the normal one, and one where a test-only build alias replaces the `checkWording` import with an empty stub.
+  2. On each, a Playwright check opens the report page and then the letter page, and records every script response each page loads.
+  3. It gzips each body with Node's `zlib` at level 6, the default and a typical server setting, and adds up the scripts loaded only by the letter page.
+  4. The difference between the two totals is `checkWording`'s contribution. It must be at most 15 KB.
+
+  The full letter-page total is recorded too, for family-ui. The check reads what the browser actually loads, so it does not depend on `next build`'s printed output.
 - **When it switches on.** The letter page belongs to family-ui (U8), which is not built yet. Until it exists, the Playwright check reports "letter page not built yet" and passes. family-ui's Code Generation turns it on with the letter page, and its plan lists this.
 
 ## 4. The store conformance suite and hosting acceptance (Q2 A)
@@ -200,14 +234,16 @@ A change the founder did not approve is visible at that point. This is detection
 1. The founder or builder starts a manual workflow (`store-acceptance`) from `main`. It is the only job that holds a store credential: the staging store's credential, kept in the code host's secret store. That credential reaches only the staging store, never production.
 2. Before any test, the suite refuses to run unless the store configuration it was given is tagged as staging.
 3. It uses only session IDs with a fixed synthetic prefix, generated fresh for each run, and deletes them at the end.
-4. The workflow writes a conformance run entry into the next release record: store kind and version, store configuration digest, date, run ID and result.
+4. The workflow produces a conformance entry as a JSON file: store kind and version, store configuration digest, date, run ID, result, and the acceptance checklist results below. It shows the entry and its SHA-256 in the job summary. The workflow cannot add to a release record that does not exist yet, and it holds no write access to the repository.
+5. The builder commits the entry as `release/store-acceptance/<run ID>.json` through a pull request. It is reviewed like any change.
+6. The release workflow reads the entry at the release commit, checks its run on GitHub, and copies it into the release record (section 1.1). A missing, mismatched or unverifiable entry stops a `production-real` release.
 
 **Acceptance checklist beyond the suite (R-06).** Before any real bill, the hosting acceptance also checks:
 - that the chosen store encrypts at rest, shown by its configuration or the provider's setting;
 - that a plain or older-than-TLS-1.2 connection to it is refused;
 - that it sits in the decided region.
 
-The results are recorded with the conformance run.
+The results are recorded in the same conformance entry (step 4 above).
 
 **Reuse.** bill-analysis's marker-conditional write can reuse the suite's marker and deletion tests. Whether it does is decided in bill-analysis's next change, not here.
 
@@ -231,7 +267,7 @@ The results are recorded with the conformance run.
 | Need | Requirement on hosting (OQ2) | Why | Requirements |
 |---|---|---|---|
 | Session store: atomic operation | In one atomic operation: a compare-and-set on the pointer document, the closed-session marker check, and a write to one or two other documents of the same session (a transaction, a conditional multi-document write or a per-session lock). Proven by the conformance suite (section 4) | Opening, writing and publishing revisions safely | NFR3.1, NFR7.1, NFR8.2 |
-| Session store: item size | Items of at least 256 KB, counted as the serialised item including keys and metadata (R-12, R-14). Each chunk item is kept at most 256 KB in total, so its payload is a little under that: about 2 chunks for a 2,000-line bill, about 17 for 20,000 lines with typical text, and up to about 190 at the schema's longest descriptions | Large bills | NFR1.1, NFR7.2 |
+| Session store: item size | Items of at least 256 KB, counted as the serialised item including keys and metadata (R-12, R-14). Each chunk item is kept at most 256 KB in total, so its payload is a little under that. As in NFR Design section 1 (review-03 R-04), that gives about 2 chunks for a 2,000-line bill, about 16 for a typical 20,000-line bill, and up to about 180 at the schema's longest descriptions. A store with a per-request or per-batch item limit must allow 180 chunk items plus the header in one revision | Large bills | NFR1.1, NFR7.2 |
 | Session store: protection | Encryption at rest, TLS 1.2 or later, listing and deleting by session ID, the same marker-conditional writes as bill-analysis | Scoping, deletion and late writes | NFR7.1, NFR7.3, NFR8.2 |
 | Session store: speed | Single-document reads and writes fast enough for a first look within 200 ms and report content within 500 ms at the 95th percentile, reading the pointer, the header, its chunks and the marks | Read targets | NFR1.2, NFR2.1 |
 | App server responses | Report, first-look and letter responses compressed with gzip or Brotli, with `Cache-Control: no-store` kept end to end. No CDN or proxy caches them | Payload and privacy | NFR7.4, NFR11.1 |
@@ -246,25 +282,26 @@ Hosting is checked against this table when it is chosen. Stage 10's post-deploy 
 
 | Item | Built in | Notes |
 |---|---|---|
-| Stage 2 and 3 tests, the size checks, the store conformance suite, the in-memory store's scheduler, the alert rule definitions, the performance job, the wording approval script and its tests, `founder.json`, the digest path list and the `findingsReportExercised` field | This unit's Code Generation | Added to `checks.yml` there |
+| Stage 2 and 3 tests, the size checks, the store conformance suite, the in-memory store's scheduler, the alert rule definitions, the performance job, the wording approval script and its tests, `founder.json`, the digest path list, and the release check's reading of `findingsReportExercised` (`scripts/lib/approved-runs.mjs`) | This unit's Code Generation | Added to `checks.yml` there |
 | The `accuracy-runner` job's path filter in `checks.yml` gains `units/findings-report/` (R-04) | This unit's Code Generation | So a rules change also runs the accuracy-runner container test |
 | The release workflow with the additions of section 1.1 | The CI Pipeline stage | Until it exists, no real-bill or production release can be made, because only release tags with a release record are deployed |
+| The release record as a GitHub Release asset with its hash in the release notes, reading the previous record by tag, the `release/store-acceptance/` folder, the run check, and the fail-closed rules (review-03 R-01) | The CI Pipeline stage | Section 1.1 "Where release records live" and section 4 steps 4 to 6 |
 | `.github/CODEOWNERS` and the `main` rule | The CI Pipeline stage | Only on a public repository or a paid plan (section 2) |
 | The `store-acceptance` workflow and the post-deploy probe | The CI Pipeline stage; run in Environment Provisioning once hosting is chosen | Nothing is deployed before hosting is decided |
 | The letter-page chunk check turned on | family-ui's Code Generation | Section 3.1 |
-| The accuracy runner scoring finding classes through findings-report | accuracy-runner's next change, through an interface declared in the contracts unit (section 8) | Until then `findingsReportExercised` is false and no real-bill release is possible |
+| The accuracy runner scoring finding classes through findings-report, and writing `findingsReportExercised` into its run entries | accuracy-runner's next change, through the `FindingClassifier` interface (CN-22, section 8). accuracy-runner owns the field | Until then the field is missing or false, and no real-bill release is possible |
 
 ## 8. Carried points and change notes
 
 | Point | Handled by |
 |---|---|
-| NFR Design R-10: buildReport tied to its revision only by checkRunId | This unit's Code Generation plan. `buildFindings` returns the revision number it opened, and `buildReport` takes it as an input and acts only on that revision. Recorded as a C11 change note beside functional-spec section 15. A test covers a retry that shares the first build's check run |
-| NFR Design R-11: sweep at open | This unit's Code Generation plan. Opening revision n sweeps every revision below n except the current one. The replacement of functional-spec W1 step 2 is refinement 5 |
-| NFR Design R-12: chunk size | Applied here: 256 KB items including keys and metadata (section 6). NFR Design section 1 and its store requirement are corrected at the sign-off |
-| Corrections at the sign-off (R-10 of this review) | NFR1.1 (the 20,000-line target); NFR16.1 (verification by the check-logic digest gate with `findingsReportExercised`, section 1.1); NFR17.2 (verification by the release check of section 2); NFR18.3 (the thresholds of NFR Design section 13); NFR Design section 14 (the branch rule only on a public repository or paid plan, with the release check as the gate on every plan); the Next.js version in `tech-stack-decisions.md` (16.4.6) |
+| NFR Design review-02 R-10: buildReport tied to its revision only by checkRunId | Settled in NFR Design section 10 (founder's decision R-10 A of 2026-12-08; change note CN-19). `buildFindings` returns the revision number it opened, and `buildReport` acts only on that revision. Code Generation implements it; the stage 2 tests cover it, including a retry that shares the first build's check run (review-03 R-03) |
+| NFR Design review-02 R-11: sweep at open | Settled in NFR Design section 10 (R-11 A of 2026-12-08). Opening revision n sweeps every revision below n except the current one. Code Generation implements it; stage 2 tests the stopped worker's revision above the current one |
+| NFR Design review-02 R-12: chunk size | Settled in NFR Design sections 1 and 10 and its store requirement (R-12 A of 2026-12-08): items of at most 256 KB including keys and metadata. Applied here in section 6 and tested in stage 2 and section 4 |
+| Corrections at the sign-off (review-01 R-10) | Still open in the requirement files only: NFR1.1 (the 20,000-line target); NFR16.1 (verification by the check-logic digest gate with `findingsReportExercised`, section 1.1); NFR17.2 (verification by the release check of section 2); NFR18.3 (the thresholds of NFR Design section 13); NFR Design section 14 (the branch rule only on a public repository or paid plan, with the release check as the gate on every plan); the Next.js version in `tech-stack-decisions.md` (16.4.6) |
 | Functional Design R-08, R-11, R-15, R-19, R-24 to R-27 | This unit's Code Generation plan, as recorded in `security-requirements.md` |
-| Needs on case-processing (U5) | Call `buildFindings` only when at least 50 s of the step remain. Pass the revision number from `buildFindings` to `buildReport` (R-10). Alert on failed or timed-out build steps |
-| Change note CN-IF2: finding classification for the accuracy runner (R-04) | Following `project.md`, the accuracy runner does not import findings-report. A small interface is declared in the contracts unit (for example `FindingClassifier`: outcomes and bill details in, grouped findings with class and route out). findings-report implements it, and the accuracy runner calls it. Both units already depend on contracts, so the approved unit dependency map is unchanged. The new interface is a contracts change note, recorded in this unit's Code Generation plan and in accuracy-runner's next change |
+| Needs on case-processing (U5) | Call `buildFindings` only when at least 50 s of the step remain. Pass the revision number from `buildFindings` to `buildReport` (NFR Design review-02 R-10). Alert on failed or timed-out build steps |
+| Change note CN-IF2: finding classification for the accuracy runner (R-04, review-03 R-06 b) | Numbered CN-22 in the contract change-note list (`inception/contract-design/contract-summary.md`). Following `project.md`, the accuracy runner does not import findings-report. The interface `FindingClassifier` is declared in the contracts unit (`contracts/types/interfaces/units.ts`): outcomes, bill details and snapshot in, grouped findings with class and route out. findings-report implements it. It is bound at the contracts composition point, `bindFindingClassifier` in `contracts/standins/`, wired by `contracts/standins/container.ts`, and the accuracy runner receives it from there. Both units already depend on contracts, so the approved unit dependency map is unchanged. accuracy-runner owns `findingsReportExercised` and sets it in its next change (section 7) |
 
 ## Assumptions & Open Questions
 
@@ -272,5 +309,7 @@ Hosting is checked against this table when it is chosen. Stage 10's post-deploy 
 - The repository's visibility and GitHub plan were not checked. On a private repository on GitHub Free, branch protection is not available, so the required checks in stage 1 and in bill-analysis's pipeline are shown but do not stop a merge. Releases still go only through the release workflow, which reruns the checks. The founder may want to confirm the plan at the next sign-off.
 - GitHub's commit-to-pull-request lookup is assumed to find the merged pull request for a squash-merged commit, as it does today. Rule conditions 2 to 4 in section 2 reject any other pull request it returns. [assumption]
 - The founder's production approval is assumed to be given on the release record, however the chosen host implements it. On a private repository on GitHub Free, deployment environments with required reviewers are not available, so this is a recorded step, not a GitHub gate. [assumption]
+- GitHub Release assets are assumed to stay available as long as the release exists, with no expiry. Deleting a release or its asset is possible for the repository's administrator; the release workflow then fails closed and the founder sets a new baseline (section 1.1). [assumption]
+- A `store-acceptance` run's record on GitHub (its workflow, branch and result) is assumed to stay readable after its logs expire, so the release workflow can check the run named in a conformance entry. If it cannot, the entry is unverifiable and a `production-real` release stops until a new acceptance run is made. [assumption]
 - The performance tests on CI runners use a fake store with a configured delay. Real store timings come from staging once hosting is chosen.
 - The exact paths of the wording folder, the store interface module and the digest's findings-report modules are set in Code Generation.

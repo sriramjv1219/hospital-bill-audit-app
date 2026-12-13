@@ -71,8 +71,8 @@ Answers used for the contracts unit's code plan. During code generation the work
 
 Approve this exact plan (`code-generation-plan.md`, including its Testing Contract) and the unit test instructions (`unit-test-instructions.md`) for the contracts unit?
 
-[Approval Fingerprint]: sha256:v3:cec3e00f61a0d497464267281fe6bb7d28ace17ebff7ab4cf90140640a150510
-[Planned Source]: c3f9d09247efea80f0fce0a80fed9711e6b992f43d699a92ed0e7f092cf056ce
+[Approval Fingerprint]: sha256:v3:b139361e3618524ec9555e5f4e61e45083bf7557d2eb3d7cbecebb541518ba7f
+[Planned Source]: 0c43a46040281d0ac8c26a91c3113d4d22e99d034b93b6bb638f6e3b5af50be1
 
 - Approve Plan
 - Request Changes

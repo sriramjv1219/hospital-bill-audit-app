@@ -7,6 +7,7 @@ import {
   AnalysisSettings,
   CatalogueContent,
   ReferenceItems,
+  type ClinicalTerm,
   type GrievanceTimeline,
   type KeywordRule,
 } from "@/contracts/server/schemas/snapshotContent";
@@ -31,6 +32,11 @@ export interface PublishedContent {
   readonly referenceItems: ReferenceItems;
 }
 
+/** One published clinical term: its item key, standard name and synonyms (CN-31). */
+function clinicalTerm(key: string, value: Record<string, unknown>): ClinicalTerm {
+  return { key, name: value.name as string, synonyms: [...(value.synonyms as string[])] };
+}
+
 /**
  * Groups the reference items and the catalogue in force into the shapes bill-analysis reads, by the
  * stored-to-published mapping of entities.md, and checks them against the shared reading shapes
@@ -48,6 +54,9 @@ export function buildContent(inForce: readonly StoredRevision[]): Result<Publish
   const irdai: Record<"II" | "III" | "IV", string[]> = { II: [], III: [], IV: [] };
   const timelines: GrievanceTimeline[] = [];
   const keywordRules: KeywordRule[] = [];
+  // CN-31: the known procedure and diagnosis terms bill-analysis matches the consented extract with.
+  const procedureTerms: ClinicalTerm[] = [];
+  const diagnosisTerms: ClinicalTerm[] = [];
   const entries: Record<string, unknown>[] = [];
 
   for (const row of inForce) {
@@ -98,6 +107,12 @@ export function buildContent(inForce: readonly StoredRevision[]): Result<Publish
       case "analysis-setting":
         settings.push([parts.key, value.value]);
         break;
+      case "procedure-term":
+        procedureTerms.push(clinicalTerm(parts.key, value));
+        break;
+      case "diagnosis-term":
+        diagnosisTerms.push(clinicalTerm(parts.key, value));
+        break;
     }
   }
 
@@ -122,6 +137,9 @@ export function buildContent(inForce: readonly StoredRevision[]): Result<Publish
     itemProfileRestrictions: fromEntries(profiles),
     typicalConsumableQuantities: fromEntries(typical),
     ...(timelines.length > 0 ? { grievanceTimelines: timelines } : {}),
+    // Either list may be empty at launch, and is then left out (CN-31).
+    ...(procedureTerms.length > 0 ? { procedureTerms } : {}),
+    ...(diagnosisTerms.length > 0 ? { diagnosisTerms } : {}),
   });
   if (!referenceItems.success)
     return fail("VALIDATION_FAILED", "the reference lists do not match the shared reading shapes");

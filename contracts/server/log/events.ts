@@ -97,6 +97,11 @@ export const LOG_EVENTS = {
   "finding-withheld": "warn",
   "timeline-missing": "warn",
   "letter-wording-failed": "error",
+  // feedback-insights (change note CN-38): one line per feedback call (its operation, duration and,
+  // when it failed, its code), for the call rate, errors and latency (observability-design), and
+  // the record store's gauges after each deletion run. Codes, durations, counts and labels only.
+  "feedback.call": "info",
+  "record-store.gauges": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */

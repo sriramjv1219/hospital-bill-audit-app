@@ -25,12 +25,12 @@ export function registerBillAnalysisLabels(approved: ApprovedReaderList): void {
     versions.add(reader.version);
   }
   // A gateway combining readers is named with "+" (change note CN-10).
-  registerLogValueValidator("readerName", (value) =>
+  registerLogValueValidator("bill-analysis", "readerName", (value) =>
     value.split("+").every((part) => names.has(part)),
   );
-  registerLogValueValidator("readerVersion", (value) => versions.has(value));
+  registerLogValueValidator("bill-analysis", "readerVersion", (value) => versions.has(value));
   const checkIds = new Set(CHECK_IDS);
-  registerLogValueValidator("checkId", (value) => checkIds.has(value));
+  registerLogValueValidator("bill-analysis", "checkId", (value) => checkIds.has(value));
   const reasons = new Set(REASON_CODES);
-  registerLogValueValidator("reasonCode", (value) => reasons.has(value));
+  registerLogValueValidator("bill-analysis", "reasonCode", (value) => reasons.has(value));
 }

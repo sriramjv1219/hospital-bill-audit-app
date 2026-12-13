@@ -381,7 +381,9 @@ jobs:
   database:
     name: database (migrations from empty, store, roles and launch data)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 120 minutes on the nightly schedule (the heavy feedback-insights timing form runs there),
+    # 45 minutes otherwise (feedback-insights Infrastructure Design R-05; plan Step 22, Q7 A).
+    timeout-minutes: ${{ github.event_name == 'schedule' && 120 || 45 }}
     permissions:
       contents: read
     steps:
@@ -403,7 +405,7 @@ jobs:
           fi
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
           changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
-          if printf '%s\n' "$changed" | grep -Eq '^(units/rules-access/|migrations/|tests/db/|tests/unit/rules-access/|tests/fixtures/synthetic/rules-access/|scripts/rules-access/|scripts/accuracy/|contracts/server/(schemas|declarations|vocabulary|ids|retry|log)/|jest\.db\.config\.ts|package-lock\.json|\.github/workflows/checks\.yml)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(units/rules-access/|migrations/|tests/db/|tests/unit/rules-access/|tests/fixtures/synthetic/rules-access/|scripts/rules-access/|scripts/accuracy/|units/feedback-insights/|tests/unit/feedback-insights/|tests/fixtures/synthetic/feedback-insights/|scripts/feedback-insights/|contracts/server/store/|contracts/server/(schemas|declarations|vocabulary|ids|retry|log)/|jest\.db\.config\.ts|package-lock\.json|\.github/workflows/checks\.yml)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=short" >> "$GITHUB_OUTPUT"
           else
             echo "no database paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
@@ -431,14 +433,31 @@ jobs:
           RULES_ACCESS_PERF: ${{ steps.paths.outputs.perf == 'full' && 'full' || 'short' }}
           RULES_ACCESS_PERF_STRICT: ${{ steps.paths.outputs.perf == 'full' && '1' || '0' }}
           RULES_ACCESS_PERF_RESULTS: ${{ github.workspace }}/rules-access-timing.jsonl
+          # The feedback-insights record-store timing runs its short form here; the heavy full
+          # form has its own step below, nightly only.
+          FEEDBACK_INSIGHTS_PERF: short
+          FEEDBACK_INSIGHTS_PERF_STRICT: "0"
+          FEEDBACK_INSIGHTS_PERF_RESULTS: ${{ github.workspace }}/feedback-insights-timing.jsonl
         run: npm run test:db
+
+      - name: Record-store timing, heavy full form (nightly only)
+        if: github.event_name == 'schedule' && steps.paths.outputs.run == 'true'
+        timeout-minutes: 60
+        env:
+          CI: "true"
+          FEEDBACK_INSIGHTS_PERF: full
+          FEEDBACK_INSIGHTS_PERF_STRICT: "1"
+          FEEDBACK_INSIGHTS_PERF_RESULTS: ${{ github.workspace }}/feedback-insights-timing.jsonl
+        run: npx jest --config jest.db.config.ts tests/db/feedback-insights/timing.test.ts
 
       - name: Keep the timing results
         if: always() && steps.paths.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rules-access-timing
-          path: rules-access-timing.jsonl
+          name: database-timing
+          path: |
+            rules-access-timing.jsonl
+            feedback-insights-timing.jsonl
           retention-days: 30
           if-no-files-found: ignore
 

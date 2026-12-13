@@ -94,10 +94,47 @@ export interface LogFields {
   runPurpose?: string;
   /** A letter type (CN-23); kept only when the registered value check accepts it. */
   letterType?: string;
+  /** A feedback-insights operation (CN-38); kept only when the registered value check accepts it. */
+  feedbackOperation?: string;
+  /** Records past their delete-by time by more than 5 minutes (CN-38, `record-store.gauges`). */
+  pastDue5m?: number;
+  /** Records past their delete-by time by more than 1 hour (CN-38). */
+  pastDue1h?: number;
+  /** Consented records held (CN-38). */
+  recordCount?: number;
+  /** Rating group rows held (CN-38). */
+  groupRowCount?: number;
+  /** The record store's size in bytes (CN-38). */
+  storeBytes?: number;
+  /** Hours since the record store's last upkeep (CN-38). */
+  cleanupAgeHours?: number;
+  /**
+   * The record store's clock offset in whole seconds (CN-38). The only signed number field: the
+   * offset may be behind or ahead, within the bound `record_clock` enforces.
+   */
+  clockOffsetSeconds?: number;
 }
 
-/** The whole-number count fields beside `count` (CN-23). */
-const COUNT_FIELDS = ["lineCount", "findingCount", "withheldCount", "revision"] as const;
+/** The whole-number count fields beside `count` (CN-23, CN-38). */
+const COUNT_FIELDS = [
+  "lineCount",
+  "findingCount",
+  "withheldCount",
+  "revision",
+  // feedback-insights `record-store.gauges` (CN-38).
+  "pastDue5m",
+  "pastDue1h",
+  "recordCount",
+  "groupRowCount",
+  "storeBytes",
+  "cleanupAgeHours",
+] as const;
+
+/**
+ * The largest clock offset a log line keeps, in seconds either way (CN-38): the bound the record
+ * store's `record_clock` table itself enforces.
+ */
+const MAX_CLOCK_OFFSET_SECONDS = 40_000_000;
 
 /**
  * The label fields whose values a provider unit checks (change note CN-9). The contracts
@@ -125,23 +162,46 @@ export const VALIDATED_LABELS = [
   "stepKey",
   "runPurpose",
   "letterType",
+  // feedback-insights (CN-38).
+  "feedbackOperation",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
 
-const labelValidators = new Map<ValidatedLabel, (value: string) => boolean>();
+/** The units that register value checks (CN-29). */
+export const LOG_VALUE_UNITS = [
+  "bill-analysis",
+  "findings-report",
+  "rules-access",
+  "accuracy-runner",
+  "feedback-insights",
+] as const;
+/** A unit that registers value checks (CN-29). */
+export type LogValueUnit = (typeof LOG_VALUE_UNITS)[number];
+
+/** Per label, one check per registering unit (CN-29). */
+const labelValidators = new Map<ValidatedLabel, Map<LogValueUnit, (value: string) => boolean>>();
 const LABEL_PATTERN = /^[A-Za-z0-9._+-]{1,64}$/;
 
 /**
- * Registers the value check for one label field (CN-9). The value must also be a short
- * label (letters, digits, `.`, `_`, `-`, at most 64 characters), whatever the check says.
- * Registering again replaces the previous check.
+ * Registers `unit`'s value check for one label field (CN-9, CN-29). Each unit keeps its own
+ * check per label, and a value passes if any registered check for that label accepts it, so two
+ * units that log the same label (bill-analysis's and feedback-insights's reason codes) never
+ * overwrite each other. Registering again replaces only that unit's check. The value must also be
+ * a short label (letters, digits, `.`, `_`, `+`, `-`, at most 64 characters), whatever the checks
+ * say.
  */
 export function registerLogValueValidator(
+  unit: LogValueUnit,
   label: ValidatedLabel,
   accepts: (value: string) => boolean,
 ): void {
-  labelValidators.set(label, accepts);
+  let checks = labelValidators.get(label);
+  if (!checks) {
+    checks = new Map();
+    labelValidators.set(label, checks);
+  }
+  checks.set(unit, accepts);
 }
 
 /** Removes every registered value check (tests). */
@@ -151,13 +211,16 @@ export function clearLogValueValidators(): void {
 
 function acceptedLabel(label: ValidatedLabel, value: unknown): value is string {
   if (typeof value !== "string" || !LABEL_PATTERN.test(value)) return false;
-  const accepts = labelValidators.get(label);
-  if (!accepts) return false;
-  try {
-    return accepts(value) === true;
-  } catch {
-    return false;
+  const checks = labelValidators.get(label);
+  if (!checks) return false;
+  for (const accepts of checks.values()) {
+    try {
+      if (accepts(value) === true) return true;
+    } catch {
+      // A check that throws accepts nothing; another unit's check may still accept the value.
+    }
   }
+  return false;
 }
 
 /** Record-ID fields allowed in logs: non-session kinds, plus JobId (security-design.md). */
@@ -202,6 +265,14 @@ export function filterFields(fields: unknown): LogFields {
   for (const field of COUNT_FIELDS) {
     const value = input[field];
     if (isCount(value) && Number.isInteger(value)) out[field] = value;
+  }
+  const offset = input.clockOffsetSeconds;
+  if (
+    typeof offset === "number" &&
+    Number.isInteger(offset) &&
+    Math.abs(offset) <= MAX_CLOCK_OFFSET_SECONDS
+  ) {
+    out.clockOffsetSeconds = offset;
   }
   const version = input.ruleLibraryVersion;
   if (typeof version === "string" && VERSION_PATTERN.test(version) && !looksLikeAnyId(version)) {

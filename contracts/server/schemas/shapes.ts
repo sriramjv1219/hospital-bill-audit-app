@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { fraction, ids, instant, paise, versionLabel } from "@/contracts/server/schemas/primitives";
 import { Category } from "@/contracts/server/vocabulary/vocabulary";
+import { RatingReason } from "@/contracts/server/vocabulary/feedback";
 
 /*
  * Shared shapes from entities.md (C3, C5, C6). Each is declared once as a strict zod
@@ -418,4 +419,68 @@ export const ConsistencyIssue = z.strictObject({
   lineIds: z.array(ids.LineId).max(20_000).optional(),
   fields: z.array(z.string().min(1).max(64)).max(64).optional(),
   resolved: z.boolean().optional(),
+});
+
+/**
+ * The clinical summary of bill-analysis's consented extract (C10 `consentedExtract`, change note
+ * CN-30): the standard names of the procedures and diagnoses that matched the snapshot's
+ * `procedure-term` and `diagnosis-term` lists, at most 10 each without duplicates, and how many
+ * read matched no listed term. Never a string as read (feedback-insights BR5.14).
+ */
+export const ConsentedClinicalSummary = z.strictObject({
+  procedures: z.array(shortText).max(10),
+  diagnoses: z.array(shortText).max(10),
+  proceduresNotOnList: z.int().min(0).max(10_000),
+  diagnosesNotOnList: z.int().min(0).max(10_000),
+});
+
+/** The quality view's threshold: no group of fewer records is shown (feedback-insights BR7.3). */
+export const GROUPED_RATINGS_THRESHOLD = 5;
+
+const groupCount = z.int().min(0);
+/** Findings per rating in one group (BR7.4). */
+const RatingCounts = z.strictObject({
+  helpful: groupCount,
+  notHelpful: groupCount,
+  wrong: groupCount,
+  unrated: groupCount,
+});
+/** Findings per reason code in one group (BR7.4); a reason with no finding is left out. */
+const ReasonCounts = z.partialRecord(RatingReason, groupCount);
+/** A hospital or city key: lower-cased with spaces collapsed, or `(not recorded)` (BR7.2). */
+const groupKey = z.string().min(1).max(200);
+
+/** One shown group of the quality view: at least 5 records (BR7.2 to BR7.4). */
+export const RatingGroup = z.strictObject({
+  hospital: groupKey,
+  city: groupKey,
+  procedure: groupKey,
+  checkId: ids.CheckId,
+  records: z.int().min(GROUPED_RATINGS_THRESHOLD),
+  findings: z.int().min(1),
+  ratings: RatingCounts,
+  reasons: ReasonCounts,
+});
+
+/**
+ * The quality view (C12 `groupedRatings`, change note CN-28; feedback-insights functional-spec
+ * section 8, BR7.3 and BR7.4): counts only, never a record ID, line, amount, day of stay, age band,
+ * gender or plan answer. Groups of fewer than 5 records are folded into `other`, which shows its
+ * counts only when it holds at least 5 distinct records; the total is `hidden` while `other` holds 1
+ * to 4 records, so subtracting the shown groups cannot reveal a small count.
+ */
+export const GroupedRatings = z.strictObject({
+  threshold: z.literal(GROUPED_RATINGS_THRESHOLD),
+  totalRecords: z.union([z.int().min(0), z.literal("hidden")]),
+  groups: z.array(RatingGroup),
+  other: z.union([
+    z.strictObject({ records: z.literal(0) }),
+    z.strictObject({ records: z.literal("fewer than 5") }),
+    z.strictObject({
+      records: z.int().min(GROUPED_RATINGS_THRESHOLD),
+      findings: z.int().min(1),
+      ratings: RatingCounts,
+      reasons: ReasonCounts,
+    }),
+  ]),
 });

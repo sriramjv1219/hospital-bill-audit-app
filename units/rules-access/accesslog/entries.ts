@@ -83,13 +83,17 @@ export function registerAccessLogLabels(): void {
   const actions = new Set<string>(ACCESS_LOG_ACTIONS);
   const targets = new Set<string>(ACCESS_LOG_TARGET_TYPES);
   const channels = new Set<string>(ACCESS_LOG_CHANNELS);
-  registerLogValueValidator("accessAction", (v) => actions.has(v));
-  registerLogValueValidator("accessTargetType", (v) => targets.has(v));
-  registerLogValueValidator("accessOutcome", (v) => v === "allowed" || v === "denied");
-  registerLogValueValidator("accessChannel", (v) => channels.has(v));
-  registerLogValueValidator("accessTargetId", isAllowedTarget);
+  registerLogValueValidator("rules-access", "accessAction", (v) => actions.has(v));
+  registerLogValueValidator("rules-access", "accessTargetType", (v) => targets.has(v));
+  registerLogValueValidator(
+    "rules-access",
+    "accessOutcome",
+    (v) => v === "allowed" || v === "denied",
+  );
+  registerLogValueValidator("rules-access", "accessChannel", (v) => channels.has(v));
+  registerLogValueValidator("rules-access", "accessTargetId", isAllowedTarget);
   const markers = new Set<string>(ACCESS_LOG_MARKERS);
-  registerLogValueValidator("accessMarker", (v) => markers.has(v));
+  registerLogValueValidator("rules-access", "accessMarker", (v) => markers.has(v));
 }
 
 /**

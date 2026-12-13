@@ -23,15 +23,33 @@ function fullWiring(): WiredOwners {
     "bill-analysis": owner(["ExtractionResult", "Case", "CheckRun"]),
     "case-processing": owner(["ProcessingJob"]),
     "findings-report": owner(["Finding", "ReportRevision", "FirstLookSummary"]),
-    "feedback-insights": owner(["FindingRating", "PlanAnswer", "InterestClickFlag"]),
+    "feedback-insights": owner([
+      "FindingRating",
+      "PlanAnswer",
+      "InterestClickFlag",
+      "RecordWriteToken",
+      "FeedbackRateCount",
+    ]),
   };
 }
 
 describe("session-keyed entity registry", () => {
-  it("has 13 unique entities", () => {
+  it("has 15 unique entities", () => {
     const names = SESSION_KEYED_ENTITIES.map((e) => e.entity);
-    expect(names).toHaveLength(13);
-    expect(new Set(names).size).toBe(13);
+    expect(names).toHaveLength(15);
+    expect(new Set(names).size).toBe(15);
+  });
+
+  it("lists exactly the five feedback-insights entities, with no children (BR4.3, CN-25)", () => {
+    const mine = SESSION_KEYED_ENTITIES.filter((e) => e.ownerUnit === "feedback-insights");
+    expect(mine.map((e) => [e.entity, [...e.children]])).toEqual([
+      ["FindingRating", []],
+      ["PlanAnswer", []],
+      ["InterestClickFlag", []],
+      ["RecordWriteToken", []],
+      ["FeedbackRateCount", []],
+    ]);
+    expect(entitiesOwnedBy("feedback-insights")).toHaveLength(5);
   });
 
   it("lists findings-report's six entities with their owner (CN-19, BR14.3)", () => {
@@ -99,17 +117,14 @@ describe("wiring check (BR5.3, BR5.8)", () => {
 });
 
 describe("stand-in list", () => {
-  it("has the six stand-ins left once bill-analysis replaced its own (Bolt 2)", () => {
+  it("has the five stand-ins left once bill-analysis (Bolt 2) and feedback-insights (Bolt 22) replaced theirs", () => {
     expect(STAND_INS.map((s) => s.standsInFor)).toEqual([
       "session-privacy",
       "document-intake",
       "case-processing",
       "findings-report",
       "family-ui",
-      "feedback-insights",
     ]);
-    expect(STAND_INS.find((s) => s.standsInFor === "feedback-insights")?.holdsSessionData).toBe(
-      false,
-    );
+    expect(STAND_INS.some((s) => s.standsInFor === "feedback-insights")).toBe(false);
   });
 });

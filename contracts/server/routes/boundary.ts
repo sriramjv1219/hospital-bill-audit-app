@@ -44,6 +44,13 @@ export interface BoundarySpec<S extends z.ZodType, M extends SessionMode> {
   readonly activity?: boolean;
   /** The point in the flow, for codes with two statuses (`LIMIT_PAGES`). */
   readonly flowPoint?: FlowPoint;
+  /**
+   * A per-session rate limit (change note CN-37), run after the session check and before the body
+   * is read, so a call with a bad body still counts. A failure (`RATE_LIMITED`) is answered as is.
+   */
+  readonly rateLimit?: (sessionId: SessionId, container: StandInContainer) => Promise<Result<void>>;
+  /** The largest JSON body the route reads (CN-37); the 64 KiB default when absent. */
+  readonly maxBodyBytes?: number;
 }
 
 /** What the route's call receives once every check has passed. */
@@ -143,8 +150,12 @@ function errorResponse(mapped: MappedError): Response {
   return toResponse(mapped.status, mapped.body);
 }
 
-async function readBody(request: Request, kind: BodyKind): Promise<Result<unknown>> {
-  if (kind === "json") return readJsonBody(request);
+async function readBody(
+  request: Request,
+  kind: BodyKind,
+  maxBodyBytes: number | undefined,
+): Promise<Result<unknown>> {
+  if (kind === "json") return readJsonBody(request, maxBodyBytes);
   if (kind === "bytes") return readChunkBody(request);
   return { ok: true, value: undefined };
 }
@@ -159,7 +170,8 @@ async function readParams(context: HandlerContext | undefined) {
  * section 2; BR10.5). In order: (1) `Cache-Control: no-store` on every response; (2) the
  * Origin check on state-changing methods (`403 ORIGIN_REJECTED`, D-CD8); (3) session
  * resolution from the `hbc_session` cookie (`401 SESSION_INVALID`) and the gates
- * (`403 GATE_NOT_PASSED`); (4) strict parsing of path, query, body and headers
+ * (`403 GATE_NOT_PASSED`), then an optional per-session rate limit (`429 RATE_LIMITED`, CN-37);
+ * (4) strict parsing of path, query, body and headers
  * (`422 VALIDATION_FAILED`, with no detail of which value failed); (5) the unit call, a
  * thrown fault becoming `INTERNAL` (BR1.5); (6) mapping the Result through the error
  * registry and the text catalogue (BR1.3, BR1.6, BR1.7, NFR7.5). A per-request random
@@ -204,9 +216,17 @@ export function boundary<S extends z.ZodType, M extends SessionMode>(
           return failWith("GATE_NOT_PASSED", "gates not passed");
         }
         sessionId = resolved.value.sessionId;
+        // 3a. Rate limit (CN-37): before the body is read, so every call counts.
+        if (spec.rateLimit) {
+          const allowed = await spec.rateLimit(sessionId, container);
+          if (!allowed.ok) {
+            log("route.failure", { code: allowed.error.code, correlationId });
+            return errorResponse(mapFailure(allowed.error, point));
+          }
+        }
       }
       // 4. Input
-      const body = await readBody(request, spec.body ?? "none");
+      const body = await readBody(request, spec.body ?? "none", spec.maxBodyBytes);
       if (!body.ok) return failWith("VALIDATION_FAILED", "body could not be read");
       const raw: RawRouteInput = {
         params: await readParams(context),

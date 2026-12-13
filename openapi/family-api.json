@@ -45,6 +45,7 @@
               "JOB_RUNNING",
               "NOT_FOUND",
               "STORE_UNAVAILABLE",
+              "RATE_LIMITED",
               "INTERNAL"
             ]
           },
@@ -5035,9 +5036,9 @@
     },
     "/findings/{findingId}/rating": {
       "put": {
-        "summary": "Rate a finding with a fixed reason (FR12.1).",
+        "summary": "Rate a finding with an optional fixed reason; replaces an earlier rating (FR12.1).",
         "operationId": "putFindingsFindingIdRating",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "parameters": [
           {
             "name": "findingId",
@@ -5067,8 +5068,17 @@
                   },
                   "fixedReason": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
+                    "enum": [
+                      "amount-wrong",
+                      "not-on-my-bill",
+                      "read-wrongly",
+                      "hospital-explained",
+                      "wrong-other",
+                      "hard-to-understand",
+                      "already-knew",
+                      "too-small",
+                      "not-helpful-other"
+                    ]
                   }
                 },
                 "required": [
@@ -5081,7 +5091,7 @@
         },
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "rating saved"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -5094,7 +5104,17 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -5105,6 +5125,108 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Clear the rating of a finding; succeeds whether or not one was saved (CN-26).",
+        "operationId": "deleteFindingsFindingIdRating",
+        "x-skeleton": "implemented",
+        "parameters": [
+          {
+            "name": "findingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 26,
+              "pattern": "^fnd_[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no rating is kept"
+          },
+          "401": {
+            "description": "SESSION_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -5261,9 +5383,9 @@
     },
     "/plan": {
       "put": {
-        "summary": "\"What do you plan to do next\" (FR12.2).",
+        "summary": "\"What do you plan to do next\": one of five codes; replaces an earlier answer (FR12.2).",
         "operationId": "putPlan",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -5273,8 +5395,13 @@
                 "properties": {
                   "answer": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
+                    "enum": [
+                      "talk-to-billing-desk",
+                      "ask-family-or-adviser",
+                      "pay-as-billed",
+                      "not-decided",
+                      "something-else"
+                    ]
                   }
                 },
                 "required": [
@@ -5287,7 +5414,7 @@
         },
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "answer saved"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -5300,7 +5427,7 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
             "content": {
               "application/json": {
                 "schema": {
@@ -5311,6 +5438,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -5344,12 +5481,12 @@
     },
     "/insurance-interest": {
       "post": {
-        "summary": "Add one to the anonymous Insurance Check total, once per session (FR12.4).",
+        "summary": "Add one to the anonymous Insurance Check total, once per session; 204 whether counted or already counted (FR12.4).",
         "operationId": "postInsuranceInterest",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "counted or already counted"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -5362,7 +5499,7 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
             "content": {
               "application/json": {
                 "schema": {
@@ -5373,6 +5510,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {

@@ -23,6 +23,7 @@ import { AnalysisSettings } from "@/contracts/server/schemas/snapshotContent";
 import {
   AgeBand,
   BillStage,
+  ConsentedClinicalSummary,
   Position,
   referenceDataVersions,
 } from "@/contracts/server/schemas/shapes";
@@ -460,6 +461,11 @@ export const BillModel = z
     unreadLines: z.array(UnreadLineRecord).max(MAX_MODEL_LINES),
     paymentReceipts: z.array(PaymentReceipt).max(1000),
     clinicalSummary: ClinicalSummary.optional(),
+    /**
+     * The clinical summary matched against the build snapshot's term lists (CN-30): standard names
+     * and not-on-list counts only, never a string as read. Absent on a model built before CN-30.
+     */
+    clinicalTerms: ConsentedClinicalSummary.optional(),
     packageTerms: PackageTerms.optional(),
     implantEvidence: z.array(ImplantEvidence).max(1000),
     consistencyIssues: z.array(ConsistencyIssueRecord).max(MAX_MODEL_LINES),

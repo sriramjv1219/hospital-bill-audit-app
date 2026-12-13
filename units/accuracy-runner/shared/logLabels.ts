@@ -27,9 +27,9 @@ const CHECK_ID = /^chk_[a-z][a-z0-9-]{0,59}$/;
 /** Registers the runner's label checks: reason codes, figure names, run IDs and check IDs. */
 export function registerAccuracyLabels(): void {
   const reasons = new Set<string>([...REASON_CODES, ...POOL_REASONS]);
-  registerLogValueValidator("reasonCode", (value) => reasons.has(value));
+  registerLogValueValidator("accuracy-runner", "reasonCode", (value) => reasons.has(value));
   const figures = new Set<string>(FIGURE_NAMES);
-  registerLogValueValidator("figure", (value) => figures.has(value));
-  registerLogValueValidator("runId", (value) => RUN_ID.test(value));
-  registerLogValueValidator("checkId", (value) => CHECK_ID.test(value));
+  registerLogValueValidator("accuracy-runner", "figure", (value) => figures.has(value));
+  registerLogValueValidator("accuracy-runner", "runId", (value) => RUN_ID.test(value));
+  registerLogValueValidator("accuracy-runner", "checkId", (value) => CHECK_ID.test(value));
 }

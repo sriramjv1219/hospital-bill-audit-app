@@ -114,3 +114,63 @@ describe("LateWriteGuard", () => {
     await expect(guard.close(session)).resolves.toBeUndefined();
   });
 });
+
+describe("LateWriteGuard.closeWithin (CN-36)", () => {
+  afterEach(() => jest.useRealTimers());
+  const clock = { now: () => Date.now() };
+
+  it("answers drained: true at once with no write in flight", async () => {
+    const guard = new LateWriteGuard();
+    const session = newId("SessionId");
+    expect(await guard.closeWithin(session, { deadlineAt: Date.now() + 1000, clock })).toEqual(
+      ok({ drained: true }),
+    );
+    expect(guard.isClosed(session)).toBe(true);
+  });
+
+  it("answers drained: true when the write in flight ends before the deadline", async () => {
+    const guard = new LateWriteGuard();
+    const session = newId("SessionId");
+    const hold = deferred();
+    const write = guard.run(session, async () => {
+      await hold.promise;
+      return ok(true);
+    });
+    const closing = guard.closeWithin(session, { deadlineAt: Date.now() + 5_000, clock });
+    hold.release();
+    await write;
+    expect(await closing).toEqual(ok({ drained: true }));
+  });
+
+  it("answers drained: false at its deadline with a write still in flight", async () => {
+    jest.useFakeTimers();
+    const guard = new LateWriteGuard();
+    const session = newId("SessionId");
+    const hold = deferred();
+    const write = guard.run(session, async () => {
+      await hold.promise;
+      return ok(true);
+    });
+    const closing = guard.closeWithin(session, { deadlineAt: Date.now() + 3_000, clock });
+    await jest.advanceTimersByTimeAsync(3_000);
+    expect(await closing).toEqual(ok({ drained: false }));
+    expect(guard.beginWrite(session).ok).toBe(false);
+    hold.release();
+    await write;
+  });
+
+  it("keeps the first marker on a second call and refuses a deadline that is not a number", async () => {
+    const guard = new LateWriteGuard();
+    const session = newId("SessionId");
+    const first = Date.now();
+    let now = first;
+    const fixed = { now: () => now };
+    await guard.closeWithin(session, { deadlineAt: now + 10, clock: fixed });
+    now = first + 50_000;
+    await guard.closeWithin(session, { deadlineAt: now + 10, clock: fixed });
+    expect(guard.marker(session)?.closedAt).toBe(new Date(first).toISOString());
+    expect((await guard.closeWithin(session, { deadlineAt: Number.NaN, clock: fixed })).ok).toBe(
+      false,
+    );
+  });
+});

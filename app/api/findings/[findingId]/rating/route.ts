@@ -4,3 +4,4 @@ import { FAMILY_API } from "@/contracts/standins/familyApi";
 const route = FAMILY_API["/findings/{findingId}/rating"];
 
 export const PUT = route.PUT.handler;
+export const DELETE = route.DELETE.handler;

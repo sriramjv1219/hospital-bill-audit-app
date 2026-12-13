@@ -17,7 +17,7 @@ This is the component-level view of where findings-report's security and quality
 | FindingsReportFacade | Worker, app server | The C11 operations; checks inputs and the session, then calls the parts below; returns `Result` | Nothing | Strict input schemas (NFR7.2); session scoping (NFR7.1) |
 | FindingBuilder | Worker | W1: live outcomes to findings, grouping, money on lines, class, route, wording, withheld findings | Nothing between calls | Live outcomes only (NFR4.1); linear passes and maps (NFR1.1); deterministic (NFR6.1) |
 | ReportBuilder | Worker | W2: Bill Breakdown, checks list, escalation ladder, report parts | Nothing between calls | Exact sums (NFR6.1); timelines at the pinned version |
-| RevisionPublisher | Worker | Build deadline, atomic opening of revision numbers, writes conditional on being the latest started, conditional publish (with the first look for a first-look run), clean-up of lower-numbered revisions | Nothing between calls | 50 s deadline; compare-and-set open and publish; overtaken builds cannot write (NFR3.1, Q1 A) |
+| RevisionPublisher | Worker | Build deadline shared by `buildFindings` and `buildReport`, atomic opening of revision numbers (returned by `buildFindings`, CN-19), completing exactly the revision named, writes conditional on being the latest started, conditional publish (with the first look for a first-look run), the sweep at open and the clean-up after publish | Nothing between calls | 50 s deadline; compare-and-set open and publish; revision number as build identity; overtaken builds cannot write (NFR3.1, Q1 A, R-10 A, R-11 A) |
 | ContentAssembler | App server | W4: builds `ReportContent` at read time from the current revision, the marks and the audience; Top 3, desk summary, checklist, dispute pack | Nothing between calls | Built per call, no cache (NFR7.4); payload budget (NFR11.1) |
 | FirstLookReader | App server | W3: serves the first-look document | Nothing | Small single read (NFR1.2) |
 | LetterGenerator | App server | W6: fills the letter template, runs the guard, returns the letter | Nothing; letters never stored | Fixed templates, no AI (NFR19.1); never stored or logged (NFR8.3) |
@@ -26,7 +26,7 @@ This is the component-level view of where findings-report's security and quality
 | TextCatalogue | Worker, app server; wording rules also in the browser | All family-facing text, with `contentVersion`; the family-facing folder is founder-owned | Constants in the repository | Founder sign-off by CODEOWNERS (NFR17.2, Q4 A); content version (NFR17.3) |
 | FindingIdDeriver | Worker | Derived finding IDs | Nothing | HMAC-SHA-256 keyed by the session (NFR7.7) |
 | Formatters | Worker, app server | Amounts in ₹ with lakh and crore grouping; dates and times in IST | Nothing | In-unit, stable across upgrades (NFR13.1, NFR6.1) |
-| ReportStore | Worker, app server | Session documents: revisions (header and chunks of at most 1 MB), the current pointer, the first look, the marks | All of this unit's session data | Conditional writes on the closed-session marker and the pointer; marker-then-sweep deletion (NFR7.1, NFR8.2) |
+| ReportStore | Worker, app server | Session documents: revisions (header and chunks of at most 256 KB, R-12 A), the current pointer, the first look, the marks | All of this unit's session data | Conditional writes on the closed-session marker and the pointer; marker-then-sweep deletion (NFR7.1, NFR8.2) |
 | ReportTelemetry | Worker, app server | Allow-listed metric and log events | Nothing | Allow-list (NFR8.1); events and alerts (NFR18.1 to NFR18.3) |
 
 ```mermaid
@@ -75,7 +75,7 @@ flowchart LR
 | A ladder step has no timeline | That step's deadline text | Fallback text, content-gap alert (BR13.1) |
 | A build passes its deadline or the store stops answering | One session's build | Fails by its 50 s deadline and deletes its own revision; the earlier revision stays served; retry offered (Q1 A). A store that is down during case-processing's `reportDetails` stops the step before the build starts |
 | A late or overtaken build after a retry started | That build only | Its writes and publish are refused, it deletes its own revision, and it never changes the first look (section 10 of `security-design.md`) |
-| A worker is killed mid-build | That build only | Nothing published; its left-over revision is swept by the next build or session deletion; case-processing's step alert counts the failed step |
+| A worker is killed mid-build | That build only | Nothing published; its left-over revision is removed by the sweep when the next build opens (every revision below the new number except the current one, R-11 A) or by session deletion; case-processing's step alert counts the failed step |
 | Breakdown assertion fails | One session's build | Build fails with `INTERNAL`; earlier revision stays (functional-spec section 13) |
 | Store unavailable for reads | Reads for sessions on that store | `STORE_UNAVAILABLE` after the store retries; "try again" in family-ui |
 | A generated letter fails its wording check | That letter request | Not returned, `INTERNAL`, content-gap alert (W6) |
@@ -92,13 +92,13 @@ flowchart LR
 ## For Infrastructure Design
 
 - The session store must support, in one atomic operation, a compare-and-set on the current-pointer document combined with the closed-session marker check, together with a write to one or two other documents of the same session (a transaction, a conditional multi-document write or a per-session lock). This extends the requirement bill-analysis places.
-- The store must accept documents of at least 1 MB; a 20,000-line revision is about 4 MB in chunks with typical line text.
+- The store must accept items of at least 256 KB (R-12 A); a 20,000-line revision is about 4 MB, so about 16 chunks with typical line text and up to about 180 at the longest descriptions. Stores with a 400 KB item limit stay possible.
 - Responses carrying report data must reach the phone compressed (gzip or Brotli) and with `no-store` kept; no CDN or proxy may cache them.
 - The store sits in the region the founder decides (NFR9.1), encrypted at rest, reached over TLS 1.2 or later.
 
 ## For Code Generation and the CI Pipeline
 
-- The revision header gains internal fields (build deadline, purpose, chunk list) and the current pointer gains a latest-started revision number; both are internal to this unit and change no contract. The four refinements to the functional spec in `security-design.md` section 10 join the Code Generation plan.
+- The revision header gains internal fields (build deadline, purpose, chunk list) and the current pointer gains a latest-started revision number; both are internal to this unit and change no contract. Of the refinements in `security-design.md` section 10, points 1 to 3 are now stated in the Functional Design; points 4 and 5 join the Code Generation plan. `buildReport` takes the revision `buildFindings` returned (CN-19, R-10 A), and chunks are at most 256 KB (R-12 A).
 - `.github/CODEOWNERS` names the founder as owner of the family-facing wording folder and of the CODEOWNERS file itself. The CI Pipeline stage sets the `main` rule listed in `security-design.md` section 14: pull requests only, code-owner approval, stale approvals dismissed, last push approved by someone else, no bypass for administrators. On a private repository this needs a paid GitHub plan.
 - Needs on case-processing (U5): call `buildFindings` only when at least 50 s of the step remain, and alert on failed or timed-out build steps.
 - The logger allow-list gains the events and labels in `security-design.md` section 9.
