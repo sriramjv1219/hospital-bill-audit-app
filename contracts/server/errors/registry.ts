@@ -16,7 +16,7 @@ export interface ErrorCodeDefinition {
 }
 
 /**
- * The closed error code registry: 33 codes, how each reaches a browser, and the handling
+ * The closed error code registry: 41 codes, how each reaches a browser, and the handling
  * entry for those that never do (BR1.2, BR1.6, BR1.7; Contract Design error code mapping
  * plus `NOT_IMPLEMENTED`, CN-5). `satisfies` keeps it exactly in step with {@link ErrorCode}.
  */
@@ -148,6 +148,37 @@ export const ERROR_REGISTRY = {
     handling: "never returned by a real unit (BR10.6)",
   },
   INTERNAL: { raisedBy: ["any"], browserCode: "INTERNAL", httpStatus: { default: 500 } },
+  // Added by change note CN-39 with test-set-quality (U10, Bolt 24; functional-spec.md section 9).
+  REAL_BILLS_NOT_ALLOWED: {
+    raisedBy: ["C14", "C6"],
+    browserCode: "REAL_BILLS_NOT_ALLOWED",
+    httpStatus: { default: 409 },
+  },
+  BETA_OFF: {
+    raisedBy: ["C6"],
+    handling: "the sink has no route; document-intake deletes the original and raises an alert",
+  },
+  SAME_PERSON: { raisedBy: ["C14"], browserCode: "SAME_PERSON", httpStatus: { default: 409 } },
+  LABELS_COMPLETE: {
+    raisedBy: ["C14"],
+    browserCode: "LABELS_COMPLETE",
+    httpStatus: { default: 409 },
+  },
+  LABELS_INCOMPLETE: {
+    raisedBy: ["C14"],
+    browserCode: "LABELS_INCOMPLETE",
+    httpStatus: { default: 409 },
+  },
+  ALREADY_RECONCILED: {
+    raisedBy: ["C14"],
+    browserCode: "ALREADY_RECONCILED",
+    httpStatus: { default: 409 },
+  },
+  ALREADY_IN_FORCE: {
+    raisedBy: ["C14"],
+    browserCode: "ALREADY_IN_FORCE",
+    httpStatus: { default: 409 },
+  },
 } as const satisfies Record<ErrorCode, ErrorCodeDefinition>;
 
 /** Every registry code, in registry order. */

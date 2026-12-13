@@ -1,7 +1,14 @@
 import "server-only";
 import { z } from "zod";
 import type { BillReaderAdapter, ScheduledJob } from "@/contracts/types/interfaces/c6";
-import { bytes, fraction, ids, versionLabel } from "@/contracts/server/schemas/primitives";
+import {
+  bytes,
+  calendarDate,
+  fraction,
+  ids,
+  sha256Hex,
+  versionLabel,
+} from "@/contracts/server/schemas/primitives";
 import {
   ACCESS_LOG_ACTIONS,
   ACCESS_LOG_TARGET_TYPES,
@@ -25,6 +32,16 @@ import {
   RatingBodyFields,
 } from "@/contracts/server/schemas/requests";
 import { PlanChoice, reasonFitsRating } from "@/contracts/server/vocabulary/feedback";
+import {
+  BILL_FEATURES,
+  BILL_TYPES,
+  CAPTURE_QUALITIES,
+  CELL_FIELD_PATTERN,
+  CELL_TEXT_MAX,
+  COVERAGE_LABEL_PATTERN,
+  TEST_BILL_FORMATS,
+  qualityFitsFormat,
+} from "@/contracts/server/vocabulary/testSet";
 
 /*
  * Input schemas for every operation of C6 to C14 (contract-summary.md). Each provider
@@ -447,26 +464,251 @@ export const SetRolesInput = z.strictObject({
 
 // ---------- C14 test-set-quality ----------
 
-/** Input schema of `registerTestBill` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const RegisterTestBillInput = z.strictObject({
-  staffId: ids.StaffId,
-  source: z.enum(["consented", "synthetic", "beta"]),
-  consent: z.unknown(),
-  coverageFields: z.record(z.string(), z.string().max(64)),
+/*
+ * Change note CN-39 (test-set-quality functional-spec.md section 10; code-generation Step 3): the C14
+ * inputs are typed with the shapes of test-set-quality entities.md instead of `z.unknown()`, and the
+ * Bolt 24 operations are added. Every schema is strict; the unit reads route bodies with its own
+ * strict reader, so an unlisted field is `UNLISTED_FIELD` and an unknown version
+ * `SCHEMA_VERSION_UNKNOWN` (NFR7.5).
+ */
+
+const coverageLabel = z.string().max(64).regex(COVERAGE_LABEL_PATTERN);
+
+/** The seven coverage attributes of a test bill (test-set-quality BR1.4). */
+export const TestBillCoverage = z
+  .strictObject({
+    indianState: coverageLabel,
+    hospitalType: coverageLabel,
+    procedureType: coverageLabel,
+    billType: z.enum(BILL_TYPES),
+    documentFormat: z.enum(TEST_BILL_FORMATS),
+    captureQuality: z.enum(CAPTURE_QUALITIES),
+    hasDischargeSummary: z.boolean(),
+  })
+  .superRefine((coverage, ctx) => {
+    if (!qualityFitsFormat(coverage.documentFormat, coverage.captureQuality)) {
+      ctx.addIssue({ code: "custom", path: ["captureQuality"], message: "quality and format" });
+    }
+  });
+
+/** The reference code written on a signed consent form: 6 to 16 letters and digits (BR3.2). */
+export const ReferenceCode = z.string().regex(/^[A-Za-z0-9]{6,16}$/);
+
+/** A new written consent (BR3.1): kind, date, collector and reference code; no contact details. */
+export const NewConsentInput = z.strictObject({
+  consentKind: z.literal("personal-network-written"),
+  givenOn: calendarDate,
+  referenceCode: ReferenceCode,
+  collectedBy: ids.StaffId,
 });
-/** Input schema of `submitLabels` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+
+/** The consent of a consented bill: an existing consent that is not withdrawn, or a new one. */
+export const ConsentChoice = z.union([
+  z.strictObject({ existing: ids.ContributorConsentId }),
+  z.strictObject({ new: NewConsentInput }),
+]);
+
+/** A synthetic bill's answer-key fingerprint (BR1.5, BR1.6): never the key's content. */
+export const AnswerKeyInput = z.strictObject({
+  fingerprint: sha256Hex,
+  generatorVersion: versionLabel,
+});
+
+/**
+ * Input schema of `registerTestBill` (C14; BR1.1 to BR1.6): a consented bill with its consent, or
+ * one synthetic bill with its generator ID and answer-key fingerprint. `beta` stays in the list of
+ * sources, but a beta bill arrives only through the BetaHandoverSink and is refused here.
+ */
+export const RegisterTestBillInput = z.discriminatedUnion("source", [
+  z.strictObject({
+    staffId: ids.StaffId,
+    source: z.literal("consented"),
+    consent: ConsentChoice,
+    coverage: TestBillCoverage,
+  }),
+  z.strictObject({
+    staffId: ids.StaffId,
+    source: z.literal("synthetic"),
+    testBillId: ids.TestBillId,
+    coverage: TestBillCoverage,
+    answerKey: AnswerKeyInput,
+  }),
+  z.strictObject({
+    staffId: ids.StaffId,
+    source: z.literal("beta"),
+    consent: ConsentChoice,
+    coverage: TestBillCoverage,
+  }),
+]);
+
+/** One bill of a synthetic set (W2; BR1.5): its generator ID, coverage and answer-key fingerprint. */
+export const SyntheticSetBill = z.strictObject({
+  testBillId: ids.TestBillId,
+  coverage: TestBillCoverage,
+  answerKey: AnswerKeyInput,
+});
+
+/** Input schema of `registerSyntheticSet` (C14 additive; W2, BR1.5): all or nothing. */
+export const RegisterSyntheticSetInput = z.strictObject({
+  staffId: ids.StaffId,
+  manifest: z.strictObject({
+    schemaVersion: z.literal(1),
+    notice: z.string().min(1).max(200),
+    testBillIds: z.array(ids.TestBillId).min(1).max(2000),
+  }),
+  bills: z.array(SyntheticSetBill).min(1).max(2000),
+});
+
+/** Input schema of `recordResidencyDecision` (C14 additive; BR10.1): ops with step-up. */
+export const RecordResidencyDecisionInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  decidedOn: calendarDate,
+  summary: z.string().min(1).max(500),
+  whereRecorded: z.string().min(1).max(500),
+});
+
+/** The most pages a test bill may have (security-design.md section 4). */
+export const MAX_TEST_BILL_PAGES = 60;
+/** The largest redacted page or original (security-design.md section 4). */
+export const MAX_TEST_PAGE_BYTES = 25_000_000;
+
+/** Input schema of `createUpload` (C14 additive; CN-TQ1): one redacted page, in 4 MiB chunks. */
+export const CreateUploadInput = z
+  .strictObject({
+    staffId: ids.StaffId,
+    testBillId: ids.TestBillId,
+    pageNumber: z.int().min(1).max(MAX_TEST_BILL_PAGES),
+    format: z.enum(["pdf", "png"]),
+    totalBytes: z.int().min(1).max(MAX_TEST_PAGE_BYTES),
+    chunkCount: z
+      .int()
+      .min(1)
+      .max(Math.ceil(MAX_TEST_PAGE_BYTES / CHUNK_SIZE)),
+  })
+  .superRefine((upload, ctx) => {
+    if (upload.chunkCount !== Math.ceil(upload.totalBytes / CHUNK_SIZE)) {
+      ctx.addIssue({ code: "custom", path: ["chunkCount"], message: "chunks of 4 MiB" });
+    }
+  });
+
+/** Input schema of `putChunk` (C14 additive; CN-TQ1): chunk `n` of an upload, counted from 1. */
+export const PutChunkInput = z.strictObject({
+  staffId: ids.StaffId,
+  testBillId: ids.TestBillId,
+  uploadId: ids.UploadId,
+  n: z
+    .int()
+    .min(1)
+    .max(Math.ceil(MAX_TEST_PAGE_BYTES / CHUNK_SIZE)),
+  bytes,
+});
+
+/** Input schema of `completeUpload` (C14 additive; CN-TQ1). */
+export const CompleteUploadInput = z.strictObject({
+  staffId: ids.StaffId,
+  testBillId: ids.TestBillId,
+  uploadId: ids.UploadId,
+});
+
+/** Input schema of `confirmIdentifierCheck` (C14 additive; BR2.3): by someone other than the redactor. */
+export const IdentifierCheckInput = z.strictObject({
+  staffId: ids.StaffId,
+  testBillId: ids.TestBillId,
+  outcome: z.enum(["no-identifier", "identifier-found"]),
+});
+
+/** A line's position on the bill: its page and its line on that page, both from 1 (BR4.7). */
+export const LinePosition = z.strictObject({
+  page: z.int().min(1).max(1000),
+  line: z.int().min(1).max(2000),
+});
+
+/** One cell of a page line as written: the runner's Cell form. */
+export const PageLineCell = z.strictObject({
+  field: z.string().regex(CELL_FIELD_PATTERN),
+  text: z.string().max(CELL_TEXT_MAX),
+});
+
+/** One page of a label's page lines (entities.md PageLines), without IDs: the unit sets them. */
+export const PageLinesInput = z.strictObject({
+  pageNumber: z.int().min(1).max(1000),
+  lines: z
+    .array(
+      z.strictObject({
+        cells: z.array(PageLineCell).max(64),
+        features: z.array(z.enum(BILL_FEATURES)).max(16),
+      }),
+    )
+    .max(2000),
+});
+
+/** One issue label by line position (entities.md IssueLabel, as submitted). */
+export const IssueLabelInput = z.strictObject({
+  checkId: ids.CheckId,
+  lines: z.array(LinePosition).max(20_000),
+});
+
+/**
+ * The label envelope (FD review-02 R-12): the LabelledBill without its `lineId` fields, each bill
+ * line carrying its position as `at: { page, line }`; the page lines; and the issue labels by
+ * position. The unit fills every `lineId` from the position, then runs bill-analysis's strict
+ * LabelledBill check through the injected validator (CN-51).
+ */
+export const LabelEnvelope = z.strictObject({
+  schemaVersion: z.literal(1),
+  labelledBill: z.record(z.string(), z.unknown()),
+  pageLines: z.array(PageLinesInput).min(1).max(1000),
+  issueLabels: z.array(IssueLabelInput).max(64),
+});
+
+/** Input schema of `submitLabels` (C14 test-set-quality; BR4): the label envelope of R-12. */
 export const SubmitLabelsInput = z.strictObject({
   staffId: ids.StaffId,
   testBillId: ids.TestBillId,
-  labels: z.unknown(),
+  labels: LabelEnvelope,
 });
-/** Input schema of `reconcile` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+
+/** How one difference between the two labels is settled (entities.md Settlement; BR5.2). */
+export const SettlementInput = z.strictObject({
+  differenceKey: z.string().min(1).max(500),
+  resolution: z.enum(["first-label", "second-label", "new-value"]),
+  value: z.string().min(1).max(20_000).optional(),
+  reason: z.string().min(1).max(2000),
+  publicSourceRef: z.string().min(1).max(500).optional(),
+});
+
+/** Input schema of `reconcile` (C14 test-set-quality; BR5.2, BR5.3): one settlement per difference. */
 export const ReconcileInput = z.strictObject({
   staffId: ids.StaffId,
   testBillId: ids.TestBillId,
-  resolution: z.unknown(),
+  resolution: z.strictObject({ settlements: z.array(SettlementInput).max(50_000) }),
   reason: z.string().min(1).max(2000),
 });
+
+/** Input of the C14 reads that name one bill (detail, labelling data, labels, differences). */
+export const TestBillRefInput = z.strictObject({
+  staffId: ids.StaffId,
+  testBillId: ids.TestBillId,
+});
+
+/** Input of the C14 list of test bills: a page of at most 200 rows, by keyset. */
+export const ListTestBillsInput = z.strictObject({
+  staffId: ids.StaffId,
+  after: ids.TestBillId.optional(),
+  limit: z.int().min(1).max(200).optional(),
+});
+
+/** Input of `readPage` (C14 additive): one redacted page's picture, by page number. */
+export const ReadTestPageInput = z.strictObject({
+  staffId: ids.StaffId,
+  testBillId: ids.TestBillId,
+  page: z.int().min(1).max(MAX_TEST_BILL_PAGES),
+});
+
+/** Input of the C14 reads that name no bill (coverage report, residency decision). */
+export const TestSetStaffInput = z.strictObject({ staffId: ids.StaffId });
+
 /** Input schema of `withdraw` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const WithdrawInput = z.strictObject({ staffId: ids.StaffId, testBillId: ids.TestBillId });
 /** `file` is read by the version-first reader (BR4.1, BR4.2), not by this schema. */

@@ -1,0 +1,328 @@
+import "@/units/test-set-quality/boundary";
+import { z } from "zod";
+import type { Result } from "@/contracts/types/errors";
+import type { StaffRole } from "@/contracts/types/interfaces/units";
+import { fail, ok } from "@/contracts/server/errors/result";
+import { CHUNK_SIZE } from "@/contracts/server/schemas/operations";
+import {
+  internalBoundary,
+  type Caller,
+  type InternalCall,
+  type InternalHandler,
+  type InternalReply,
+} from "@/units/rules-access/routes/boundary";
+
+/*
+ * The Bolt 24 test-set routes (C2; CN-40, CN-TQ1, CN-TQ7; code-generation Step 22). Each is built
+ * with rules-access's internal boundary, which checks the Origin, the staff session, the API rate
+ * limit and the body size before anything else. The role check and its access-log entry happen in
+ * the unit's own `authorize` call (allowed or denied), so every route sets `authorizeInCall`. The
+ * boundary's schema only shapes the request; the unit reads the body with its own strict reader, so
+ * an unlisted field answers UNLISTED_FIELD and an unknown version SCHEMA_VERSION_UNKNOWN (NFR7.5).
+ * The caller's staff ID and the path's IDs are added by the route: a body may not carry them.
+ */
+
+const LABELLERS: readonly StaffRole[] = ["ops", "domain-admin"];
+const OPS: readonly StaffRole[] = ["ops"];
+
+/** The body limit of label submissions (4 MiB; the default for other JSON bodies is 64 KiB). */
+export const LABEL_BODY_BYTES = 4_194_304;
+
+const NO_QUERY = z.strictObject({});
+const NO_BODY = z.undefined();
+const ANY_BODY = z.unknown();
+const segment = z.string().min(1).max(64);
+const BillParams = z.strictObject({ testBillId: segment });
+const PageParams = z.strictObject({ testBillId: segment, page: segment });
+const UploadParams = z.strictObject({ testBillId: segment, uploadId: segment });
+const ChunkParams = z.strictObject({ testBillId: segment, uploadId: segment, n: segment });
+
+/** `?after=&limit=` of the list route (performance design 4: at most 200 rows a page). */
+const PageQuery = z.strictObject({
+  after: z.string().min(1).max(64).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]{0,2}$/)
+    .optional(),
+});
+
+const callerOf = (caller: Caller | undefined): Caller => {
+  // The boundary only runs a session route's call with a caller; reaching here without one is a bug.
+  if (!caller) throw new Error("session route without a caller");
+  return caller;
+};
+
+/** A path number, or the text as it came so the unit's strict check refuses it. */
+const numberOf = (text: string): number | string =>
+  /^[1-9][0-9]{0,3}$/.test(text) ? Number(text) : text;
+
+/** The body as unit input fields: an object without the fields the route itself supplies. */
+function bodyFields(body: unknown, fromPath: boolean): Result<Record<string, unknown>> {
+  if (body === undefined) return ok({});
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return fail("VALIDATION_FAILED", "body is not an object");
+  }
+  const routeFields = [
+    "staffId",
+    "staffSessionId",
+    ...(fromPath ? ["testBillId", "uploadId"] : []),
+  ];
+  for (const key of routeFields) {
+    if (key in body) return fail("UNLISTED_FIELD", `body.${key} is set by the route`);
+  }
+  return ok(body as Record<string, unknown>);
+}
+
+const json = (status: number, body?: unknown): Result<InternalReply> =>
+  ok(body === undefined ? { status } : { status, json: body });
+
+/** The unit the routes reach, from the process container. */
+type Unit = InternalCall<unknown>["container"]["testSetQuality"];
+
+interface RouteSpec<S extends z.ZodType> {
+  readonly changesState: boolean;
+  readonly roles: readonly StaffRole[];
+  readonly input: S;
+  readonly body?: "json" | "bytes";
+  readonly maxBodyBytes?: number;
+  readonly pathParams?: boolean;
+}
+
+/** A staff route: session, API rate limit, the unit's own authorize. */
+function staffRoute<S extends z.ZodType>(
+  spec: RouteSpec<S>,
+  run: (unit: Unit, caller: Caller, input: z.output<S>) => Promise<Result<InternalReply>>,
+): InternalHandler {
+  return internalBoundary(
+    {
+      changesState: spec.changesState,
+      access: "session",
+      roles: spec.roles,
+      authorizeInCall: true,
+      rateLimit: "api",
+      ...(spec.body ? { body: spec.body } : {}),
+      ...(spec.maxBodyBytes !== undefined ? { maxBodyBytes: spec.maxBodyBytes } : {}),
+      ...(spec.pathParams ? { pathParams: true } : {}),
+      input: spec.input,
+    },
+    async ({ input, caller, container }) => run(container.testSetQuality, callerOf(caller), input),
+  );
+}
+
+/** A JSON POST whose body becomes the unit input with the caller (and the bill) added. */
+function postRoute(
+  roles: readonly StaffRole[],
+  status: number,
+  call: (unit: Unit, input: Record<string, unknown>) => Promise<Result<unknown>>,
+  options: {
+    readonly bill?: boolean;
+    readonly maxBodyBytes?: number;
+    readonly stepUp?: boolean;
+  } = {},
+): InternalHandler {
+  const input = options.bill
+    ? z.strictObject({ query: NO_QUERY, body: ANY_BODY, params: BillParams })
+    : z.strictObject({ query: NO_QUERY, body: ANY_BODY });
+  return staffRoute(
+    {
+      changesState: true,
+      roles,
+      input,
+      body: "json",
+      ...(options.maxBodyBytes !== undefined ? { maxBodyBytes: options.maxBodyBytes } : {}),
+      ...(options.bill ? { pathParams: true } : {}),
+    },
+    async (unit, caller, i) => {
+      const fields = bodyFields(i.body, options.bill === true);
+      if (!fields.ok) return fields;
+      const params = "params" in i ? (i.params as { testBillId: string }) : undefined;
+      const done = await call(unit, {
+        ...fields.value,
+        staffId: caller.staffId,
+        ...(options.stepUp ? { staffSessionId: caller.staffSessionId } : {}),
+        ...(params ? { testBillId: params.testBillId } : {}),
+      });
+      if (!done.ok) return done;
+      return json(status, done.value ?? undefined);
+    },
+  );
+}
+
+/** A GET of one bill (the caller and the bill ID only). */
+function billRead(
+  call: (unit: Unit, input: { staffId: string; testBillId: string }) => Promise<Result<unknown>>,
+) {
+  return staffRoute(
+    {
+      changesState: false,
+      roles: LABELLERS,
+      input: z.strictObject({ query: NO_QUERY, body: NO_BODY, params: BillParams }),
+      pathParams: true,
+    },
+    async (unit, caller, i) => {
+      const done = await call(unit, { staffId: caller.staffId, testBillId: i.params.testBillId });
+      return done.ok ? json(200, done.value) : done;
+    },
+  );
+}
+
+const asInput = <T>(value: unknown) => value as T;
+
+const listBills = staffRoute(
+  {
+    changesState: false,
+    roles: LABELLERS,
+    input: z.strictObject({ query: PageQuery, body: NO_BODY }),
+  },
+  async (unit, caller, i) => {
+    const done = await unit.listTestBills({
+      staffId: caller.staffId,
+      ...(i.query.after !== undefined ? { after: asInput(i.query.after) } : {}),
+      ...(i.query.limit !== undefined ? { limit: Number(i.query.limit) } : {}),
+    });
+    return done.ok ? json(200, done.value) : done;
+  },
+);
+
+const coverage = staffRoute(
+  {
+    changesState: false,
+    roles: LABELLERS,
+    input: z.strictObject({ query: NO_QUERY, body: NO_BODY }),
+  },
+  async (unit, caller) => {
+    const done = await unit.coverageReport({ staffId: caller.staffId });
+    return done.ok ? json(200, done.value) : done;
+  },
+);
+
+const readDecision = staffRoute(
+  { changesState: false, roles: OPS, input: z.strictObject({ query: NO_QUERY, body: NO_BODY }) },
+  async (unit, caller) => {
+    const done = await unit.readResidencyDecision({ staffId: caller.staffId });
+    return done.ok ? json(200, done.value) : done;
+  },
+);
+
+const putChunk = staffRoute(
+  {
+    changesState: true,
+    roles: OPS,
+    input: z.strictObject({ query: NO_QUERY, body: z.instanceof(Uint8Array), params: ChunkParams }),
+    body: "bytes",
+    maxBodyBytes: CHUNK_SIZE,
+    pathParams: true,
+  },
+  async (unit, caller, i) => {
+    const done = await unit.putChunk(
+      asInput({
+        staffId: caller.staffId,
+        testBillId: i.params.testBillId,
+        uploadId: i.params.uploadId,
+        n: numberOf(i.params.n),
+        bytes: i.body,
+      }),
+    );
+    return done.ok ? json(204) : done;
+  },
+);
+
+const completeUpload = staffRoute(
+  {
+    changesState: true,
+    roles: OPS,
+    input: z.strictObject({ query: NO_QUERY, body: NO_BODY, params: UploadParams }),
+    pathParams: true,
+  },
+  async (unit, caller, i) => {
+    const done = await unit.completeUpload(
+      asInput({
+        staffId: caller.staffId,
+        testBillId: i.params.testBillId,
+        uploadId: i.params.uploadId,
+      }),
+    );
+    return done.ok ? json(200, done.value) : done;
+  },
+);
+
+const readPage = staffRoute(
+  {
+    changesState: false,
+    roles: LABELLERS,
+    input: z.strictObject({ query: NO_QUERY, body: NO_BODY, params: PageParams }),
+    pathParams: true,
+  },
+  async (unit, caller, i) => {
+    const done = await unit.readPage(
+      asInput({
+        staffId: caller.staffId,
+        testBillId: i.params.testBillId,
+        page: numberOf(i.params.page),
+      }),
+    );
+    if (!done.ok) return done;
+    return ok({
+      status: 200,
+      file: {
+        bytes: done.value.bytes,
+        contentType: done.value.contentType,
+        filename: done.value.filename,
+      },
+    });
+  },
+);
+
+const health = internalBoundary(
+  {
+    changesState: false,
+    access: "public",
+    rateLimit: "none",
+    input: z.strictObject({ query: NO_QUERY, body: NO_BODY }),
+  },
+  async ({ container }) => {
+    const status = await container.testSetQuality.health();
+    return json(status === "ok" ? 200 : 503, { status });
+  },
+);
+
+/** The Bolt 24 test-set routes by C2 path and method; `app/internal/api/**` re-exports them. */
+export const TEST_SET_ROUTES: Readonly<Record<string, Readonly<Record<string, InternalHandler>>>> =
+  Object.freeze({
+    "/test-bills": {
+      GET: listBills,
+      POST: postRoute(OPS, 201, (unit, i) => unit.registerTestBill(asInput(i))),
+    },
+    "/test-bills/coverage": { GET: coverage },
+    "/test-bills/{testBillId}": { GET: billRead((unit, i) => unit.readTestBill(asInput(i))) },
+    "/test-bills/{testBillId}/uploads": {
+      POST: postRoute(OPS, 201, (unit, i) => unit.createUpload(asInput(i)), { bill: true }),
+    },
+    "/test-bills/{testBillId}/uploads/{uploadId}/chunks/{n}": { PUT: putChunk },
+    "/test-bills/{testBillId}/uploads/{uploadId}/complete": { POST: completeUpload },
+    "/test-bills/{testBillId}/pages/{page}": { GET: readPage },
+    "/test-bills/{testBillId}/identifier-check": {
+      POST: postRoute(LABELLERS, 200, (unit, i) => unit.confirmIdentifierCheck(asInput(i)), {
+        bill: true,
+      }),
+    },
+    "/test-bills/{testBillId}/labels": {
+      POST: postRoute(LABELLERS, 201, (unit, i) => unit.submitLabels(asInput(i)), {
+        bill: true,
+        maxBodyBytes: LABEL_BODY_BYTES,
+      }),
+    },
+    "/test-bills/{testBillId}/differences": {
+      GET: billRead((unit, i) => unit.readDifferences(asInput(i))),
+    },
+    "/test-bills/{testBillId}/reconciliation": {
+      POST: postRoute(LABELLERS, 201, (unit, i) => unit.reconcile(asInput(i)), { bill: true }),
+    },
+    "/residency-decision": {
+      GET: readDecision,
+      POST: postRoute(OPS, 201, (unit, i) => unit.recordResidencyDecision(asInput(i)), {
+        stepUp: true,
+      }),
+    },
+    "/test-set/health": { GET: health },
+  });

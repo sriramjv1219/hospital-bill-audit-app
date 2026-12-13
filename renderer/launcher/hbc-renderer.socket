@@ -1,0 +1,16 @@
+# The renderer launcher's socket (test-set-quality code-generation Q4 A; infrastructure-specification
+# "How the host starts it", process form). One connection is one file: systemd starts one renderer
+# per connection (Accept=yes). Only the app user's group may connect.
+[Unit]
+Description=Test-set renderer launcher socket
+
+[Socket]
+ListenStream=/run/hbc-renderer.sock
+Accept=yes
+SocketMode=0660
+SocketUser=root
+SocketGroup=hbc-render-clients
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

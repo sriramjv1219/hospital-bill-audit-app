@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SourcesRead",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": [
+        "arn:aws:s3:::${PAGES_BUCKET}/bills/*",
+        "arn:aws:s3:::${WORKING_BUCKET}/quarantine/*"
+      ]
+    },
+    {
+      "Sid": "PicturesWriteDelete",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:DeleteObject"],
+      "Resource": [
+        "arn:aws:s3:::${PAGES_BUCKET}/bills/*/render/*",
+        "arn:aws:s3:::${WORKING_BUCKET}/quarantine/*/render/*"
+      ]
+    }
+  ]
+}

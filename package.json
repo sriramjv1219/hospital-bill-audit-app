@@ -31,7 +31,14 @@
     "job:key-retirement": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs units/bill-analysis/jobs/keyRetirementMain.ts",
     "test:db:up": "node scripts/rules-access/test-db.mjs up",
     "test:db:down": "node scripts/rules-access/test-db.mjs down",
-    "test:db": "jest --config jest.db.config.ts tests/db/rules-access tests/db/accuracy-runner tests/db/feedback-insights",
+    "test:s3:up": "node scripts/test-set-quality/test-s3.mjs up",
+    "test:s3:down": "node scripts/test-set-quality/test-s3.mjs down",
+    "test-set-quality:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/test-set-quality/migrate.ts",
+    "test-set-quality:fixtures": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/test-set-quality/make-fixtures.ts",
+    "renderer:build": "node renderer/build.mjs",
+    "renderer:lock": "node scripts/renderer-lock.mjs",
+    "test:renderer": "jest -c jest.renderer.config.ts tests/renderer",
+    "test:db": "jest --config jest.db.config.ts tests/db/rules-access tests/db/accuracy-runner tests/db/feedback-insights tests/db/test-set-quality",
     "rules-access:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/migrate.ts",
     "rules-access:load-sample": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/load-sample.ts",
     "rules-access:large-import": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/large-import.ts",
@@ -49,6 +56,7 @@
     "accuracy:snapshot": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/accuracy/snapshot.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1189.0",
     "@napi-rs/canvas": "1.1.1",
     "@tesseract.js-data/eng": "1.0.0",
     "next": "16.4.6",

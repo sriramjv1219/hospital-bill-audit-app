@@ -17,6 +17,7 @@ import {
   SetRolesBody,
 } from "@/contracts/server/schemas/requests";
 import { AccuracyRunResult } from "@/contracts/server/schemas/shapes";
+import * as Ops from "@/contracts/server/schemas/operations";
 
 /** The staff roles (FR15.2). */
 export type StaffRoleName = "ops" | "domain-admin" | "support";
@@ -30,6 +31,8 @@ export interface InternalRoute {
   readonly roles?: readonly StaffRoleName[];
   readonly params?: z.ZodObject;
   readonly body?: z.ZodType;
+  /** A binary body (an upload chunk), sent as `application/octet-stream` (test-set-quality CN-TQ1). */
+  readonly bytesBody?: true;
   readonly success: { readonly status: number; readonly description: string };
   readonly errors: readonly ErrorCode[];
 }
@@ -37,6 +40,27 @@ export interface InternalRoute {
 const checkParams = z.strictObject({ checkId: ids.CheckId });
 const changeParams = z.strictObject({ changeId: ids.ChangeId });
 const testBillParams = z.strictObject({ testBillId: ids.TestBillId });
+const uploadParams = z.strictObject({ testBillId: ids.TestBillId, uploadId: ids.UploadId });
+
+/*
+ * The request bodies of the test-set routes (test-set-quality Bolt 24; CN-39, CN-TQ1): the C14 input
+ * without the fields the route supplies (the caller's staff ID and session, and the path's IDs).
+ */
+const withoutRouteFields = <T extends z.ZodRawShape>(shape: T, drop: readonly string[]) =>
+  z.strictObject(Object.fromEntries(Object.entries(shape).filter(([k]) => !drop.includes(k))));
+const RegisterTestBillBody = z.union(
+  Ops.RegisterTestBillInput.options.map((o) => withoutRouteFields(o.shape, ["staffId"])),
+);
+const CreateUploadBody = withoutRouteFields(Ops.CreateUploadInput.shape, ["staffId", "testBillId"]);
+const IdentifierCheckBody = withoutRouteFields(Ops.IdentifierCheckInput.shape, ["staffId", "testBillId"]);
+const LabelsBody = withoutRouteFields(Ops.SubmitLabelsInput.shape, ["staffId", "testBillId"]);
+const ReconcileBody = withoutRouteFields(Ops.ReconcileInput.shape, ["staffId", "testBillId"]);
+const ResidencyDecisionBody = withoutRouteFields(Ops.RecordResidencyDecisionInput.shape, [
+  "staffId",
+  "staffSessionId",
+]);
+const LABELLER_ROLES: StaffRoleName[] = ["ops", "domain-admin"];
+const STRICT_ERRORS: readonly ErrorCode[] = ["UNLISTED_FIELD", "SCHEMA_VERSION_UNKNOWN", "RATE_LIMITED"];
 
 const read = (summary: string, roles: StaffRoleName[]): InternalRoute => ({
   summary,
@@ -280,36 +304,136 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
     },
   },
   "/test-bills": {
-    GET: read("List test bills with source and coverage fields, never content.", [
-      "ops",
-      "domain-admin",
-    ]),
+    GET: {
+      ...read("List test bills with source and coverage fields, never content.", LABELLER_ROLES),
+      errors: STRICT_ERRORS,
+    },
     POST: {
-      summary: "Register a consented or synthetic test bill (FR16.2).",
+      summary: "Register a consented or synthetic test bill (FR16.2; BR1.1 to BR1.6, BR3.1, BR3.2).",
       changesState: true,
       roles: ["ops"],
+      body: RegisterTestBillBody,
       success: { status: 201, description: "registered" },
-      errors: [],
+      errors: ["REAL_BILLS_NOT_ALLOWED", "NOT_FOUND", ...STRICT_ERRORS],
+    },
+  },
+  "/test-bills/coverage": {
+    GET: {
+      ...read("The coverage report of the in-set bills against 300 (BR9.6).", LABELLER_ROLES),
+      errors: STRICT_ERRORS,
+    },
+  },
+  "/test-bills/{testBillId}": {
+    GET: {
+      ...read("One test bill with its state, coverage and redacted page numbers.", LABELLER_ROLES),
+      params: testBillParams,
+      errors: ["NOT_FOUND", ...STRICT_ERRORS],
+    },
+  },
+  "/test-bills/{testBillId}/uploads": {
+    POST: {
+      summary: "Open a 24-hour upload of one redacted page in 4 MiB chunks (CN-TQ1).",
+      changesState: true,
+      roles: ["ops"],
+      params: testBillParams,
+      body: CreateUploadBody,
+      success: { status: 201, description: "upload opened" },
+      errors: ["NOT_FOUND", "REAL_BILLS_NOT_ALLOWED", ...STRICT_ERRORS],
+    },
+  },
+  "/test-bills/{testBillId}/uploads/{uploadId}/chunks/{n}": {
+    PUT: {
+      summary: "Put chunk n of an upload: 4 MiB at most; a repeat must have the same length.",
+      changesState: true,
+      roles: ["ops"],
+      params: uploadParams.extend({ n: z.int().min(1).max(6) }),
+      bytesBody: true,
+      success: { status: 204, description: "chunk stored" },
+      errors: ["NOT_FOUND", "RATE_LIMITED"],
+    },
+  },
+  "/test-bills/{testBillId}/uploads/{uploadId}/complete": {
+    POST: {
+      summary:
+        "Complete an upload: quota, fingerprint and signature, the one-page PDF check (security-design 4).",
+      changesState: true,
+      roles: ["ops"],
+      params: uploadParams,
+      success: { status: 200, description: "page stored, with its SHA-256" },
+      errors: ["NOT_FOUND", "RATE_LIMITED"],
+    },
+  },
+  "/test-bills/{testBillId}/pages/{page}": {
+    GET: {
+      ...read(
+        "One redacted page's picture (image/png, sandboxed, inline, page-NN.png); one access-log entry each.",
+        LABELLER_ROLES,
+      ),
+      params: testBillParams.extend({ page: z.int().min(1).max(60) }),
+      errors: ["NOT_FOUND", "RATE_LIMITED"],
+    },
+  },
+  "/test-bills/{testBillId}/identifier-check": {
+    POST: {
+      summary: "Confirm no visible identifier, or report one (the bill is deleted); not the redactor (BR2.3).",
+      changesState: true,
+      roles: LABELLER_ROLES,
+      params: testBillParams,
+      body: IdentifierCheckBody,
+      success: { status: 200, description: "in-set or deleted" },
+      errors: ["SAME_PERSON", "NOT_FOUND", ...STRICT_ERRORS],
     },
   },
   "/test-bills/{testBillId}/labels": {
     POST: {
       summary: "Submit one labeller's labels; the other's are never returned (FR16.7).",
       changesState: true,
-      roles: ["ops", "domain-admin"],
+      roles: LABELLER_ROLES,
       params: testBillParams,
+      body: LabelsBody,
       success: { status: 201, description: "stored" },
-      errors: ["NOT_FOUND"],
+      errors: ["NOT_FOUND", "LABELS_COMPLETE", ...STRICT_ERRORS],
+    },
+  },
+  "/test-bills/{testBillId}/differences": {
+    GET: {
+      ...read("The differences between the two labels, once both exist (BR5.1).", LABELLER_ROLES),
+      params: testBillParams,
+      errors: ["NOT_FOUND", "LABELS_INCOMPLETE", ...STRICT_ERRORS],
     },
   },
   "/test-bills/{testBillId}/reconciliation": {
     POST: {
       summary: "Record the reconciliation with its reason (FR16.5).",
       changesState: true,
-      roles: ["ops", "domain-admin"],
+      roles: LABELLER_ROLES,
       params: testBillParams,
+      body: ReconcileBody,
       success: { status: 201, description: "stored" },
-      errors: ["NOT_FOUND"],
+      errors: ["NOT_FOUND", "LABELS_INCOMPLETE", "ALREADY_RECONCILED", ...STRICT_ERRORS],
+    },
+  },
+  "/residency-decision": {
+    GET: {
+      ...read("Whether the founder's residency decision is in force, and its record (BR10).", ["ops"]),
+      errors: STRICT_ERRORS,
+    },
+    POST: {
+      summary: "Record the residency decision; ops with a recent second factor (BR10.1).",
+      changesState: true,
+      roles: ["ops"],
+      body: ResidencyDecisionBody,
+      success: { status: 201, description: "recorded" },
+      errors: ["STEP_UP_REQUIRED", "ALREADY_IN_FORCE", ...STRICT_ERRORS],
+    },
+  },
+  "/test-set/health": {
+    GET: {
+      summary: "Answers ok or degraded for the test-set store and file area; no data and no session.",
+      public: true,
+      changesState: false,
+      success: { status: 200, description: "ok (503 with degraded otherwise)" },
+      errors: [],
     },
   },
   "/test-bills/{testBillId}/withdrawal": {

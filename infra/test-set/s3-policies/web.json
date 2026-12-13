@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PagesReadWriteDelete",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": ["arn:aws:s3:::${PAGES_BUCKET}/bills/*"]
+    },
+    {
+      "Sid": "QuarantineAndUploadsReadWriteDelete",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": [
+        "arn:aws:s3:::${WORKING_BUCKET}/quarantine/*",
+        "arn:aws:s3:::${WORKING_BUCKET}/uploads/*"
+      ]
+    },
+    {
+      "Sid": "ExportsReadDelete",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:DeleteObject"],
+      "Resource": ["arn:aws:s3:::${WORKING_BUCKET}/exports/*"]
+    },
+    {
+      "Sid": "HealthProbeRead",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": ["arn:aws:s3:::${WORKING_BUCKET}/health/probe"]
+    }
+  ]
+}

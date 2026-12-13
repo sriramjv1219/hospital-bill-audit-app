@@ -265,6 +265,136 @@ function recordClientSyntax(names) {
   };
 }
 
+/**
+ * Import boundaries for the test-set-quality unit (test-set-quality code-generation plan Step 1;
+ * security-design sections 1 to 5; NFR7.2, NFR7.3, NFR16.1, TS-9):
+ * - test-set-quality imports only contracts: never the app and no other unit (rules-access,
+ *   feedback-insights and bill-analysis arrive as interfaces, injected by the container), except
+ *   `routes/**`, which may import only `@/units/rules-access/routes/boundary`;
+ * - only `store/pg/**` and `store/migrate.ts` import `pg` (and `scripts/test-set-quality/**`,
+ *   outside the unit); only `files/s3/**` imports `@aws-sdk/client-s3`;
+ * - each credential's client stays with its module: the web client in `uploads/`, `labels/`,
+ *   `withdrawal/`, `sink/`, `health/` and `export/parts`; the job client in `jobs/` and `restore/`;
+ *   the export client in `export/builder` and `export/claim`; the render client in
+ *   `render/renderJob.ts` (`store/pg/` and `files/s3/` compose them);
+ * - only `render/transports/**` opens a process or a socket;
+ * - `setCheckLive` only in `promotion/`, `groupedRatings` only in `dashboard/`, a call of
+ *   `.checkAccess(` only in `export/`;
+ * - no usage-reporting package anywhere in the unit.
+ */
+const tsPgRestriction = {
+  name: "pg",
+  message:
+    "Only units/test-set-quality/store/pg, store/migrate.ts and scripts/test-set-quality may import pg (NFR7.3).",
+};
+const tsS3Restriction = {
+  name: "@aws-sdk/client-s3",
+  message: "Only units/test-set-quality/files/s3 may import @aws-sdk/client-s3 (NFR7.3).",
+};
+const ONLY_TRANSPORTS =
+  "Only units/test-set-quality/render/transports may open processes or sockets (NFR7.7).";
+const tsProcessModules = ["node:child_process", "child_process", "node:net", "net"].map((name) => ({
+  name,
+  message: ONLY_TRANSPORTS,
+}));
+const USAGE_REPORTING =
+  "No usage-reporting package in the test set (NFR8.1; team rule on usage reporting).";
+const usageReportingPatterns = [
+  {
+    group: [
+      "@vercel/analytics",
+      "@vercel/analytics/*",
+      "@vercel/speed-insights",
+      "@vercel/speed-insights/*",
+      "@sentry/*",
+      "posthog-js",
+      "posthog-node",
+      "mixpanel",
+      "mixpanel-browser",
+      "@segment/*",
+      "@amplitude/*",
+      "@datadog/*",
+      "dd-trace",
+      "newrelic",
+      "@bugsnag/*",
+      "logrocket",
+    ],
+    message: USAGE_REPORTING,
+  },
+];
+const testSetPaths = [
+  pinoRestriction,
+  cryptoRandomRestriction,
+  cryptoRandomRestrictionBare,
+  tsPgRestriction,
+  tsS3Restriction,
+  ...tsProcessModules,
+];
+const credentialClient = (folder, file, where) => ({
+  regex: `(^|/)${folder}/${file}(\\.ts)?$`,
+  message: `The ${file} credential client is used only in ${where} (NFR7.3).`,
+});
+const TS_WEB_WHERE = "uploads/, labels/, withdrawal/, sink/, health/ and export/parts";
+const tsClients = {
+  web: [
+    credentialClient("files/s3", "webClient", TS_WEB_WHERE),
+    credentialClient("store/pg", "appClient", TS_WEB_WHERE),
+  ],
+  job: [
+    credentialClient("files/s3", "jobClient", "jobs/ and restore/"),
+    credentialClient("store/pg", "jobClient", "jobs/ and restore/"),
+  ],
+  export: [
+    credentialClient("files/s3", "exportClient", "export/builder and export/claim"),
+    credentialClient("store/pg", "exportClient", "export/builder and export/claim"),
+  ],
+  render: [
+    credentialClient("files/s3", "renderClient", "render/renderJob.ts"),
+    credentialClient("store/pg", "renderClient", "render/renderJob.ts"),
+  ],
+};
+const allTsClients = Object.values(tsClients).flat();
+/** The test-set-quality import rule, with some modules or credential clients allowed. */
+function testSetImports({ allowModules = [], allowClients = [], allowBoundary = false } = {}) {
+  const otherUnits = allowBoundary
+    ? "^@/units/(?!test-set-quality(/|$)|rules-access/routes/boundary$)"
+    : "^@/units/(?!test-set-quality(/|$))";
+  return [
+    "error",
+    {
+      paths: testSetPaths.filter((p) => !allowModules.includes(p.name)),
+      patterns: [
+        {
+          group: ["@/app/*", "@/app/**"],
+          message: "units/test-set-quality never imports the app.",
+        },
+        {
+          regex: otherUnits,
+          message: allowBoundary
+            ? "test-set-quality routes import only @/units/rules-access/routes/boundary (TS-9)."
+            : "test-set-quality imports only contracts; other units arrive through interfaces (TS-9).",
+        },
+        ...usageReportingPatterns,
+        ...allTsClients.filter((p) => !allowClients.includes(p)),
+      ],
+    },
+  ];
+}
+const checkAccessSyntax = {
+  selector: "CallExpression[callee.property.name='checkAccess']",
+  message: "Only units/test-set-quality/export calls checkAccess (security-design section 3).",
+};
+/** The test-set-quality syntax rule, less the parts a folder is allowed. */
+function testSetSyntax({ setCheckLive = false, groupedRatings = false, checkAccess = false } = {}) {
+  return [
+    "error",
+    ...(setCheckLive ? [] : [setCheckLiveSyntax]),
+    ...(groupedRatings ? [] : [groupedRatingsSyntax]),
+    ...(checkAccess ? [] : [checkAccessSyntax]),
+    recordClientSyntax("writerClient|readerClient|deletionClient|totalClient"),
+  ];
+}
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -316,13 +446,22 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // test-set-quality: setCheckLive only in promotion/, groupedRatings only in dashboard/,
+    // checkAccess only in export/ (plan Step 1).
     files: ["units/test-set-quality/**"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        recordClientSyntax("writerClient|readerClient|deletionClient|totalClient"),
-      ],
-    },
+    rules: { "no-restricted-syntax": testSetSyntax() },
+  },
+  {
+    files: ["units/test-set-quality/promotion/**"],
+    rules: { "no-restricted-syntax": testSetSyntax({ setCheckLive: true }) },
+  },
+  {
+    files: ["units/test-set-quality/dashboard/**"],
+    rules: { "no-restricted-syntax": testSetSyntax({ groupedRatings: true }) },
+  },
+  {
+    files: ["units/test-set-quality/export/**"],
+    rules: { "no-restricted-syntax": testSetSyntax({ checkAccess: true }) },
   },
   {
     files: ["units/rules-access/changes/**"],
@@ -459,9 +598,69 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // The test-set-quality unit is the only caller of `setCheckLive`; it may import the module.
     files: ["units/test-set-quality/**"],
-    rules: { "no-restricted-imports": ["error", { paths: [pinoRestriction] }] },
+    rules: { "no-restricted-imports": testSetImports() },
+  },
+  {
+    files: ["units/test-set-quality/routes/**"],
+    rules: { "no-restricted-imports": testSetImports({ allowBoundary: true }) },
+  },
+  {
+    // The pools and clients themselves, which compose one another.
+    files: ["units/test-set-quality/store/pg/**"],
+    rules: {
+      "no-restricted-imports": testSetImports({ allowModules: ["pg"], allowClients: allTsClients }),
+    },
+  },
+  {
+    files: ["units/test-set-quality/store/migrate.ts"],
+    rules: { "no-restricted-imports": testSetImports({ allowModules: ["pg"] }) },
+  },
+  {
+    files: ["units/test-set-quality/files/s3/**"],
+    rules: {
+      "no-restricted-imports": testSetImports({
+        allowModules: ["@aws-sdk/client-s3"],
+        allowClients: allTsClients,
+      }),
+    },
+  },
+  {
+    files: ["units/test-set-quality/render/transports/**"],
+    rules: {
+      "no-restricted-imports": testSetImports({
+        allowModules: tsProcessModules.map((p) => p.name),
+      }),
+    },
+  },
+  {
+    files: [
+      "units/test-set-quality/uploads/**",
+      "units/test-set-quality/labels/**",
+      "units/test-set-quality/withdrawal/**",
+      "units/test-set-quality/sink/**",
+      "units/test-set-quality/health/**",
+      "units/test-set-quality/export/parts*",
+      "units/test-set-quality/export/parts/**",
+    ],
+    rules: { "no-restricted-imports": testSetImports({ allowClients: tsClients.web }) },
+  },
+  {
+    files: ["units/test-set-quality/jobs/**", "units/test-set-quality/restore/**"],
+    rules: { "no-restricted-imports": testSetImports({ allowClients: tsClients.job }) },
+  },
+  {
+    files: [
+      "units/test-set-quality/export/builder*",
+      "units/test-set-quality/export/builder/**",
+      "units/test-set-quality/export/claim*",
+      "units/test-set-quality/export/claim/**",
+    ],
+    rules: { "no-restricted-imports": testSetImports({ allowClients: tsClients.export }) },
+  },
+  {
+    files: ["units/test-set-quality/render/renderJob.ts"],
+    rules: { "no-restricted-imports": testSetImports({ allowClients: tsClients.render }) },
   },
   {
     files: ["units/accuracy-runner/**"],
@@ -567,6 +766,7 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
     "openapi/**",
+    "renderer/dist/**",
   ]),
 ]);
 

@@ -567,6 +567,27 @@ paths:
   /test-bills:
     get: { summary: "List test bills with source and coverage fields, never content", x-roles: [ops, domain-admin], responses: { '200': { description: bills } } }
     post: { summary: "Register a consented or synthetic test bill (FR16.2)", x-roles: [ops], responses: { '201': { description: registered } } }
+  /test-bills/coverage:
+    get: { summary: "The coverage report of the in-set bills against 300 (BR9.6; CN-40)", x-roles: [ops, domain-admin], responses: { '200': { description: coverage } } }
+  /test-bills/{testBillId}:
+    get: { summary: "One test bill with its state, coverage and redacted page numbers, never content (CN-40)", x-roles: [ops, domain-admin], responses: { '200': { description: the bill }, '404': { description: NOT_FOUND } } }
+  /test-bills/{testBillId}/uploads:
+    post: { summary: "Open a 24-hour upload of one redacted page in 4 MiB chunks (CN-TQ1; CN-40)", x-roles: [ops], responses: { '201': { description: upload opened }, '409': { description: REAL_BILLS_NOT_ALLOWED } } }
+  /test-bills/{testBillId}/uploads/{uploadId}/chunks/{n}:
+    put: { summary: "Put chunk n of an upload: 4 MiB at most; a repeat must have the same length (CN-TQ1; CN-40)", x-roles: [ops], requestBody: { content: { application/octet-stream: {} } }, responses: { '204': { description: chunk stored }, '422': { description: VALIDATION_FAILED } } }
+  /test-bills/{testBillId}/uploads/{uploadId}/complete:
+    post: { summary: "Complete an upload: quota, fingerprint and signature, the one-page PDF check (security-design 4; CN-40)", x-roles: [ops], responses: { '200': { description: page stored, with its SHA-256 }, '422': { description: VALIDATION_FAILED } } }
+  /test-bills/{testBillId}/pages/{page}:
+    get: { summary: "One redacted page's picture (image/png, sandboxed, inline); one access-log entry each; also while the bill awaits the identifier check (W4; CN-40)", x-roles: [ops, domain-admin], responses: { '200': { description: the page picture }, '404': { description: NOT_FOUND } } }
+  /test-bills/{testBillId}/identifier-check:
+    post: { summary: "Confirm no visible identifier, or report one (the bill is deleted); not the redactor (BR2.3; CN-40)", x-roles: [ops, domain-admin], responses: { '200': { description: in-set or deleted }, '409': { description: SAME_PERSON } } }
+  /test-bills/{testBillId}/differences:
+    get: { summary: "The differences between the two labels, once both exist (BR5.1; CN-40)", x-roles: [ops, domain-admin], responses: { '200': { description: differences }, '409': { description: LABELS_INCOMPLETE } } }
+  /residency-decision:
+    get: { summary: "Whether the founder's residency decision is in force, and its record (BR10; CN-40)", x-roles: [ops], responses: { '200': { description: the decision state } } }
+    post: { summary: "Record the residency decision; ops with a recent second factor (BR10.1; CN-40)", x-roles: [ops], responses: { '201': { description: recorded }, '401': { description: STEP_UP_REQUIRED }, '409': { description: ALREADY_IN_FORCE } } }
+  /test-set/health:
+    get: { summary: "Answers ok or degraded for the test-set store and file area; no data and no session (CN-TQ7; CN-40)", security: [], responses: { '200': { description: ok }, '503': { description: degraded } } }
   /test-bills/{testBillId}/labels:
     post:
       summary: "Submit one labeller's labels; the other labeller's labels and any AI output are never returned (FR16.7)"
@@ -871,6 +892,7 @@ Entered with the contracts unit (U1, Bolt 1) as its Functional Design requires (
 | CN-36 | Entered with feedback-insights (U7), code generation (NFR Design review-02 R-05). **Late-write guard** (`contracts/server/guard/lateWriteGuard.ts`). Changed signatures, exactly: (1) new `LateWriteGuard.closeWithin(sessionId, { deadlineAt, clock }): Promise<Result<{ drained: boolean }>>`, which records the local marker (a second call keeps the first) and resolves when no write is in flight or at the deadline, answering `{ drained: false }` at the deadline; (2) `FeedbackInsightsStandIn` is deleted, with its synchronous `isClosed` (Step 11). No other signature or caller changes: the synchronous guard API stays, so the document-intake and case-processing stand-ins are unchanged. The guarded store (CN-35) is the only authority on "deletion has started" across processes | Additive | feedback-insights (U7) |
 | CN-37 | Entered with feedback-insights (U7), code generation. **Route boundary** (`contracts/server/routes/boundary.ts`): an optional `rateLimit(sessionId, container)` hook that runs after the session check and before the body is read, and an optional `maxBodyBytes` passed to `readJsonBody`. Existing routes pass neither and are unchanged (Step 11) | Additive | family web routes (U1), feedback-insights (U7) |
 | CN-38 | Entered with feedback-insights (U7), code generation (plan Q5 A). **Logger** (`contracts/server/log/events.ts`, `logger.ts`): the events `feedback.call` (validated label `feedbackOperation`, error code, duration) and `record-store.gauges` (count fields `pastDue5m`, `pastDue1h`, `recordCount`, `groupRowCount`, `storeBytes`, `cleanupAgeHours`, `clockOffsetSeconds`), and the reason code `clock-out-of-bounds` registered by feedback-insights. A store attempt writes no line on success or on nothing-to-store (Step 4) | Additive | operations (alerting), feedback-insights (U7) |
+| CN-40 | Entered with test-set-quality (U10), code generation Group 1 (Step 22), recorded early by founder decision so the Group 1 commit passes the OpenAPI check. **C2**: the Bolt 24 test-set routes `/test-bills/coverage`, `/test-bills/{testBillId}`, the chunked page upload (`/uploads`, `/uploads/{uploadId}/chunks/{n}`, `/uploads/{uploadId}/complete`; CN-TQ1), `/test-bills/{testBillId}/pages/{page}`, `/identifier-check`, `/differences`, `/residency-decision` (read and record) and the session-free `/test-set/health` (CN-TQ7). The routes of Bolts 25 and 26 (Steps 36 and 52) and change notes CN-39 and CN-41 to CN-52 are added at Step 59 | Additive | internal-ui (U11), operations |
 
 ## Open Questions
 

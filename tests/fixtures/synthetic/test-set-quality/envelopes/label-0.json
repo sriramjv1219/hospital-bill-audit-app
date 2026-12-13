@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "labelledBill": {
+    "schemaVersion": 1,
+    "testBillId": "tbl_ZbX3CZYc_UnqUFHmSgbDXu",
+    "case": {
+      "hospitalName": {
+        "value": "Sample Care Hospital (synthetic)",
+        "confidence": 1,
+        "source": "read",
+        "confirmed": true
+      },
+      "hospitalCity": {
+        "value": "Bengaluru",
+        "confidence": 1,
+        "source": "read",
+        "confirmed": true
+      },
+      "admissionDate": {
+        "value": "2026-10-19",
+        "confidence": 1,
+        "source": "read",
+        "confirmed": true
+      },
+      "dischargeDate": {
+        "value": "2026-10-22",
+        "confidence": 1,
+        "source": "read",
+        "confirmed": true
+      },
+      "billStage": "at-discharge",
+      "detailsConfirmed": true,
+      "billStageMismatch": false,
+      "unassessedAmount": 0
+    },
+    "billDocuments": [
+      {
+        "billDocumentId": "bdc_8LFhJBgGb1hsRDAqVHJE41",
+        "documentKey": "final-bill",
+        "documentType": "final-bill",
+        "fileIds": [
+          "fil_G607MkMU2fm4K9gYpn92v8",
+          "fil_j1_atqORr7g9B3R3-xSxxj",
+          "fil_cv_gr9Iy_6BC3r3UxMOvvN"
+        ],
+        "role": "primary-hospital",
+        "isSummaryBill": false,
+        "billNumber": "SYN-ZBX3CZYC",
+        "billDate": "2026-10-22",
+        "checked": true,
+        "inCaseTotal": true,
+        "unassessedAmount": 0,
+        "totalBasis": "gross",
+        "totals": {
+          "sectionSubtotals": [],
+          "grossTotal": {
+            "value": 1245500,
+            "printed": "12,455.00",
+            "confidence": 1,
+            "confirmed": true
+          },
+          "pageCarryForwards": []
+        },
+        "lines": [
+          {
+            "lineKey": "final-bill:p1:l1",
+            "order": 0,
+            "sourceFileId": "fil_G607MkMU2fm4K9gYpn92v8",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1556,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Room charges, general ward",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Room & Boarding",
+            "hospitalCode": "RM001",
+            "serviceDate": {
+              "value": "2026-10-19",
+              "printed": "2026-10-19",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 4,
+              "printed": "4",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unit": "day",
+            "unitRate": {
+              "value": 250000,
+              "printed": "2,500.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 1000000,
+              "printed": "10,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 1,
+              "line": 1
+            }
+          },
+          {
+            "lineKey": "final-bill:p1:l2",
+            "order": 1,
+            "sourceFileId": "fil_G607MkMU2fm4K9gYpn92v8",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.177,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Pantoprazole 40 mg tablet",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Pharmacy (drugs)",
+            "hospitalCode": "PH105",
+            "serviceDate": {
+              "value": "2026-10-20",
+              "printed": "2026-10-20",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 10,
+              "printed": "10",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 850,
+              "printed": "8.50",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 58500,
+              "printed": "585.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 1,
+              "line": 2
+            }
+          },
+          {
+            "lineKey": "final-bill:p2:l1",
+            "order": 2,
+            "sourceFileId": "fil_j1_atqORr7g9B3R3-xSxxj",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1128,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Ceftriaxone 1 g injection",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Pharmacy (drugs)",
+            "hospitalCode": "PH103",
+            "serviceDate": {
+              "value": "2026-10-21",
+              "printed": "2026-10-21",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 4,
+              "printed": "4",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 5500,
+              "printed": "55.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 22000,
+              "printed": "220.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 2,
+              "line": 1
+            }
+          },
+          {
+            "lineKey": "final-bill:p2:l2",
+            "order": 3,
+            "sourceFileId": "fil_j1_atqORr7g9B3R3-xSxxj",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1342,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Consultation fee",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Professional Fees",
+            "hospitalCode": "CN001",
+            "serviceDate": {
+              "value": "2026-10-22",
+              "printed": "2026-10-22",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 1,
+              "printed": "1",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 120000,
+              "printed": "1,200.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 120000,
+              "printed": "1,200.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 2,
+              "line": 2
+            }
+          },
+          {
+            "lineKey": "final-bill:p3:l1",
+            "order": 4,
+            "sourceFileId": "fil_cv_gr9Iy_6BC3r3UxMOvvN",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1128,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Complete blood count",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Laboratory",
+            "hospitalCode": "LB201",
+            "serviceDate": {
+              "value": "2026-10-19",
+              "printed": "2026-10-19",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 1,
+              "printed": "1",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 45000,
+              "printed": "450.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 45000,
+              "printed": "450.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 3,
+              "line": 1
+            }
+          }
+        ]
+      }
+    ],
+    "paymentReceipts": [],
+    "implantEvidence": []
+  },
+  "pageLines": [
+    {
+      "pageNumber": 1,
+      "lines": [
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Room charges, general ward"
+            },
+            {
+              "field": "quantity",
+              "text": "4"
+            },
+            {
+              "field": "netAmount",
+              "text": "1000000"
+            }
+          ],
+          "features": []
+        },
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Pantoprazole 40 mg tablet"
+            },
+            {
+              "field": "quantity",
+              "text": "10"
+            },
+            {
+              "field": "netAmount",
+              "text": "58500"
+            }
+          ],
+          "features": []
+        }
+      ]
+    },
+    {
+      "pageNumber": 2,
+      "lines": [
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Ceftriaxone 1 g injection"
+            },
+            {
+              "field": "quantity",
+              "text": "4"
+            },
+            {
+              "field": "netAmount",
+              "text": "22000"
+            }
+          ],
+          "features": []
+        },
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Consultation fee"
+            },
+            {
+              "field": "quantity",
+              "text": "1"
+            },
+            {
+              "field": "netAmount",
+              "text": "120000"
+            }
+          ],
+          "features": []
+        }
+      ]
+    },
+    {
+      "pageNumber": 3,
+      "lines": [
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Complete blood count"
+            },
+            {
+              "field": "quantity",
+              "text": "1"
+            },
+            {
+              "field": "netAmount",
+              "text": "45000"
+            }
+          ],
+          "features": []
+        }
+      ]
+    }
+  ],
+  "issueLabels": [
+    {
+      "checkId": "chk_cal-01",
+      "lines": [
+        {
+          "page": 1,
+          "line": 2
+        }
+      ]
+    }
+  ]
+}

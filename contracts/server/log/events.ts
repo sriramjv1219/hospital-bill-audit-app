@@ -102,6 +102,19 @@ export const LOG_EVENTS = {
   // the record store's gauges after each deletion run. Codes, durations, counts and labels only.
   "feedback.call": "info",
   "record-store.gauges": "info",
+  // test-set-quality Bolt 24 (change note CN-48; observability-design section 1): one line per
+  // request (operation, code, duration) and per unit event. IDs, codes, states, counts and
+  // durations only: never a file name, reference code, label value or byte of a bill.
+  "test-set.request": "info",
+  "test-set.bill-registered": "info",
+  "test-set.bill-deleted": "info",
+  "test-set.upload-completed": "info",
+  "test-set.upload-refused": "warn",
+  "test-set.render": "info",
+  "test-set.renderer-pool": "info",
+  "test-set.labels-submitted": "info",
+  "test-set.reconciled": "info",
+  "test-set.health": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */

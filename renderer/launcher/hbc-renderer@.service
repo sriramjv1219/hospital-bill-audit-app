@@ -1,0 +1,30 @@
+# One renderer, started by the launcher socket for one connection (test-set-quality Q4 A;
+# infrastructure-specification "The renderer"). Its own unprivileged user, no network at all, a 1 GiB
+# memory limit with swap off, at most 64 tasks, a read-only system, no capabilities and a clean
+# environment (systemd starts a service with no inherited variables; none are added here). The connection is its standard input and output.
+[Unit]
+Description=Test-set renderer (one file)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node --permission --allow-fs-read=/opt/hbc-renderer --allow-addons --max-old-space-size=512 /opt/hbc-renderer/dist/renderer.mjs
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+User=hbc-render
+Group=hbc-render
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+MemoryMax=1G
+MemorySwapMax=0
+TasksMax=64
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadOnlyPaths=/opt/hbc-renderer
+RuntimeMaxSec=1300

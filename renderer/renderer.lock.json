@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "notice": "Pinned renderer packages and base images (test-set-quality security-design section 5; infrastructure-specification \"The renderer\"). Checked by `npm run renderer:lock`: the exact versions below are installed, the renderer's own package.json and lockfile pin the same, and @napi-rs/canvas is the only native module in the renderer's dependency tree. The base images reuse the bill reader's pinned digests (reader/reader-image.lock.json).",
+  "packages": {
+    "pdfjs-dist": "6.5.438",
+    "@napi-rs/canvas": "1.1.1"
+  },
+  "nativeModules": ["@napi-rs/canvas"],
+  "baseImages": {
+    "build": {
+      "image": "docker.io/library/node",
+      "tag": "24.19.0-bookworm-slim",
+      "digest": "sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df",
+      "use": "build stage only, never shipped"
+    },
+    "runtime": {
+      "image": "gcr.io/distroless/nodejs24-debian13",
+      "tag": "nonroot",
+      "digest": "sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe",
+      "use": "final renderer image; unprivileged nonroot user, no shell"
+    }
+  }
+}

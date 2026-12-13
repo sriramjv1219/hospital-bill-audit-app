@@ -42,6 +42,15 @@ const ERROR_TEXT = {
   "error.origin-rejected": "This request did not come from our site, so it was refused.",
   "error.not-implemented": "This part of the service is not available yet.",
   "error.internal": "Something went wrong on our side. Please try again.",
+  // test-set-quality (U10, Bolt 24; change note CN-39). Staff-facing: the internal tools only.
+  "error.real-bills-not-allowed":
+    "Real bills cannot be added until the data-residency decision has been recorded.",
+  "error.beta-off": "The closed beta has ended, so beta bills are no longer taken.",
+  "error.same-person": "Another staff member must do this step.",
+  "error.labels-complete": "This bill already has both labels.",
+  "error.labels-incomplete": "Both labels are needed before the bill can be reconciled.",
+  "error.already-reconciled": "This bill has already been reconciled.",
+  "error.already-in-force": "A residency decision is already in force.",
 } as const;
 
 /** Labels and sentences on the skeleton screens and around the report's own wording. */

@@ -187,3 +187,7 @@ export {
   createBillAnalysisAccuracy,
   type AccuracyReaderSetup,
 } from "@/units/bill-analysis/accuracy/accuracyEntry";
+
+// ---------- The strict LabelledBill check for test-set-quality (change note CN-51; Q7 A) ----------
+
+export { parseLabelledBill } from "@/units/bill-analysis/model/labelledBillParse";

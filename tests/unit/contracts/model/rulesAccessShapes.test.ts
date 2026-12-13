@@ -53,8 +53,9 @@ describe("the shared vocabulary moved to contracts without a change of meaning (
     expect(REFERENCE_LISTS).toEqual(expect.arrayContaining(["procedure-term", "diagnosis-term"]));
     expect(SNAPSHOT_LIST_NAMES).toContain("irdai-lists");
     expect(SNAPSHOT_LIST_NAMES).not.toContain("irdai-list-ii");
-    expect(ACCESS_LOG_ACTIONS).toHaveLength(13);
-    expect(ACCESS_LOG_TARGET_TYPES).toHaveLength(11);
+    // test-set-quality (CN-42) added the action `download` and four target types.
+    expect(ACCESS_LOG_ACTIONS).toHaveLength(14);
+    expect(ACCESS_LOG_TARGET_TYPES).toHaveLength(15);
   });
 });
 
