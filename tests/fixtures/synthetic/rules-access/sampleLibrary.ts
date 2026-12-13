@@ -24,6 +24,12 @@ export const SAMPLE_DIR = path.join(
   "rules-access",
 );
 
+/**
+ * The made-up procedure and diagnosis terms (CN-31; feedback-insights plan Step 14). Loaded only by
+ * the tests that pass it in `files`, so the sample library itself is unchanged.
+ */
+export const CLINICAL_TERMS_FILE = "clinical-terms.json";
+
 /** The sample files, in load order. */
 export const SAMPLE_FILES = [
   "nppa-ceilings.json",

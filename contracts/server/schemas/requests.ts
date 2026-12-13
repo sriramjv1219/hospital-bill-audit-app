@@ -3,6 +3,12 @@ import { z } from "zod";
 import { calendarDate, ids, sha256Hex } from "@/contracts/server/schemas/primitives";
 import { BillStage } from "@/contracts/server/schemas/shapes";
 import { STAFF_ROLES } from "@/contracts/server/vocabulary/vocabulary";
+import {
+  PlanChoice,
+  RATINGS,
+  RatingReason,
+  reasonFitsRating,
+} from "@/contracts/server/vocabulary/feedback";
 
 /*
  * Request bodies for the C1 family routes and the C2 internal routes that take a body
@@ -99,14 +105,29 @@ export const LineCorrectionBody = z.strictObject({
 /** `PUT /api/findings/{findingId}/mark` (FR11.1). */
 export const MarkBody = z.strictObject({ mark: z.enum(["will-ask", "not-pursuing"]) });
 
-/** `PUT /api/findings/{findingId}/rating` (FR12.1). */
-export const RatingBody = z.strictObject({
-  rating: z.enum(["helpful", "not-helpful", "wrong"]),
-  fixedReason: z.string().min(1).max(64).optional(),
+/**
+ * The fields of a rating (FR12.1; change note CN-27): one of the three ratings and an optional
+ * RatingReason code. Without the reason check, so operation inputs can extend it.
+ */
+export const RatingBodyFields = z.strictObject({
+  rating: z.enum(RATINGS),
+  fixedReason: RatingReason.optional(),
 });
 
-/** `PUT /api/plan` (FR12.2); the fixed choices are set in feedback-insights' design. */
-export const PlanBody = z.strictObject({ answer: z.string().min(1).max(64) });
+/** The reason check of a rating (BR1.3): no reason with `helpful`, a reason of the rating only. */
+export const RATING_REASON_CHECK: { message: string; path: PropertyKey[] } = {
+  message: "the reason does not belong to the rating",
+  path: ["fixedReason"],
+};
+
+/**
+ * `PUT /api/findings/{findingId}/rating` (FR12.1; CN-27): a reason with `helpful`, or a reason of
+ * another rating, is refused with VALIDATION_FAILED (feedback-insights BR1.3).
+ */
+export const RatingBody = RatingBodyFields.refine(reasonFitsRating, RATING_REASON_CHECK);
+
+/** `PUT /api/plan` (FR12.2): one of the five PlanChoice codes (change note CN-27; BR2.1). */
+export const PlanBody = z.strictObject({ answer: PlanChoice });
 
 // ---------- C2 internal routes ----------
 

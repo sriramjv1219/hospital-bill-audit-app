@@ -90,6 +90,9 @@ const REFERENCE_VALUES: Record<Exclude<ReferenceListName, "analysis-setting">, z
     keywords: z.array(text200).max(200),
     sectionHeadings: z.array(text200).max(100),
   }),
+  // Change note CN-31: a known procedure or diagnosis term, its standard name and synonyms.
+  "procedure-term": z.strictObject({ name: text200, synonyms: z.array(text200).max(100) }),
+  "diagnosis-term": z.strictObject({ name: text200, synonyms: z.array(text200).max(100) }),
 };
 
 /** The lists whose items must carry a unit (BR1.8: required for price lists). */

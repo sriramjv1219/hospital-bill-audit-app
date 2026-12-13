@@ -28,6 +28,8 @@ import type {
 import type {
   CaseView,
   CheckOutcome,
+  ConsentedClinicalSummary,
+  GroupedRatings,
   Checklist,
   ConsistencyIssue,
   ExtractionResult,
@@ -203,10 +205,14 @@ export interface BillAnalysis extends SessionDataOwner {
   runChecksOnLabelled(input: RunChecksOnLabelledInput): Promise<Result<CheckOutcome[]>>;
   viewCase(sessionId: SessionId): Promise<Result<CaseView>>;
   viewLines(sessionId: SessionId): Promise<Result<LinesView>>;
+  /**
+   * The case without identifiers, the checked lines, and the clinical summary as matched standard
+   * names and not-on-list counts, never the strings as read (change note CN-30).
+   */
   consentedExtract(
     sessionId: SessionId,
   ): Promise<
-    Result<{ case: CaseView; lines: LineView[]; clinicalSummary: Record<string, unknown> }>
+    Result<{ case: CaseView; lines: LineView[]; clinicalSummary: ConsentedClinicalSummary }>
   >;
   /**
    * The bill details a report needs (change note CN-20), for case-processing to pass to
@@ -339,17 +345,29 @@ export interface FindingClassifier {
 export type RateFindingInput = In<typeof Ops.RateFindingInput>;
 /** Input of `recordPlan` (C12 feedback-insights), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordPlanInput = In<typeof Ops.RecordPlanInput>;
+/** Input of `clearRating` (C12 feedback-insights, change note CN-26), derived from its schema (NFR7.1). */
+export type ClearRatingInput = In<typeof Ops.ClearRatingInput>;
+
+/**
+ * What one store attempt answers (C12 `storeConsentedRecord`, change note CN-32): stored, or
+ * nothing to store because no case was built (feedback-insights BR5.15).
+ */
+export type StoreConsentedRecordOutput =
+  { readonly stored: true } | { readonly stored: false; readonly reason: "nothing-to-store" };
 
 /** C12: ratings, plans, the interest total and consented records. */
 export interface FeedbackInsights extends SessionDataOwner {
   rateFinding(input: RateFindingInput): Promise<Result<void>>;
+  /** Removes the session's rating of the finding; succeeds whether or not one existed (CN-26). */
+  clearRating(input: ClearRatingInput): Promise<Result<void>>;
   recordPlan(input: RecordPlanInput): Promise<Result<void>>;
   /** Counted once per session. */
   addInsuranceInterest(sessionId: SessionId): Promise<Result<{ counted: boolean }>>;
-  /** Errors: STORE_FAILED. Called only by session-privacy's endSession. */
-  storeConsentedRecord(sessionId: SessionId): Promise<Result<{ stored: true }>>;
-  groupedRatings(): Promise<Result<Record<string, unknown>>>;
-  /** The 3-month consented-record deletion, run by the worker (D-CD9). */
+  /** Errors: STORE_FAILED. Called only by session-privacy's endSession (CN-32). */
+  storeConsentedRecord(sessionId: SessionId): Promise<Result<StoreConsentedRecordOutput>>;
+  /** Counts only, threshold of 5 (CN-28). Called only by test-set-quality after its staff check. */
+  groupedRatings(): Promise<Result<GroupedRatings>>;
+  /** The consented-record deletion: 90 days from the storing hour, every minute (CN-24, D-CD9). */
   readonly deletionJob: ScheduledJob;
 }
 

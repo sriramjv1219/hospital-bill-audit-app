@@ -96,6 +96,19 @@ export const GrievanceTimeline = z.strictObject({
 /** A grievance timeline. */
 export type GrievanceTimeline = z.output<typeof GrievanceTimeline>;
 
+/**
+ * One known procedure or diagnosis term (change note CN-31; feedback-insights BR5.14): its key, its
+ * standard name and the synonyms it is also written as. In the library each item also carries the
+ * usual provenance (rules-access ReferenceItem); the snapshot holds the term only.
+ */
+export const ClinicalTerm = z.strictObject({
+  key,
+  name: text,
+  synonyms: z.array(text).max(100),
+});
+/** A known procedure or diagnosis term. */
+export type ClinicalTerm = z.output<typeof ClinicalTerm>;
+
 /** The reference lists (bill-analysis functional-spec.md section 16, needs from rules-access). */
 export const ReferenceItems = z.strictObject({
   schemaVersion: z.literal(1),
@@ -122,6 +135,10 @@ export const ReferenceItems = z.strictObject({
   ),
   /** CN-13: the grievance timelines `grievanceTimelines` returns, in step order. */
   grievanceTimelines: z.array(GrievanceTimeline).max(100).optional(),
+  /** CN-31: the known procedure terms (`procedure-term`); may be empty or absent at launch. */
+  procedureTerms: z.array(ClinicalTerm).max(20_000).optional(),
+  /** CN-31: the known diagnosis terms (`diagnosis-term`); may be empty or absent at launch. */
+  diagnosisTerms: z.array(ClinicalTerm).max(20_000).optional(),
 });
 /** The reference lists. */
 export type ReferenceItems = z.output<typeof ReferenceItems>;

@@ -93,6 +93,10 @@ export const REFERENCE_LISTS = [
   "abbreviation",
   "keyword-rule",
   "analysis-setting",
+  // Change note CN-31 (feedback-insights CN-FI8): the known procedure and diagnosis terms the
+  // consented extract matches against (feedback-insights BR5.14), built from public sources (D22).
+  "procedure-term",
+  "diagnosis-term",
 ] as const;
 /** A stored reference list name. */
 export type ReferenceListName = (typeof REFERENCE_LISTS)[number];

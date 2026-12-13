@@ -4,7 +4,13 @@
 import { newId } from "@/contracts/server/ids/newId";
 import { CaseView, LinesView, LineView } from "@/contracts/server/schemas/shapes";
 import { normaliseName, normaliseUhid } from "@/units/bill-analysis/checks/document/doc03";
-import { consentedExtract, viewCase, viewLines } from "@/units/bill-analysis/views/views";
+import { FIXTURE_SNAPSHOT } from "@/units/bill-analysis/fixtures/snapshot";
+import {
+  consentedExtract,
+  consentedExtractOf,
+  viewCase,
+  viewLines,
+} from "@/units/bill-analysis/views/views";
 import { CANARIES } from "../helpers";
 import { HOSPITAL_HEADER, lineNamed, Scenario } from "./scenario";
 
@@ -161,7 +167,7 @@ describe("consented extract and data inventory (BR16.4; NFR8.3)", () => {
     return { s, built };
   }
 
-  it("gives the case with its age band and gender, the lines and the summary's diagnosis and procedures", async () => {
+  it("gives the case with its age band and gender, the lines and, with no term lists, the clinical summary as counts (CN-30)", async () => {
     const { s } = await canarySession();
     const extract = await consentedExtract(s.repository, s.sessionId);
     if (!extract.ok) throw new Error("no extract");
@@ -170,12 +176,58 @@ describe("consented extract and data inventory (BR16.4; NFR8.3)", () => {
     expect(extract.value.lines.map((l) => l.originalDescription)).toEqual([
       CANARIES.lineDescription,
     ]);
+    // The fixture snapshot publishes no term lists, so every value read counts as not on the list,
+    // and the text as read never leaves the unit (feedback-insights BR5.14).
     expect(extract.value.clinicalSummary).toEqual({
-      diagnosis: ["Acute appendicitis (synthetic)"],
-      procedures: ["Laparoscopic appendectomy"],
+      procedures: [],
+      diagnoses: [],
+      proceduresNotOnList: 1,
+      diagnosesNotOnList: 1,
     });
+    expect(JSON.stringify(extract.value.clinicalSummary)).not.toContain("appendic");
     const caseView = await viewCase(s.repository, s.sessionId);
     expect(caseView.ok && caseView.value.patientAgeBand).toBeUndefined();
+  });
+
+  it("matches the clinical summary against the build snapshot's term lists (CN-30, CN-31)", async () => {
+    const s = await Scenario.create();
+    await s.page({
+      documentType: "discharge-summary",
+      header: { patientName: CANARIES.patientName },
+      summary: { diagnosis: "DENGUE  fever.", procedure: "Ramesh Kumar - Dengue fever" },
+    });
+    const items = FIXTURE_SNAPSHOT.referenceItems as Record<string, unknown>;
+    const snapshot = {
+      ...FIXTURE_SNAPSHOT,
+      referenceItems: {
+        ...items,
+        diagnosisTerms: [{ key: "dengue-fever", name: "Dengue fever", synonyms: ["DF"] }],
+        procedureTerms: [{ key: "appendicectomy", name: "Appendicectomy", synonyms: [] }],
+      },
+    };
+    const model = await s.built(undefined, snapshot);
+    expect(model.clinicalTerms).toEqual({
+      procedures: [],
+      diagnoses: ["Dengue fever"],
+      proceduresNotOnList: 1,
+      diagnosesNotOnList: 0,
+    });
+    const extract = await consentedExtract(s.repository, s.sessionId);
+    expect(extract.ok && extract.value.clinicalSummary).toEqual(model.clinicalTerms);
+    expect(JSON.stringify(extract)).not.toContain("Ramesh");
+  });
+
+  it("counts every value read as not on the list for a model stored before CN-30", async () => {
+    const { s } = await canarySession();
+    const model = await s.model();
+    const { clinicalTerms, ...older } = model;
+    expect(clinicalTerms).toBeDefined();
+    expect(consentedExtractOf(older as typeof model).clinicalSummary).toEqual({
+      procedures: [],
+      diagnoses: [],
+      proceduresNotOnList: 1,
+      diagnosesNotOnList: 1,
+    });
   });
 
   it("keeps none of the six restricted values outside the page readings (NFR8.3)", async () => {

@@ -48,7 +48,9 @@ describe("the shared vocabulary moved to contracts without a change of meaning (
   });
 
   it("names the stored lists, the snapshot lists, the access-log actions and target types", () => {
-    expect(REFERENCE_LISTS).toHaveLength(12);
+    // 12, plus the two clinical term lists of change note CN-31.
+    expect(REFERENCE_LISTS).toHaveLength(14);
+    expect(REFERENCE_LISTS).toEqual(expect.arrayContaining(["procedure-term", "diagnosis-term"]));
     expect(SNAPSHOT_LIST_NAMES).toContain("irdai-lists");
     expect(SNAPSHOT_LIST_NAMES).not.toContain("irdai-list-ii");
     expect(ACCESS_LOG_ACTIONS).toHaveLength(13);
@@ -68,6 +70,25 @@ describe("the published reference lists (ReferenceItems)", () => {
     itemProfileRestrictions: {},
     typicalConsumableQuantities: {},
   };
+
+  it("gains the optional procedure and diagnosis term lists of strict terms (CN-31)", () => {
+    const term = { key: "appendectomy", name: "Appendectomy", synonyms: ["appendicectomy"] };
+    expect(
+      ReferenceItems.safeParse({ ...base, procedureTerms: [term], diagnosisTerms: [term] }).success,
+    ).toBe(true);
+    expect(
+      ReferenceItems.safeParse({ ...base, procedureTerms: [{ ...term, extra: 1 }] }).success,
+    ).toBe(false);
+    expect(
+      ReferenceItems.safeParse({
+        ...base,
+        diagnosisTerms: [{ ...term, synonyms: Array(101).fill("x") }],
+      }).success,
+    ).toBe(false);
+    expect(ReferenceItems.safeParse({ ...base, procedureTerms: [{ key: "k" }] }).success).toBe(
+      false,
+    );
+  });
 
   it("gains the optional grievance timelines and still refuses unlisted fields", () => {
     expect(ReferenceItems.safeParse(base).success).toBe(true);
@@ -279,7 +300,9 @@ describe("the log events and the change-kind label (NFR18.4)", () => {
   it("keeps changeKind only once its check is registered, and only for values that check accepts", () => {
     clearLogValueValidators();
     expect(filterFields({ changeKind: "import" })).toEqual({});
-    registerLogValueValidator("changeKind", (value) => ["edit", "import"].includes(value));
+    registerLogValueValidator("rules-access", "changeKind", (value) =>
+      ["edit", "import"].includes(value),
+    );
     expect(filterFields({ changeKind: "import" })).toEqual({ changeKind: "import" });
     expect(filterFields({ changeKind: "free text from a person" })).toEqual({});
     clearLogValueValidators();

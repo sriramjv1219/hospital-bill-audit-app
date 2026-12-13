@@ -90,6 +90,12 @@ export type Paragraph = z.output<typeof RC.Paragraph>;
 export type RunPurpose = z.output<typeof RC.RunPurpose>;
 /** Type of a finding mark value (FR11.1), derived from its schema. */
 export type FindingMarkValue = z.output<typeof RC.FindingMarkValue>;
+/** Type of the `ConsentedClinicalSummary` shape (CN-30), derived from its schema (NFR7.1). */
+export type ConsentedClinicalSummary = z.output<typeof S.ConsentedClinicalSummary>;
+/** Type of the `GroupedRatings` shape (CN-28), derived from its schema (NFR7.1). */
+export type GroupedRatings = z.output<typeof S.GroupedRatings>;
+/** Type of the `RatingGroup` shape (CN-28), derived from its schema (NFR7.1). */
+export type RatingGroup = z.output<typeof S.RatingGroup>;
 /** Type of the `ConsistencyIssue` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type ConsistencyIssue = z.output<typeof S.ConsistencyIssue>;
 

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "source": "SYNTHETIC - NOT REAL DATA",
+    "owner": "stf_SyntheticSetupOwner001"
+  },
+  "targetType": "reference-item",
+  "items": [
+    {
+      "list": "diagnosis-term",
+      "itemId": "dengue-fever",
+      "value": {
+        "name": "Dengue fever",
+        "synonyms": ["Dengue", "DF"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "diagnosis-term",
+      "itemId": "typhoid-fever",
+      "value": {
+        "name": "Typhoid fever",
+        "synonyms": ["Enteric fever"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "procedure-term",
+      "itemId": "appendicectomy",
+      "value": {
+        "name": "Appendicectomy",
+        "synonyms": ["Appendectomy", "Lap. appendicectomy"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    },
+    {
+      "list": "procedure-term",
+      "itemId": "cataract-surgery",
+      "value": {
+        "name": "Cataract surgery",
+        "synonyms": ["Phaco with IOL"]
+      },
+      "effectiveFrom": "2026-01-01",
+      "reviewDate": "2027-01-01"
+    }
+  ]
+}

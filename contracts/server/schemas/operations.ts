@@ -21,8 +21,10 @@ import {
   ItemEditInput,
   LineCorrectionBody,
   MarkBody,
-  RatingBody,
+  RATING_REASON_CHECK,
+  RatingBodyFields,
 } from "@/contracts/server/schemas/requests";
+import { PlanChoice, reasonFitsRating } from "@/contracts/server/vocabulary/feedback";
 
 /*
  * Input schemas for every operation of C6 to C14 (contract-summary.md). Each provider
@@ -304,10 +306,19 @@ export const CheckWordingInput = z.strictObject({ text: z.string().max(20_000) }
 
 // ---------- C12 feedback-insights ----------
 
-/** Input schema of `rateFinding` (C12 feedback-insights); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const RateFindingInput = RatingBody.extend({ sessionId, findingId: ids.FindingId });
-/** Input schema of `recordPlan` (C12 feedback-insights); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const RecordPlanInput = z.strictObject({ sessionId, answer: z.string().min(1).max(64) });
+/**
+ * Input schema of `rateFinding` (C12 feedback-insights); strict, an unknown field is VALIDATION_FAILED
+ * (NFR7.1, NFR7.2). The rating and reason are the CN-27 enums, and a reason must belong to the
+ * rating (BR1.3).
+ */
+export const RateFindingInput = RatingBodyFields.extend({
+  sessionId,
+  findingId: ids.FindingId,
+}).refine(reasonFitsRating, RATING_REASON_CHECK);
+/** Input schema of `clearRating` (C12 feedback-insights, change note CN-26); strict (NFR7.1, NFR7.2). */
+export const ClearRatingInput = z.strictObject({ sessionId, findingId: ids.FindingId });
+/** Input schema of `recordPlan` (C12 feedback-insights); one of the five PlanChoice codes (CN-27). */
+export const RecordPlanInput = z.strictObject({ sessionId, answer: PlanChoice });
 
 // ---------- C13 rules-access ----------
 // Reshaped by change note CN-13 (rules-access U9): change sets, self-approval, step-up and the

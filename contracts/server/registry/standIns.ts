@@ -9,8 +9,8 @@ export interface StandInEntry {
 
 /**
  * The stand-ins the skeleton wires so it runs end to end (functional-spec.md section 7). Bolt 1
- * wired seven; bill-analysis replaced its own in Bolt 2, leaving six. None may be wired at
- * launch (BR10.6).
+ * wired seven; bill-analysis replaced its own in Bolt 2 and feedback-insights its own in Bolt 22,
+ * leaving five. None may be wired at launch (BR10.6).
  */
 export const STAND_INS: readonly StandInEntry[] = Object.freeze([
   { standsInFor: "session-privacy", contract: "C7", holdsSessionData: true },
@@ -18,9 +18,4 @@ export const STAND_INS: readonly StandInEntry[] = Object.freeze([
   { standsInFor: "case-processing", contract: "C9", holdsSessionData: true },
   { standsInFor: "findings-report", contract: "C11", holdsSessionData: true },
   { standsInFor: "family-ui", contract: "C1 subset", holdsSessionData: false },
-  {
-    standsInFor: "feedback-insights",
-    contract: "C12 SessionDataOwner only",
-    holdsSessionData: false,
-  },
 ]);

@@ -46,7 +46,7 @@ shapeSuite("case-processing (C9)", () => specs(() => env.c.caseProcessing, CASE_
 shapeSuite("findings-report (C11)", () => specs(() => env.c.findingsReport, FINDINGS_REPORT));
 shapeSuite("feedback-insights (C12)", () => [
   ...specs(() => env.c.feedbackInsights, FEEDBACK_INSIGHTS),
-  jobSpec("deletionJob.run", () => env.c.feedbackInsights.deletionJob, true),
+  jobSpec("deletionJob.run", () => env.c.feedbackInsights.deletionJob, false),
 ]);
 shapeSuite("recorded-output adapter (C3)", () =>
   specs(() => env.c.adapter as BillReaderAdapter, { readPage: false }),

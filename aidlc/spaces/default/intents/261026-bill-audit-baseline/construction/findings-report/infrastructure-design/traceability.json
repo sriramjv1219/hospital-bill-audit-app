@@ -39,7 +39,8 @@
     "NFR18.2",
     "NFR18.3",
     "NFR19.1",
-    "NFR20.1"
+    "NFR20.1",
+    "NFR21.1"
   ],
   "coverage": [
     {
@@ -60,7 +61,7 @@
     {
       "id": "NFR3.1",
       "status": "OK",
-      "target": "Stage 2 attempt-rule tests; section 4 store conformance suite (interleaved race, cross-session) at every pull request and at hosting acceptance; section 1.1 conformance run entry; atomic-operation row of section 6"
+      "target": "Stage 2 attempt-rule tests; section 4 store conformance suite (interleaved race, cross-session) at every pull request and at hosting acceptance; section 1.1 conformance run entry; atomic-operation row of section 6; stage 2 tests of the revision tie between buildFindings and buildReport (shared check run retry, buildReport refusals, a stopped worker's revision above current)"
     },
     {
       "id": "NFR4.1",
@@ -85,7 +86,7 @@
     {
       "id": "NFR7.2",
       "status": "OK",
-      "target": "Stage 2 schema refusal tests; item-size row of section 6 (256 KB chunks)"
+      "target": "Stage 2 schema refusal tests; item-size row of section 6 (256 KB chunks); stage 2 test of no stored item over 256 KB including keys and metadata"
     },
     {
       "id": "NFR7.3",
@@ -165,7 +166,7 @@
     {
       "id": "NFR11.2",
       "status": "OK",
-      "target": "Section 3.1 letter-page chunk check on the production build (15 KB compressed), switched on with family-ui's letter page"
+      "target": "Section 3.1 letter-page chunk check on the production build: checkWording's own contribution, measured as the difference with and without its import, gzip level 6, at most 15 KB; switched on with family-ui's letter page"
     },
     {
       "id": "NFR11.3",
@@ -200,7 +201,7 @@
     {
       "id": "NFR17.2",
       "status": "OK",
-      "target": "Section 2 founder wording approval: testable rule, release check on every plan with integrity hashes on the release record, plus CODEOWNERS and the main rule on a public repository (Q1 A); stage 7"
+      "target": "Section 2 founder wording approval: testable rule, release check on every plan with integrity hashes on the release record, plus CODEOWNERS and the main rule on a public repository (Q1 A); stage 7; release records kept as GitHub Release assets and read by tag, failing closed when missing or mismatched, with the founder checking the hashes at the tag (section 1.1)"
     },
     {
       "id": "NFR17.3",
@@ -231,6 +232,11 @@
       "id": "NFR20.1",
       "status": "OK",
       "target": "Stage 1 Jest with the 80% line floor; stage 2 code tests on synthetic bills, including the wording approval script's recorded-response tests"
+    },
+    {
+      "id": "NFR21.1",
+      "status": "N/A",
+      "target": "Owned by the contracts unit; the existing checks run with telemetry off (NEXT_TELEMETRY_DISABLED=1); nothing added here"
     }
   ]
 }

@@ -94,11 +94,14 @@ export const FINDINGS_REPORT = {
 >;
 
 export const FEEDBACK_INSIGHTS = {
-  rateFinding: true,
-  recordPlan: true,
-  addInsuranceInterest: true,
-  storeConsentedRecord: true,
-  groupedRatings: true,
+  // The real feedback-insights unit implements every operation: the feedback calls from its plan
+  // Step 11, the consented record and the quality view from its plan Step 18.
+  rateFinding: false,
+  clearRating: false,
+  recordPlan: false,
+  addInsuranceInterest: false,
+  storeConsentedRecord: false,
+  groupedRatings: false,
   deleteSessionData: false,
 } as const satisfies Record<
   Exclude<MethodNames<FeedbackInsights>, "listSessionKeyedEntities">,

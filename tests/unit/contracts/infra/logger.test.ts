@@ -1,5 +1,12 @@
 // Step 8: the allow-list logger and alerts (NFR8.1, NFR8.4; BR1.4, BR3.4, BR9.1).
-import { filterFields, log, logFault, type LogFields } from "@/contracts/server/log/logger";
+import {
+  clearLogValueValidators,
+  filterFields,
+  log,
+  logFault,
+  registerLogValueValidator,
+  type LogFields,
+} from "@/contracts/server/log/logger";
 import { raiseAlert } from "@/contracts/server/log/alerts";
 import type { LogEvent } from "@/contracts/server/log/events";
 import { newCorrelationId, newId } from "@/contracts/server/ids/newId";
@@ -112,5 +119,93 @@ describe("allow-list logger", () => {
     raiseAlert("alert.free-text" as never);
     expect(logs.alerts()).toEqual([]);
     expect(logs.lines()[0].event).toBe("log.rejected-event");
+  });
+});
+
+describe("value checks per unit (CN-29) and the feedback-insights events (CN-38)", () => {
+  let logs: CapturedLogs;
+  beforeEach(() => {
+    clearLogValueValidators();
+    logs = captureLogs();
+  });
+  afterEach(() => {
+    logs.stop();
+    clearLogValueValidators();
+  });
+
+  it("keeps both bill-analysis's and feedback-insights's reason codes", () => {
+    registerLogValueValidator("bill-analysis", "reasonCode", (v) => v === "no-reference");
+    registerLogValueValidator("feedback-insights", "reasonCode", (v) => v === "write-failed");
+    expect(filterFields({ reasonCode: "no-reference" })).toEqual({ reasonCode: "no-reference" });
+    expect(filterFields({ reasonCode: "write-failed" })).toEqual({ reasonCode: "write-failed" });
+  });
+
+  it("drops a reason code no unit registered", () => {
+    registerLogValueValidator("bill-analysis", "reasonCode", (v) => v === "no-reference");
+    expect(filterFields({ reasonCode: "made-up-code" })).toEqual({});
+  });
+
+  it("replaces only one unit's check when it registers again", () => {
+    registerLogValueValidator("bill-analysis", "reasonCode", (v) => v === "old-code");
+    registerLogValueValidator("feedback-insights", "reasonCode", (v) => v === "write-failed");
+    registerLogValueValidator("bill-analysis", "reasonCode", (v) => v === "new-code");
+    expect(filterFields({ reasonCode: "old-code" })).toEqual({});
+    expect(filterFields({ reasonCode: "new-code" })).toEqual({ reasonCode: "new-code" });
+    expect(filterFields({ reasonCode: "write-failed" })).toEqual({ reasonCode: "write-failed" });
+  });
+
+  it("lets another unit's check accept a value when one check throws", () => {
+    registerLogValueValidator("bill-analysis", "reasonCode", () => {
+      throw new Error("broken check");
+    });
+    registerLogValueValidator("feedback-insights", "reasonCode", (v) => v === "write-failed");
+    expect(filterFields({ reasonCode: "write-failed" })).toEqual({ reasonCode: "write-failed" });
+  });
+
+  it("writes feedback.call with its validated operation, code and duration", () => {
+    registerLogValueValidator("feedback-insights", "feedbackOperation", (v) => v === "rateFinding");
+    log("feedback.call", { feedbackOperation: "rateFinding", code: "RATE_LIMITED", durationMs: 3 });
+    expect(logs.lines()[0]).toEqual(
+      expect.objectContaining({
+        level: "info",
+        event: "feedback.call",
+        feedbackOperation: "rateFinding",
+        code: "RATE_LIMITED",
+        durationMs: 3,
+      }),
+    );
+    log("feedback.call", { feedbackOperation: "deleteEverything" });
+    expect(logs.lines()[1].feedbackOperation).toBeUndefined();
+  });
+
+  it("writes record-store.gauges with its count fields and a signed clock offset", () => {
+    const gauges = {
+      pastDue5m: 0,
+      pastDue1h: 1,
+      recordCount: 150_000,
+      groupRowCount: 3_600_000,
+      storeBytes: 2_600_000_000,
+      cleanupAgeHours: 2,
+      clockOffsetSeconds: -30,
+    };
+    log("record-store.gauges", gauges);
+    expect(logs.lines()[0]).toEqual(
+      expect.objectContaining({ event: "record-store.gauges", ...gauges }),
+    );
+  });
+
+  it("drops a count field that is negative or fractional, and an offset out of bounds", () => {
+    expect(
+      filterFields({ recordCount: -1, storeBytes: 1.5, clockOffsetSeconds: 40_000_001 }),
+    ).toEqual({});
+    expect(filterFields({ clockOffsetSeconds: 1.5 })).toEqual({});
+  });
+
+  it("drops an ID-like value in the operation label even if a check would accept it", () => {
+    const sessionId = newId("SessionId");
+    registerLogValueValidator("feedback-insights", "feedbackOperation", () => true);
+    expect(filterFields({ feedbackOperation: `${sessionId} x` })).toEqual({});
+    log("feedback.call", { feedbackOperation: "rateFinding", sessionId } as LogFields);
+    expect(logs.raw()).not.toContain(sessionId);
   });
 });

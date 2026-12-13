@@ -1,0 +1,37 @@
+# Tech-Stack Decisions — feedback-insights (U7)
+
+These are the technology choices this unit adds to the existing stack. The base stack is not reopened: TypeScript in `strict` mode, Next.js 16.4.3, React 19.3.0 and Node v24.19.0 (`aidlc/spaces/default/codekb/hospital-bill-audit-app/technology-stack.md`), plus the tools the earlier units already chose (zod, Jest, Playwright, fast-check, the allow-list logger, the job runner, `pg`). Free and open-source tools are preferred. Where only a paid option exists, this file says so.
+
+## Sources
+
+- Requirements this stack must meet: `security-requirements.md`, `performance-requirements.md`, `scalability-requirements.md`, `reliability-requirements.md` and `observability-requirements.md` in this folder.
+- What the unit does: `construction/feedback-insights/functional-design/functional-spec.md` and `rules.md`.
+- Inception requirements NFR13, NFR20, NFR21: `inception/requirements-analysis/requirements.md`.
+- The stacks of the earlier units: `construction/contracts/nfr-requirements/tech-stack-decisions.md` and `construction/rules-access/nfr-requirements/tech-stack-decisions.md`; the REST decision in `aidlc/spaces/default/memory/project.md`.
+- Answers Q2 to Q5 in `nfr-requirements-questions.md` in this folder.
+
+## Decisions
+
+| ID | Decision | Rationale | Alternatives rejected | Requirements met |
+|---|---|---|---|---|
+| TS-1 | Stored records, the Insurance Check total and the run history are held in a relational, PostgreSQL-compatible store, as their own logical database with their own credentials and the three roles of security NFR7.2. Records sit in one table keyed by the random record ID, with an index on the delete-by time; lines and findings are JSON (`jsonb`) columns in the row. The product and host are chosen with hosting (OQ2); several have free plans, and the 10-times case may need a paid plan (scalability NFR14.2). | Insert-if-absent, atomic increments, batch deletes by time and grouped counts are built in, and it is the same store kind rules-access chose, so the builder runs one kind (Q2 A). | A document store (weaker batch deletes and grouping, fewer free offers); sharing the session store's database (weakens ADR-008) | NFR3.4, NFR7.2, NFR7.3, NFR14.2 |
+| TS-2 | The store is reached with the `pg` client (MIT licence), already in the project, using parameterised queries only. The `pg` client's `query_timeout` only rejects the promise; the query keeps running on the server. So each role is given a server-side `statement_timeout` (4 s for the writer and the deletion role, 15 s for the reader), and the server cancels a slow statement and rolls it back. The client's `query_timeout` (5 s, or 15 s for the reader) is a backstop, and a connection that hit it is destroyed, not returned to the pool (reliability NFR3.3). | No new dependency; the server-side limit makes the bound true even when the client gives up. | An ORM (a large dependency for a few tables); a client timeout only (the query would keep running on the server) | NFR3.3, NFR1.2, NFR7.4 |
+| TS-3 | The session-keyed entities (ratings, plan answer, flag, write token, feedback rate count) use the session store that session-privacy chooses, through the contracts' keyed-store interface (`contracts/server/store/keyedStore.ts`), and are listed in the session-keyed registry (CN-FI2). The shipped store is in memory, so its calls finish at once. A real session store must give two things: every call takes a deadline and is abandoned server-side at it; and the token write is one atomic check-and-write against the closed-session marker (contracts BR5.9). Session-privacy's design picks the product; the requirement is handed to it with NFR8.6. | Session data stays together and is deleted with the session; the atomic token write keeps NFR3.3 true across processes. | A table in the record store (would put a session link next to the records) | NFR3.3, NFR8.3, NFR8.4, NFR8.6, NFR14.5 |
+| TS-4 | Record IDs and write tokens are 128-bit random values from Node's cryptographically secure generator (`crypto.randomUUID`, version 4, or 16 random bytes). No ID library is added. | Unguessable and never in write order (security NFR7.3). | A database sequence (shows write order); a time-based ID (holds the write time) | NFR7.3, NFR8.4 |
+| TS-5 | Inputs and the record are checked with zod strict schemas (already in the contracts unit). The record schema has `schemaVersion` 1, checks `deleteBy` against `storedHour`, and refuses a record over 64 KB. | One validation tool across the project; unknown fields refused. | A second validation library | NFR7.4, NFR8.1, NFR14.2 |
+| TS-6 | The family routes are REST route handlers described with OpenAPI, as for every unit, with the Origin check and `Cache-Control: no-store`. The rate limit (security NFR7.5) is counted per session in the session store with a fixed one-minute window; the count is a registered session-keyed row (CN-FI2), and an extra call answers 429 `RATE_LIMITED` (CN-FI10). | The project's REST decision; a store-held count holds across processes. | An in-memory counter (wrong with several processes); a paid gateway feature | NFR7.4, NFR7.5, NFR7.9 |
+| TS-7 | The deletion job uses the contracts job runner (`contracts/server/jobs/scheduledJobs.ts`) in case-processing's worker, every 60 s (CN-FI1). No scheduler library is added. | The runner already gives no overlap, catch-up and the failed and missed alerts. | A separate cron service (another moving part) | NFR3.6, NFR2.1 |
+| TS-8 | Alerts, the absence check and the dashboard use the log and alert service chosen with hosting (OQ2). It must support an absence alert on a log line (observability NFR18.3); if its free plan does not, the paid need is stated when it is chosen. | No new outbound call from the worker; the check reads the line the job runner already writes (Q5 A). | A heartbeat to a cron-monitoring service (an extra vendor and outbound call) | NFR18.2, NFR18.3, NFR18.5 |
+| TS-9 | Tests use Jest and Playwright as the team's tools, and fast-check (MIT, development only, already chosen) for property tests of record building (NFR6.1), the scrub (BR5.6) and the grouping threshold (BR7.3). Store tests run against a real PostgreSQL-compatible database in the automatic checks, started as a throwaway container, so the role rights and the insert-if-absent behaviour are tested for real. | Edge cases in the scrub and the grouping are where property tests help most; the store rules need a real store to test. | Example tests only; a mocked store for the role and constraint tests | NFR6.1, NFR7.2, NFR20.1 |
+
+## Standing requirements this stack honours
+
+| ID | Requirement | Verification | Source |
+|---|---|---|---|
+| NFR20.1 | The unit's code keeps at least 80% line coverage with Jest and Playwright using synthetic data only. Each rule group BR1 to BR8 has a happy-path test and at least two edge or error cases, and scenarios S1 to S22 each have a test. | Coverage report in the automatic checks. | NFR20; `team.md` |
+| NFR21.1 | Next.js usage reporting is off in every build and host (`NEXT_TELEMETRY_DISABLED=1`), and no store client sends usage data. | Build and host configuration review. | NFR21; `team.md` |
+
+## Not decided here (left to hosting and Code Generation)
+
+- The store product, host, alerting service, log service and dashboard tool are chosen with hosting (OQ2) and designed in Infrastructure Design.
+- Exact library versions are the current stable releases at Code Generation, recorded in the lockfile and reviewed like code.

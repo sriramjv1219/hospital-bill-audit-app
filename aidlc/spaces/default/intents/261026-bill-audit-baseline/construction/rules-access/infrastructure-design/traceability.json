@@ -14,8 +14,8 @@
     { "id": "NFR1.1", "status": "OK", "target": "Store in the worker's region (infrastructure-specification Deployment: Region); timing tests in cicd-pipeline stage 5" },
     { "id": "NFR1.2", "status": "OK", "target": "Request body limit and builder command for large files (infrastructure-specification hosting checklist: Request size); timing tests in cicd-pipeline stage 5" },
     { "id": "NFR2.1", "status": "OK", "target": "Worker pin budget measured in the whole-job timing (cicd-pipeline stage 5)" },
-    { "id": "NFR3.1", "status": "OK", "target": "Long-lived worker with 512 MB and a 60-second restart (infrastructure-specification Deployment: Compute model; hosting checklist)" },
-    { "id": "NFR3.2", "status": "OK", "target": "Health probe, probe-failing alert and the 99% internal-tools SLO (monitoring-design Metrics, Alerts, SLIs)" },
+    { "id": "NFR3.1", "status": "OK", "target": "Long-lived worker with 512 MB and a 60-second restart (infrastructure-specification Deployment: Compute model; hosting checklist); worker-silent page on a missing heartbeat (monitoring-design Alerts)" },
+    { "id": "NFR3.2", "status": "OK", "target": "Health probe every minute, sign-in start probe every 15 minutes, worker heartbeat alert, probe-failing alert and the 99% internal-tools SLO (monitoring-design Metrics, Alerts, SLIs)" },
     { "id": "NFR3.3", "status": "OK", "target": "Daily store backup kept 30 days, founder-held import files and snapshot, quarterly restore drill (infrastructure-specification Backup; cicd-pipeline stage 6)" },
     { "id": "NFR3.4", "status": "OK", "target": "PostgreSQL-compatible store with transactions and unique keys; database job tests in cicd-pipeline stage 4" },
     { "id": "NFR3.5", "status": "OK", "target": "Failure alerts and post-deploy checks (monitoring-design Alerts; cicd-pipeline section 5)" },
@@ -25,9 +25,9 @@
     { "id": "NFR7.1", "status": "OK", "target": "Store encryption at rest, TLS to the store, provider and logging service, no public store address (infrastructure-specification Deployment: Networking; hosting checklist)" },
     { "id": "NFR7.2", "status": "OK", "target": "Identity provider service with mandatory second factor, separate application per environment, verification recorded in the release (infrastructure-specification Infrastructure Services; cicd-pipeline section 2)" },
     { "id": "NFR7.7", "status": "OK", "target": "Request body limit of at least 4,000,000 bytes for the screen import and the builder's command for larger files (infrastructure-specification hosting checklist)" },
-    { "id": "NFR7.8", "status": "OK", "target": "Four store roles, retention role, daily retention job, audit relay and 180-day audit stream (infrastructure-specification Infrastructure Services; monitoring-design Logs & Tracing)" },
-    { "id": "NFR7.10", "status": "OK", "target": "Secret store with per-environment secrets and per-role credentials (infrastructure-specification Infrastructure Services; cicd-pipeline section 4)" },
-    { "id": "NFR7.11", "status": "OK", "target": "Host request limiting, trusted forwarding header, store counters; set-up credential only on the builder's machine (infrastructure-specification Infrastructure Services and hosting checklist)" },
+    { "id": "NFR7.8", "status": "OK", "target": "Five store roles (app, worker, retention, set-up, migration owner), the retention role's one delete, daily retention job, audit relay every 60 seconds and 180-day audit stream (infrastructure-specification Infrastructure Services; monitoring-design Logs & Tracing; cicd-pipeline section 3)" },
+    { "id": "NFR7.10", "status": "OK", "target": "Secret store with per-environment secrets and per-role credentials; no long-lived migration credential in CI (infrastructure-specification Infrastructure Services and hosting checklist; cicd-pipeline sections 3 and 4)" },
+    { "id": "NFR7.11", "status": "OK", "target": "Host request limiting, one host-set forwarding header named by STAFF_CLIENT_ADDRESS_HEADER and never the connection address, store counters; set-up credential only on the builder's machine (infrastructure-specification Infrastructure Services and hosting checklist)" },
     { "id": "NFR7.13", "status": "OK", "target": "Pre-launch third-party security test as stage 9 with the scope of security design 10 (cicd-pipeline section 1)" },
     { "id": "NFR7.14", "status": "OK", "target": "Registered redirect address per environment in the separate provider applications (infrastructure-specification Infrastructure Services; cicd-pipeline stage 2 tests)" },
     { "id": "NFR8.1", "status": "OK", "target": "Only staff data held; store roles and region (infrastructure-specification Shared Infrastructure)" },
@@ -44,6 +44,6 @@
     { "id": "NFR18.4", "status": "OK", "target": "Allow-list logger on standard output and the audit stream (monitoring-design Logs & Tracing); event-name check in cicd-pipeline stage 3" },
     { "id": "NFR19.1", "status": "OK", "target": "Identity provider and logging service chosen with data-processing terms and no-training terms (infrastructure-specification hosting checklist)" },
     { "id": "NFR20.1", "status": "OK", "target": "Coverage and database jobs in the automatic checks (cicd-pipeline stages 1, 2 and 4)" },
-    { "id": "NFR21.1", "status": "OK", "target": "Telemetry off in build and host configuration; checked in post-deploy checks (cicd-pipeline section 5)" }
+    { "id": "NFR21.1", "status": "OK", "target": "Telemetry off in the build (checks.yml sets NEXT_TELEMETRY_DISABLED=1) and in the deployed host configuration of the app and worker, checked after each deployment (cicd-pipeline section 5 step 4)" }
   ]
 }

@@ -6,6 +6,8 @@ It also settles the five open points of the requirements review (`nfr-requiremen
 
 The base stack is Next.js 16.4.6, as `package.json` pins it (R-05), with React 19.3.0, Node v24.19.0 and the contracts unit's zod schemas and allow-list logger.
 
+Updated on 2026-12-11 with the founder's decisions of 2026-12-08 on the second design review's open points (`reviews/review-02.md`): R-10 A, `buildFindings` returns the revision it opened and `buildReport` acts on exactly that revision (contract change note CN-19); R-11 A, opening revision n sweeps every revision below n except the current one; R-12 A, chunks of at most 256 KB. The repaired Functional Design (BR1.4, BR8.1, W1 and W2) states the same rules.
+
 This is design, not code. Snippets are pseudocode.
 
 ## Sources
@@ -22,12 +24,12 @@ This is design, not code. Snippets are pseudocode.
 
 | Document | Key | Holds | Written |
 |---|---|---|---|
-| Revision | session ID + revision number | A header (state `building` or `complete`, check run ID, purpose, build deadline, versions, the list of its chunks) and chunks holding the findings, withheld findings, bill details copy and checks list | Chunks first, then the header, once by `buildFindings` and once more by `buildReport` when complete; every write conditional on the revision still being the latest started (section 10) |
+| Revision | session ID + revision number | A header (state `building` or `complete`, check run ID, purpose, start time, build deadline, versions, the list of its chunks) and chunks holding the findings, withheld findings, bill details copy and checks list | Chunks first, then the header, once by `buildFindings` (which returns the revision number it opened, CN-19) and once more by `buildReport` for exactly that revision when complete; every write conditional on the revision still being the latest started (section 10) |
 | Current pointer | session ID | The current revision number and the latest started revision number | By an atomic compare-and-set when a build opens a revision, and by the conditional publish (section 10) |
 | First look | session ID | Count, topics and the bill's own figures | Only in the same atomic operation as the publish of a first-look revision (section 10) |
 | Marks | session ID | Every finding's mark | Replaced whole on each `setMark` |
 
-- **Size.** A revision for a 2,000-line bill is about 0.4 MB and for 20,000 lines about 4 MB with typical line text; at the schema's longest descriptions a 20,000-line revision could reach about 45 MB. [ReportStore] therefore splits the lines, findings and checks list into chunks of at most 1 MB each, so the design fits a store with a small item limit. The header is written after its chunks and names them; a reader follows the pointer to the header and then reads its chunks. Chunks whose header never landed are swept like any left-over revision (section 10).
+- **Size.** A revision for a 2,000-line bill is about 0.4 MB and for 20,000 lines about 4 MB with typical line text; at the schema's longest descriptions a 20,000-line revision could reach about 45 MB. [ReportStore] therefore splits the lines, findings and checks list into chunks of at most 256 KB each, measured as the store writes them (R-12 A), so the design fits a store with a small item limit, such as one capped at 400 KB. That gives about 2 chunks for a 2,000-line bill, about 16 for a typical 20,000-line bill and up to about 180 at the longest descriptions. The header is written after its chunks and names them; each chunk entry is a part name and an index, so even 180 entries keep the header far below 256 KB. A reader follows the pointer to the header and then reads its chunks in one store call, which the store adapter may serve in parallel. Chunks whose header never landed are swept like any left-over revision (section 10).
 
 - Every read and write takes the session ID first, and the store answers `NOT_FOUND` for any key outside the caller's session (contracts BR3.3). `setMark` also checks the finding ID is in the current revision (BR11.1).
 - **Late writes after deletion.** As in bill-analysis, every write is conditional, in one atomic store operation, on the session's closed-session marker being absent. Once deletion has written the marker, every write from any process fails with `SESSION_INVALID` (BR1.6).
@@ -84,7 +86,7 @@ This is design, not code. Snippets are pseudocode.
 
 | Event | Carries |
 |---|---|
-| `report-build-completed`, `report-build-failed` | Duration, error code, counts (lines, findings, withheld) |
+| `report-build-completed`, `report-build-failed` | Duration, error code, counts (lines, findings, withheld). `buildReport` emits `report-build-completed` after a successful publish; its duration runs from `buildFindings`'s start time, kept in the revision header, so it covers both calls (NFR1.1). `report-build-failed` is emitted by whichever of the two calls fails, with the same start time where the header was read |
 | `report-publish-refused` | Revision number only (a late build, section 10) |
 | `report-content-served`, `first-look-served` | Duration, purpose |
 | `report-content-failed` | Error code |
@@ -100,19 +102,23 @@ This is design, not code. Snippets are pseudocode.
 
 The coordinator's "build findings and report" step allows 60 s with no step-level retry. [RevisionPublisher] keeps every build inside it and stops a late build from replacing a newer one.
 
-- **Build deadline.** `buildFindings` sets a deadline 50 s after it starts and stores it in the building revision's header; `buildReport` reads it. Every store call and the grievance-timelines call get the smaller of 5 s and the time left. A retry is made only if its backoff and one more attempt still fit before the deadline. When the deadline passes, the build stops, returns `STORE_UNAVAILABLE` or `INTERNAL`, and publishes nothing.
+- **Build deadline.** `buildFindings` sets a deadline 50 s after it starts and stores it, with its start time, in the building revision's header; `buildReport` reads both. The one deadline is shared by the two calls, so whatever time `buildFindings` uses is no longer available to `buildReport`. Every store call and the grievance-timelines call get the smaller of 5 s and the time left. A retry is made only if its backoff and one more attempt still fit before the deadline. When the deadline passes, the build stops, returns `STORE_UNAVAILABLE` or `INTERNAL`, and publishes nothing.
 - **Fitting the 60 s step (R-05).** The step also covers case-processing's `reportDetails` call, made before `buildFindings`. findings-report cannot see when the step started, and no contract change is made to tell it. Instead, case-processing calls `buildFindings` only when at least 50 s of its step remain; otherwise it fails the step and offers the retry. This is a need on case-processing's Code Generation (functional-spec section 15 already lists its calling order) and changes no interface. When the store is down, `reportDetails` itself fails and the build is never called. In every other case where a build still outlives its step, the attempt rules below keep results correct.
-- **Opening a revision (R-01).** A build takes its revision number from one atomic compare-and-set on the current pointer: expect `latestStarted = n`, set `latestStarted = n + 1`, unless the closed-session marker exists. When no pointer exists yet, the same operation creates it with `latestStarted = 1` and no current revision, on condition that no pointer exists. If the compare-and-set fails because another build moved the pointer, the build re-reads and tries again while its deadline allows. If the marker exists, it returns `SESSION_INVALID`. Two builds starting at once therefore always get different numbers, and the later number wins.
+- **Opening a revision (R-01).** A build takes its revision number from one atomic compare-and-set on the current pointer: expect `latestStarted = n`, set `latestStarted = n + 1`, unless the closed-session marker exists. When no pointer exists yet, the same operation creates it with `latestStarted = 1` and no current revision, on condition that no pointer exists. If the compare-and-set fails because another build moved the pointer, the build re-reads and tries again while its deadline allows. If the marker exists, it returns `SESSION_INVALID`. Two builds starting at once therefore always get different numbers, and the later number wins. `buildFindings` returns `{ findingIds, revision }` (CN-19), and case-processing passes that revision to `buildReport`. The revision number, not the check run ID, is a build's identity: a step retry reuses the check run ID but always opens a new number (R-10 A).
+- **Completing exactly the revision named (R-10 A, BR1.4).** `buildReport` takes `{ sessionId, checkRunId, revision, snapshot }` and reads only that revision; it never searches for "the building revision of a check run". It answers `VALIDATION_FAILED`, and publishes nothing, when that revision does not exist (for example, removed because a newer build overtook it), is not `building`, belongs to a different check run, or was built at a different rule version from the snapshot passed in.
 - **Writing a revision.** Every write of a revision's chunks or header is conditional, in the same atomic operation, on the pointer's `latestStarted` still being this revision's number and on the marker being absent. A build that has been overtaken cannot write, and cannot recreate a document that a newer build has removed.
 - **Conditional publish.** Publishing is one atomic operation that sets the current pointer to this revision and, for a first-look revision, writes the first-look document (R-03). It is accepted only if all three hold: this revision is still the latest started; the marker is absent; and the current revision is older than this one. A refused publish logs `report-publish-refused`, deletes its own revision and returns `VALIDATION_FAILED` when overtaken or `SESSION_INVALID` when the marker exists (R-07). A first look can therefore only come from the latest published first-look run, and a refused or late run never touches it.
 - **Every exit cleans up (R-02).** On any exit other than a successful publish (deadline, error or refusal), the build deletes its own revision's chunks and header, best effort.
-- **Clean-up after publish.** After a successful publish, the build deletes only revisions numbered below the one just published. It never touches a higher number, so a newer build still `building` is safe. When a build opens a revision, it also sweeps revisions numbered below the current revision. These two sweeps, and session deletion, remove anything left by a crashed worker or a failed clean-up. Reads only ever follow the pointer, so a left-over document is never served.
-- **Large bills.** A 20,000-line bill builds within 30 s at the 90th percentile (refines NFR1.1, which covers 2,000 lines in 5 s). Build work is linear passes and map look-ups (section 11), so time grows with the line count. The timing test records the revision's stored size with its time.
+- **Sweep at open (R-11 A).** When a build opens revision n, it deletes every revision numbered below n except the current one. Every such revision is overtaken and can no longer write, so this is safe, and it clears a `building` revision left by a stopped worker even when that number is above the current one (for example, current 3, left-over 4, new build 5). A failed sweep does not stop the build; the next open sweeps again.
+- **Clean-up after publish.** After a successful publish, the build deletes only revisions numbered below the one just published. It never touches a higher number, so a newer build still `building` is safe. These two sweeps, and session deletion, remove anything left by a crashed worker or a failed clean-up. Reads only ever follow the pointer, so a left-over document is never served.
+- **Large bills.** A 20,000-line bill builds within 30 s at the 90th percentile across both calls together (refines NFR1.1, which covers 2,000 lines in 5 s), inside the shared 50 s deadline. Build work is linear passes and map look-ups (section 11), so time grows with the line count. The timing test records the revision's stored size with its time.
 
 ```text
-buildReport(session, checkRunId):
-  rev = store.read(session, building revision for checkRunId)   # NOT_FOUND if overtaken and removed
-  if now > rev.deadline: cleanUp(rev); fail INTERNAL
+buildReport(session, checkRunId, n, snapshot):
+  rev = store.readHeader(session, n)               # missing (overtaken and removed): VALIDATION_FAILED
+  if rev.state != building or rev.checkRunId != checkRunId: fail VALIDATION_FAILED
+  if snapshot.ruleVersion != rev.ruleVersion or now > rev.deadline: cleanUp(rev); fail
+  # VALIDATION_FAILED for the version, INTERNAL for the deadline
   rev.content = assemble(rev, timelines(within deadline)); rev.state = complete
   ok = store.write(rev, if pointer.latestStarted == rev.n and no closed marker)
   ok = ok and store.publish(pointer.current = rev.n, firstLook if rev.purpose is first-look,
@@ -121,21 +127,24 @@ buildReport(session, checkRunId):
   store.deleteRevisionsBelow(session, rev.n); return { reportId, revision: rev.n }
 ```
 
-- **Store requirement.** The store must support, in one atomic operation, a compare-and-set on the pointer document combined with the closed-session marker check, together with a write to one or two other documents of the same session (a transaction, a conditional multi-document write or a per-session lock). It must also accept documents of at least 1 MB. These are requirements on the store chosen in Infrastructure Design, extending the one bill-analysis places.
+- **Store requirement.** The store must support, in one atomic operation, a compare-and-set on the pointer document combined with the closed-session marker check, together with a write to one or two other documents of the same session (a transaction, a conditional multi-document write or a per-session lock). It must also accept items of at least 256 KB (R-12 A). These are requirements on the store chosen in Infrastructure Design, extending the one bill-analysis places.
 - **Tests.**
   - a timing test on 2,000-line and 20,000-line synthetic bills;
   - a store that stops answering mid-build: the build fails before 50 s and the earlier revision stays served;
   - two builds starting at once for one session: they get different numbers and only the later can publish;
-  - a step timeout where a retry starts while the first build is mid-write: only the retry's revision is ever served, and the first build's writes after the retry opened are refused;
+  - a step timeout where a retry starts while the first build is mid-write, with the retry sharing the first build's check run ID: only the retry's revision is ever served, and the first build's writes after the retry opened are refused;
+  - `buildReport` refusals with `VALIDATION_FAILED`: a missing revision, a revision that is not `building`, a different check run ID, and a snapshot at a different rule version;
   - a late first-look build: the first look is never replaced by it;
   - a clean-up running while a third build opens: the third build's revision is untouched;
-  - after each scenario, no revision other than the current one remains once clean-up has run.
+  - a stopped worker's `building` revision numbered above the current one: the next open removes it, so the open sweep leaves only the current revision and the one just opened;
+  - after a successful publish, only the published revision and any newer `building` revision remain.
 
-- **Refinements to the functional spec (R-07).** These change no contract and are carried into this unit's Code Generation plan beside the eight Functional Design points:
-  1. The first look is written at the publish of a first-look revision, not in `buildFindings` (W1 step 8), so a refused run never changes it.
-  2. The previous revision is deleted just after the switch, not in the same step (W2 step 7, BR8.1). A superseded revision can stay in the store until the next build or session deletion if that delete fails. It is never served, and it is deleted with the session.
-  3. A refused publish returns `VALIDATION_FAILED` when the build was overtaken, the same code as a build with no building revision (functional-spec section 13), or `SESSION_INVALID` when deletion has started (BR1.6).
-  4. The revision header gains internal fields (build deadline, purpose, chunk list), and the pointer gains `latestStarted`.
+- **Refinements to the functional spec (R-07).** None changes a contract. The repaired Functional Design now states the first three itself, so they are listed here only as the reason for its wording:
+  1. The first look is written at the publish of a first-look revision, not in `buildFindings` (now W1 step 8 and BR8.1), so a refused run never changes it.
+  2. The previous revision is deleted just after the switch, not in the same step (now W2 step 7 and BR8.1). A superseded revision can stay in the store until the next build or session deletion if that delete fails. It is never served, and it is deleted with the session.
+  3. A refused publish returns `VALIDATION_FAILED` when the build was overtaken, or `SESSION_INVALID` when deletion has started (now functional-spec section 13 and BR1.6).
+  4. Design-only, carried into this unit's Code Generation plan: the revision header gains internal fields (start time, build deadline, purpose, chunk list), and the pointer gains `latestStarted`.
+  5. The sweep at open is the design form of W1 step 2's "clear any older `building` revision" (R-11 A): it removes every revision below the new number except the current one, which also covers a superseded revision whose post-publish delete failed.
 
 ## 11. Speed design (NFR1.1, NFR1.2, NFR2.1, NFR11.1)
 
@@ -206,7 +215,8 @@ All alerts are built from the events in section 9. Where they go, and who receiv
 | Reproducibility, twice per scenario | Code test suites | NFR6.1 |
 | Wording guard, reading ease, disclaimers, content version | Code test suites | NFR17.1, NFR17.3 |
 | Property tests: money sums, grouping stability, Top 3 order | Code test suites | NFR20.1 (TS-7) |
-| Build deadline with a dead store; two builds starting at once; step timeout with a retry while the first build writes; late first-look build; clean-up while a third build opens; no left-over revision after clean-up | Code test suites, with a fake store | NFR3.1, NFR1.1 (Q1 A) |
+| Build deadline with a dead store; two builds starting at once; step timeout with a retry sharing the check run ID while the first build writes; `buildReport` refusals for a missing, finished, other-run or other-version revision; late first-look build; clean-up while a third build opens; a stopped worker's revision above the current one removed at the next open; no left-over revision after publish | Code test suites, with a fake store | NFR3.1, NFR1.1 (Q1 A; R-10 A, R-11 A) |
+| Chunking: no stored item over 256 KB, including the header, at 2,000 and 20,000 lines and at the longest descriptions | Code test suites | NFR3.1 store requirement (R-12 A) |
 | Timing at 2,000 and 20,000 lines; reads under load; payload size; on-device check on the target phone profile | Test environment | NFR1.1, NFR1.2, NFR2.1, NFR11.1, NFR11.3, NFR14.1 |
 | Alert injection | Test environment | NFR18.2, NFR18.3 |
 

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "notice": "Alert rules of feedback-insights monitoring-design.md that this unit's own events drive (NFR18.2; Infra R-02). The absence check, the job runner's alerts and session-privacy's alerts stay where the design puts them. Where alerts are sent, and who receives them, is set in Observability Setup. The store-size limit is the corrected NFR14.2 figure of about 13 GB until the hosting plan's own limit is known.",
+  "rules": [
+    {
+      "id": "records-past-due",
+      "kind": "gauge",
+      "field": "pastDue1h",
+      "above": 0,
+      "windowMinutes": 10,
+      "severity": "page"
+    },
+    {
+      "id": "store-clock-offset",
+      "kind": "gauge",
+      "field": "clockOffsetSeconds",
+      "notEqual": 0,
+      "windowMinutes": 10,
+      "severity": "page"
+    },
+    {
+      "id": "store-time-refused",
+      "kind": "count",
+      "events": ["unit.failure"],
+      "where": { "reasonCode": "clock-out-of-bounds" },
+      "atLeast": 1,
+      "windowMinutes": 5,
+      "severity": "page"
+    },
+    {
+      "id": "feedback-error-rate",
+      "kind": "ratio",
+      "events": ["feedback.call"],
+      "operations": ["rateFinding", "clearRating", "recordPlan", "addInsuranceInterest"],
+      "clientCodes": ["VALIDATION_FAILED", "NOT_FOUND", "SESSION_INVALID", "RATE_LIMITED"],
+      "above": 0.05,
+      "minEvents": 20,
+      "windowMinutes": 10,
+      "severity": "ticket"
+    },
+    {
+      "id": "feedback-p95-slow",
+      "kind": "percentile",
+      "events": ["feedback.call"],
+      "operations": ["rateFinding", "clearRating", "recordPlan", "addInsuranceInterest"],
+      "percentile": 95,
+      "above": 300,
+      "minEvents": 100,
+      "windowMinutes": 60,
+      "severity": "ticket"
+    },
+    {
+      "id": "feedback-p99-slow",
+      "kind": "percentile",
+      "events": ["feedback.call"],
+      "operations": ["rateFinding", "clearRating", "recordPlan", "addInsuranceInterest"],
+      "percentile": 99,
+      "above": 1000,
+      "minEvents": 100,
+      "windowMinutes": 60,
+      "severity": "ticket"
+    },
+    {
+      "id": "quality-view-failing",
+      "kind": "consecutive",
+      "events": ["feedback.call"],
+      "operations": ["groupedRatings"],
+      "failures": 3,
+      "windowMinutes": 10080,
+      "severity": "ticket"
+    },
+    {
+      "id": "quality-view-slow",
+      "kind": "percentile",
+      "events": ["feedback.call"],
+      "operations": ["groupedRatings"],
+      "percentile": 95,
+      "above": 4000,
+      "minEvents": 20,
+      "windowMinutes": 1440,
+      "severity": "ticket"
+    },
+    {
+      "id": "cleanup-not-running",
+      "kind": "gauge",
+      "field": "cleanupAgeHours",
+      "above": 24,
+      "windowMinutes": 10,
+      "severity": "ticket"
+    },
+    {
+      "id": "capacity-store-size",
+      "kind": "gauge",
+      "field": "storeBytes",
+      "above": 9100000000,
+      "windowMinutes": 10,
+      "severity": "ticket"
+    },
+    {
+      "id": "capacity-records",
+      "kind": "gauge",
+      "field": "recordCount",
+      "above": 200000,
+      "windowMinutes": 10,
+      "severity": "ticket"
+    },
+    {
+      "id": "capacity-group-rows-per-record",
+      "kind": "gauge",
+      "field": "groupRowCount",
+      "perField": "recordCount",
+      "above": 50,
+      "windowMinutes": 10,
+      "severity": "ticket"
+    }
+  ]
+}

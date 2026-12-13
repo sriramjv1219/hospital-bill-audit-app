@@ -152,7 +152,7 @@
     {
       "id": "AC4.9.8",
       "status": "OK",
-      "target": "BR12.4, BR1.5"
+      "target": "BR12.4 (page, line and text as read in every evidence line; no image or crop made or kept), BR1.5; showing the page image on the device is family-ui's part (N/A here)"
     },
     {
       "id": "AC4.9.9",

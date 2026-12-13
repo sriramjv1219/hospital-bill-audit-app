@@ -36,6 +36,8 @@ export const C1_ERROR_CODES: readonly BrowserErrorCode[] = [
   "JOB_RUNNING",
   "NOT_FOUND",
   "STORE_UNAVAILABLE",
+  // The feedback routes' per-session limit (feedback-insights NFR7.5; CN-37).
+  "RATE_LIMITED",
   "INTERNAL",
 ];
 

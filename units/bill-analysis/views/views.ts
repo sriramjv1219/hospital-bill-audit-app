@@ -1,7 +1,13 @@
 import "server-only";
 import type { Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
-import type { CaseView, ConfidentValue, LineView, LinesView } from "@/contracts/types/shapes";
+import type {
+  CaseView,
+  ConfidentValue,
+  ConsentedClinicalSummary,
+  LineView,
+  LinesView,
+} from "@/contracts/types/shapes";
 import { ok } from "@/contracts/server/errors/result";
 import type {
   BillLine,
@@ -120,23 +126,25 @@ export function linesViewOf(model: BillModel): LinesView {
   };
 }
 
-/** What the consented extract holds (C10 `consentedExtract`). */
+/** What the consented extract holds (C10 `consentedExtract`; change note CN-30). */
 export interface ConsentedExtract {
   readonly case: CaseView;
   readonly lines: LineView[];
-  readonly clinicalSummary: Record<string, unknown>;
+  readonly clinicalSummary: ConsentedClinicalSummary;
 }
 
 /**
  * The consented extract (W7; BR16.4): the case without identifiers but with the age band and
- * gender, the lines of the checked bills, and the clinical summary's diagnosis and procedures.
- * Nothing from a page reading's header is included, so none of the six restricted values can be
- * (FR2.6; NFR8.3). feedback-insights then replaces dates with the day of the stay (D-US21).
+ * gender, the lines of the checked bills, and the clinical summary as matched standard names and
+ * not-on-list counts (change note CN-30). Nothing from a page reading's header is included, so none
+ * of the six restricted values can be (FR2.6; NFR8.3). feedback-insights then replaces dates with
+ * the day of the stay (D-US21).
+ *
+ * The diagnoses and procedures as read never leave the unit (feedback-insights BR5.14): the build
+ * matches them against the snapshot's `procedure-term` and `diagnosis-term` lists
+ * (`clinicalTerms.ts`) and keeps only the result on the model.
  */
 export function consentedExtractOf(model: BillModel): ConsentedExtract {
-  const summary = model.clinicalSummary;
-  const values = (list: readonly ValueRead<string>[] | undefined) =>
-    (list ?? []).flatMap((v) => (v.value !== undefined ? [v.value] : []));
   return {
     case: {
       ...caseViewOf(model),
@@ -144,10 +152,19 @@ export function consentedExtractOf(model: BillModel): ConsentedExtract {
       ...(model.case.patientGender ? { patientGender: model.case.patientGender } : {}),
     },
     lines: checkedLines(model).map(lineViewOf),
-    clinicalSummary: {
-      diagnosis: values(summary?.diagnosis),
-      procedures: values(summary?.procedures),
-    },
+    clinicalSummary: model.clinicalTerms ?? unmatchedSummary(model),
+  };
+}
+
+/** A model built before CN-30 has no matched terms: every read value counts as not on the list. */
+function unmatchedSummary(model: BillModel): ConsentedClinicalSummary {
+  const count = (list: readonly ValueRead<string>[] | undefined) =>
+    (list ?? []).filter((v) => v.value !== undefined).length;
+  return {
+    procedures: [],
+    diagnoses: [],
+    proceduresNotOnList: count(model.clinicalSummary?.procedures),
+    diagnosesNotOnList: count(model.clinicalSummary?.diagnosis),
   };
 }
 

@@ -20,7 +20,7 @@ import { SESSION, publish } from "@/tests/unit/findings-report/read/harness";
 
 beforeAll(() => {
   registerFindingsReportLabels();
-  registerLogValueValidator("checkId", (v) => /^chk_[a-z]{2,3}-\d{2}$/.test(v));
+  registerLogValueValidator("bill-analysis", "checkId", (v) => /^chk_[a-z]{2,3}-\d{2}$/.test(v));
 });
 afterAll(() => clearLogValueValidators());
 

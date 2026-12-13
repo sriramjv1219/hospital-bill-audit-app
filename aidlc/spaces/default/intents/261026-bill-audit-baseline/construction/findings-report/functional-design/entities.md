@@ -93,7 +93,7 @@ entities:
       - { name: reason, type: text, required: true, allowed: [non-latin-script, illegible, reader-reported] }
 
   - name: Finding
-    description: "One point for the family: one check result, or several results of the same check about the same item in the same bill, merged (Q2 A). Built only from live outcomes. Worded entirely from the text catalogue and the result's facts; bill-analysis never words a finding."
+    description: "One point for the family: one check result, or several results of the same check about the same item in the same bill, merged (Q2 A). Built only from live outcomes. Worded entirely from the text catalogue and the result's facts; bill-analysis never words a finding. Every text the finding is ever shown with (plain name, explanation, observation, concern, follow-up actions, desk sentence and letter sentence) is worded once at W1, with the catalogue version stamped on its revision, and stored here; the result's facts are read only at W1 and not stored. Serving and letters read this stored text and never re-word it (BR11.4, BR10.1)."
     kind: session-entity
     identifier: findingId
     attributes:
@@ -124,7 +124,11 @@ entities:
       - { name: explanation, type: Paragraph, required: true }
       - { name: observation, type: Paragraph, required: true }
       - { name: potentialConcern, type: Paragraph, required: true }
-      - { name: followUpActions, type: "list<FollowUpAction>", required: true, min: 1 }
+      - { name: followUpActions, type: "list<FollowUpAction>", required: true, min: 1, constraints: "the first action's ask is the finding's whatToDo in the Top 3 (BR11.4)" }
+      - { name: priceBreach, type: boolean, required: true, constraints: "true for a price finding, so next steps show the NPPA pointer (BR10.4)" }
+      - { name: letterKinds, type: "list<LetterType>", required: true, constraints: "the document-request letters this finding needs, set at W1 from CheckProfile.letterKinds or settlingDocument (BR10.2); empty for guidance and Explained findings" }
+      - { name: letterSentence, type: text, required: true, max: 1000, constraints: "the one sentence a letter uses for this finding, citing its line, page and amount (BR10.1, BR12.4); worded and checked at W1" }
+      - { name: deskSentence, type: text, required: true, max: 220, constraints: "the Billing Desk Summary item for this finding: bill number and date, line, page, amount and one ask, no confidence label (BR9.3, BR9.4); worded and checked at W1" }
       - { name: ruleLibraryVersion, type: text, required: true }
       - { name: referenceDataVersion, type: text, required: false, constraints: "the version of the reference list used, when there is one" }
     relationships:
@@ -155,7 +159,10 @@ entities:
       - { name: groupKey, type: text, required: true }
       - { name: reason, type: text, required: true, allowed: [missing-field, missing-profile, missing-fact, missing-line-shares, wording-failed] }
       - { name: fieldName, type: text, required: false, max: 64, constraints: "the missing field or fact name; logged, never bill content" }
-      - { name: lineShares, type: "map<LineId, paise>", required: true, constraints: "the money the withheld result touched; counted under could-not-be-assessed (BR5.2)" }
+      - { name: lineIds, type: "list<LineId>", required: true, constraints: "the lines the withheld result named, in reading order; used to spread its amount when it carried no shares (BR5.2)" }
+      - { name: lineShares, type: "map<LineId, paise>", required: true, constraints: "the money the withheld result placed on lines; counted under could-not-be-assessed (BR5.2)" }
+      - { name: affectedAmount, type: paise, required: true, constraints: "the withheld result's whole amount: its shares plus its unallocated difference" }
+      - { name: unallocatedDifference, type: paise, required: true, default: 0, constraints: "the money no line carries, such as a calculation difference on the totals; counted under could-not-be-assessed, never explained (BR5.2, BR5.3)" }
     relationships:
       - { to: ReportRevision, cardinality: "many to 1", direction: "WithheldFinding -> ReportRevision" }
 
@@ -174,7 +181,7 @@ entities:
       - { name: ask, type: Paragraph, required: true }
       - { name: whom, type: text, required: true, allowed: [billing-desk, patient-relations, medical-superintendent, family], constraints: "never an insurer, TPA or HR (AC4.9.3); family only for You can sort this out" }
       - { name: attach, type: "list<text>", required: true }
-      - { name: byWhen, type: text, required: false, constraints: "a plain timing such as 'before you pay the final bill' or the first ladder deadline; never a suggestion to delay payment" }
+      - { name: byWhen, type: text, required: false, constraints: "a plain timing such as 'when you next speak to the billing desk' or the first ladder deadline; never tied to paying the bill and never a suggestion to delay payment or discharge (BR12.2)" }
 
   - name: FindingMark
     description: "The family's choice on a finding: Will ask or Not pursuing (FR11.1). Kept by findingId, so it survives a re-run when the same finding comes back (BR2.5)."
@@ -195,6 +202,7 @@ entities:
     attributes:
       - { name: sessionId, type: SessionId, required: true, unique: true }
       - { name: checkRunId, type: CheckRunId, required: true }
+      - { name: revision, type: whole-number, required: true, min: 1, constraints: "the first-look revision it was built with; written in the same step that makes that revision current (BR8.1), so a failed build never leaves a newer first look beside the old report" }
       - { name: count, type: whole-number, required: true, min: 0 }
       - { name: topics, type: "list<text>", required: true, constraints: "plain category names, each once, most flags first, then category order (BR7.2)" }
       - { name: totalBilled, type: paise, required: false, constraints: "the bill's own total; absent when not read (BR7.4)" }
@@ -212,13 +220,13 @@ entities:
       - { name: sessionId, type: SessionId, required: true }
       - { name: revision, type: whole-number, required: true, min: 1 }
       - { name: purpose, type: text, required: true, allowed: [first-look, full] }
-      - { name: state, type: text, required: true, allowed: [building, current, superseded], constraints: "at most one building revision per session: W1 deletes an older one first; W2 completes only the building revision with its checkRunId (BR8.1)" }
+      - { name: state, type: text, required: true, allowed: [building, current, superseded], constraints: "at most one building revision per session: W1 clears an older one; W2 completes only the revision W1 returned, named by its number and checkRunId (BR1.4, BR8.1)" }
       - { name: ruleLibraryVersion, type: text, required: true }
       - { name: referenceDataVersions, type: "map<text, text>", required: true }
       - { name: contentVersion, type: text, required: true, constraints: "the text catalogue version" }
-      - { name: checkRunId, type: CheckRunId, required: true, constraints: "the run this revision is built from; buildReport must name it (BR1.4)" }
+      - { name: checkRunId, type: CheckRunId, required: true, constraints: "the run this revision is built from; buildReport must name it with the revision number (BR1.4)" }
       - { name: outcomesDigest, type: text, required: true, constraints: "SHA-256 over the canonical outcomes and bill details, for the repeatability test (NFR6)" }
-      - { name: content, type: ReportContent, required: true, constraints: "built in one step from the findings, the bill details and the catalogue" }
+      - { name: reportHead, type: "stored report head", required: true, constraints: "the mark-neutral and audience-neutral parts fixed at W2: the Bill Breakdown figures, the checks part, the ladder, the letter offers, the NPPA pointer and the Complex note. ReportContent is assembled from this head, the stored findings, the bill details, the marks held now and the audience at each read (BR11.4); it is not stored" }
       - { name: builtAt, type: instant, required: true }
     relationships:
       - { to: Finding, cardinality: "1 to many", direction: "ReportRevision -> Finding" }
@@ -259,7 +267,7 @@ entities:
       - { name: generatedAtText, type: text, required: true, constraints: "for example 12 Mar 2026, 14:30 IST" }
 
   - name: PartState
-    description: "Each part says whether it is ready; parts that need the full run show 'Still checking' during the first look (AC5.2.6). A still-checking part carries its state and empty lists only: no amounts, no class labels and no finding names, so every field below that holds finding data is optional and absent while still-checking (BR8.5)."
+    description: "Each part says whether it is ready; parts that need the full run show 'Still checking' during the first look (AC5.2.6). A still-checking part carries its state and empty lists only: no amounts, no class labels, no finding names and no finding IDs, so every field below that holds finding data is optional and absent while still-checking (BR8.5). The one exception is SummaryPart.scopeStatement, which holds no finding data and is present in every state (AC5.2.3)."
     kind: value-type
     values: [ready, still-checking]
 
@@ -268,8 +276,8 @@ entities:
     attributes:
       - { name: state, type: PartState, required: true }
       - { name: headline, type: Paragraph, required: false, constraints: "absent while still-checking" }
-      - { name: scopeStatement, type: Paragraph, required: true, constraints: "'this checks hospital billing only, not insurance coverage' (AC5.2.3)" }
-      - { name: topThree, type: "list<TopItem>", required: true, max: 3, constraints: "recomputed from the candidates and the marks each time content is served (BR11.4); empty while still-checking" }
+      - { name: scopeStatement, type: Paragraph, required: true, constraints: "'this checks hospital billing only, not insurance coverage' (AC5.2.3); present while still-checking too, the one field that is (PartState)" }
+      - { name: topThree, type: "list<TopItem>", required: true, max: 3, constraints: "recomputed each time content is served from the candidates, which are the revision's stored findings meeting BR9.1 with the marks held now (BR11.4); empty while still-checking" }
       - { name: reconciledTotalText, type: text, required: false, constraints: "the money potentially affected, each rupee once (FR8.14); absent while still-checking" }
 
   - name: TopItem
@@ -279,7 +287,7 @@ entities:
       - { name: findingId, type: FindingId, required: true }
       - { name: plainName, type: text, required: true }
       - { name: amountText, type: text, required: true }
-      - { name: whatToDo, type: Paragraph, required: true }
+      - { name: whatToDo, type: Paragraph, required: true, constraints: "the finding's first stored follow-up ask (Finding.followUpActions), never re-worded when served" }
 
   - name: BillBreakdownPart
     kind: value-type
@@ -448,7 +456,7 @@ entities:
     kind: value-type
     attributes:
       - { name: findingId, type: FindingId, required: true }
-      - { name: text, type: text, required: true, max: 220, constraints: "bill number and date, line, page, amount and one ask; no confidence label" }
+      - { name: text, type: text, required: true, max: 220, constraints: "the finding's stored deskSentence: bill number and date, line, page, amount and one ask; no confidence label" }
 
   - name: Checklist
     description: "The Will ask checklist in the downloaded report (FR11.1). It holds every finding marked Will ask, Explained and low-confidence ones included (BR11.1)."
@@ -511,7 +519,7 @@ entities:
     kind: value-type
     attributes:
       - { name: kind, type: text, required: true, allowed: [banned-term, withholding-phrase, missing-hedge, missing-citation] }
-      - { name: match, type: text, required: true, constraints: "the matched word or phrase only; never logged" }
+      - { name: term, type: text, required: true, constraints: "the matched word or phrase only, as named in CN-19; never logged" }
       - { name: start, type: whole-number, required: true, min: 0 }
       - { name: end, type: whole-number, required: true, min: 0 }
 

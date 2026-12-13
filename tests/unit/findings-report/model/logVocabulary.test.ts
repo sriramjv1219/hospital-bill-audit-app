@@ -74,13 +74,13 @@ describe("findings-report log vocabulary (CN-23)", () => {
     expect(filterFields({ explanation: "text", description: "GLOVES" })).toEqual({});
   });
 
-  it("never re-registers checkId: registering a label again replaces the earlier check", () => {
-    registerLogValueValidator("checkId", (v) => v === "chk_dup-01");
+  it("never re-registers checkId: registering a label again replaces that unit's earlier check (CN-29)", () => {
+    registerLogValueValidator("bill-analysis", "checkId", (v) => v === "chk_dup-01");
     registerFindingsReportLabels();
     // bill-analysis's check still holds, because findings-report does not touch checkId.
     expect(filterFields({ checkId: "chk_dup-01" })).toEqual({ checkId: "chk_dup-01" });
-    // Registering again replaces the check: the earlier value is now dropped.
-    registerLogValueValidator("checkId", (v) => v === "chk_rx-02");
+    // bill-analysis registering again replaces its own check: the earlier value is now dropped.
+    registerLogValueValidator("bill-analysis", "checkId", (v) => v === "chk_rx-02");
     expect(filterFields({ checkId: "chk_dup-01" })).toEqual({});
   });
 });

@@ -180,6 +180,91 @@ const pureWordingPatterns = [
 ];
 const findingsReportPaths = [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare];
 
+/**
+ * Import boundaries for the feedback-insights unit (feedback-insights code-generation plan Step 1;
+ * security-design sections 2 and 3; NFR7.7, NFR7.8):
+ * - feedback-insights imports only contracts: never the app and no other unit (bill-analysis and
+ *   findings-report arrive as C10 and C11 interfaces, injected by the container);
+ * - it never imports `KeyedStore`: session rows are written only through `GuardedSessionStore`;
+ * - only `store/pg/**`, `store/migrate.ts` and `scripts/feedback-insights/**` may import `pg`;
+ * - each record-store client stays with its role: the writer in `consent/` and `insurance/`, the
+ *   reader in `quality/`, the deletion client in `deletion/`, the total client only in
+ *   `scripts/feedback-insights/insurance-total.ts` (`store/pg/` composes them; NFR7.7);
+ * - no file outside feedback-insights and test-set-quality imports `groupedRatings` (NFR7.8).
+ */
+const fiPgRestriction = {
+  name: "pg",
+  message:
+    "Only units/feedback-insights/store/pg, store/migrate.ts and scripts/feedback-insights may import pg (NFR7.7).",
+};
+const feedbackInsightsPaths = [
+  pinoRestriction,
+  cryptoRandomRestriction,
+  cryptoRandomRestrictionBare,
+  fiPgRestriction,
+];
+const feedbackInsightsPatterns = [
+  { group: ["@/app/*", "@/app/**"], message: "units/feedback-insights never imports the app." },
+  {
+    regex: "^@/units/(?!feedback-insights(/|$))",
+    message:
+      "feedback-insights imports only contracts; other units arrive through C10 and C11 interfaces (TS-9).",
+  },
+  {
+    regex: "(^|/)contracts/server/store/keyedStore$",
+    message: "feedback-insights writes session rows only through GuardedSessionStore (CN-35).",
+  },
+];
+const recordClient = (file, where) => ({
+  regex: `(^|/)store/pg/${file}$`,
+  message: `The record-store ${file} is used only in ${where} (NFR7.7).`,
+});
+const writerClientPattern = recordClient("writerClient", "consent/ and insurance/");
+const readerClientPattern = recordClient("readerClient", "quality/");
+const deletionClientPattern = recordClient("deletionClient", "deletion/");
+const totalClientPattern = recordClient(
+  "totalClient",
+  "scripts/feedback-insights/insurance-total.ts",
+);
+const allRecordClientPatterns = [
+  writerClientPattern,
+  readerClientPattern,
+  deletionClientPattern,
+  totalClientPattern,
+];
+/** The feedback-insights import rule with some record-store clients allowed. */
+function feedbackInsightsImports({ allowPg = false, allow = [] } = {}) {
+  return [
+    "error",
+    {
+      paths: feedbackInsightsPaths.filter((p) => !(allowPg && p === fiPgRestriction)),
+      patterns: [
+        ...feedbackInsightsPatterns,
+        ...allRecordClientPatterns.filter((p) => !allow.includes(p)),
+      ],
+    },
+  ];
+}
+
+const setCheckLiveSyntax = {
+  selector:
+    "ImportDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ExportNamedDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ExportAllDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ImportExpression[source.value=/changes\\/promotion(\\.[jt]sx?)?$/]",
+  message: "Only test-set-quality may import setCheckLive (NFR4.1, NFR16.1).",
+};
+const groupedRatingsSyntax = {
+  selector: "ImportSpecifier[imported.name='groupedRatings']",
+  message: "Only test-set-quality may import groupedRatings, after its staff check (NFR7.8).",
+};
+/** The record-store clients named by `names` (a regex alternation), imported outside the unit. */
+function recordClientSyntax(names) {
+  const source = `/feedback-insights\\/store\\/pg\\/(${names})(\\.[jt]sx?)?$/`;
+  return {
+    selector: `ImportDeclaration[source.value=${source}], ExportNamedDeclaration[source.value=${source}], ExportAllDeclaration[source.value=${source}], ImportExpression[source.value=${source}]`,
+    message:
+      "The record-store clients stay inside feedback-insights; only the total client is used by insurance-total.ts (NFR7.7).",
+  };
+}
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -195,17 +280,57 @@ const eslintConfig = defineConfig([
   {
     // Only test-set-quality may import `setCheckLive` (NFR4.1, NFR16.1; TS-9): nothing else may
     // import the one module that makes a check live. A different rule from the import lists above,
-    // so no later block replaces it.
+    // so no later block replaces it. The same rule keeps `groupedRatings` and the record-store
+    // clients inside feedback-insights (NFR7.7, NFR7.8); the blocks below give the files this one
+    // leaves out the parts of the rule that still apply to them.
     files: ["**/*.{js,mjs,cjs,jsx,ts,tsx,mts}"],
-    ignores: ["units/test-set-quality/**", "units/rules-access/changes/**", "tests/**"],
+    ignores: [
+      "units/test-set-quality/**",
+      "units/rules-access/changes/**",
+      "units/feedback-insights/**",
+      "scripts/feedback-insights/insurance-total.ts",
+      "tests/**",
+    ],
     rules: {
       "no-restricted-syntax": [
         "error",
-        {
-          selector:
-            "ImportDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ExportNamedDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ExportAllDeclaration[source.value=/changes\\/promotion(\\.[jt]sx?)?$/], ImportExpression[source.value=/changes\\/promotion(\\.[jt]sx?)?$/]",
-          message: "Only test-set-quality may import setCheckLive (NFR4.1, NFR16.1).",
-        },
+        setCheckLiveSyntax,
+        groupedRatingsSyntax,
+        recordClientSyntax("writerClient|readerClient|deletionClient|totalClient"),
+      ],
+    },
+  },
+  {
+    files: ["units/feedback-insights/**"],
+    rules: { "no-restricted-syntax": ["error", setCheckLiveSyntax] },
+  },
+  {
+    files: ["scripts/feedback-insights/insurance-total.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        setCheckLiveSyntax,
+        groupedRatingsSyntax,
+        recordClientSyntax("writerClient|readerClient|deletionClient"),
+      ],
+    },
+  },
+  {
+    files: ["units/test-set-quality/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        recordClientSyntax("writerClient|readerClient|deletionClient|totalClient"),
+      ],
+    },
+  },
+  {
+    files: ["units/rules-access/changes/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        groupedRatingsSyntax,
+        recordClientSyntax("writerClient|readerClient|deletionClient|totalClient"),
       ],
     },
   },
@@ -395,6 +520,36 @@ const eslintConfig = defineConfig([
         { name: "indexedDB", message: PURE_WORDING },
       ],
     },
+  },
+  {
+    files: ["units/feedback-insights/**"],
+    rules: { "no-restricted-imports": feedbackInsightsImports() },
+  },
+  {
+    files: ["units/feedback-insights/consent/**", "units/feedback-insights/insurance/**"],
+    rules: { "no-restricted-imports": feedbackInsightsImports({ allow: [writerClientPattern] }) },
+  },
+  {
+    files: ["units/feedback-insights/quality/**"],
+    rules: { "no-restricted-imports": feedbackInsightsImports({ allow: [readerClientPattern] }) },
+  },
+  {
+    files: ["units/feedback-insights/deletion/**"],
+    rules: { "no-restricted-imports": feedbackInsightsImports({ allow: [deletionClientPattern] }) },
+  },
+  {
+    // The pools and clients themselves, which compose one another.
+    files: ["units/feedback-insights/store/pg/**"],
+    rules: {
+      "no-restricted-imports": feedbackInsightsImports({
+        allowPg: true,
+        allow: allRecordClientPatterns,
+      }),
+    },
+  },
+  {
+    files: ["units/feedback-insights/store/migrate.ts"],
+    rules: { "no-restricted-imports": feedbackInsightsImports({ allowPg: true }) },
   },
   // Turns off ESLint rules that conflict with Prettier; must stay last among rule sets.
   prettierConfig,

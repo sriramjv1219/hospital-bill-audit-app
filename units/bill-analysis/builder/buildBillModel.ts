@@ -17,7 +17,11 @@ import {
 } from "@/units/bill-analysis/model/billModel";
 import type { ExtractionRecord } from "@/units/bill-analysis/model/reading";
 import type { AnalysisSettings } from "@/units/bill-analysis/model/settings";
-import { readSnapshotContent } from "@/units/bill-analysis/model/snapshotContent";
+import {
+  readSnapshotContent,
+  type ReferenceItems,
+} from "@/units/bill-analysis/model/snapshotContent";
+import { matchClinicalSummary } from "@/units/bill-analysis/views/clinicalTerms";
 import { deriveAgeBand } from "@/units/bill-analysis/builder/ageBand";
 import { buildCaseDetails } from "@/units/bill-analysis/builder/caseDetails";
 import {
@@ -144,6 +148,11 @@ function detailSources(
   return [...primary, ...others, ...summary];
 }
 
+/** The texts of values as read that parsed, in reading order. */
+function readTexts(list: readonly { readonly value?: string }[] | undefined): string[] {
+  return (list ?? []).flatMap((v) => (v.value !== undefined ? [v.value] : []));
+}
+
 /** Builds the whole model in memory from the readings, the snapshot and the previous model. */
 async function compose(
   deps: BuildDeps,
@@ -152,6 +161,7 @@ async function compose(
   previous: BillModel | undefined,
   index: CatalogueIndex,
   settings: AnalysisSettings,
+  terms: Pick<ReferenceItems, "procedureTerms" | "diagnosisTerms"> = {},
 ): Promise<Result<BillModel>> {
   const sessionId = input.sessionId;
   const caseId = previous?.case.caseId ?? newId("CaseId");
@@ -307,6 +317,13 @@ async function compose(
     unreadLines: unread,
     paymentReceipts,
     ...(clinicalSummary ? { clinicalSummary } : {}),
+    clinicalTerms: matchClinicalSummary(
+      {
+        procedures: readTexts(clinicalSummary?.procedures),
+        diagnoses: readTexts(clinicalSummary?.diagnosis),
+      },
+      terms,
+    ),
     ...(packageTerms ? { packageTerms } : {}),
     implantEvidence,
     consistencyIssues: issues.map((issue) => ({ ...issue, caseId })),
@@ -354,6 +371,7 @@ export async function buildBillModel(
         previous,
         index,
         content.value.settings,
+        content.value.referenceItems ?? {},
       );
       return model.ok ? ok({ model: model.value, value: model.value }) : model;
     } catch (error) {

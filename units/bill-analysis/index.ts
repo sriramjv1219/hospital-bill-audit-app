@@ -13,6 +13,7 @@ import type {
 import type {
   CaseView,
   CheckOutcome,
+  ConsentedClinicalSummary,
   ConsistencyIssue,
   ExtractionResult,
   LineView,
@@ -157,7 +158,7 @@ export class BillAnalysisUnit implements BillAnalysis {
   consentedExtract(
     sessionId: SessionId,
   ): Promise<
-    Result<{ case: CaseView; lines: LineView[]; clinicalSummary: Record<string, unknown> }>
+    Result<{ case: CaseView; lines: LineView[]; clinicalSummary: ConsentedClinicalSummary }>
   > {
     return operation(ids.SessionId, sessionId, (sid) => consentedExtract(this.models, sid));
   }
