@@ -61,6 +61,7 @@ describe("readTestSetMigrations", () => {
       "0001_roles.sql",
       "0002_register_and_labels.sql",
       "0003_withdrawal_sink_exports.sql",
+      "0004_runs_promotions_exports.sql",
     ]);
     expect(files.every((f) => /^[0-9a-f]{64}$/.test(f.checksum))).toBe(true);
   });

@@ -10,6 +10,7 @@ import {
   body,
   Browser,
   FOREIGN,
+  makeStale,
   routeEnv,
   SITE,
   STAFF,
@@ -173,9 +174,10 @@ describe("Bolt 24 routes: the boundary's checks", () => {
     },
   );
 
-  it("refuses the residency decision STEP_UP_REQUIRED, with the step-up Link, after the role check", async () => {
+  it("refuses the residency decision STEP_UP_REQUIRED, with the step-up Link, after the role check; a fresh second factor records it (CN-TQ5)", async () => {
     const ops = await signedIn(env, STAFF.ops);
     const [, , send] = STAFF_ROUTES.find(([p, m]) => p === "/residency-decision" && m === "POST")!;
+    await makeStale(env, ops);
     const answer = await call(ops, "/residency-decision", "POST", send);
     expect(answer.status).toBe(401);
     expect(await body(answer)).toMatchObject({ code: "STEP_UP_REQUIRED" });
@@ -183,6 +185,13 @@ describe("Bolt 24 routes: the boundary's checks", () => {
     const admin = await signedIn(env, STAFF.admin);
     const denied = await call(admin, "/residency-decision", "POST", send);
     expect(await body(denied)).toMatchObject({ code: "ROLE_DENIED" });
+    // A session signed in just now holds a second factor within 10 minutes.
+    const fresh = await signedIn(env, STAFF.ops);
+    const recorded = await call(fresh, "/residency-decision", "POST", send);
+    expect(recorded.status).toBe(201);
+    expect(await body(recorded)).toMatchObject({ decisionId: expect.stringMatching(/^rsd_/) });
+    const again = await call(fresh, "/residency-decision", "POST", send);
+    expect(await body(again)).toMatchObject({ code: "ALREADY_IN_FORCE" });
   });
 
   it("refuses a chunk whose Content-Length is over 4 MiB before reading, and cuts off a longer stream", async () => {

@@ -13,6 +13,7 @@ import {
   body,
   Browser,
   FOREIGN,
+  makeStale,
   routeEnv,
   SITE,
   STAFF,
@@ -188,14 +189,21 @@ describe("Bolt 25 routes: the boundary's checks", () => {
     expect(page.status).toBe(422);
   });
 
-  it("refuses a withdrawal by reference code without a recent second factor", async () => {
+  it("refuses a withdrawal by reference code without a recent second factor; a fresh one reaches the unit (CN-TQ5)", async () => {
     const ops = await signedIn(env, STAFF.ops);
+    await makeStale(env, ops);
     const answer = await call(ops, "/withdrawals", "POST", {
       json: { referenceCode: "SYNREF9999" },
     });
     expect(answer.status).toBe(401);
     expect(await body(answer)).toMatchObject({ code: "STEP_UP_REQUIRED" });
     expect(answer.headers.get("link")).toContain("/internal/api/auth/step-up");
+    const fresh = await signedIn(env, STAFF.ops);
+    const unknown = await call(fresh, "/withdrawals", "POST", {
+      json: { referenceCode: "SYNREF9999" },
+    });
+    expect(unknown.status).toBe(404);
+    expect(await body(unknown)).toMatchObject({ code: "NOT_FOUND" });
   });
 });
 
@@ -331,6 +339,41 @@ describe("Bolt 25 routes: a synthetic beta original and a withdrawal", () => {
     expect(again.status).toBe(202);
     expect(await body(again)).toEqual(withdrawn);
     const read = await call(ops, "/test-bills/{testBillId}", "GET", { params: { testBillId } });
+    expect(await body(read)).toMatchObject({ state: "withdrawn" });
+  });
+
+  it("withdraws every bill of a consent by its reference code with a fresh second factor, end to end (BR6.6; CN-TQ5)", async () => {
+    const ops = await signedIn(env, STAFF.ops);
+    const consent = newConsent();
+    const first = await call(ops, "/test-bills", "POST", {
+      json: { source: "consented", consent, coverage: COVERAGE },
+    });
+    const firstId = (await body(first)).testBillId as string;
+    const second = await call(ops, "/test-bills", "POST", {
+      json: {
+        source: "consented",
+        consent: { new: { ...consent.new, referenceCode: `${consent.new.referenceCode}B` } },
+        coverage: COVERAGE,
+      },
+    });
+    expect(second.status).toBe(201);
+    await makeStale(env, ops);
+    const stale = await call(ops, "/withdrawals", "POST", {
+      json: { referenceCode: consent.new.referenceCode },
+    });
+    expect(stale.status).toBe(401);
+    const fresh = await signedIn(env, STAFF.ops);
+    const answer = await call(fresh, "/withdrawals", "POST", {
+      json: { referenceCode: consent.new.referenceCode },
+    });
+    expect(answer.status).toBe(200);
+    expectSecurityHeaders(answer);
+    expect((await body(answer)).withdrawals).toEqual([
+      expect.objectContaining({ testBillId: firstId, backupExpiresAt: expect.any(String) }),
+    ]);
+    const read = await call(fresh, "/test-bills/{testBillId}", "GET", {
+      params: { testBillId: firstId },
+    });
     expect(await body(read)).toMatchObject({ state: "withdrawn" });
   });
 

@@ -79,17 +79,19 @@ describe("createContainer", () => {
     );
   });
 
-  it("registers the scheduled jobs with the worker, rules-access's relay and retention and test-set-quality's three among them (D-CD9)", () => {
+  it("registers the scheduled jobs with the worker, rules-access's relay and retention and test-set-quality's five among them (D-CD9)", () => {
     const c = createContainer(config("test"));
     expect(c.caseProcessing.runner.names()).toEqual([
       "session-idle-sweep",
       "consented-record-deletion",
       "access-log-relay",
       "access-log-retention",
-      // test-set-quality Step 34.
+      // test-set-quality Steps 34, 48 and 50.
       "test-set-quarantine-sweep",
       "test-set-withdrawal-retry",
       "test-set-render",
+      "test-set-promotion-settle",
+      "test-set-export-build",
     ]);
   });
 });

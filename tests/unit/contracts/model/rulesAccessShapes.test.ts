@@ -215,8 +215,17 @@ describe("the reshaped C13 inputs", () => {
         staffId: newId("StaffId"),
         checkId: "chk_cal-01",
         promotionRecordId: newId("PromotionId"),
+        expectedVersionInForce: "14.2026-04-01",
       }).success,
     ).toBe(true);
+    // CN-TQ6 (CN-45): the version the caller read is required.
+    expect(
+      Ops.SetCheckLiveInput.safeParse({
+        staffId: newId("StaffId"),
+        checkId: "chk_cal-01",
+        promotionRecordId: newId("PromotionId"),
+      }).success,
+    ).toBe(false);
     expect(
       Ops.SetCheckLiveInput.safeParse({
         checkId: "chk_cal-01",

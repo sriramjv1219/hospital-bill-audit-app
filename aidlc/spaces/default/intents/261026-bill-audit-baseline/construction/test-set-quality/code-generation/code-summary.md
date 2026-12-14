@@ -256,3 +256,191 @@ and `restore.test.ts`, the model tests, and the log scan `logs/logScanBolt25.tes
   be fixed in Group 3: either the listing is removed or listing is granted for that folder only,
   with a test that checks the code's S3 calls against `infra/test-set/s3-policies`.
 - Group 2 is committed as one Bolt 25 commit on `feat/bolt-24-26-test-set-quality`.
+
+## What was built (Group 3, Bolt 26)
+
+- **Contracts and rules-access (Step 41).** C14 typed inputs and results for import, runs,
+  promotion, dashboard and export; the Bolt 26 error codes; `CheckDeclaration.checkClass`;
+  rules-access `promotionBasis`, `checkAccess`, `authorize` with `stepUp`, and `setCheckLive` with
+  `expectedVersionInForce` compared inside the library lock (CN-TQ5, CN-TQ6). Migration
+  `migrations/0005_test_set_access.sql` adds the access-log target types and the `download` action.
+- **Migration 0004** (`migrations/test-set/0004_runs_promotions_exports.sql`): accuracy runs,
+  promotion records (one pending per check), accuracy exports (insert-only, export role only), the
+  archive part bit set and generation columns, and the owner's `SECURITY DEFINER` bill-lock
+  function for the export role (deviation 32).
+- **Model and stores.** `model/runs.ts` (runs, records, shortfalls, the newer-run rule, settlement
+  of labels in submission order); every Bolt 26 store operation in the in-memory and PostgreSQL
+  stores (`inMemoryBolt26.ts`, `pg/pgBolt26.ts`), passing one shared suite.
+- **Import** (`import/importRun.ts`): ops only; version first, then the strict C5 schema, then the
+  bills (registered, not withdrawn before the run's date), then `SERVICE_NOT_APPROVED`; once only.
+  Runs list newest first with their real and since-withdrawn bills (AC9.3.2).
+- **Promotion** (`promotion/promote.ts`, `promotion/settle.ts`): ops with step-up; basis 1, the
+  gate with every shortfall in fixed order (`no-real-bills` first, RF2 A), the pending record, basis
+  2, `setCheckLive` with a 30 s limit; `basis-changed` and `LIBRARY_CHANGED` handling; a time-out
+  leaves the record pending, settled after 2 minutes on read and by the hourly
+  `test-set-promotion-settle` job, which raises (d). Records keep their counts and mark their run's
+  since-withdrawn bills (AC9.3.3).
+- **Dashboard** (`dashboard/dashboard.ts`): no-run-yet, or the newest run's figures with previous
+  value, trend and the 95% / 90% flags, runs marked for withdrawn bills, pending promotions, and the
+  ratings from feedback-insights read beside the runs, "ratings unavailable" after 15 s or on any
+  failure. Read afresh on every open.
+- **Export** (`export/start.ts`, `builder.ts`, `claim.ts`, `parts.ts`): a start checks the
+  residency decision, the selection (real, in-set, reconciled) and the exact tar size (2 GiB at
+  most), one export per account; the `test-set-export-build` job (every 60 s) claims an archive,
+  streams `manifest.json` and the runner's per-bill files into `exports/<id>/<generation>.tar`,
+  takes over after 30 minutes without progress, fails after 3 claims (raising (j)), and commits
+  ready only if every bill is still in the set under lock. Parts of 4 MiB: part 1 needs a fresh
+  second factor and writes a download entry; later parts use `checkAccess`; a part is recorded only
+  after a whole send (R-14); the web app deletes the file once every part is downloaded.
+- **Deviation 20 fix (founder decision 1).** `labels/labels.ts` deletes an open upload's chunks by
+  their keys 1..chunkCount instead of listing; `files/s3Policies.test.ts` checks every S3 call of the
+  web, job, export and render code paths against `infra/test-set/s3-policies/*.json`.
+- **Routes (Step 52).** Eight C2 paths re-export `TEST_SET_ROUTES`: `accuracy-runs`,
+  `accuracy-runs/[runId]`, `promotions`, `promotions/[promotionId]`, `dashboard`, `exports`,
+  `exports/[exportId]`, `exports/[exportId]/parts/[n]`. `openapi/internal-api.json` regenerated.
+- **Founder decision 3.** With CN-TQ5 the residency decision POST and the by-code withdrawal reach
+  the unit with a fresh second factor; the route tests (`routes/bolt24.test.ts`, `bolt25.test.ts`)
+  now run both end to end (stale session 401, fresh session recorded or answered), and the E2E specs
+  were updated (deviation 44).
+- **Alerts (Steps 55, 56).** `monitoring/alerts/test-set-quality.yml` (JSON-compatible YAML) defines
+  (a) to (l); `scripts/test-set-quality/check-alerts.ts` evaluates a synthetic stream and answers
+  fire and clear times (also as a command); `tests/unit/test-set-quality/alerts/alerts.test.ts`.
+- **Timing (Steps 57, 58).** `jest.test-set-quality-perf.config.ts`,
+  `tests/perf/test-set-quality/testSetQuality.perf.test.ts` (short and full forms),
+  `make-fixtures.ts --seed 2000`, `npm run test:perf:test-set-quality`, and the
+  `test-set-quality-performance` job in `.github/workflows/checks.yml`. The container registers the
+  five jobs.
+- **Dependencies.** `tar-stream` 3.3.0 and `@types/tar-stream` 3.1.5, pinned exactly (MIT);
+  `npm audit`: 0 high or critical; `npm audit signatures`: verified.
+
+## Decisions and deviations (Group 3)
+
+21. `tests/unit/contracts/model/errors.test.ts` counts 46 error codes (was 41): a test-only edit.
+22. accuracy-runner's `NO_RULE_STORE` stub (`runner/testset/snapshot.ts`) gains refusing
+    `promotionBasis` and `checkAccess`, forced by the C13 port change.
+23. A second export while one is in progress is refused `ALREADY_IN_FORCE` (409); the plan names no
+    code (NFR14.5).
+24. `SERVICE_NOT_APPROVED` reads the run's own `serviceApproved` (BR7.4); no processor register
+    exists yet.
+25. An unknown field in `promotionBasis` input answers `VALIDATION_FAILED` (rules-access's strict
+    operation wrapper).
+26. `setCheckLive` answers `VALIDATION_FAILED` when `expectedVersionInForce` is not a library label.
+27. `promotionBasis` answers `NOT_FOUND` when the check has no stored row, the run's label does not
+    parse, or names a version never published.
+28. Dashboard per-check figures come from the newest run by `ranAt` (BR9.1), not "the latest valid
+    run" (Step 49 wording): validity would need a basis read on every open.
+29. The import's file fingerprint is the SHA-256 of the parsed JSON value re-serialised; the route
+    parses the body once and does not keep the raw bytes.
+30. A basis 2 refusal marks the record failed with that code (`setCheckLive` was not called);
+    `STORE_UNAVAILABLE`, `INTERNAL` and `SERVICE_UNAVAILABLE` from `setCheckLive` leave it pending
+    (unknown outcome).
+31. The rules-access route boundary passes a refusal's bounded `details` (`shortfalls`,
+    `sizeBytes`, `testBillIds`) to the body: an extension recorded under CN-50.
+32. The export role locks bills through the owner's `SECURITY DEFINER` function
+    `ts_export_lock_bills`, because `FOR SHARE` otherwise needs UPDATE on the table.
+33. The failing-migration fixture moved to `0005_fails_halfway.sql`, with a copy of 0004 beside it.
+34. `@types/tar-stream` 3.1.5 is installed but redundant: tar-stream 3.3.0 ships its own types.
+    **For the founder:** it can be removed.
+35. `files/s3/s3ObjectStore.ts` (Group 1 file): `put` aborts the request when its source stream
+    fails and answers `STORE_UNAVAILABLE`, instead of an unhandled error after about 60 s.
+36. Export access-log entries use action `export`, target type `export`, target ID the bill
+    (plan Step 50); BR11.3 says target type `test-bill`. **For the founder to confirm.**
+37. The export start checks access with `checkAccess` first, so a refusal writes no entry; a role
+    denial is still written through `authorize` (BR11.2).
+38. In the two race cases where the build takes its locks first (between the archive lock and the
+    bill check, between the check and the update), the build reaches `ready` and its AccuracyExport
+    row stays (the table is insert-only); the withdrawal then closes the archive, which is never
+    downloadable, and its file is gone after the next sweep. The plan says "no AccuracyExport row" in
+    every case. **For the founder to confirm.**
+39. The paused withdrawal of the race test is an admin bill update held uncommitted (2 s, 7 s, and
+    past the export role's 10 s lock limit).
+40. Part 1 writes a download entry on every request, including a repeat after an aborted send.
+41. The route path parameter is `{runId}` as the plan names it (it carries an `arn_` ID); `promote`
+    answers 201 for every record state (applied, pending, failed).
+42. The test harness's `FakeAccess` was reshaped (`steppedUp`, `basisFor`, `live`, `entries`,
+    `checkCalls`) for step-up and the basis reads.
+43. Alert (e) is raised by the claim job on a takeover (`attempts` over 1); the definition also reads
+    the host metric `test_set_export_archive` (state, age, time since progress), which no code
+    writes yet. Likewise (c), (d), (f), (g) and (l) read host metrics named after monitoring-design;
+    (b) and (k) read the sweep's own `test-set.gauges` line. Wiring the metrics is for hosting.
+44. **E2E on the production build.** The skeleton library holds no launch load, so a promotion is
+    refused `NOT_FOUND` before its gate; the `no-real-bills` shortfall list is checked in-process
+    (`routes/bolt26.test.ts`). The residency decision is never recorded on the shared server (it
+    would change the export check), so `bolt24.spec.ts` checks only the role and Origin refusals;
+    the by-code withdrawal now answers 404 with a fresh sign-in. A stale step-up cannot be made
+    there (the sign-in refuses an `auth_time` over 5 minutes), so STEP_UP_REQUIRED stays in-process.
+45. `.prettierrc.json` gains an override that formats `monitoring/alerts/*.yml` with the JSON
+    parser, so Prettier keeps the file JSON-compatible.
+46. The timing seed is written by `make-fixtures.ts --seed 2000` to the git-ignored
+    `perf-results/test-set-quality-seed.json`; each timing test registers it into its own database
+    (made in-process when the file is absent). The large exports add 25,000,000-byte pages to
+    reconciled bills directly (pages 21 to 60, 40 a bill, since a bill holds at most 60), so the
+    build is timed rather than the upload. "10 times the pilot volume" is 5 staff in parallel loops
+    for 120 s. The full form was not run locally; it runs nightly.
+
+## Change notes applied in code (Group 3)
+
+CN-39 and CN-41 to CN-52 are recorded in `inception/contract-design/contract-summary.md`, each
+naming its step, all additive; CN-40 is completed with the Bolt 26 routes, which are in the C2
+`paths:` block (Step 52). `tests/unit/contracts/openapi/openapi.test.ts` passes.
+
+## Digest (Group 3)
+
+No file in the check-logic digest changed. `npm run check:logic-digest` still prints
+`12162b7223e788560bac2d0cc96e7aa56cbe76806a09089c389a8df6c78e5736`.
+
+## Test-to-AC table (Group 3)
+
+| AC / point | Tests |
+| --- | --- |
+| AC9.3.2 (runs and withdrawn bills) | `import/importRun.test.ts` S8 and the runs list; `dashboard/dashboard.test.ts` runs marked |
+| AC9.3.3 (promotion records) | `promotion/promote.test.ts` S13; `routes/bolt26.test.ts` end to end |
+| AC9.4.x import (BR7.1 to BR7.5) | `import/importRun.test.ts`; `tests/db/test-set-quality/runsMigration.test.ts` |
+| US10.1 promotion (BR8.1 to BR8.12, RF2 A, CN-TQ6) | `promotion/promote.test.ts` S9 to S12; `tests/db/test-set-quality/promotion.test.ts`; `tests/unit/rules-access/facade/promotionBasisAndAccess.test.ts`; `routes/bolt26.test.ts` |
+| US10.3 dashboard (BR9.1 to BR9.5) | `dashboard/dashboard.test.ts`; `routes/bolt26.test.ts`; `tests/e2e/test-set-quality/bolt26.spec.ts` |
+| Export (BR11.3, CN-TQ2, R-12 to R-14, S20 to S23) | `export/export.test.ts`; `tests/db/test-set-quality/exportClaims.test.ts`, `exportRace.test.ts`, `parts.test.ts`; `routes/bolt26.test.ts` |
+| CN-TQ5 step-up (founder decision 3) | `routes/bolt24.test.ts`, `bolt25.test.ts`, `bolt26.test.ts`; `tests/e2e/test-set-quality/*.spec.ts` |
+| Deviation 20 (S3 policies) | `files/s3Policies.test.ts` |
+| Alerts (a) to (l) | `alerts/alerts.test.ts` |
+| NFR1.x, NFR2.2 timing | `tests/perf/test-set-quality/testSetQuality.perf.test.ts` |
+| Log content (NFR8.4) | `logs/logScanBolt26.test.ts` |
+
+## Verification (Step 59)
+
+- Unit-scoped coverage (`npx jest tests/unit/test-set-quality --coverage --collectCoverageFrom='units/test-set-quality/**/*.ts'`):
+  40 suites, 613 passed; lines 93.96%, no file excluded.
+- `npx jest`: 231 suites, 3,630 passed, 1 skipped, 0 failed. `npx jest --coverage`: lines 92.82%
+  project-wide.
+- Database and S3 (`npm run test:db` with both containers up): 36 suites, 275 passed, 2 skipped.
+- Renderer: `npm run test:renderer`: 31 passed, 8 skipped (unchanged).
+- Playwright: `CI=1 npx playwright test tests/e2e/test-set-quality` on a fresh production build:
+  30 passed (phone and desktop; 10 of them Bolt 26, 2 the new residency-decision check).
+- Alerts: `alerts/alerts.test.ts` 20 passed; `npx tsx scripts/test-set-quality/check-alerts.ts
+  --stream <synthetic stream>` answers the fire and clear times.
+- Timing, short form (`npm run test-set-quality:fixtures -- --seed 2000`, then
+  `TEST_SET_PERF_FORM=short npm run test:perf:test-set-quality`): 5 passed, no miss. p95: list
+  page at 2,000 bills 6 ms; page open 3.4 ms; 4 MiB chunk 59 ms; 25,000,000-byte page completion
+  263 ms; 200 MB export built in 1.8 s, part 28 ms; one-minute jobs ran every minute beside a
+  10-minute hourly sweep with no missed-run alert. The full form was not run locally.
+- `npx eslint .`, `npm run typecheck`, `npx prettier --check .`, `npm run openapi:check`,
+  `npm run check:logic-digest` (unchanged) and `npm run test-set-quality:fixtures -- --check` pass.
+- `git check-ignore` finds no new file ignored; `git ls-files --others --ignored --exclude-standard`
+  prints nothing under the code folders.
+
+## Sign-off corrections for the founder (Step 59)
+
+- FD traceability AC9.4.6 should name PageLine, not LineLabel.
+- The Q5 summary in `functional-design-questions.md` (line 127) is superseded by RF1 A.
+- NFR scalability-design says 20 GB and 6 GB; the infrastructure specification says 19 GB and 6 GB,
+  25 GB in total.
+- The infrastructure assumption on the migration runner is replaced by Q5 A.
+
+## Founder review of Group 3 (2026-12-14)
+
+- Rechecked here before the review: whole-repo Jest 231 suites, 3,630 passed, 1 skipped, 0 failed; type-check, ESLint, Prettier and `openapi:check` pass; the logic digest is unchanged (12162b72…); all 59 plan steps are ticked and the plan diff is tick lines only; no source file is git-ignored; `npm audit` shows moderate findings only (non-blocking); the secret scan finds nothing outside git-ignored `.next/` build output.
+- Deviation 38 is accepted: the AccuracyExport row stays when the build locks its bills before the withdrawal, because the table is insert-only; the archive is marked withdrawn, is never downloadable and its file is removed by the sweep.
+- Deviation 36 is accepted: export access-log entries keep the target type `export` (plan Step 50). BR11.3, which says `test-bill`, is added to the design sign-off corrections.
+- Deviation 34 is applied: `@types/tar-stream` is removed, because `tar-stream` ships its own types. Type-check and the export tests pass after the removal.
+- Carried to Build and Test and the go-live checks: the host metrics behind alerts (c), (d), (e), (f), (g) and (l) need wiring when hosting is chosen (deviation 43); recording the residency decision is tested in-process only, not on the production build (deviation 44).
+- Design sign-off corrections to record: AC9.4.6 names PageLine, not LineLabel; the Q5 summary at `functional-design-questions.md` line 127 is superseded by RF1 A; NFR scalability (20 GB and 6 GB) differs from the infrastructure specification (19 GB and 6 GB, 25 GB in total); the infrastructure migration-runner assumption is replaced by Q5 A; BR11.3 names `test-bill` where the code uses `export`.
+- Group 3 is committed as one Bolt 26 commit.

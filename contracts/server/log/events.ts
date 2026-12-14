@@ -125,6 +125,11 @@ export const LOG_EVENTS = {
   "test-set.file-delete-failed": "warn",
   "test-set.job": "info",
   "test-set.gauges": "info",
+  // test-set-quality Bolt 26 (CN-48): an imported run, a promotion record's state, an export
+  // archive's state. IDs, codes, states and counts only: never a score of a named bill.
+  "test-set.run-imported": "info",
+  "test-set.promotion": "info",
+  "test-set.export": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */
@@ -141,6 +146,12 @@ export const ALERT_EVENTS = [
   // test-set-quality (observability-design section 3, alerts b and c).
   "alert.test-set.quarantine-past-due",
   "alert.test-set.withdrawal-incomplete",
+  // test-set-quality Bolt 26 (monitoring-design alerts d, e and j): a record still pending after a
+  // settle run, an archive older than 2 hours or a build stalled 30 minutes, an archive failed
+  // after 3 claims.
+  "alert.test-set.promotion-pending",
+  "alert.test-set.export-stale",
+  "alert.test-set.export-failed",
 ] as const;
 
 /** An alert event from the closed list (BR5.6, BR6.4, BR7.2). */
@@ -175,6 +186,9 @@ export const LOG_STEPS = [
   "test-set-quarantine-sweep",
   "test-set-withdrawal-retry",
   "test-set-render",
+  // test-set-quality Bolt 26 (CN-48): the settle job and the export claim job.
+  "test-set-promotion-settle",
+  "test-set-export-build",
 ] as const;
 
 /** A step name a log line may carry (NFR8.1). */

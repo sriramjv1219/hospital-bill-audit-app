@@ -22,9 +22,11 @@ import {
   LISTED_TARGETS,
   WRITE_BATCH,
   changeCursor,
+  checkStateOf,
   reviewCursor,
   type ChangeCursor,
   type ChangePage,
+  type CheckStateRow,
   type ItemPage,
   type ReviewCursor,
   type LibraryTx,
@@ -391,6 +393,25 @@ export class PgRulesAccessStore implements RulesAccessStore {
         [checkId],
       );
       return result.rows.map(toPromotion);
+    });
+  }
+
+  latestNonPromotionVersion(): Promise<Result<LibraryVersion | undefined>> {
+    return this.read(async (db) => {
+      const result = await db.query(
+        `SELECT v.number, v.published_at, v.change_id, v.chain_hash
+           FROM library_versions v JOIN rule_changes c ON c.change_id = v.change_id
+          WHERE c.kind <> 'promotion'
+          ORDER BY v.number DESC LIMIT 1`,
+      );
+      return result.rows[0] ? toVersion(result.rows[0]) : undefined;
+    });
+  }
+
+  checkState(checkId: string): Promise<Result<CheckStateRow | undefined>> {
+    return this.read(async (db) => {
+      const rows = await selectRevisions(db, [{ itemType: "check", itemKey: checkId }], true);
+      return rows[0] ? checkStateOf(toRevision(rows[0])) : undefined;
     });
   }
 

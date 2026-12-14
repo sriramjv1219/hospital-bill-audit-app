@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "unit": "test-set-quality",
+  "notice": "Alert definitions (a) to (l) of test-set-quality monitoring-design.md (NFR18.1 to NFR18.3, NFR13.1; code-generation Step 55). Written in the JSON-compatible subset of YAML, so scripts/test-set-quality/check-alerts.ts reads it with JSON.parse. Each rule names the event or metric it reads, its condition, its window, its severity and its route. Rules read event names, metric names, counts, ages, states, codes and job names only, never bill content. Where alerts are sent, and the runbook entry of each, are set with hosting and at Observability Setup.",
+  "rules": [
+    {
+      "id": "a",
+      "alerts": ["alert.scheduled-job-failed", "alert.scheduled-job-missed"],
+      "description": "Any of the five test-set jobs fails, or misses two intervals (raised by the contracts job runner). Clears on that job's next successful run.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "contracts job runner",
+      "windowMinutes": 1440,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.scheduled-job-failed",
+          "where": {
+            "step": [
+              "test-set-quarantine-sweep",
+              "test-set-withdrawal-retry",
+              "test-set-render",
+              "test-set-promotion-settle",
+              "test-set-export-build"
+            ]
+          },
+          "groupBy": "step",
+          "clearOn": "scheduled-job.ran"
+        },
+        {
+          "kind": "event",
+          "source": "alert.scheduled-job-missed",
+          "where": {
+            "step": [
+              "test-set-quarantine-sweep",
+              "test-set-withdrawal-retry",
+              "test-set-render",
+              "test-set-promotion-settle",
+              "test-set-export-build"
+            ]
+          },
+          "groupBy": "step",
+          "clearOn": "scheduled-job.ran"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "alerts": ["alert.test-set.quarantine-past-due"],
+      "description": "An original older than 7 days is still present after the hourly sweep's own deletions: page on the first sweep that finds one.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "test-set-quarantine-sweep",
+      "windowMinutes": 120,
+      "conditions": [
+        {
+          "kind": "gauge",
+          "source": "test-set.gauges",
+          "field": "quarantinePastDue",
+          "above": 0
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "alerts": ["alert.test-set.withdrawal-incomplete"],
+      "description": "The oldest open withdrawal is over 24 hours old (NFR8.3 hard limit).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "test-set-withdrawal-retry",
+      "windowMinutes": 120,
+      "conditions": [
+        {
+          "kind": "gauge",
+          "source": "test_set_withdrawal_oldest_age_s",
+          "field": "value",
+          "above": 86400
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "alerts": ["alert.test-set.promotion-pending"],
+      "description": "A promotion record is still pending after a settle run (NFR3.5).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "test-set-promotion-settle",
+      "windowMinutes": 120,
+      "conditions": [
+        {
+          "kind": "gauge",
+          "source": "test_set_promotions_pending",
+          "field": "value",
+          "above": 0
+        }
+      ]
+    },
+    {
+      "id": "e",
+      "alerts": ["alert.test-set.export-stale"],
+      "description": "A building or ready archive older than 2 hours exists, or a building archive has made no progress for 30 minutes. A failed archive, kept 30 days, is covered by (j) only.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "test-set-export-build",
+      "windowMinutes": 10,
+      "conditions": [
+        {
+          "kind": "gauge",
+          "source": "test_set_export_archive",
+          "groupBy": "exportId",
+          "where": { "state": ["building", "ready"] },
+          "field": "ageSeconds",
+          "above": 7200
+        },
+        {
+          "kind": "gauge",
+          "source": "test_set_export_archive",
+          "groupBy": "exportId",
+          "where": { "state": ["building"] },
+          "field": "sinceProgressSeconds",
+          "above": 1800
+        }
+      ]
+    },
+    {
+      "id": "f",
+      "alerts": ["alert.test-set.file-area-quota"],
+      "description": "Either bucket is over 80% of its quota (NFR14.2; pages 19 GB, working 6 GB).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "storage metrics or the hourly sweep's listing",
+      "windowMinutes": 120,
+      "conditions": [
+        {
+          "kind": "gauge",
+          "source": "test_set_file_area_quota_ratio",
+          "groupBy": "bucket",
+          "field": "value",
+          "above": 0.8
+        }
+      ]
+    },
+    {
+      "id": "g",
+      "alerts": ["alert.test-set.health"],
+      "description": "The external probe fails, takes over 2 s or answers degraded for 5 minutes in a row (one probe a minute).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "external probe",
+      "windowMinutes": 5,
+      "conditions": [
+        {
+          "kind": "consecutive",
+          "source": "test_set_health_probe",
+          "badWhen": { "field": "status", "notIn": ["ok"], "durationAbove": 2000 },
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": "h",
+      "alerts": ["beta sink failure"],
+      "description": "Raised by document-intake when the beta sink refuses (R-03). This unit's request counter test_set_requests_total, operation acceptBetaOriginal, shows the code; nothing is evaluated here.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "document-intake",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "documented",
+          "source": "test-set.request",
+          "where": { "testSetOperation": ["acceptBetaOriginal"] }
+        }
+      ]
+    },
+    {
+      "id": "i",
+      "alerts": ["alert.test-set.render-failing"],
+      "description": "5 or more renders in an hour end in timeout or memory.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "renderer pool, web app and worker",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "count",
+          "source": "test-set.render",
+          "where": { "testSetOutcome": ["timeout", "memory"] },
+          "atLeast": 5
+        }
+      ]
+    },
+    {
+      "id": "j",
+      "alerts": ["alert.test-set.export-failed"],
+      "description": "An archive moved to failed after 3 claims (R-12).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "test-set-export-build",
+      "windowMinutes": 60,
+      "conditions": [{ "kind": "event", "source": "alert.test-set.export-failed" }]
+    },
+    {
+      "id": "k",
+      "alerts": ["alert.test-set.render-gave-up"],
+      "description": "An original has had 3 render attempts and still has pages missing (R-12).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "test-set-quarantine-sweep",
+      "windowMinutes": 120,
+      "conditions": [
+        { "kind": "gauge", "source": "test-set.gauges", "field": "renderGaveUp", "above": 0 }
+      ]
+    },
+    {
+      "id": "l",
+      "alerts": ["alert.test-set.health-absent"],
+      "description": "No probe result reached the logging service for 10 minutes, which (g) alone cannot see.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 10,
+      "conditions": [{ "kind": "absent", "source": "test_set_health_probe" }]
+    }
+  ]
+}

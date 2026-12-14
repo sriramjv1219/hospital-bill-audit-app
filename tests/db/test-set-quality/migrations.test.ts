@@ -37,6 +37,7 @@ describeDb("test-set migrations", () => {
       "0001_roles.sql",
       "0002_register_and_labels.sql",
       "0003_withdrawal_sink_exports.sql",
+      "0004_runs_promotions_exports.sql",
     ]);
     const rows = await db
       .admin()
@@ -47,7 +48,7 @@ describeDb("test-set migrations", () => {
   it("applies nothing on a second run", async () => {
     const report = await applyTestSetMigrations(db.url);
     expect(report.applied).toEqual([]);
-    expect(report.alreadyApplied).toHaveLength(3);
+    expect(report.alreadyApplied).toHaveLength(4);
   });
 
   it("refuses a file that changed after it was applied, and runs nothing", async () => {
@@ -66,7 +67,7 @@ describeDb("test-set migrations", () => {
     const recorded = await db
       .admin()
       .query("SELECT count(*)::int AS n FROM test_set.ts_schema_migrations");
-    expect(recorded.rows[0].n).toBe(3);
+    expect(recorded.rows[0].n).toBe(4);
   });
 
   it("applies 0001_roles.sql again on a second database of the same server", async () => {

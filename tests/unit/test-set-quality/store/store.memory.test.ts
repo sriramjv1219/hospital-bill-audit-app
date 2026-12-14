@@ -8,6 +8,7 @@ import {
 } from "@/units/test-set-quality/store/retry";
 import { bill, storeContract } from "./storeContract";
 import { storeContractBolt25 } from "./storeContractBolt25";
+import { storeContractBolt26 } from "./storeContractBolt26";
 
 const noWait = { delays: [0, 0, 0], sleep: async () => {} };
 
@@ -20,6 +21,13 @@ describe("in-memory test-set store", () => {
 
 describe("in-memory test-set store (Bolt 25)", () => {
   storeContractBolt25(async () => {
+    const store = new InMemoryTestSetStore({ retry: noWait });
+    return { store, close: () => store.close() };
+  });
+});
+
+describe("in-memory test-set store (Bolt 26)", () => {
+  storeContractBolt26(async () => {
     const store = new InMemoryTestSetStore({ retry: noWait });
     return { store, close: () => store.close() };
   });

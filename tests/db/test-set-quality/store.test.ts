@@ -6,6 +6,7 @@ import { createTestSetPool } from "@/units/test-set-quality/store/pg/pool";
 import { PgTestSetStore } from "@/units/test-set-quality/store/pg/pgStore";
 import { bill, storeContract } from "../../unit/test-set-quality/store/storeContract";
 import { storeContractBolt25 } from "../../unit/test-set-quality/store/storeContractBolt25";
+import { storeContractBolt26 } from "../../unit/test-set-quality/store/storeContractBolt26";
 import { createTsTestDatabase, describeDb, type TsTestDatabase } from "./tsDbHarness";
 
 jest.setTimeout(120_000);
@@ -55,7 +56,8 @@ describeDb("PostgreSQL test-set store", () => {
         test_set.ts_bill_file, test_set.ts_answer_key, test_set.ts_test_bill, test_set.ts_consent,
         test_set.ts_residency_decision, test_set.ts_deletion_event, test_set.ts_withdrawal,
         test_set.ts_file_deletion_pending, test_set.ts_beta_handover_key, test_set.ts_export_archive,
-        test_set.ts_export_archive_bill`);
+        test_set.ts_export_archive_bill, test_set.ts_promotion_record, test_set.ts_accuracy_run,
+        test_set.ts_accuracy_export`);
     const store = await pgStoreAllRoles(db);
     return { store, close: () => store.close() };
   };
@@ -66,6 +68,10 @@ describeDb("PostgreSQL test-set store", () => {
 
   describe("shared suite (Bolt 25, each call under its production role)", () => {
     storeContractBolt25(fresh);
+  });
+
+  describe("shared suite (Bolt 26, each call under its production role)", () => {
+    storeContractBolt26(fresh);
   });
 
   it("retries a raw serialization failure (40001) and maps a check violation to VALIDATION_FAILED", async () => {

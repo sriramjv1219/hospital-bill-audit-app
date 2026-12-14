@@ -40,6 +40,7 @@
     "renderer:lock": "node scripts/renderer-lock.mjs",
     "test:renderer": "jest -c jest.renderer.config.ts tests/renderer",
     "test:db": "jest --config jest.db.config.ts tests/db/rules-access tests/db/accuracy-runner tests/db/feedback-insights tests/db/test-set-quality",
+    "test:perf:test-set-quality": "jest -c jest.test-set-quality-perf.config.ts --runInBand tests/perf/test-set-quality",
     "rules-access:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/migrate.ts",
     "rules-access:load-sample": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/load-sample.ts",
     "rules-access:large-import": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/rules-access/large-import.ts",
@@ -67,6 +68,7 @@
     "pino": "10.4.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "tar-stream": "3.3.0",
     "tesseract.js": "7.0.0",
     "zod": "4.6.7"
   },

@@ -15,7 +15,7 @@ import {
   SubmitLabelsInput,
   TestBillRefInput,
 } from "@/contracts/server/schemas/operations";
-import { billPageKey, billRenderKey, uploadPrefix } from "@/units/test-set-quality/files/keys";
+import { billPageKey, billRenderKey, uploadChunkKey } from "@/units/test-set-quality/files/keys";
 import type { ObjectStore } from "@/units/test-set-quality/files/objectStore";
 import type { LabelRecord, TestBillRecord } from "@/units/test-set-quality/model/entities";
 import {
@@ -158,10 +158,10 @@ export function confirmIdentifierCheck(
         keys.push(billPageKey(i.testBillId, f.pageNumber, f.fileFormat));
         if (f.fileFormat === "pdf") keys.push(billRenderKey(i.testBillId, f.pageNumber));
       }
+      // The chunk keys 1..chunkCount, never a listing: the web credential has no ListBucket right
+      // (founder decision on deviation 20). Deleting a chunk that was never sent counts as done.
       for (const u of found.value.uploads) {
-        const chunks = await deps.files.list(uploadPrefix(u.uploadId));
-        if (!chunks.ok) return chunks;
-        keys.push(...chunks.value);
+        for (let n = 1; n <= u.chunkCount; n += 1) keys.push(uploadChunkKey(u.uploadId, n));
       }
       for (const key of keys) {
         const deleted = await deps.files.delete(key);

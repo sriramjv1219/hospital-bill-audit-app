@@ -67,6 +67,11 @@ const WithdrawByCodeBody = withoutRouteFields(Ops.WithdrawByReferenceCodeInput.s
 const RedactionBody = withoutRouteFields(Ops.CompleteRedactionInput.shape, ["staffId", "testBillId"]);
 const pageParams = testBillParams.extend({ page: z.int().min(1).max(60) });
 const LABELLER_ROLES: StaffRoleName[] = ["ops", "domain-admin"];
+const runParams = z.strictObject({ runId: ids.AccuracyRunId });
+const promotionParams = z.strictObject({ promotionId: ids.PromotionId });
+const exportParams = z.strictObject({ exportId: ids.ExportId });
+const partParams = exportParams.extend({ n: z.int().min(1).max(Ops.MAX_EXPORT_PARTS) });
+const ExportBody = withoutRouteFields(Ops.StartExportInput.shape, ["staffId", "staffSessionId"]);
 const STRICT_ERRORS: readonly ErrorCode[] = ["UNLISTED_FIELD", "SCHEMA_VERSION_UNKNOWN", "RATE_LIMITED"];
 
 const read = (summary: string, roles: StaffRoleName[]): InternalRoute => ({
@@ -494,31 +499,108 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       errors: ["NOT_FOUND", ...STRICT_ERRORS],
     },
   },
+  // Bolt 26 (test-set-quality code-generation Step 52; CN-40, CN-TQ2).
   "/accuracy-runs": {
+    GET: {
+      ...read("Imported accuracy runs, newest first, with real and since-withdrawn bills (BR7.5; AC9.3.2).", LABELLER_ROLES),
+      errors: STRICT_ERRORS,
+    },
     POST: {
-      summary: "Import an accuracy-runner result file (C5); refused on unknown version or field.",
+      summary:
+        "Import an accuracy-runner result file (C5, at most 4 MiB); version first, then every field, then the bills (BR7.1 to BR7.4).",
       changesState: true,
       roles: ["ops"],
       body: AccuracyRunResult,
-      success: { status: 201, description: "imported" },
-      errors: ["SCHEMA_VERSION_UNKNOWN", "UNLISTED_FIELD"],
+      success: { status: 201, description: "imported, with its accuracyRunId" },
+      errors: [
+        "SCHEMA_VERSION_UNKNOWN",
+        "UNLISTED_FIELD",
+        "VALIDATION_FAILED",
+        "RUN_BILLS_INVALID",
+        "ALREADY_IMPORTED",
+        "SERVICE_NOT_APPROVED",
+        "RATE_LIMITED",
+      ],
+    },
+  },
+  "/accuracy-runs/{runId}": {
+    GET: {
+      ...read("One imported run with its per-check figures (BR7.5).", LABELLER_ROLES),
+      params: runParams,
+      errors: ["NOT_FOUND", ...STRICT_ERRORS],
     },
   },
   "/promotions": {
+    GET: {
+      ...read("Promotion records, newest first, each with its run's since-withdrawn bills (AC9.3.3).", LABELLER_ROLES),
+      errors: STRICT_ERRORS,
+    },
     POST: {
-      summary: "Promote a check to live once its accuracy run meets the gate (FR16.12).",
+      summary:
+        "Promote a check to live once its run meets the gate; ops with a recent second factor; answers the record applied, failed or pending (BR8.1 to BR8.12).",
       changesState: true,
       roles: ["ops"],
       body: PromotionBody,
-      success: { status: 201, description: "promotion record created, check set live" },
-      errors: ["PROMOTION_GATE_FAILED"],
+      success: { status: 201, description: "promotion record, applied, failed or pending" },
+      errors: [
+        "PROMOTION_GATE_FAILED",
+        "LIBRARY_BUSY",
+        "STEP_UP_REQUIRED",
+        "NOT_FOUND",
+        ...STRICT_ERRORS,
+      ],
+    },
+  },
+  "/promotions/{promotionId}": {
+    GET: {
+      ...read("One promotion record, settled first when pending 2 minutes or more (BR8.12).", LABELLER_ROLES),
+      params: promotionParams,
+      errors: ["NOT_FOUND", ...STRICT_ERRORS],
     },
   },
   "/dashboard": {
-    GET: read("Reading accuracy, precision by check, missed-issue rate, ratings (FR15.4).", [
-      "ops",
-      "domain-admin",
-    ]),
+    GET: {
+      ...read(
+        "Reading accuracy, precision by check, missed-issue rate, coverage, pending promotions and ratings, never cached (BR9.1 to BR9.5).",
+        LABELLER_ROLES,
+      ),
+      errors: STRICT_ERRORS,
+    },
+  },
+  "/exports": {
+    POST: {
+      summary:
+        "Start an export of reconciled, in-set real bills for the offline runner; ops with a recent second factor (BR11.3; CN-TQ2).",
+      changesState: true,
+      roles: ["ops"],
+      body: ExportBody,
+      success: { status: 202, description: "building, with its exportId" },
+      errors: [
+        "REAL_BILLS_NOT_ALLOWED",
+        "EXPORT_TOO_LARGE",
+        "ALREADY_IN_FORCE",
+        "VALIDATION_FAILED",
+        "STEP_UP_REQUIRED",
+        ...STRICT_ERRORS,
+      ],
+    },
+  },
+  "/exports/{exportId}": {
+    GET: {
+      ...read("An export's state, to the account that started it only (R-13).", ["ops"]),
+      params: exportParams,
+      errors: ["NOT_FOUND", ...STRICT_ERRORS],
+    },
+  },
+  "/exports/{exportId}/parts/{n}": {
+    GET: {
+      ...read(
+        "One part of a ready export (application/x-tar, attachment, never cached); part 1 needs a recent second factor (CN-TQ2; R-14).",
+        ["ops"],
+      ),
+      params: partParams,
+      errors: ["NOT_FOUND", "STEP_UP_REQUIRED", "RATE_LIMITED"],
+    },
   },
   "/support-material": {
     GET: read("Support material explaining data practices; no case lookup (FR15.3).", [

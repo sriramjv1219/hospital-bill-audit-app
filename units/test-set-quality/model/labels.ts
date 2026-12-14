@@ -470,3 +470,12 @@ export function applySettlements(input: {
   if (!checked.ok) return checked;
   return ok({ labelledBill: checked.value as Record<string, unknown>, pageLines, issueLabels });
 }
+
+/** Two labels in submission order: the first submitted is "first-label" (BR5.2; the export, BR11.3). */
+export function inSubmissionOrder<L extends { submittedAt: string; labelId: string }>(
+  labels: readonly L[],
+): L[] {
+  return [...labels].sort(
+    (a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.labelId.localeCompare(b.labelId),
+  );
+}

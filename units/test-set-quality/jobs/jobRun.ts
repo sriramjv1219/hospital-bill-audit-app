@@ -10,11 +10,13 @@ import { fail, ok } from "@/contracts/server/errors/result";
  * No staff ID, reference code, file name or content.
  */
 
-/** The three Group 2 jobs (code-generation Step 34). */
+/** The five jobs: three of Group 2 (code-generation Step 34) and two of Group 3 (Steps 48, 50). */
 export const TEST_SET_JOB_NAMES = {
   quarantineSweep: "test-set-quarantine-sweep",
   withdrawalRetry: "test-set-withdrawal-retry",
   render: "test-set-render",
+  promotionSettle: "test-set-promotion-settle",
+  exportBuild: "test-set-export-build",
 } as const satisfies Record<string, LogStep>;
 
 /** The counts a job run keeps as it goes. */

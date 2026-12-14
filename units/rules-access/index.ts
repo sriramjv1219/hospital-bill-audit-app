@@ -24,10 +24,13 @@ import type {
   WithdrawChangeInput,
   SetCheckLiveInput,
   ProposalWarning,
+  PromotionBasis,
+  PromotionBasisInput,
+  CheckAccessInput,
 } from "@/contracts/types/interfaces/units";
 import type { ChangeId, StaffId, StaffSessionId } from "@/contracts/types/ids";
 import type { RuleSnapshot } from "@/contracts/types/shapes";
-import { fail, ok, okVoid } from "@/contracts/server/errors/result";
+import { fail, ok } from "@/contracts/server/errors/result";
 import * as Ops from "@/contracts/server/schemas/operations";
 import { guarded, operation } from "@/units/rules-access/boundary";
 import type { AccessGate } from "@/units/rules-access/accessGate";
@@ -46,6 +49,7 @@ import { registerRulesAccessLabels } from "@/units/rules-access/telemetry/events
 import type { RulesAccessStore } from "@/units/rules-access/store/store";
 import type { StoredRevision } from "@/units/rules-access/model/library";
 import { ChangeService } from "@/units/rules-access/changes/service";
+import { formatLabel, istDay, parseLabel } from "@/units/rules-access/library/time";
 import type { Actor } from "@/units/rules-access/changes/actor";
 
 /** What the rules-access unit is built with. */
@@ -387,7 +391,7 @@ export class RulesAccessUnit implements RulesAccess {
    * The promotion route's door (BR4.7). A missing or malformed promotion record ID is
    * `PROMOTION_REQUIRED`, checked before the strict shape, so no other answer hides it.
    */
-  setCheckLive(input: SetCheckLiveInput): Promise<Result<void>> {
+  setCheckLive(input: SetCheckLiveInput): Promise<Result<{ ruleLibraryVersion: string }>> {
     const record =
       typeof input === "object" && input !== null
         ? (input as { promotionRecordId?: unknown }).promotionRecordId
@@ -400,13 +404,52 @@ export class RulesAccessUnit implements RulesAccess {
       return guarded(async () =>
         fail("PROMOTION_REQUIRED", "a promotion record ID of the shape prm_ is required"),
       );
-    return operation(Ops.SetCheckLiveInput, input, async (i) => {
-      const promoted = await this.changeService.promote(web(i), {
+    return operation(Ops.SetCheckLiveInput, input, (i) =>
+      this.changeService.promote(web(i), {
         checkId: i.checkId,
         promotionRecordId: i.promotionRecordId,
+        expectedVersionInForce: i.expectedVersionInForce,
+      }),
+    );
+  }
+
+  /**
+   * C13 `promotionBasis` (CN-44; test-set-quality BR8.11, RF1 A): read from the store, never from
+   * a pinned snapshot. Versions are compared by number only; a label answers `<number>.<day>` with
+   * the IST day its version was published. The check's standing and the last non-promotion version
+   * are read before the version in force, so the version in force is never older than either.
+   */
+  promotionBasis(input: PromotionBasisInput): Promise<Result<PromotionBasis>> {
+    return operation(Ops.PromotionBasisInput, input, async (i) => {
+      const since = parseLabel(i.sinceVersion);
+      if (!since) return fail("NOT_FOUND", "the run's library version is not a library label");
+      const check = await this.deps.store.checkState(i.checkId);
+      if (!check.ok) return check;
+      if (!check.value) return fail("NOT_FOUND", "the check has no stored row");
+      const lastEdit = await this.deps.store.latestNonPromotionVersion();
+      if (!lastEdit.ok) return lastEdit;
+      const latest = await this.deps.store.latestVersion();
+      if (!latest.ok) return latest;
+      if (!latest.value || !lastEdit.value) return fail("NOT_FOUND", "no library version yet");
+      if (since.number > latest.value.number)
+        return fail("NOT_FOUND", "the run's library version was never published");
+      const label = (v: { number: number; publishedAt: string }) =>
+        formatLabel(v.number, istDay(v.publishedAt));
+      return ok({
+        versionInForce: label(latest.value),
+        lastNonPromotionVersion: label(lastEdit.value),
+        changedSinceRun: lastEdit.value.number > since.number,
+        checkState: check.value.state,
+        ...(check.value.promotionRecordId
+          ? { promotionRecordId: check.value.promotionRecordId }
+          : {}),
       });
-      return promoted.ok ? okVoid() : promoted;
     });
+  }
+
+  /** C13 `checkAccess` (CN-TQ5, CN-43): `authorize`'s checks with no access-log entry. */
+  checkAccess(input: CheckAccessInput): Promise<Result<void>> {
+    return operation(Ops.CheckAccessInput, input, (i) => this.internal.gate.checkAccess(i));
   }
 
   /** The declaration sync (BR4.2, BR4.3; R-21; CN-16). */

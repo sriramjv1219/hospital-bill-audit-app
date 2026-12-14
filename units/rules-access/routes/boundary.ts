@@ -148,6 +148,57 @@ function problemsOf(result: unknown): Record<string, unknown>[] | undefined {
   }));
 }
 
+/** The shortfall kinds a refused promotion may name (test-set-quality BR8.6). */
+const SHORTFALL_KINDS = new Set([
+  "library-changed-since-run",
+  "newer-run-exists",
+  "no-real-bills",
+  "already-live",
+  "not-measured",
+  "bills-with-error",
+  "bills-without",
+  "precision",
+]);
+/** The most bill IDs a refused import lists (test-set-quality BR7.2). */
+const MAX_DETAIL_IDS = 100;
+const DETAIL_ID = /^tbl_[A-Za-z0-9_-]{22}$/;
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * The bounded details of a test-set refusal (test-set-quality code-generation Steps 48 and 50;
+ * change note CN-50, extended): a refused promotion's ordered shortfalls (fixed kinds and numbers
+ * only), a refused export's size in bytes, or up to 100 bill IDs of a refused import. Each part is
+ * kept only when it has exactly this shape, so no unit text or bill content can reach the answer.
+ */
+function detailsOf(result: unknown): Record<string, unknown> | undefined {
+  const details = (result as { details?: unknown }).details;
+  if (typeof details !== "object" || details === null) return undefined;
+  const d = details as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  if (Array.isArray(d.shortfalls)) {
+    const shortfalls = d.shortfalls
+      .slice(0, SHORTFALL_KINDS.size)
+      .filter(
+        (x): x is Record<string, unknown> =>
+          typeof x === "object" && x !== null && SHORTFALL_KINDS.has(String(x.kind)),
+      )
+      .map((x) => ({
+        kind: String(x.kind),
+        ...(finite(x.measured) ? { measured: x.measured } : {}),
+        ...(finite(x.required) ? { required: x.required } : {}),
+      }));
+    if (shortfalls.length > 0) out.shortfalls = shortfalls;
+  }
+  if (Number.isSafeInteger(d.sizeBytes) && (d.sizeBytes as number) > 0) out.sizeBytes = d.sizeBytes;
+  if (Array.isArray(d.testBillIds)) {
+    const ids = d.testBillIds
+      .slice(0, MAX_DETAIL_IDS)
+      .filter((x): x is string => typeof x === "string" && DETAIL_ID.test(x));
+    if (ids.length > 0) out.testBillIds = ids;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** Marks what {@link internalBoundary} produces, for the coverage test. */
 export const INTERNAL_BOUNDARY_MARKER = Symbol.for("hbc.routes.internal-boundary");
 
@@ -286,11 +337,16 @@ export function internalBoundary<S extends z.ZodType>(
     const answerFailure = (
       error: Parameters<typeof mapFailure>[0],
       problems?: Record<string, unknown>[],
+      details?: Record<string, unknown>,
     ): Response => {
       const mapped = mapFailure(error);
       const headers: Record<string, string> =
         error.code === "STEP_UP_REQUIRED" ? { Link: `<${STEP_UP_PATH}>; rel="step-up"` } : {};
-      const json = problems ? { ...mapped.body, problems } : mapped.body;
+      const json = {
+        ...mapped.body,
+        ...(problems ? { problems } : {}),
+        ...(details ? { details } : {}),
+      };
       return respond(mapped.status, json, headers, cookies);
     };
     const failWith = (code: Parameters<typeof fail>[0], reason: string): Response => {
@@ -405,7 +461,7 @@ export function internalBoundary<S extends z.ZodType>(
         );
       }
       log("route.failure", { code: result.error.code, correlationId });
-      return answerFailure(result.error, problemsOf(result));
+      return answerFailure(result.error, problemsOf(result), detailsOf(result));
     } catch (error) {
       logFault("route.fault", error, { correlationId });
       return answerFailure(internal().error);

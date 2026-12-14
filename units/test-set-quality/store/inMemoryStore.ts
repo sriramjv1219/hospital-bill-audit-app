@@ -25,6 +25,7 @@ import {
   withStoreRetry,
   type RetryTiming,
 } from "@/units/test-set-quality/store/retry";
+import { bolt26Ops, type Bolt26State } from "@/units/test-set-quality/store/inMemoryBolt26";
 import {
   StoreRefusal,
   type RenderClaim,
@@ -59,6 +60,9 @@ interface State {
   archives: Map<string, ExportArchiveRecord>;
   /** `exportId|testBillId` of each archive's stored selection. */
   archiveBills: Set<string>;
+  runs: Bolt26State["runs"];
+  promotions: Bolt26State["promotions"];
+  accuracyExports: Bolt26State["accuracyExports"];
 }
 
 function emptyState(): State {
@@ -77,6 +81,9 @@ function emptyState(): State {
     handoverKeys: new Map(),
     archives: new Map(),
     archiveBills: new Set(),
+    runs: new Map(),
+    promotions: new Map(),
+    accuracyExports: new Map(),
   };
 }
 
@@ -607,6 +614,7 @@ export class InMemoryTestSetStore implements TestSetStore {
         });
         return true;
       },
+      ...bolt26Ops(s, op),
     };
   }
 

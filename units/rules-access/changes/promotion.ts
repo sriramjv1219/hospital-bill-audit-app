@@ -9,12 +9,18 @@ import { allow, isActiveAccount, recordWrite, type Actor, type ChangeDeps } from
 import { ownProvenance, proposeAndApprove } from "./ownChange";
 import { itemRef } from "@/units/rules-access/model/common";
 import { canMoveCheck, type CheckState, type ItemEdit } from "@/units/rules-access/model/library";
+import { parseLabel } from "@/units/rules-access/library/time";
 
 /** What a promotion is given (C13 SetCheckLiveInput without the caller). */
 export interface PromotionInput {
   readonly checkId: string;
   /** Checked here, before anything else, so a missing or malformed one is PROMOTION_REQUIRED (BR4.7). */
   readonly promotionRecordId: unknown;
+  /**
+   * The library version label the caller read with `promotionBasis` (CN-TQ6; change note CN-45).
+   * Compared by number with the version in force inside the library lock.
+   */
+  readonly expectedVersionInForce: string;
 }
 
 /**
@@ -30,7 +36,13 @@ export interface PromotionInput {
  * reason is that why, sets the check live with the record ID, publishes the version, and writes the
  * promotion record with the ops staff ID, the session and the time of its last second factor.
  *
- * Errors: PROMOTION_REQUIRED, ROLE_DENIED, STEP_UP_REQUIRED, NOT_FOUND, LIBRARY_BUSY.
+ * Inside the same lock, before the change is proposed, the version in force is compared with the
+ * caller's `expectedVersionInForce` (CN-TQ6; change note CN-45; test-set-quality security-design
+ * section 8): an approval committed after the caller's read is refused `LIBRARY_CHANGED`, and one
+ * still waiting for the lock waits for this promotion. Nothing is written on a refusal.
+ *
+ * Errors: PROMOTION_REQUIRED, ROLE_DENIED, STEP_UP_REQUIRED, NOT_FOUND, LIBRARY_BUSY,
+ * LIBRARY_CHANGED, VALIDATION_FAILED (the expected version is not a library label).
  */
 export async function setCheckLive(
   deps: ChangeDeps,
@@ -51,6 +63,8 @@ export async function setCheckLive(
   if (!secondFactorAt) return fail("STEP_UP_REQUIRED", "a recent second factor is needed");
   if (!CHECK_DECLARATIONS.some((d) => d.checkId === input.checkId))
     return fail("NOT_FOUND", "the check is not declared");
+  const expected = parseLabel(input.expectedVersionInForce);
+  if (!expected) return fail("VALIDATION_FAILED", "the expected version is not a library label");
 
   const promotionId = record.data as PromotionId;
   const logged = await recordWrite(deps, actor, promotionId);
@@ -65,6 +79,11 @@ export async function setCheckLive(
     const used = await tx.findPromotion(promotionId);
     if (!used.ok) return used;
     if (used.value) return fail("PROMOTION_REQUIRED", "the promotion record was already used");
+    // CN-TQ6: the caller's read and this write cannot be separated by another approval.
+    const inForce = await tx.latestVersion();
+    if (!inForce.ok) return inForce;
+    if (inForce.value?.number !== expected.number)
+      return fail("LIBRARY_CHANGED", "the library changed since the promotion was checked");
     const latest = await tx.latestRevisions([{ itemType: "check", itemKey: input.checkId }]);
     if (!latest.ok) return latest;
     const previous = latest.value.get(itemRef("check", input.checkId));

@@ -660,3 +660,88 @@ jobs:
           path: perf-results/findings-report.json
           retention-days: 30
           if-no-files-found: ignore
+
+  # Always runs and always reports, so it can be a required check (test-set-quality Infrastructure
+  # Design cicd-pipeline stages 4 and 6; code-generation Step 58). When no test-set path changed it
+  # reports success with "no test-set paths changed"; otherwise it starts its own throwaway
+  # PostgreSQL and S3-compatible server, seeds 2,000 synthetic bills and runs the short timing form.
+  # Nightly it runs the full form (a 2 GiB export, the coverage report and dashboard at 2,000 bills,
+  # 5 staff at once). A miss against performance-design section 9 is recorded in the results, not
+  # failed; the job fails only when a test errors. It holds no credential.
+  test-set-quality-performance:
+    name: test-set-quality performance (pages, uploads, lists, exports, jobs)
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'schedule' && 90 || 45 }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out (full history, to find the changed paths)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Work out whether test-set paths changed
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
+          changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
+          if printf '%s\n' "$changed" | grep -Eq '^(units/test-set-quality/|migrations/test-set/|tests/db/test-set-quality/|tests/unit/test-set-quality/|tests/fixtures/synthetic/test-set-quality/|scripts/test-set-quality/|contracts/server/store/|infra/test-set/|tests/perf/test-set-quality/|jest\.test-set-quality-perf\.config\.ts|package-lock\.json|\.github/workflows/checks\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=short" >> "$GITHUB_OUTPUT"
+          else
+            echo "no test-set paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node from .nvmrc
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the committed lockfile
+        if: steps.paths.outputs.run == 'true'
+        run: npm ci
+
+      - name: Start a throwaway PostgreSQL (pinned image, password made in this run)
+        if: steps.paths.outputs.run == 'true'
+        run: npm run test:db:up
+
+      - name: Start the S3-compatible test server (RustFS, pinned by digest; credentials made in this run)
+        if: steps.paths.outputs.run == 'true'
+        run: npm run test:s3:up
+
+      - name: Seed 2,000 synthetic bills
+        if: steps.paths.outputs.run == 'true'
+        run: npm run test-set-quality:fixtures -- --seed 2000
+
+      - name: Timing and load tests (synthetic bills only)
+        if: steps.paths.outputs.run == 'true'
+        env:
+          CI: "true"
+          TEST_SET_PERF_FORM: ${{ steps.paths.outputs.perf }}
+        run: npm run test:perf:test-set-quality
+
+      - name: Keep the performance results
+        if: always() && steps.paths.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-set-quality-performance
+          path: perf-results/test-set-quality.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Remove the S3-compatible test server
+        if: always() && steps.paths.outputs.run == 'true'
+        run: npm run test:s3:down
+
+      - name: Remove the throwaway PostgreSQL
+        if: always() && steps.paths.outputs.run == 'true'
+        run: npm run test:db:down

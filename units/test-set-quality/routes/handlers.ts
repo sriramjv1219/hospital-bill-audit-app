@@ -13,7 +13,7 @@ import {
 } from "@/units/rules-access/routes/boundary";
 
 /*
- * The Bolt 24 and 25 test-set routes (C2; CN-40, CN-TQ1, CN-TQ7; code-generation Steps 22 and 36). Each is built
+ * The Bolt 24, 25 and 26 test-set routes (C2; CN-40, CN-TQ1, CN-TQ2, CN-TQ7; code-generation Steps 22, 36 and 52). Each is built
  * with rules-access's internal boundary, which checks the Origin, the staff session, the API rate
  * limit and the body size before anything else. The role check and its access-log entry happen in
  * the unit's own `authorize` call (allowed or denied), so every route sets `authorizeInCall`. The
@@ -322,7 +322,137 @@ const health = internalBoundary(
   },
 );
 
-/** The Bolt 24 and 25 test-set routes by C2 path and method; `app/internal/api/**` re-exports them. */
+// ---------- Bolt 26 (code-generation Step 52; CN-40, CN-TQ2) ----------
+
+/** The body limit of an accuracy-runner result file (4 MiB). */
+export const RESULT_FILE_BYTES = 4_194_304;
+
+const RunParams = z.strictObject({ runId: segment });
+const PromotionParams = z.strictObject({ promotionId: segment });
+const ExportParams = z.strictObject({ exportId: segment });
+const PartParams = z.strictObject({ exportId: segment, n: segment });
+
+/** A GET with no query and no body that answers the unit's value as JSON. */
+function plainRead(
+  roles: readonly StaffRole[],
+  call: (unit: Unit, caller: Caller) => Promise<Result<unknown>>,
+) {
+  return staffRoute(
+    { changesState: false, roles, input: z.strictObject({ query: NO_QUERY, body: NO_BODY }) },
+    async (unit, caller) => {
+      const done = await call(unit, caller);
+      return done.ok ? json(200, done.value) : done;
+    },
+  );
+}
+
+/** A GET of one record named by a path segment. */
+function recordRead<P extends z.ZodObject>(
+  roles: readonly StaffRole[],
+  params: P,
+  call: (unit: Unit, caller: Caller, params: z.output<P>) => Promise<Result<unknown>>,
+) {
+  return staffRoute(
+    {
+      changesState: false,
+      roles,
+      input: z.strictObject({ query: NO_QUERY, body: NO_BODY, params }),
+      pathParams: true,
+    },
+    async (unit, caller, i) => {
+      const done = await call(unit, caller, (i as { params: z.output<P> }).params);
+      return done.ok ? json(200, done.value) : done;
+    },
+  );
+}
+
+/** POST /accuracy-runs: the body is the C5 result file itself, read strictly by the unit (BR7.1). */
+const importRun = staffRoute(
+  {
+    changesState: true,
+    roles: OPS,
+    input: z.strictObject({ query: NO_QUERY, body: ANY_BODY }),
+    body: "json",
+    maxBodyBytes: RESULT_FILE_BYTES,
+  },
+  async (unit, caller, i) => {
+    const done = await unit.importAccuracyRun({ staffId: caller.staffId, file: i.body });
+    return done.ok ? json(201, done.value) : done;
+  },
+);
+
+/** GET /exports/{exportId}/parts/{n}: one part as a never-cached attachment, recorded on completion (R-14). */
+const readPart = staffRoute(
+  {
+    changesState: false,
+    roles: OPS,
+    input: z.strictObject({ query: NO_QUERY, body: NO_BODY, params: PartParams }),
+    pathParams: true,
+  },
+  async (unit, caller, i) => {
+    const done = await unit.readExportPart(
+      asInput({
+        staffId: caller.staffId,
+        staffSessionId: caller.staffSessionId,
+        exportId: i.params.exportId,
+        part: numberOf(i.params.n),
+      }),
+    );
+    if (!done.ok) return done;
+    return ok({
+      status: 200,
+      file: {
+        bytes: done.value.bytes,
+        contentType: "application/x-tar",
+        filename: `test-set-export-part-${String(done.value.part).padStart(3, "0")}.tar`,
+        disposition: "attachment",
+        onComplete: done.value.onComplete,
+      },
+      headers: { "X-Part-Count": String(done.value.partCount) },
+    });
+  },
+);
+
+const BOLT26_ROUTES = {
+  "/accuracy-runs": {
+    GET: plainRead(LABELLERS, (unit, caller) => unit.listAccuracyRuns({ staffId: caller.staffId })),
+    POST: importRun,
+  },
+  "/accuracy-runs/{runId}": {
+    GET: recordRead(LABELLERS, RunParams, (unit, caller, p) =>
+      unit.readAccuracyRun(asInput({ staffId: caller.staffId, accuracyRunId: p.runId })),
+    ),
+  },
+  "/promotions": {
+    GET: plainRead(LABELLERS, (unit, caller) => unit.listPromotions({ staffId: caller.staffId })),
+    POST: postRoute(OPS, 201, (unit, i) => unit.promote(asInput(i)), { stepUp: true }),
+  },
+  "/promotions/{promotionId}": {
+    GET: recordRead(LABELLERS, PromotionParams, (unit, caller, p) =>
+      unit.readPromotion(asInput({ staffId: caller.staffId, promotionId: p.promotionId })),
+    ),
+  },
+  "/dashboard": {
+    GET: plainRead(LABELLERS, (unit, caller) => unit.dashboard({ staffId: caller.staffId })),
+  },
+  "/exports": {
+    POST: postRoute(OPS, 202, (unit, i) => unit.startExport(asInput(i)), { stepUp: true }),
+  },
+  "/exports/{exportId}": {
+    GET: recordRead(OPS, ExportParams, (unit, caller, p) =>
+      unit.readExport(
+        asInput({
+          staffId: caller.staffId,
+          staffSessionId: caller.staffSessionId,
+          exportId: p.exportId,
+        }),
+      ),
+    ),
+  },
+  "/exports/{exportId}/parts/{n}": { GET: readPart },
+};
+
+/** The test-set routes by C2 path and method; `app/internal/api/**` re-exports them. */
 export const TEST_SET_ROUTES: Readonly<Record<string, Readonly<Record<string, InternalHandler>>>> =
   Object.freeze({
     "/test-bills": {
@@ -375,4 +505,5 @@ export const TEST_SET_ROUTES: Readonly<Record<string, Readonly<Record<string, In
     "/quarantine/{testBillId}/redaction": {
       POST: postRoute(OPS, 200, (unit, i) => unit.completeRedaction(asInput(i)), { bill: true }),
     },
+    ...BOLT26_ROUTES,
   });

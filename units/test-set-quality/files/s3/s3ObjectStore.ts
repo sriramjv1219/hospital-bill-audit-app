@@ -109,20 +109,37 @@ export class S3ObjectStore implements ObjectStore {
   ): Promise<Result<{ sha256: string; sizeBytes: number }>> {
     const sink = { hash: createHash("sha256"), size: 0 };
     const size = body instanceof Uint8Array ? body.byteLength : body.sizeBytes;
+    // A source that fails part-way (a stall, or a build that stops) aborts the request at once,
+    // rather than leaving the server waiting for the promised length. The failure is kept here and
+    // never travels through the SDK's own streams, where it would surface as an unhandled error.
+    const abort = new AbortController();
+    let sourceFailure: unknown;
+    async function* guarded(): AsyncGenerator<Uint8Array> {
+      try {
+        yield* hashing(body, sink, options.onChunk);
+      } catch (error) {
+        sourceFailure = error;
+        abort.abort();
+      }
+    }
+    const source = Readable.from(guarded());
     try {
       await this.client.send(
         new PutObjectCommand({
           Bucket: this.bucket(key),
           Key: key,
-          Body: Readable.from(hashing(body, sink, options.onChunk)),
+          Body: source,
           ContentLength: size,
           ContentType: options.contentType ?? "application/octet-stream",
         }),
+        { abortSignal: abort.signal },
       );
     } catch (error) {
-      if (error instanceof NoProgress) return fail("STORE_UNAVAILABLE", "upload made no progress");
+      if (error instanceof NoProgress || sourceFailure instanceof NoProgress)
+        return fail("STORE_UNAVAILABLE", "upload made no progress");
       return fail("STORE_UNAVAILABLE", "file area unavailable");
     }
+    if (sourceFailure !== undefined) return fail("STORE_UNAVAILABLE", "the upload's source failed");
     if (sink.size !== size) return fail("VALIDATION_FAILED", "stream length does not match");
     return ok({ sha256: sink.hash.digest("hex"), sizeBytes: sink.size });
   }
