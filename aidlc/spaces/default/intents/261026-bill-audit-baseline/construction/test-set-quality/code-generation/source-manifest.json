@@ -1,0 +1,808 @@
+{
+  "stage": "code-generation",
+  "unit": "test-set-quality",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".dockerignore"
+    },
+    {
+      "path": ".github/workflows/checks.yml"
+    },
+    {
+      "path": ".gitignore"
+    },
+    {
+      "path": ".prettierignore"
+    },
+    {
+      "path": ".prettierrc.json"
+    },
+    {
+      "path": "app/internal/api/accuracy-runs/"
+    },
+    {
+      "path": "app/internal/api/dashboard/route.ts"
+    },
+    {
+      "path": "app/internal/api/exports/"
+    },
+    {
+      "path": "app/internal/api/promotions/"
+    },
+    {
+      "path": "app/internal/api/quarantine/"
+    },
+    {
+      "path": "app/internal/api/residency-decision/route.ts"
+    },
+    {
+      "path": "app/internal/api/test-bills/"
+    },
+    {
+      "path": "app/internal/api/test-set/health/route.ts"
+    },
+    {
+      "path": "app/internal/api/withdrawals/route.ts"
+    },
+    {
+      "path": "contracts/server/declarations/checkDeclarations.ts"
+    },
+    {
+      "path": "contracts/server/errors/registry.ts"
+    },
+    {
+      "path": "contracts/server/ids/kinds.ts"
+    },
+    {
+      "path": "contracts/server/ids/testSetLineId.ts"
+    },
+    {
+      "path": "contracts/server/jobs/jobDriver.ts"
+    },
+    {
+      "path": "contracts/server/log/events.ts"
+    },
+    {
+      "path": "contracts/server/log/logger.ts"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts"
+    },
+    {
+      "path": "contracts/server/schemas/primitives.ts"
+    },
+    {
+      "path": "contracts/server/vocabulary/accessLog.ts"
+    },
+    {
+      "path": "contracts/server/vocabulary/testSet.ts"
+    },
+    {
+      "path": "contracts/server/vocabulary/vocabulary.ts"
+    },
+    {
+      "path": "contracts/standins/container.ts"
+    },
+    {
+      "path": "contracts/types/errors.ts"
+    },
+    {
+      "path": "contracts/types/ids.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/c6.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/units.ts"
+    },
+    {
+      "path": "eslint.config.mjs"
+    },
+    {
+      "path": "infra/test-set/s3-policies/README.md"
+    },
+    {
+      "path": "infra/test-set/s3-policies/export.json"
+    },
+    {
+      "path": "infra/test-set/s3-policies/job.json"
+    },
+    {
+      "path": "infra/test-set/s3-policies/lifecycle-pages.json"
+    },
+    {
+      "path": "infra/test-set/s3-policies/lifecycle-working.json"
+    },
+    {
+      "path": "infra/test-set/s3-policies/render.json"
+    },
+    {
+      "path": "infra/test-set/s3-policies/restore.json"
+    },
+    {
+      "path": "infra/test-set/s3-policies/web.json"
+    },
+    {
+      "path": "jest.renderer.config.ts"
+    },
+    {
+      "path": "jest.test-set-quality-perf.config.ts"
+    },
+    {
+      "path": "migrations/0005_test_set_access.sql"
+    },
+    {
+      "path": "migrations/test-set/0001_roles.sql"
+    },
+    {
+      "path": "migrations/test-set/0002_register_and_labels.sql"
+    },
+    {
+      "path": "migrations/test-set/0003_withdrawal_sink_exports.sql"
+    },
+    {
+      "path": "migrations/test-set/0004_runs_promotions_exports.sql"
+    },
+    {
+      "path": "monitoring/alerts/test-set-quality.yml"
+    },
+    {
+      "path": "openapi/internal-api.json"
+    },
+    {
+      "path": "package-lock.json"
+    },
+    {
+      "path": "package.json"
+    },
+    {
+      "path": "renderer/Dockerfile"
+    },
+    {
+      "path": "renderer/build.mjs"
+    },
+    {
+      "path": "renderer/launcher/hbc-renderer.socket"
+    },
+    {
+      "path": "renderer/launcher/hbc-renderer@.service"
+    },
+    {
+      "path": "renderer/launcher/install.sh"
+    },
+    {
+      "path": "renderer/package-lock.json"
+    },
+    {
+      "path": "renderer/package.json"
+    },
+    {
+      "path": "renderer/renderer.lock.json"
+    },
+    {
+      "path": "renderer/src/main.ts"
+    },
+    {
+      "path": "renderer/src/render.ts"
+    },
+    {
+      "path": "scripts/openapi/build.ts"
+    },
+    {
+      "path": "scripts/openapi/internalPaths.ts"
+    },
+    {
+      "path": "scripts/renderer-lock.mjs"
+    },
+    {
+      "path": "scripts/test-set-quality/check-alerts.ts"
+    },
+    {
+      "path": "scripts/test-set-quality/envelopes.ts"
+    },
+    {
+      "path": "scripts/test-set-quality/fixtures.ts"
+    },
+    {
+      "path": "scripts/test-set-quality/make-fixtures.ts"
+    },
+    {
+      "path": "scripts/test-set-quality/migrate.ts"
+    },
+    {
+      "path": "scripts/test-set-quality/restore.ts"
+    },
+    {
+      "path": "scripts/test-set-quality/test-s3.mjs"
+    },
+    {
+      "path": "tests/db/dropTestDatabase.ts"
+    },
+    {
+      "path": "tests/db/feedback-insights/recordDbHarness.ts"
+    },
+    {
+      "path": "tests/db/rules-access/accessMigrations.test.ts"
+    },
+    {
+      "path": "tests/db/rules-access/dbHarness.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/bolt25Db.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/exportClaims.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/exportRace.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/migrations.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/parts.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/promotion.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/quota.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/recoveryPoint.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/renderClaims.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/restore.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/roleMatrix.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/roles.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/runsMigration.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/s3Harness.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/s3Policies.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/sink.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/store.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/sweep.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/tsDbHarness.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/withdrawal.test.ts"
+    },
+    {
+      "path": "tests/e2e/test-set-quality/bolt24.spec.ts"
+    },
+    {
+      "path": "tests/e2e/test-set-quality/bolt25.spec.ts"
+    },
+    {
+      "path": "tests/e2e/test-set-quality/bolt26.spec.ts"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/c5/run-synthetic.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/c5/run-unknown-version.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/c5/run-unlisted-field.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/crafted/embedded-file.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/crafted/embedded-font.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/crafted/javascript.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/crafted/launch-action.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/crafted/xfa.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/envelopes/label-0.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/envelopes/label-1.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/envelopes/label-2.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/manifest.json"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/migrations-failing/0001_roles.sql"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/migrations-failing/0002_register_and_labels.sql"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/migrations-failing/0003_withdrawal_sink_exports.sql"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/migrations-failing/0004_runs_promotions_exports.sql"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/migrations-failing/0005_fails_halfway.sql"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/pages/encrypted.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/pages/page-01.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/pages/page-01.png"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/pages/two-page.pdf"
+    },
+    {
+      "path": "tests/perf/test-set-quality/testSetQuality.perf.test.ts"
+    },
+    {
+      "path": "tests/renderer/dockerTransport.ts"
+    },
+    {
+      "path": "tests/renderer/isolation.container.test.ts"
+    },
+    {
+      "path": "tests/renderer/isolation.process.test.ts"
+    },
+    {
+      "path": "tests/renderer/renderer.test.ts"
+    },
+    {
+      "path": "tests/renderer/rendererHarness.ts"
+    },
+    {
+      "path": "tests/renderer/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/renderer/timing.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/errors.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/primitives.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/rulesAccessShapes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessing.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/container.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/documentIntake.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/changes/promotionAndSync.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/facade/facade.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/facade/promotionBasisAndAccess.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/helpers.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/lint/boundaries.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/boundaryFiles.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/coverage.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/store/changesContract.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/alerts/alerts.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/bolt25.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/bolt26.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/config/config.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/contracts/checkClass.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/contracts/contracts.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/export/export.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/files/files.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/files/s3Policies.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/fixtures/envelopes.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/harness.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/import/importRun.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/jobs/jobDriver.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/jobs/jobs.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/labels/labels.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/logs/logScan.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/logs/logScanBolt25.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/logs/logScanBolt26.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/coverage.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/entities.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/fixtures.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/labels.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/residency.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/restore.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/runFixtures.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/runs.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/stateMachine.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/sweep.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/withdrawal.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/promotion/promote.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/register/register.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/render/pool.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/render/protocol.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/render/transports.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/restore/restore.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/routes/bolt24.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/routes/bolt25.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/routes/bolt26.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/scenario.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/sink/betaSink.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/store/migrate.mock.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/store/pgStore.mock.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/store/store.memory.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/store/storeContract.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/store/storeContractBolt25.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/store/storeContractBolt26.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/uploads/uploads.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts"
+    },
+    {
+      "path": "text/catalogue.ts"
+    },
+    {
+      "path": "units/accuracy-runner/runner/testset/snapshot.ts"
+    },
+    {
+      "path": "units/bill-analysis/index.ts"
+    },
+    {
+      "path": "units/bill-analysis/model/labelledBillParse.ts"
+    },
+    {
+      "path": "units/rules-access/auth/gate.ts"
+    },
+    {
+      "path": "units/rules-access/auth/sessions.ts"
+    },
+    {
+      "path": "units/rules-access/changes/promotion.ts"
+    },
+    {
+      "path": "units/rules-access/index.ts"
+    },
+    {
+      "path": "units/rules-access/routes/boundary.ts"
+    },
+    {
+      "path": "units/rules-access/store/memoryStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/pgStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/store.ts"
+    },
+    {
+      "path": "units/test-set-quality/README.md"
+    },
+    {
+      "path": "units/test-set-quality/boundary.ts"
+    },
+    {
+      "path": "units/test-set-quality/config.ts"
+    },
+    {
+      "path": "units/test-set-quality/dashboard/dashboard.ts"
+    },
+    {
+      "path": "units/test-set-quality/export/builder.ts"
+    },
+    {
+      "path": "units/test-set-quality/export/claim.ts"
+    },
+    {
+      "path": "units/test-set-quality/export/parts.ts"
+    },
+    {
+      "path": "units/test-set-quality/export/start.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/inMemoryObjectStore.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/keys.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/objectStore.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/quota.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/s3/exportClient.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/s3/jobClient.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/s3/renderClient.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/s3/s3ObjectStore.ts"
+    },
+    {
+      "path": "units/test-set-quality/files/s3/webClient.ts"
+    },
+    {
+      "path": "units/test-set-quality/health/health.ts"
+    },
+    {
+      "path": "units/test-set-quality/import/importRun.ts"
+    },
+    {
+      "path": "units/test-set-quality/index.ts"
+    },
+    {
+      "path": "units/test-set-quality/jobs/jobRun.ts"
+    },
+    {
+      "path": "units/test-set-quality/jobs/quarantineSweep.ts"
+    },
+    {
+      "path": "units/test-set-quality/jobs/withdrawalRetry.ts"
+    },
+    {
+      "path": "units/test-set-quality/labels/labels.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/coverage.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/entities.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/labels.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/parseStrict.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/recordIds.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/residency.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/restore.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/runs.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/stateMachine.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/sweep.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/withdrawal.ts"
+    },
+    {
+      "path": "units/test-set-quality/promotion/promote.ts"
+    },
+    {
+      "path": "units/test-set-quality/promotion/settle.ts"
+    },
+    {
+      "path": "units/test-set-quality/register/register.ts"
+    },
+    {
+      "path": "units/test-set-quality/render/pool.ts"
+    },
+    {
+      "path": "units/test-set-quality/render/protocol.ts"
+    },
+    {
+      "path": "units/test-set-quality/render/renderJob.ts"
+    },
+    {
+      "path": "units/test-set-quality/render/transports/childProcessTransport.ts"
+    },
+    {
+      "path": "units/test-set-quality/render/transports/socketTransport.ts"
+    },
+    {
+      "path": "units/test-set-quality/restore/restore.ts"
+    },
+    {
+      "path": "units/test-set-quality/routes/handlers.ts"
+    },
+    {
+      "path": "units/test-set-quality/run.ts"
+    },
+    {
+      "path": "units/test-set-quality/sink/betaSink.ts"
+    },
+    {
+      "path": "units/test-set-quality/sink/quarantine.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/inMemoryBolt26.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/inMemoryStore.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/migrate.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/appClient.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/exportClient.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/jobClient.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/pgBolt26.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/pgStore.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/pool.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/renderClient.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/retry.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/store.ts"
+    },
+    {
+      "path": "units/test-set-quality/telemetry/labels.ts"
+    },
+    {
+      "path": "units/test-set-quality/uploads/uploads.ts"
+    },
+    {
+      "path": "units/test-set-quality/withdrawal/withdrawal.ts"
+    }
+  ]
+}
