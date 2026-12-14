@@ -35,7 +35,11 @@ it("keeps canaries and reference codes out of every Bolt 25 log line", async () 
     await h.unit.listQuarantine({ staffId: OPS_A });
     await h.unit.readQuarantinePage({ staffId: OPS_A, testBillId: beta.testBillId, page: 1 });
     await uploadPage(h, beta.testBillId, 1, fixture("pages/page-01.png"), "png");
-    await h.unit.completeRedaction({ staffId: OPS_A, testBillId: beta.testBillId, coverage: COVERAGE });
+    await h.unit.completeRedaction({
+      staffId: OPS_A,
+      testBillId: beta.testBillId,
+      coverage: COVERAGE,
+    });
     // A written consent with a canary code, withdrawn by that code.
     const registered = await h.unit.registerTestBill({
       staffId: OPS_A,
@@ -56,7 +60,11 @@ it("keeps canaries and reference codes out of every Bolt 25 log line", async () 
       staffSessionId: SESSION,
       referenceCode: REFERENCE_CANARY,
     });
-    await h.unit.withdraw({ staffId: OPS_A, testBillId: beta.testBillId, referenceCode: beta.referenceCode });
+    await h.unit.withdraw({
+      staffId: OPS_A,
+      testBillId: beta.testBillId,
+      referenceCode: beta.referenceCode,
+    });
     // A refusal, the jobs and the restore.
     await h.unit.withdrawByReferenceCode({ staffId: OPS_A, referenceCode: REFERENCE_CANARY });
     const second = await handOver(h, ORIGINALS.jpeg());
@@ -67,13 +75,18 @@ it("keeps canaries and reference codes out of every Bolt 25 log line", async () 
     await h.unit.renderJob.runOnce();
     await h.unit.renderJob.idle();
     await h.unit.restore({ backupAt: new Date(h.clock.now()).toISOString(), accessLogLines: [] });
-    expect(await h.store.transaction("app", async (tx) => ok(await tx.bill(second.testBillId)))).toEqual(
-      { ok: true, value: undefined },
-    );
+    expect(
+      await h.store.transaction("app", async (tx) => ok(await tx.bill(second.testBillId))),
+    ).toEqual({ ok: true, value: undefined });
 
     const raw = logs.raw();
     expect(raw.length).toBeGreaterThan(0);
-    for (const canary of [...CANARY_VALUES, REFERENCE_CANARY, beta.referenceCode, second.referenceCode]) {
+    for (const canary of [
+      ...CANARY_VALUES,
+      REFERENCE_CANARY,
+      beta.referenceCode,
+      second.referenceCode,
+    ]) {
       expect(raw).not.toContain(canary);
     }
     for (const line of logs.lines()) {

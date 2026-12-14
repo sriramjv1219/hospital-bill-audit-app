@@ -38,7 +38,9 @@ function scan(logs: CapturedLogs) {
   for (const canary of [...CANARY_VALUES, REFERENCE_CANARY]) expect(raw).not.toContain(canary);
   for (const line of logs.lines()) {
     // Only the allow-listed shapes: no free text field beyond the stack of a fault.
-    expect(Object.keys(line).every((k) => !/^(reason|message|text|value|summary)$/.test(k))).toBe(true);
+    expect(Object.keys(line).every((k) => !/^(reason|message|text|value|summary)$/.test(k))).toBe(
+      true,
+    );
   }
 }
 
@@ -79,14 +81,23 @@ describe("log scan over every Bolt 24 operation", () => {
     const page = canaryPage();
     for (const n of pagesOf(0)) expect((await uploadPage(h, id, n, page, "png")).ok).toBe(true);
     await h.unit.readPage({ staffId: ADMIN, testBillId: id, page: 1 });
-    await h.unit.confirmIdentifierCheck({ staffId: OPS_B, testBillId: id, outcome: "no-identifier" });
+    await h.unit.confirmIdentifierCheck({
+      staffId: OPS_B,
+      testBillId: id,
+      outcome: "no-identifier",
+    });
     const first = labelFor(id);
     first.pageLines[0]!.lines[0]!.cells[0]!.text = CANARIES.patientName;
-    (first.labelledBill.billDocuments as { billNumber: string }[])[0]!.billNumber = CANARIES.policyNumber;
+    (first.labelledBill.billDocuments as { billNumber: string }[])[0]!.billNumber =
+      CANARIES.policyNumber;
     const second = labelFor(id);
     second.pageLines[0]!.lines[0]!.cells[0]!.text = CANARIES.lineDescription;
-    expect((await h.unit.submitLabels({ staffId: OPS_A, testBillId: id, labels: first })).ok).toBe(true);
-    expect((await h.unit.submitLabels({ staffId: ADMIN, testBillId: id, labels: second })).ok).toBe(true);
+    expect((await h.unit.submitLabels({ staffId: OPS_A, testBillId: id, labels: first })).ok).toBe(
+      true,
+    );
+    expect((await h.unit.submitLabels({ staffId: ADMIN, testBillId: id, labels: second })).ok).toBe(
+      true,
+    );
     await h.unit.readLabellingData({ staffId: OPS_A, testBillId: id });
     await h.unit.readLabels({ staffId: OPS_A, testBillId: id });
     const diffs = await h.unit.readDifferences({ staffId: OPS_A, testBillId: id });
@@ -111,7 +122,12 @@ describe("log scan over every Bolt 24 operation", () => {
     await h.unit.readTestBill({ staffId: ADMIN, testBillId: id });
     await h.unit.coverageReport({ staffId: ADMIN });
     scan(logs);
-    const operations = new Set(logs.lines().map((l) => l.testSetOperation).filter(Boolean));
+    const operations = new Set(
+      logs
+        .lines()
+        .map((l) => l.testSetOperation)
+        .filter(Boolean),
+    );
     expect(operations.size).toBeGreaterThanOrEqual(15);
   });
 
@@ -126,7 +142,14 @@ describe("log scan over every Bolt 24 operation", () => {
     await h.unit.registerTestBill({
       staffId: OPS_A,
       source: "consented",
-      consent: { new: { consentKind: "personal-network-written", givenOn: "2026-12-01", referenceCode: CANARIES.uhid, collectedBy: OPS_A } },
+      consent: {
+        new: {
+          consentKind: "personal-network-written",
+          givenOn: "2026-12-01",
+          referenceCode: CANARIES.uhid,
+          collectedBy: OPS_A,
+        },
+      },
       coverage: COVERAGE,
     });
     await h.unit.registerTestBill({ staffId: OPS_A, [CANARIES.phone]: 1 } as never);
@@ -150,10 +173,18 @@ describe("log scan over every Bolt 24 operation", () => {
     }
     await uploadPage(h, id, 1, canaryPage(), "pdf");
     for (const n of pagesOf(0)) await uploadPage(h, id, n, canaryPage(), "png");
-    await h.unit.confirmIdentifierCheck({ staffId: OPS_B, testBillId: id, outcome: "no-identifier" });
+    await h.unit.confirmIdentifierCheck({
+      staffId: OPS_B,
+      testBillId: id,
+      outcome: "no-identifier",
+    });
     // A fault inside a transaction is the store's STORE_UNAVAILABLE; one outside it (here the
     // renderer) is logged as INTERNAL with its message replaced by the event name.
-    const inTx = await h.unit.submitLabels({ staffId: OPS_A, testBillId: id, labels: labelFor(id) });
+    const inTx = await h.unit.submitLabels({
+      staffId: OPS_A,
+      testBillId: id,
+      labels: labelFor(id),
+    });
     expect(inTx.ok ? undefined : inTx.error.code).toBe("STORE_UNAVAILABLE");
     const other = await registerConsented(h);
     h.renderer.next = () => {
