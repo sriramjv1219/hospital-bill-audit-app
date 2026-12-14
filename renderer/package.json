@@ -1,0 +1,14 @@
+{
+  "name": "hospital-bill-audit-renderer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The sandboxed PDF-to-picture renderer of the test set: one file over standard input, PNG or a page count with flags on standard output, no network, no credentials (test-set-quality security-design section 5).",
+  "type": "module",
+  "engines": {
+    "node": "24.19.0"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.1.1",
+    "pdfjs-dist": "6.5.438"
+  }
+}

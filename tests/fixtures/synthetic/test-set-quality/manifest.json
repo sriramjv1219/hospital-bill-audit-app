@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "notice": "SYNTHETIC - NOT REAL DATA - made up for software tests",
+  "files": [
+    {
+      "file": "c5/run-synthetic.json",
+      "sha256": "b66470c1746ff68ef06ceacb88995074d95c8f3a286bd1969b7e74ccba3c8310"
+    },
+    {
+      "file": "c5/run-unknown-version.json",
+      "sha256": "f82a591654a1c2c863f9ddcd29cdbdb92f6b4fbb96e9297dd7928ba95f0395eb"
+    },
+    {
+      "file": "c5/run-unlisted-field.json",
+      "sha256": "d98fbab2b124ed8dc0f0a454fe0a42548bae2d2a7b086fc0c08ff4aef2b7aefd"
+    },
+    {
+      "file": "crafted/embedded-file.pdf",
+      "sha256": "56644e6cfd65ea121af58cced31fcb11b9e86fd9c78d43984071f01985489725"
+    },
+    {
+      "file": "crafted/embedded-font.pdf",
+      "sha256": "44dd19ce09c7fb629d0c2862d25fa4b5ec21d9f41e9b0736731b42b88ba70187"
+    },
+    {
+      "file": "crafted/javascript.pdf",
+      "sha256": "9fea26fa631ae859aeaa36c6620e774b4635c9af6455b8f55f03321bd98634c4"
+    },
+    {
+      "file": "crafted/launch-action.pdf",
+      "sha256": "34d23e6f24e9d367d180b5ac9aafd470146e151f4f2caefd7f82857b46c7583e"
+    },
+    {
+      "file": "crafted/xfa.pdf",
+      "sha256": "5e9941fe53e548cda32eeb8a6c7b55c87d809d182d6e1a9d65e206d8448f6888"
+    },
+    {
+      "file": "envelopes/label-0.json",
+      "sha256": "696b717c779d5a01c46b2b89d136b5a319a23d7a1114b32aa2690499f55ab225"
+    },
+    {
+      "file": "envelopes/label-1.json",
+      "sha256": "48ec4d1ccceb4be8a2d0d0ade4e367c8b06500877b43a2ca29d732e5d2325d5e"
+    },
+    {
+      "file": "envelopes/label-2.json",
+      "sha256": "d9504b127fa4c8c3950f98f9a5ec3ddd3f16093fda14d535f0813835c42e8a15"
+    },
+    {
+      "file": "pages/encrypted.pdf",
+      "sha256": "020f56cf98f735ab4e2e82c7fbd15a3cee83288e72d1ff5deed11f91243e5a4a"
+    },
+    {
+      "file": "pages/page-01.pdf",
+      "sha256": "f228e6473de2dcb237a185bf8829d2d92450b1ad6b66f3748500b16408410bcc"
+    },
+    {
+      "file": "pages/page-01.png",
+      "sha256": "58f066dfcfaf12e34cc505f6ac66ec36d7a459bd295d1b18a6e15366c4fbeb87"
+    },
+    {
+      "file": "pages/two-page.pdf",
+      "sha256": "b4813114fb8082d436c4bfedfe168e1b91e3797ad11461c28071f5ad5191de80"
+    }
+  ]
+}

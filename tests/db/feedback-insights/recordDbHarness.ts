@@ -3,6 +3,7 @@
 // applied from empty, dropped afterwards. Synthetic data only. Roles are cluster-wide, so tests
 // that sign in as a role set a password made inside the run, on this throwaway server only.
 import { Pool } from "pg";
+import { dropTestDatabase, quietPool } from "../dropTestDatabase";
 import { newId } from "@/contracts/server/ids/newId";
 import { adminUrl } from "../rules-access/dbHarness";
 import { applyRecordMigrations } from "@/units/feedback-insights/store/migrate";
@@ -52,7 +53,7 @@ export async function createRecordTestDatabase(
   const pools: Pool[] = [];
   const passwords = new Map<RecordLogin, string>();
   const track = (pool: Pool) => {
-    pools.push(pool);
+    pools.push(quietPool(pool));
     return pool;
   };
   const db: RecordTestDatabase = {
@@ -81,10 +82,7 @@ export async function createRecordTestDatabase(
       return track(new Pool({ connectionString: await db.urlFor(login), max }));
     },
     async drop() {
-      await Promise.all(pools.map((p) => p.end().catch(() => undefined)));
-      const dropper = new Pool({ connectionString: base, max: 1 });
-      await dropper.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-      await dropper.end();
+      await dropTestDatabase(base, name, pools);
     },
   };
   return db;

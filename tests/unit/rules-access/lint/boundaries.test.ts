@@ -120,10 +120,12 @@ describe("rules-access import boundaries (plan Step 1; TS-9)", () => {
       true,
     ],
     [
-      "imports setCheckLive from test-set-quality",
+      // test-set-quality code-generation Step 1: the allowance is narrowed to promotion/, and the
+      // unit imports only contracts, so setCheckLive reaches it through the C13 interface.
+      "imports setCheckLive from test-set-quality outside promotion/",
       "units/test-set-quality/x.ts",
       'import { setCheckLive } from "@/units/rules-access/changes/promotion";\nexport const b = setCheckLive;\n',
-      false,
+      true,
     ],
   ];
 

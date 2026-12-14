@@ -285,6 +285,123 @@ jobs:
           path: reader-results/
           retention-days: 30
 
+  # Always runs and always reports, so it can be a required check (test-set-quality Infrastructure
+  # Design cicd-pipeline stage 5 and section 2; Code Generation Q3 A, Q4 A). When no renderer path
+  # changed it reports success with "no renderer paths changed"; otherwise, and nightly, it checks
+  # the renderer lock, builds the renderer bundle and image once, scans the image with Trivy, installs
+  # the systemd launcher, and runs the isolation and timing tests on that image and bundle with
+  # synthetic PDFs. It holds no secret and reads the repository only; publishing comes with the CI
+  # Pipeline stage.
+  renderer-checks:
+    name: renderer checks (lock, bundle and image build, Trivy scan, isolation and timing)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out (full history, to find the changed paths)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Work out whether renderer paths changed
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
+          changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
+          if printf '%s\n' "$changed" | grep -Eq '^(renderer/|units/test-set-quality/render/|tests/renderer/|scripts/renderer-lock\.mjs|jest\.renderer\.config\.ts)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=short" >> "$GITHUB_OUTPUT"
+          else
+            echo "no renderer paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node from .nvmrc
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the committed lockfile
+        if: steps.paths.outputs.run == 'true'
+        run: npm ci
+
+      - name: Renderer lock matches the installed renderer packages
+        if: steps.paths.outputs.run == 'true'
+        run: npm run renderer:lock
+
+      - name: Build the renderer bundle and image once (not published)
+        id: build
+        if: steps.paths.outputs.run == 'true'
+        run: |
+          npm run renderer:build | tee renderer-build.log
+          echo "bundle=$(tail -n 1 renderer-build.log)" >> "$GITHUB_OUTPUT"
+          docker build -f renderer/Dockerfile -t hbc-renderer:ci .
+          echo "image=$(docker image inspect hbc-renderer:ci --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the renderer image with Trivy
+        if: steps.paths.outputs.run == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: hbc-renderer:ci
+          format: json
+          output: renderer-trivy-results.json
+          exit-code: "0"
+          version: v0.76.2
+
+      - name: Block unaccepted high and critical image findings
+        if: steps.paths.outputs.run == 'true'
+        run: node scripts/check-trivy.mjs renderer-trivy-results.json security/accepted-findings.json
+
+      - name: Install the renderer launcher (systemd units, renderer user)
+        id: launcher
+        if: steps.paths.outputs.run == 'true'
+        run: |
+          sudo renderer/launcher/install.sh renderer-bundle.tgz "$USER" | tee renderer-launcher.log
+          echo "socket=$(grep '^socket ' renderer-launcher.log | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+          echo "service=$(grep '^service ' renderer-launcher.log | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Renderer isolation and timing tests (container and process forms)
+        if: steps.paths.outputs.run == 'true'
+        env:
+          RENDERER_IMAGE: hbc-renderer:ci
+          RENDERER_ISOLATION_REQUIRED: "1"
+          TEST_SET_PERF_FORM: ${{ steps.paths.outputs.perf }}
+        run: sg hbc-render-clients -c "npx jest -c jest.renderer.config.ts tests/renderer" | tee renderer-timing.log
+
+      - name: Record what was tested
+        if: steps.paths.outputs.run == 'true'
+        env:
+          IMAGE_ID: ${{ steps.build.outputs.image }}
+          BUNDLE_SHA: ${{ steps.build.outputs.bundle }}
+          SOCKET_SHA: ${{ steps.launcher.outputs.socket }}
+          SERVICE_SHA: ${{ steps.launcher.outputs.service }}
+          COMMIT: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          node -e 'const e = process.env; process.stdout.write(JSON.stringify({ imageId: e.IMAGE_ID, bundleSha256: e.BUNDLE_SHA, launcherSocketSha256: e.SOCKET_SHA, launcherServiceSha256: e.SERVICE_SHA, commit: e.COMMIT, runId: e.RUN_ID, result: "isolation tests passed" }, null, 2) + "\n")' > renderer-tested.json
+          docker save hbc-renderer:ci -o renderer-image.tar
+
+      - name: Keep the tested image, bundle, record and timing results
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: renderer-tested
+          path: |
+            renderer-tested.json
+            renderer-image.tar
+            renderer-bundle.tgz
+            renderer-timing.log
+          retention-days: 30
+
   # Always runs and always reports, so it can be a required check (accuracy-runner Infrastructure
   # Design cicd-pipeline.md sections 2 to 5; Code Generation Q1 A and Q2 A). When none of the paths
   # it measures, loads or is built from changed it reports success with "no accuracy-runner paths
@@ -401,7 +518,8 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [ "$EVENT" = "schedule" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"; exit 0
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"
+            echo "testset=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
           changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
@@ -409,6 +527,13 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=short" >> "$GITHUB_OUTPUT"
           else
             echo "no database paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+          # test-set-quality (Bolt 24; cicd-pipeline section 2): its stores and the S3-compatible
+          # server run when one of its paths changed, and nightly.
+          if [ "$EVENT" = "schedule" ] || printf '%s\n' "$changed" | grep -Eq '^(units/test-set-quality/|migrations/test-set/|tests/db/test-set-quality/|tests/unit/test-set-quality/|tests/fixtures/synthetic/test-set-quality/|scripts/test-set-quality/|contracts/server/store/|infra/test-set/)'; then
+            echo "testset=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no test-set paths changed"; echo "testset=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Node from .nvmrc
@@ -425,6 +550,10 @@ jobs:
       - name: Start a throwaway PostgreSQL (pinned image, password made in this run)
         if: steps.paths.outputs.run == 'true'
         run: npm run test:db:up
+
+      - name: Start the S3-compatible test server (RustFS, pinned by digest; credentials made in this run)
+        if: steps.paths.outputs.testset == 'true'
+        run: npm run test:s3:up
 
       - name: Migrations from empty, store, role permissions and launch data
         if: steps.paths.outputs.run == 'true'
@@ -460,6 +589,10 @@ jobs:
             feedback-insights-timing.jsonl
           retention-days: 30
           if-no-files-found: ignore
+
+      - name: Remove the S3-compatible test server
+        if: always() && steps.paths.outputs.testset == 'true'
+        run: npm run test:s3:down
 
       - name: Remove the throwaway PostgreSQL
         if: always() && steps.paths.outputs.run == 'true'

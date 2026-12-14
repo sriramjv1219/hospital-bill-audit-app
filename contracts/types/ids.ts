@@ -6,7 +6,7 @@
  */
 import type { z } from "zod";
 
-/** The 21 kinds of ID that cross unit boundaries (`BillDocumentId` added by CN-8; `StaffSessionId` and `AccessLogId` by CN-13). */
+/** The 24 kinds of ID that cross unit boundaries (`BillDocumentId` added by CN-8; `StaffSessionId` and `AccessLogId` by CN-13; `UploadId`, `ContributorConsentId` and `ExportId` by CN-47). */
 export type IdKind =
   | "SessionId"
   | "FileId"
@@ -28,7 +28,10 @@ export type IdKind =
   | "BillDocumentId"
   | "CheckId"
   | "StaffSessionId"
-  | "AccessLogId";
+  | "AccessLogId"
+  | "UploadId"
+  | "ContributorConsentId"
+  | "ExportId";
 
 /**
  * An ID of one kind. The brand makes each kind its own type, so a `LineId` cannot be
@@ -78,3 +81,9 @@ export type CheckId = Id<"CheckId">;
 export type StaffSessionId = Id<"StaffSessionId">;
 /** Typed ID of kind `AccessLogId`: prefix `alg_` plus 22 URL-safe characters from 16 secure random bytes; names one access-log entry (change note CN-13; BR3.1, BR3.2). */
 export type AccessLogId = Id<"AccessLogId">;
+/** Typed ID of kind `UploadId`: prefix `upl_` plus 22 URL-safe characters; one redacted-page upload session of the test set, carried in its chunk paths (change note CN-47; test-set-quality CN-TQ1). */
+export type UploadId = Id<"UploadId">;
+/** Typed ID of kind `ContributorConsentId`: prefix `ccn_` plus 22 URL-safe characters; one contributor's consent behind real test bills, never in a URL path (change note CN-47). */
+export type ContributorConsentId = Id<"ContributorConsentId">;
+/** Typed ID of kind `ExportId`: prefix `exp_` plus 22 URL-safe characters; one export archive for an accuracy run (change note CN-47; test-set-quality CN-TQ2). */
+export type ExportId = Id<"ExportId">;

@@ -39,6 +39,9 @@ export const ids = {
   CheckId: idSchema("CheckId"),
   StaffSessionId: idSchema("StaffSessionId"),
   AccessLogId: idSchema("AccessLogId"),
+  UploadId: idSchema("UploadId"),
+  ContributorConsentId: idSchema("ContributorConsentId"),
+  ExportId: idSchema("ExportId"),
 } as const satisfies { [K in IdKind]: ReturnType<typeof idSchema<K>> };
 
 /**

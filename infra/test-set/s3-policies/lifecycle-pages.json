@@ -1,0 +1,16 @@
+{
+  "Rules": [
+    {
+      "ID": "old-versions-30-days",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "bills/" },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 30 }
+    },
+    {
+      "ID": "incomplete-multipart-1-day",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    }
+  ]
+}

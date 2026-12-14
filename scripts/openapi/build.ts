@@ -250,6 +250,12 @@ function internalOperation(route: InternalRoute): Json {
       content: { "application/json": { schema: jsonSchema(route.body, "input") } },
     };
   }
+  if (route.bytesBody) {
+    operation.requestBody = {
+      required: true,
+      content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
+    };
+  }
   operation.responses = {
     [String(route.success.status)]: { description: route.success.description },
     ...errorResponses(codes),

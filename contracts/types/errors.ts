@@ -43,7 +43,15 @@ export type ErrorCode =
   | "LIBRARY_BUSY"
   | "RATE_LIMITED"
   | "NOT_IMPLEMENTED"
-  | "INTERNAL";
+  | "INTERNAL"
+  // test-set-quality (U10, Bolt 24; functional-spec.md section 9, change note CN-39).
+  | "REAL_BILLS_NOT_ALLOWED"
+  | "BETA_OFF"
+  | "SAME_PERSON"
+  | "LABELS_COMPLETE"
+  | "LABELS_INCOMPLETE"
+  | "ALREADY_RECONCILED"
+  | "ALREADY_IN_FORCE";
 
 /** The codes a browser may receive from C1 or C2 (entities.md, `browserCode`). */
 export type BrowserErrorCode =
@@ -71,7 +79,14 @@ export type BrowserErrorCode =
   | "STEP_UP_REQUIRED"
   | "LIBRARY_BUSY"
   | "RATE_LIMITED"
-  | "INTERNAL";
+  | "INTERNAL"
+  // test-set-quality (U10, Bolt 24; change note CN-39).
+  | "REAL_BILLS_NOT_ALLOWED"
+  | "SAME_PERSON"
+  | "LABELS_COMPLETE"
+  | "LABELS_INCOMPLETE"
+  | "ALREADY_RECONCILED"
+  | "ALREADY_IN_FORCE";
 
 /** A text-catalogue key for an error message: `error.<code in lower kebab case>` (BR1.6, NFR13.1). */
 export type ErrorMessageKey = `error.${string}`;

@@ -13,6 +13,13 @@ AGENTS.md
 openapi
 # Generated synthetic fixtures (scripts/synthetic-bills/generate.ts); byte-identical on every run.
 tests/fixtures/synthetic/bill-analysis
+# Generated synthetic fixtures (scripts/test-set-quality/make-fixtures.ts); byte-identical on every run.
+tests/fixtures/synthetic/test-set-quality
 units/bill-analysis/probe/pages
 units/bill-analysis/probe/probe-recordings.json
 reader/reader-image.lock.json
+# The renderer's build output (renderer/build.mjs).
+renderer/dist
+renderer-bundle.tgz
+# The local S3 emulator's connection file (scripts/test-set-quality/test-s3.mjs); never committed.
+.test-set-s3.json

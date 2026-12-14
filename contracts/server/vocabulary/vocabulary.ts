@@ -121,41 +121,17 @@ export type SnapshotListName = (typeof SNAPSHOT_LIST_NAMES)[number];
 /** The staff roles (FR15.2). */
 export const STAFF_ROLES = ["ops", "domain-admin", "support"] as const;
 
-/** The fixed access-log actions (rules-access entities.md AccessLogEntry.action; BR11.5). */
-export const ACCESS_LOG_ACTIONS = [
-  "read",
-  "write",
-  "list",
-  "export",
-  "sign-in",
-  "sign-in-refused",
-  "sign-out",
-  "account-added",
-  "roles-changed",
-  "account-deactivated",
-  "account-activated",
-  "subject-replaced",
-  "role-denied",
-] as const;
-/** An access-log action. */
-export type AccessLogAction = (typeof ACCESS_LOG_ACTIONS)[number];
-
-/** The fixed access-log target types (rules-access entities.md AccessLogEntry.targetType). */
-export const ACCESS_LOG_TARGET_TYPES = [
-  "test-bill",
-  "label",
-  "reconciliation",
-  "answer-key",
-  "accuracy-run",
-  "withdrawal",
-  "staff-account",
-  "staff-session",
-  "rule-snapshot",
-  "access-log",
-  "other",
-] as const;
-/** An access-log target type. */
-export type AccessLogTargetType = (typeof ACCESS_LOG_TARGET_TYPES)[number];
+/*
+ * The access-log actions and target types moved to `accessLog.ts` (test-set-quality code-generation
+ * Q6 A), outside the check-logic digest, so a later addition to either list never changes the digest.
+ * Every importer keeps importing them from here, unchanged.
+ */
+export {
+  ACCESS_LOG_ACTIONS,
+  ACCESS_LOG_TARGET_TYPES,
+  type AccessLogAction,
+  type AccessLogTargetType,
+} from "@/contracts/server/vocabulary/accessLog";
 
 /**
  * Where an access-log entry came from (change note CN-15; rules-access security-design section 2):

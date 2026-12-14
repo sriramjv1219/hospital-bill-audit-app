@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 99,
+  "runId": "run-synthetic-0001",
+  "ranAt": "2026-12-01T10:00:00.000Z",
+  "readerName": "synthetic-reader",
+  "readerVersion": "0.0.1",
+  "promptOrModelVersion": "synthetic-prompt-1",
+  "ruleLibraryVersion": "rules-synthetic-1",
+  "referenceDataVersions": {
+    "drug-prices": "synthetic-1"
+  },
+  "serviceApproved": false,
+  "perBill": [
+    {
+      "testBillId": "tbl_ZbX3CZYc_UnqUFHmSgbDXu",
+      "lineAccuracy": 1,
+      "format": "pdf"
+    },
+    {
+      "testBillId": "tbl_-EjJbBhKHA3fCf5eFY4gCP",
+      "lineAccuracy": 0.95,
+      "format": "pdf"
+    },
+    {
+      "testBillId": "tbl_hyQKZK9BIWWsu-1HyCjD66",
+      "lineAccuracy": 0.95,
+      "format": "photo"
+    }
+  ],
+  "lineAccuracyPdf": 0.975,
+  "lineAccuracyPhoto": 0.95,
+  "perCheck": [
+    {
+      "checkId": "chk_doc-08",
+      "billsWithError": 1,
+      "billsWithout": 2,
+      "precision": 1,
+      "missedIssueRate": 0
+    }
+  ],
+  "coverage": {
+    "byState": {
+      "KA": 3
+    },
+    "byHospitalType": {
+      "private": 3
+    },
+    "byProcedure": {
+      "general": 3
+    },
+    "byFormat": {
+      "pdf": 2,
+      "photo": 1
+    },
+    "byCaptureQuality": {
+      "good": 3
+    }
+  }
+}

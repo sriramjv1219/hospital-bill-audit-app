@@ -1,0 +1,740 @@
+{
+  "schemaVersion": 1,
+  "labelledBill": {
+    "schemaVersion": 1,
+    "testBillId": "tbl_hyQKZK9BIWWsu-1HyCjD66",
+    "case": {
+      "hospitalName": {
+        "value": "Sample Care Hospital (synthetic)",
+        "confidence": 1,
+        "source": "read",
+        "confirmed": true
+      },
+      "hospitalCity": {
+        "value": "Bengaluru",
+        "confidence": 1,
+        "source": "read",
+        "confirmed": true
+      },
+      "admissionDate": {
+        "value": "2026-10-27",
+        "confidence": 1,
+        "source": "read",
+        "confirmed": true
+      },
+      "dischargeDate": {
+        "value": "2026-10-28",
+        "confidence": 1,
+        "source": "read",
+        "confirmed": true
+      },
+      "billStage": "at-discharge",
+      "detailsConfirmed": true,
+      "billStageMismatch": false,
+      "unassessedAmount": 0
+    },
+    "billDocuments": [
+      {
+        "billDocumentId": "bdc_BXsk1QDR7BzegLfd4DyLyS",
+        "documentKey": "final-bill",
+        "documentType": "final-bill",
+        "fileIds": [
+          "fil_kz52czDKciEqwHllOrQxf_",
+          "fil_Rr1JbEMxIhS7wJxfjt2vwW",
+          "fil_LZ0MGCQ2hU_SMBK2tBa771"
+        ],
+        "role": "primary-hospital",
+        "isSummaryBill": false,
+        "billNumber": "SYN-HYQKZK9B",
+        "billDate": "2026-10-28",
+        "checked": true,
+        "inCaseTotal": true,
+        "unassessedAmount": 0,
+        "totalBasis": "gross",
+        "totals": {
+          "sectionSubtotals": [],
+          "grossTotal": {
+            "value": 17408600,
+            "printed": "1,74,086.00",
+            "confidence": 1,
+            "confirmed": true
+          },
+          "patientPayable": {
+            "value": 17458600,
+            "printed": "1,74,586.00",
+            "confidence": 1,
+            "confirmed": true
+          },
+          "pageCarryForwards": []
+        },
+        "lines": [
+          {
+            "lineKey": "final-bill:p1:l1",
+            "order": 0,
+            "sourceFileId": "fil_kz52czDKciEqwHllOrQxf_",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1556,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Room charges, general ward",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Room & Boarding",
+            "hospitalCode": "RM001",
+            "serviceDate": {
+              "value": "2026-10-27",
+              "printed": "2026-10-27",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 2,
+              "printed": "2",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unit": "day",
+            "unitRate": {
+              "value": 250000,
+              "printed": "2,500.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 500000,
+              "printed": "5,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 1,
+              "line": 1
+            }
+          },
+          {
+            "lineKey": "final-bill:p1:l2",
+            "order": 1,
+            "sourceFileId": "fil_kz52czDKciEqwHllOrQxf_",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.177,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Surgical gloves, pair",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Medical Consumables",
+            "hospitalCode": "CS302",
+            "serviceDate": {
+              "value": "2026-10-28",
+              "printed": "2026-10-28",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 6,
+              "printed": "6",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 4000,
+              "printed": "40.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 24000,
+              "printed": "240.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 1,
+              "line": 2
+            }
+          },
+          {
+            "lineKey": "final-bill:p1:l3",
+            "order": 2,
+            "sourceFileId": "fil_kz52czDKciEqwHllOrQxf_",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1983,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Laparoscopic procedure charges",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "OT & Procedure",
+            "hospitalCode": "SG002",
+            "serviceDate": {
+              "value": "2026-10-27",
+              "printed": "2026-10-27",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 1,
+              "printed": "1",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 12000000,
+              "printed": "1,20,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 12000000,
+              "printed": "1,20,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 1,
+              "line": 3
+            }
+          },
+          {
+            "lineKey": "final-bill:p2:l1",
+            "order": 3,
+            "sourceFileId": "fil_Rr1JbEMxIhS7wJxfjt2vwW",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1128,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Surgeon fee",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Professional Fees",
+            "hospitalCode": "SG001",
+            "serviceDate": {
+              "value": "2026-10-28",
+              "printed": "2026-10-28",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 1,
+              "printed": "1",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 1500000,
+              "printed": "15,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 1500000,
+              "printed": "15,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 2,
+              "line": 1
+            }
+          },
+          {
+            "lineKey": "final-bill:p2:l2",
+            "order": 4,
+            "sourceFileId": "fil_Rr1JbEMxIhS7wJxfjt2vwW",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1342,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Operation theatre charges",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "OT & Procedure",
+            "hospitalCode": "OT001",
+            "serviceDate": {
+              "value": "2026-10-27",
+              "printed": "2026-10-27",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 1,
+              "printed": "1",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 2500000,
+              "printed": "25,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 2500000,
+              "printed": "25,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 2,
+              "line": 2
+            }
+          },
+          {
+            "lineKey": "final-bill:p2:l3",
+            "order": 5,
+            "sourceFileId": "fil_Rr1JbEMxIhS7wJxfjt2vwW",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1556,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Ceftriaxone 1 g injection",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Pharmacy (drugs)",
+            "hospitalCode": "PH103",
+            "serviceDate": {
+              "value": "2026-10-28",
+              "printed": "2026-10-28",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 6,
+              "printed": "6",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 5500,
+              "printed": "55.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 33000,
+              "printed": "330.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 2,
+              "line": 3
+            }
+          },
+          {
+            "lineKey": "final-bill:p3:l1",
+            "order": 6,
+            "sourceFileId": "fil_LZ0MGCQ2hU_SMBK2tBa771",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1128,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Complete blood count",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Laboratory",
+            "hospitalCode": "LB201",
+            "serviceDate": {
+              "value": "2026-10-27",
+              "printed": "2026-10-27",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 1,
+              "printed": "1",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 45000,
+              "printed": "450.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 45000,
+              "printed": "450.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 3,
+              "line": 1
+            }
+          },
+          {
+            "lineKey": "final-bill:p3:l2",
+            "order": 7,
+            "sourceFileId": "fil_LZ0MGCQ2hU_SMBK2tBa771",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1342,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Ondansetron 4 mg injection",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Pharmacy (drugs)",
+            "hospitalCode": "PH106",
+            "serviceDate": {
+              "value": "2026-10-28",
+              "printed": "2026-10-28",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 3,
+              "printed": "3",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 2200,
+              "printed": "22.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 6600,
+              "printed": "66.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 3,
+              "line": 2
+            }
+          },
+          {
+            "lineKey": "final-bill:p3:l3",
+            "order": 8,
+            "sourceFileId": "fil_LZ0MGCQ2hU_SMBK2tBa771",
+            "sourcePage": 1,
+            "sourcePosition": {
+              "page": 1,
+              "box": {
+                "x": 0.0605,
+                "y": 0.1556,
+                "w": 0.879,
+                "h": 0.0134
+              }
+            },
+            "lineKind": "charge",
+            "originalDescription": "Anaesthesia charges",
+            "descriptionConfidence": 1,
+            "descriptionConfirmed": true,
+            "matchStatus": "unmatched",
+            "category": "Anaesthesia",
+            "hospitalCode": "AN001",
+            "serviceDate": {
+              "value": "2026-10-27",
+              "printed": "2026-10-27",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "quantity": {
+              "value": 1,
+              "printed": "1",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "unitRate": {
+              "value": 800000,
+              "printed": "8,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "netAmount": {
+              "value": 800000,
+              "printed": "8,000.00",
+              "confidence": 1,
+              "confirmed": true
+            },
+            "confidence": 1,
+            "toConfirm": false,
+            "confirmed": true,
+            "correctedByUser": false,
+            "at": {
+              "page": 3,
+              "line": 3
+            }
+          }
+        ]
+      }
+    ],
+    "paymentReceipts": [],
+    "implantEvidence": []
+  },
+  "pageLines": [
+    {
+      "pageNumber": 1,
+      "lines": [
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Room charges, general ward"
+            },
+            {
+              "field": "quantity",
+              "text": "2"
+            },
+            {
+              "field": "netAmount",
+              "text": "500000"
+            }
+          ],
+          "features": []
+        },
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Surgical gloves, pair"
+            },
+            {
+              "field": "quantity",
+              "text": "6"
+            },
+            {
+              "field": "netAmount",
+              "text": "24000"
+            }
+          ],
+          "features": []
+        },
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Laparoscopic procedure charges"
+            },
+            {
+              "field": "quantity",
+              "text": "1"
+            },
+            {
+              "field": "netAmount",
+              "text": "12000000"
+            }
+          ],
+          "features": []
+        }
+      ]
+    },
+    {
+      "pageNumber": 2,
+      "lines": [
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Surgeon fee"
+            },
+            {
+              "field": "quantity",
+              "text": "1"
+            },
+            {
+              "field": "netAmount",
+              "text": "1500000"
+            }
+          ],
+          "features": []
+        },
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Operation theatre charges"
+            },
+            {
+              "field": "quantity",
+              "text": "1"
+            },
+            {
+              "field": "netAmount",
+              "text": "2500000"
+            }
+          ],
+          "features": []
+        },
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Ceftriaxone 1 g injection"
+            },
+            {
+              "field": "quantity",
+              "text": "6"
+            },
+            {
+              "field": "netAmount",
+              "text": "33000"
+            }
+          ],
+          "features": []
+        }
+      ]
+    },
+    {
+      "pageNumber": 3,
+      "lines": [
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Complete blood count"
+            },
+            {
+              "field": "quantity",
+              "text": "1"
+            },
+            {
+              "field": "netAmount",
+              "text": "45000"
+            }
+          ],
+          "features": []
+        },
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Ondansetron 4 mg injection"
+            },
+            {
+              "field": "quantity",
+              "text": "3"
+            },
+            {
+              "field": "netAmount",
+              "text": "6600"
+            }
+          ],
+          "features": []
+        },
+        {
+          "cells": [
+            {
+              "field": "description",
+              "text": "Anaesthesia charges"
+            },
+            {
+              "field": "quantity",
+              "text": "1"
+            },
+            {
+              "field": "netAmount",
+              "text": "800000"
+            }
+          ],
+          "features": []
+        }
+      ]
+    }
+  ],
+  "issueLabels": [
+    {
+      "checkId": "chk_cal-07",
+      "lines": []
+    }
+  ]
+}

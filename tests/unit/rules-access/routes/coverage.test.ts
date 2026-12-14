@@ -12,8 +12,12 @@ import {
   isInternalBoundaryHandler,
 } from "@/units/rules-access/routes/boundary";
 import { readCookie } from "@/units/rules-access/routes/cookies";
-import { INTERNAL_ROUTES } from "@/units/rules-access/routes/handlers";
+import { INTERNAL_ROUTES as RULES_ACCESS_ROUTES } from "@/units/rules-access/routes/handlers";
+import { TEST_SET_ROUTES } from "@/units/test-set-quality/routes/handlers";
 import { body, Browser, routeEnv, SITE, STAFF, type RouteEnv } from "./routeHarness";
+
+/** Every built C2 route: rules-access's and, from Bolt 24, test-set-quality's (code-generation Step 22). */
+const INTERNAL_ROUTES = { ...RULES_ACCESS_ROUTES, ...TEST_SET_ROUTES };
 
 const APP_INTERNAL_API = path.resolve(__dirname, "../../../../app/internal/api");
 const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -59,7 +63,13 @@ describe("internal route coverage", () => {
       .filter(([, methods]) => Object.values(methods).some((r) => r.public))
       .map(([p]) => p)
       .sort();
-    expect(publicPaths).toEqual(["/auth/callback", "/auth/sign-in", "/auth/sign-out", "/health"]);
+    expect(publicPaths).toEqual([
+      "/auth/callback",
+      "/auth/sign-in",
+      "/auth/sign-out",
+      "/health",
+      "/test-set/health",
+    ]);
     for (const apiPath of Object.keys(INTERNAL_PATHS)) {
       expect(apiPath).not.toMatch(/\{(staffId|accountId|subject)\}/);
     }

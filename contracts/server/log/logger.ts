@@ -9,6 +9,7 @@ import type {
   ReportId,
   StaffId,
   TestBillId,
+  UploadId,
 } from "@/contracts/types/ids";
 import type { IdKind } from "@/contracts/types/ids";
 import { isErrorCode } from "@/contracts/server/errors/registry";
@@ -113,6 +114,26 @@ export interface LogFields {
    * offset may be behind or ahead, within the bound `record_clock` enforces.
    */
   clockOffsetSeconds?: number;
+  /** A test-set upload session (CN-48). */
+  uploadId?: UploadId;
+  /** A test-set operation name (CN-48); kept only when the registered value check accepts it. */
+  testSetOperation?: string;
+  /** A test-set outcome or state, such as a render outcome (CN-48); kept only when checked. */
+  testSetOutcome?: string;
+  /** Items a test-set job run looked at (CN-48, Bolt 25; BR11.6). */
+  itemsExamined?: number;
+  /** Items a test-set job run changed (CN-48, Bolt 25; BR11.6). */
+  itemsChanged?: number;
+  /** Items a test-set job run failed on (CN-48, Bolt 25; BR11.6). */
+  itemsFailed?: number;
+  /** Quarantined originals past their delete-by time (`test_set_quarantine_past_due`). */
+  quarantinePastDue?: number;
+  /** Originals the render job stopped trying (`test_set_render_gave_up`). */
+  renderGaveUp?: number;
+  /** Withdrawals not yet complete (`test_set_withdrawals_open`). */
+  withdrawalsOpen?: number;
+  /** Age in seconds of the oldest open withdrawal (`test_set_withdrawal_oldest_age_s`). */
+  withdrawalOldestAgeS?: number;
 }
 
 /** The whole-number count fields beside `count` (CN-23, CN-38). */
@@ -128,6 +149,14 @@ const COUNT_FIELDS = [
   "groupRowCount",
   "storeBytes",
   "cleanupAgeHours",
+  // test-set-quality job runs and gauges (CN-48, Bolt 25).
+  "itemsExamined",
+  "itemsChanged",
+  "itemsFailed",
+  "quarantinePastDue",
+  "renderGaveUp",
+  "withdrawalsOpen",
+  "withdrawalOldestAgeS",
 ] as const;
 
 /**
@@ -164,6 +193,9 @@ export const VALIDATED_LABELS = [
   "letterType",
   // feedback-insights (CN-38).
   "feedbackOperation",
+  // test-set-quality (CN-48).
+  "testSetOperation",
+  "testSetOutcome",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
@@ -175,6 +207,7 @@ export const LOG_VALUE_UNITS = [
   "rules-access",
   "accuracy-runner",
   "feedback-insights",
+  "test-set-quality",
 ] as const;
 /** A unit that registers value checks (CN-29). */
 export type LogValueUnit = (typeof LOG_VALUE_UNITS)[number];
@@ -232,6 +265,7 @@ const ID_FIELDS: Record<string, IdKind> = {
   testBillId: "TestBillId",
   changeId: "ChangeId",
   accessLogId: "AccessLogId",
+  uploadId: "UploadId",
 };
 
 const ANY_ID_PATTERNS = ID_KIND_NAMES.map(idPattern);

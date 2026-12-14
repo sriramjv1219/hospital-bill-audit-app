@@ -102,6 +102,29 @@ export const LOG_EVENTS = {
   // the record store's gauges after each deletion run. Codes, durations, counts and labels only.
   "feedback.call": "info",
   "record-store.gauges": "info",
+  // test-set-quality Bolt 24 (change note CN-48; observability-design section 1): one line per
+  // request (operation, code, duration) and per unit event. IDs, codes, states, counts and
+  // durations only: never a file name, reference code, label value or byte of a bill.
+  "test-set.request": "info",
+  "test-set.bill-registered": "info",
+  "test-set.bill-deleted": "info",
+  "test-set.upload-completed": "info",
+  "test-set.upload-refused": "warn",
+  "test-set.render": "info",
+  "test-set.renderer-pool": "info",
+  "test-set.labels-submitted": "info",
+  "test-set.reconciled": "info",
+  "test-set.health": "info",
+  // test-set-quality Bolt 25 (CN-48): withdrawals, the beta hand-over, redaction of an original,
+  // file deletions by kind, one line per job run (BR11.6) and the hourly gauges. IDs, codes,
+  // counts and durations only: never a reference code.
+  "test-set.withdrawn": "info",
+  "test-set.beta-accepted": "info",
+  "test-set.redaction-saved": "info",
+  "test-set.files-deleted": "info",
+  "test-set.file-delete-failed": "warn",
+  "test-set.job": "info",
+  "test-set.gauges": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */
@@ -115,6 +138,9 @@ export const ALERT_EVENTS = [
   "alert.consented-record-dropped",
   "alert.scheduled-job-failed",
   "alert.scheduled-job-missed",
+  // test-set-quality (observability-design section 3, alerts b and c).
+  "alert.test-set.quarantine-past-due",
+  "alert.test-set.withdrawal-incomplete",
 ] as const;
 
 /** An alert event from the closed list (BR5.6, BR6.4, BR7.2). */
@@ -145,6 +171,10 @@ export const LOG_STEPS = [
   // rules-access Bolt 12 (change note CN-15): the audit relay and the daily retention job.
   "access-log-relay",
   "access-log-retention",
+  // test-set-quality Bolt 25 (CN-48): the three jobs of Group 2.
+  "test-set-quarantine-sweep",
+  "test-set-withdrawal-retry",
+  "test-set-render",
 ] as const;
 
 /** A step name a log line may carry (NFR8.1). */

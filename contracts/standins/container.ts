@@ -31,11 +31,15 @@ import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
 import { TempFileStore } from "@/contracts/server/store/tempFileStore";
 import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
 import { DocumentIntakeStandIn } from "@/contracts/standins/documentIntake";
-import { ok } from "@/contracts/server/errors/result";
+import { fail, ok } from "@/contracts/server/errors/result";
 import { bindFindingClassifier } from "@/contracts/standins/findingClassifier";
 import { STUB_RULE_SNAPSHOT } from "@/contracts/standins/stubSnapshot";
 import { SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
-import { createBillAnalysis, type BillAnalysisUnit } from "@/units/bill-analysis";
+import {
+  createBillAnalysis,
+  parseLabelledBill,
+  type BillAnalysisUnit,
+} from "@/units/bill-analysis";
 import {
   createFeedbackInsights,
   createFeedbackRateLimiter,
@@ -46,6 +50,21 @@ import {
   type FeedbackRateLimiter,
 } from "@/units/feedback-insights";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
+import {
+  ChildProcessTransport,
+  createTestSetQuality,
+  defaultChildTransportOptions,
+  HEALTH_PROBE_KEY,
+  InMemoryObjectStore,
+  InMemoryTestSetStore,
+  readTestSetConfig,
+  RendererPool,
+  type TestSetAccess,
+  type TestSetQualityDeps,
+  type TestSetQualityUnit,
+} from "@/units/test-set-quality";
+import type { TestSetEnv } from "@/units/test-set-quality/config";
+import { CHECK_DECLARATIONS } from "@/contracts/server/declarations/checkDeclarations";
 import {
   createFindingsReport,
   InMemoryReportStore,
@@ -92,6 +111,11 @@ export interface StandInContainer {
   readonly feedbackInsights: FeedbackInsightsUnit;
   /** The feedback routes' rate limit, on feedback-insights's guarded session store (NFR7.5; CN-37). */
   readonly feedbackRateLimiter: FeedbackRateLimiter;
+  /**
+   * The real test-set-quality unit (U10) over in-memory stores and file area, with the sandboxed
+   * renderer as a child process (synthetic data only until hosting is chosen; code-generation Q12).
+   */
+  readonly testSetQuality: TestSetQualityUnit;
   /** The owners session-privacy deletes through, as wired (after any test wrapping). */
   readonly owners: Readonly<Record<DeletionOwner, SessionDataOwner>>;
   /** Ends the reader processes, if any (reader-test profile; tests and shutdown). */
@@ -130,6 +154,10 @@ export interface ContainerOverrides {
   readonly feedbackStoreFault?: (operation: string) => ErrorCode | undefined;
   /** Slows each call of feedback-insights's session store until it settles (route load test). */
   readonly feedbackStoreDelay?: (operation: string) => Promise<void>;
+  /** Replaces test-set-quality's parts (tests): its store, file area or renderer. */
+  readonly testSet?: Partial<Pick<TestSetQualityDeps, "store" | "files" | "usage" | "renderer">>;
+  /** The test-set environment (TEST_SET_*); default `process.env`. */
+  readonly testSetEnv?: TestSetEnv;
 }
 
 /** Why the container refused to start; start-up failures are fatal. */
@@ -177,11 +205,73 @@ function internalAccess(config: RuntimeConfig, overrides: ContainerOverrides): I
 }
 
 /**
+ * test-set-quality for the skeleton (code-generation Step 22): in-memory store and file area (the
+ * `health/probe` object put in place as provisioning would), the renderer as a child process started
+ * on first use, bill-analysis's strict LabelledBill check (Q7) and the declared checks. Its
+ * `authorize` is rules-access's, and a call that asks for step-up is refused STEP_UP_REQUIRED after
+ * the role check and its entry, until CN-TQ5 is built in rules-access (security-design section 2).
+ */
+function testSetQualityFor(
+  rulesAccess: RulesAccessUnit,
+  overrides: ContainerOverrides,
+  betaEnabled: boolean,
+): TestSetQualityUnit {
+  const config = readTestSetConfig(overrides.testSetEnv ?? process.env);
+  if (!config.ok)
+    throw new StartupRefused(`test-set configuration refused: ${config.error.reason}`);
+  const files = overrides.testSet?.files ?? new InMemoryObjectStore();
+  if (!overrides.testSet?.files) {
+    // A few fixed bytes, no data, put in place as the provisioning step would (security-design 1).
+    if (files instanceof InMemoryObjectStore)
+      files.seed(HEALTH_PROBE_KEY, Uint8Array.of(0x6f, 0x6b));
+  }
+  const access: TestSetAccess = {
+    authorize: async ({ stepUp, ...input }) => {
+      const allowed = await rulesAccess.authorize(input);
+      if (!allowed.ok || !stepUp) return allowed;
+      return fail("STEP_UP_REQUIRED", "step-up is not available until CN-TQ5");
+    },
+  };
+  return createTestSetQuality({
+    store: overrides.testSet?.store ?? new InMemoryTestSetStore(),
+    files,
+    ...(overrides.testSet?.usage
+      ? { usage: overrides.testSet.usage }
+      : files instanceof InMemoryObjectStore
+        ? { usage: files }
+        : {}),
+    ...(config.value.quotas.pagesBytes !== undefined ||
+    config.value.quotas.workingBytes !== undefined
+      ? {
+          quotas: {
+            ...(config.value.quotas.pagesBytes !== undefined
+              ? { pages: config.value.quotas.pagesBytes }
+              : {}),
+            ...(config.value.quotas.workingBytes !== undefined
+              ? { working: config.value.quotas.workingBytes }
+              : {}),
+          },
+        }
+      : {}),
+    renderer:
+      overrides.testSet?.renderer ??
+      new RendererPool({ transport: new ChildProcessTransport(defaultChildTransportOptions()) }),
+    access,
+    validateLabelledBill: parseLabelledBill,
+    declaredChecks: new Set(CHECK_DECLARATIONS.map((d) => d.checkId)),
+    ...(config.value.storeClosed ? { storeClosed: true } : {}),
+    ...(process.env.NODE_ENV ? { nodeEnv: process.env.NODE_ENV } : {}),
+    betaEnabled,
+  });
+}
+
+/**
  * Wires bill-analysis, findings-report, feedback-insights, rules-access and the stand-ins and checks at start-up (fails fast): no stand-in is
  * wired in the launch profile (BR10.6); the reader gateway's readers are on the profile's
  * allow-list and approved for its tier (BR9.4, NFR19.1); a current identifier key is held
  * (bill-analysis NFR7.2); every registry owner is wired and declares exactly its registry entries
- * (BR5.3, BR5.8). The two scheduled jobs are registered with the worker (D-CD9).
+ * (BR5.3, BR5.8). The scheduled jobs, test-set-quality's three among them, are registered with
+ * the worker (D-CD9).
  */
 export function createContainer(
   config: RuntimeConfig,
@@ -215,20 +305,23 @@ export function createContainer(
   if (!ring.ok) throw new StartupRefused("no current identifier key (NFR7.2)");
   const adapter: BillReaderAdapter = gateway.value;
   const tempFiles = new TempFileStore(config.tmpRoot);
+  const rulesAccess = createRulesAccess({
+    store: new InMemoryRulesAccessStore(),
+    access: internalAccess(config, overrides),
+  });
+  const betaEnabled = overrides.betaEnabled ?? config.betaEnabled;
+  const testSetQuality = testSetQualityFor(rulesAccess, overrides, betaEnabled);
+  // test-set-quality is the beta sink unless a test passes its own (code-generation Step 33).
   const documentIntake = new DocumentIntakeStandIn({
     tempFiles,
-    betaEnabled: overrides.betaEnabled ?? config.betaEnabled,
-    betaSink: overrides.betaSink,
+    betaEnabled,
+    betaSink: overrides.betaSink ?? testSetQuality,
     betaConsentFor: overrides.betaConsentFor,
   });
   const billAnalysis = createBillAnalysis({
     store,
     vault: new IdentifierVault(ring.value),
     gateway: gateway.value,
-  });
-  const rulesAccess = createRulesAccess({
-    store: new InMemoryRulesAccessStore(),
-    access: internalAccess(config, overrides),
   });
   const findingsReport = createFindingsReport({
     store: new InMemoryReportStore(),
@@ -306,6 +399,8 @@ export function createContainer(
     feedbackInsights.deletionJob,
     rulesAccess.access.relay,
     rulesAccess.access.retention,
+    // test-set-quality's quarantine sweep, withdrawal retry and render job (Step 34).
+    ...testSetQuality.jobs,
   ]) {
     const registered = caseProcessing.runner.register(job);
     if (!registered.ok) throw new StartupRefused("scheduled job could not be registered (BR6.1)");
@@ -323,6 +418,7 @@ export function createContainer(
     findingClassifier,
     feedbackInsights,
     feedbackRateLimiter,
+    testSetQuality,
     owners,
     shutdown: () => {
       if (engine instanceof ReaderPool) engine.stop();

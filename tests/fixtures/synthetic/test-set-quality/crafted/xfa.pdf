@@ -1,0 +1,42 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] /XFA 6 0 R >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+5 0 obj
+<<  /Length 143 >>
+stream
+BT /F1 12 Tf 40 800 Td (SYNTHETIC - NOT REAL DATA - made up for software tests) Tj ET
+BT /F1 12 Tf 40 760 Td (Made-up test bill, page 1) Tj ET
+
+endstream
+endobj
+6 0 obj
+<<  /Length 131 >>
+stream
+<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template>SYNTHETIC - NOT REAL DATA - made up for software tests</template></xdp:xdp>
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000102 00000 n 
+0000000159 00000 n 
+0000000229 00000 n 
+0000000355 00000 n 
+0000000550 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+733
+%%EOF

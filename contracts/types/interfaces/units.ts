@@ -24,6 +24,7 @@ import type {
   StaffId,
   StaffSessionId,
   TestBillId,
+  UploadId,
 } from "@/contracts/types/ids";
 import type {
   CaseView,
@@ -509,13 +510,181 @@ export type PromoteInput = In<typeof Ops.PromoteInput>;
 /** Input of `dashboard` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type DashboardInput = In<typeof Ops.DashboardInput>;
 
+/** Input of `registerSyntheticSet` (C14 additive, CN-39). */
+export type RegisterSyntheticSetInput = In<typeof Ops.RegisterSyntheticSetInput>;
+/** Input of `recordResidencyDecision` (C14 additive, CN-39). */
+export type RecordResidencyDecisionInput = In<typeof Ops.RecordResidencyDecisionInput>;
+/** Input of `createUpload` (C14 additive, CN-39). */
+export type CreateUploadInput = In<typeof Ops.CreateUploadInput>;
+/** Input of `putChunk` (C14 additive, CN-39). */
+export type PutChunkInput = In<typeof Ops.PutChunkInput>;
+/** Input of `completeUpload` (C14 additive, CN-39). */
+export type CompleteUploadInput = In<typeof Ops.CompleteUploadInput>;
+/** Input of `confirmIdentifierCheck` (C14 additive, CN-39). */
+export type IdentifierCheckInput = In<typeof Ops.IdentifierCheckInput>;
+/** Input of the C14 reads that name one bill. */
+export type TestBillRefInput = In<typeof Ops.TestBillRefInput>;
+/** Input of the C14 list of test bills. */
+export type ListTestBillsInput = In<typeof Ops.ListTestBillsInput>;
+/** Input of `readPage` (C14 additive). */
+export type ReadTestPageInput = In<typeof Ops.ReadTestPageInput>;
+/** Input of the C14 reads that name no bill. */
+export type TestSetStaffInput = In<typeof Ops.TestSetStaffInput>;
+/** Input of `withdrawByReferenceCode` (C14 additive, CN-39). */
+export type WithdrawByReferenceCodeInput = In<typeof Ops.WithdrawByReferenceCodeInput>;
+/** Input of `completeRedaction` (C14 additive, CN-39). */
+export type CompleteRedactionInput = In<typeof Ops.CompleteRedactionInput>;
+
+/** What a withdrawal answers (BR6.3; AC9.3.2): staff tell the contributor when backups expire. */
+export interface WithdrawalAnswer {
+  readonly withdrawalId: string;
+  readonly testBillId: TestBillId;
+  /** When the last backup that may hold the bill expires: 30 days after the request. */
+  readonly backupExpiresAt: string;
+}
+
+/** One beta original awaiting redaction, as the quarantine list shows it (BR2.5): no content. */
+export interface QuarantinedBill {
+  readonly testBillId: TestBillId;
+  readonly fileFormat: "pdf" | "png" | "jpeg";
+  readonly pageCount: number;
+  readonly storedAt: string;
+  readonly deleteBy: string;
+}
+/** The seven coverage attributes of a test bill (BR1.4). */
+export type TestBillCoverage = z.output<typeof Ops.TestBillCoverage>;
+
+/** One test bill as a list or detail answers it: IDs, source, state and coverage labels only. */
+export interface TestBillSummary {
+  readonly testBillId: TestBillId;
+  readonly source: "consented" | "synthetic" | "beta";
+  readonly state: "awaiting-redaction" | "awaiting-check" | "in-set" | "withdrawn";
+  readonly coverage: TestBillCoverage;
+  readonly registeredAt: string;
+  /** Page numbers of the bill's redacted pages, in order (detail only). */
+  readonly pages?: readonly number[];
+}
+
+/** The coverage report (BR9.6): in-set bills against the 300 to 500 target and by label. */
+export interface CoverageReport {
+  readonly inSet: number;
+  readonly floor: 300;
+  readonly ceiling: 500;
+  readonly byLabel: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
+/** The residency decision as staff read it (BR10.1): whether one is in force, and its record. */
+export interface ResidencyDecisionView {
+  readonly inForce: boolean;
+  readonly decidedOn?: string;
+  readonly summary?: string;
+  readonly whereRecorded?: string;
+  readonly recordedAt?: string;
+}
+
+/** A page picture to serve (security-design.md section 5): never the uploaded file name. */
+export interface TestPageFile {
+  readonly bytes: Uint8Array;
+  readonly contentType: "image/png" | "image/jpeg";
+  readonly filename: string;
+}
+
+/** One labeller's label as stored (entities.md Label), with the unit-set line IDs. */
+export interface StoredLabelView {
+  readonly labeller: StaffId;
+  readonly labelledBill: Readonly<Record<string, unknown>>;
+  readonly pageLines: readonly {
+    readonly pageNumber: number;
+    readonly lines: readonly {
+      readonly lineId: LineId;
+      readonly cells: readonly { readonly field: string; readonly text: string }[];
+      readonly features: readonly string[];
+    }[];
+  }[];
+  readonly issueLabels: readonly {
+    readonly checkId: CheckId;
+    readonly lineIds: readonly LineId[];
+  }[];
+  readonly submittedAt: string;
+  readonly frozen: boolean;
+}
+
+/** What a labeller sees before labelling (BR4.3, BR4.4): pages, coverage and their own label only. */
+export interface LabellingData {
+  readonly testBillId: TestBillId;
+  readonly coverage: TestBillCoverage;
+  readonly pages: readonly number[];
+  readonly ownLabel?: StoredLabelView;
+  readonly otherSubmitted: boolean;
+}
+
+/** One difference between the two labels (BR5.1), keyed as a settlement names it. */
+export interface LabelDifference {
+  readonly differenceKey: string;
+  readonly kind: "cell" | "page-line" | "labelled-bill" | "issue";
+  readonly first?: string;
+  readonly second?: string;
+}
+
+/**
+ * bill-analysis's strict LabelledBill check, as test-set-quality receives it (Q7 A; change note
+ * CN-51). The container binds it to bill-analysis's `parseLabelledBill`; contracts name the
+ * checked value only as `unknown`, so they do not depend on bill-analysis's model.
+ */
+export type LabelledBillValidator = (value: unknown) => Result<unknown>;
+
 /** C14: the labelled test set, accuracy runs and promotion; the beta sink (beta only). */
 export interface TestSetQuality extends BetaHandoverSink {
+  /** Errors: REAL_BILLS_NOT_ALLOWED, VALIDATION_FAILED, ROLE_DENIED, STORE_UNAVAILABLE. */
   registerTestBill(input: RegisterTestBillInput): Promise<Result<{ testBillId: TestBillId }>>;
-  /** Never returns the other labeller's labels (FR16.7). */
+  /** All or nothing (BR1.5). Errors: VALIDATION_FAILED, ROLE_DENIED. */
+  registerSyntheticSet(input: RegisterSyntheticSetInput): Promise<Result<{ registered: number }>>;
+  /** Ops with step-up (BR10.1). Errors: ALREADY_IN_FORCE, STEP_UP_REQUIRED, ROLE_DENIED. */
+  recordResidencyDecision(
+    input: RecordResidencyDecisionInput,
+  ): Promise<Result<{ decisionId: string }>>;
+  readResidencyDecision(input: TestSetStaffInput): Promise<Result<ResidencyDecisionView>>;
+  listTestBills(input: ListTestBillsInput): Promise<Result<Page<TestBillSummary>>>;
+  readTestBill(input: TestBillRefInput): Promise<Result<TestBillSummary>>;
+  coverageReport(input: TestSetStaffInput): Promise<Result<CoverageReport>>;
+  /** Errors: NOT_FOUND, REAL_BILLS_NOT_ALLOWED, VALIDATION_FAILED. */
+  createUpload(
+    input: CreateUploadInput,
+  ): Promise<Result<{ uploadId: UploadId; expiresAt: string }>>;
+  putChunk(input: PutChunkInput): Promise<Result<void>>;
+  /** Errors: VALIDATION_FAILED (content check), STORE_UNAVAILABLE (quota, renderer), NOT_FOUND. */
+  completeUpload(
+    input: CompleteUploadInput,
+  ): Promise<Result<{ pageNumber: number; sha256: string }>>;
+  /** One access-log entry per page (security-design.md section 5). */
+  readPage(input: ReadTestPageInput): Promise<Result<TestPageFile>>;
+  /** Errors: SAME_PERSON, NOT_FOUND. */
+  confirmIdentifierCheck(
+    input: IdentifierCheckInput,
+  ): Promise<Result<{ state: "in-set" | "deleted" }>>;
+  /** Never returns the other labeller's labels (FR16.7). Errors: SAME_PERSON, LABELS_COMPLETE. */
   submitLabels(input: SubmitLabelsInput): Promise<Result<void>>;
+  readLabellingData(input: TestBillRefInput): Promise<Result<LabellingData>>;
+  /** Only the caller's own label until both exist (BR4.3). */
+  readLabels(input: TestBillRefInput): Promise<Result<{ labels: readonly StoredLabelView[] }>>;
+  /** Errors: LABELS_INCOMPLETE. */
+  readDifferences(
+    input: TestBillRefInput,
+  ): Promise<Result<{ differences: readonly LabelDifference[] }>>;
+  /** Errors: LABELS_INCOMPLETE, ALREADY_RECONCILED, ROLE_DENIED, VALIDATION_FAILED. */
   reconcile(input: ReconcileInput): Promise<Result<void>>;
-  withdraw(input: WithdrawInput): Promise<Result<{ withdrawalId: string }>>;
+  /** Errors: NOT_FOUND, ROLE_DENIED, STORE_UNAVAILABLE. An already withdrawn bill answers its record. */
+  withdraw(input: WithdrawInput): Promise<Result<WithdrawalAnswer>>;
+  /** Every bill of the consent (BR6.6). Errors: NOT_FOUND, STEP_UP_REQUIRED, ROLE_DENIED. */
+  withdrawByReferenceCode(
+    input: WithdrawByReferenceCodeInput,
+  ): Promise<Result<{ withdrawals: readonly WithdrawalAnswer[] }>>;
+  /** Beta originals awaiting redaction, ops only (BR2.5). */
+  listQuarantine(input: TestSetStaffInput): Promise<Result<{ bills: readonly QuarantinedBill[] }>>;
+  /** One page picture of a beta original, ops only; one access-log entry each (BR2.5). */
+  readQuarantinePage(input: ReadTestPageInput): Promise<Result<TestPageFile>>;
+  /** Saves the redaction of a beta original: the original goes and the bill awaits the check (BR2.6). */
+  completeRedaction(input: CompleteRedactionInput): Promise<Result<{ state: "awaiting-check" }>>;
   /** Errors: SCHEMA_VERSION_UNKNOWN, UNLISTED_FIELD (BR4.1, BR4.2). */
   importAccuracyRun(
     input: ImportAccuracyRunInput,

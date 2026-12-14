@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
+import { dropTestDatabase, quietPool } from "../dropTestDatabase";
 import { applyMigrations } from "@/units/rules-access/store/migrate";
 
 const FILE = path.join(process.cwd(), ".rules-access-test-db.json");
@@ -69,15 +70,12 @@ export async function createTestDatabase(
     url: url.toString(),
     name,
     pool() {
-      const pool = new Pool({ connectionString: url.toString(), max: 4 });
+      const pool = quietPool(new Pool({ connectionString: url.toString(), max: 4 }));
       pools.push(pool);
       return pool;
     },
     async drop() {
-      await Promise.all(pools.map((p) => p.end().catch(() => undefined)));
-      const dropper = new Pool({ connectionString: base, max: 1 });
-      await dropper.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-      await dropper.end();
+      await dropTestDatabase(base, name, pools);
     },
   };
 }

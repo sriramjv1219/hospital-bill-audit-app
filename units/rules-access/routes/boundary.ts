@@ -6,7 +6,7 @@ import type { StaffRole } from "@/contracts/types/interfaces/units";
 import { fail, internal } from "@/contracts/server/errors/result";
 import { newCorrelationId } from "@/contracts/server/ids/newId";
 import { log, logFault } from "@/contracts/server/log/logger";
-import { readJsonBody } from "@/contracts/server/routes/chunkBody";
+import { readBodyLimited, readChunkBody, readJsonBody } from "@/contracts/server/routes/chunkBody";
 import { mapFailure } from "@/contracts/server/routes/errorResponse";
 import { isOwnOrigin } from "@/contracts/server/routes/origin";
 import { parseInput } from "@/contracts/server/schemas/parse";
@@ -38,10 +38,15 @@ export interface InternalSpec<S extends z.ZodType> {
    */
   readonly authorizeInCall?: boolean;
   readonly rateLimit: RateLimitKind;
-  readonly body?: "none" | "json";
   /**
-   * The largest JSON body the route reads: 64 KiB by default; the change-set routes take up to
-   * {@link MAX_CHANGE_SET_BYTES} (CN-16; NFR7.7).
+   * `json` reads a JSON body; `bytes` reads a binary body (an upload chunk) through
+   * `readChunkBody`, as a `Uint8Array` in `body` (test-set-quality CN-50; TS-8).
+   */
+  readonly body?: "none" | "json" | "bytes";
+  /**
+   * The largest body the route reads: for JSON 64 KiB by default (the change-set routes take up to
+   * {@link MAX_CHANGE_SET_BYTES}, CN-16; NFR7.7); for bytes 4 MiB by default. A `Content-Length`
+   * over it is refused before anything is read, and a streamed body is cut off past it.
    */
   readonly maxBodyBytes?: number;
   /**
@@ -75,12 +80,35 @@ export interface InternalCall<I> {
   readonly siteOrigin: string;
 }
 
+/** The only types a file answer may have (test-set-quality CN-50; security-design section 5). */
+export const FILE_CONTENT_TYPES = ["image/png", "image/jpeg", "application/x-tar"] as const;
+/** A file answer's type. */
+export type FileContentType = (typeof FILE_CONTENT_TYPES)[number];
+
+/**
+ * A file answer (test-set-quality CN-50; R-14): bytes or a stream, a type from the fixed list and a
+ * generated name. The boundary sets `Content-Type`, `Content-Disposition` and the sandbox policy.
+ */
+export interface InternalFile {
+  readonly bytes?: Uint8Array;
+  readonly stream?: AsyncIterable<Uint8Array>;
+  readonly contentType: FileContentType;
+  /** A generated name of letters, digits, dots, dashes and underscores; never a user's file name. */
+  readonly filename: string;
+  /** `inline` (a page picture) by default, or `attachment` (an export archive). */
+  readonly disposition?: "inline" | "attachment";
+  /** Runs only once the whole file was sent; never after an abort (R-14). */
+  readonly onComplete?: () => void | Promise<void>;
+}
+
 /** A successful answer: status, optional JSON or file body, extra headers and cookies. */
 export interface InternalReply {
   readonly status: number;
   readonly json?: unknown;
   /** A file answer (the snapshot export); its `Content-Type` comes in `headers`. */
   readonly bytes?: Uint8Array;
+  /** A file answer with fixed headers (test-set-quality CN-50). */
+  readonly file?: InternalFile;
   readonly headers?: Readonly<Record<string, string>>;
   readonly cookies?: readonly string[];
 }
@@ -153,6 +181,62 @@ export function clientAddressOf(headers: Headers, headerName: string | undefined
   if (!headerName) return UNKNOWN_ADDRESS;
   const value = headers.get(headerName)?.split(",")[0]?.trim();
   return value && value.length <= MAX_ADDRESS ? value : UNKNOWN_ADDRESS;
+}
+
+/** The policy of a file answer: nothing it holds can run, load or be framed (CN-50). */
+const FILE_POLICY = "sandbox; default-src 'none'; frame-ancestors 'none'";
+
+const SAFE_FILENAME = /^[A-Za-z0-9._-]{1,100}$/;
+
+/**
+ * A file answer's body as a stream that calls `onComplete` only after the last chunk was read by
+ * the client, and never when the client aborts (R-14).
+ */
+function fileBody(file: InternalFile, correlationId: string): ReadableStream<Uint8Array> {
+  const source: AsyncIterable<Uint8Array> =
+    file.stream ??
+    (async function* () {
+      yield file.bytes ?? new Uint8Array();
+    })();
+  const iterator = source[Symbol.asyncIterator]();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await iterator.next();
+      if (!next.done) {
+        controller.enqueue(next.value);
+        return;
+      }
+      controller.close();
+      try {
+        await file.onComplete?.();
+      } catch (error) {
+        logFault("route.fault", error, { correlationId });
+      }
+    },
+    async cancel() {
+      await iterator.return?.();
+    },
+  });
+}
+
+/** The answer for a file reply, or a refusal for a type or name outside the fixed rules. */
+function respondFile(
+  status: number,
+  file: InternalFile,
+  cookies: readonly string[],
+  correlationId: string,
+): Response | undefined {
+  if (!FILE_CONTENT_TYPES.includes(file.contentType) || !SAFE_FILENAME.test(file.filename)) {
+    return undefined;
+  }
+  const all = new Headers({
+    ...SECURITY_HEADERS,
+    "Content-Type": file.contentType,
+    "Content-Disposition": `${file.disposition ?? "inline"}; filename="${file.filename}"`,
+    "Content-Security-Policy": FILE_POLICY,
+  });
+  for (const cookie of cookies) all.append("Set-Cookie", cookie);
+  return new Response(fileBody(file, correlationId), { status, headers: all });
 }
 
 function respond(
@@ -259,7 +343,11 @@ export function internalBoundary<S extends z.ZodType>(
       const body =
         spec.body === "json"
           ? await readJsonBody(request, spec.maxBodyBytes)
-          : { ok: true as const };
+          : spec.body === "bytes"
+            ? spec.maxBodyBytes === undefined
+              ? await readChunkBody(request)
+              : await readBodyLimited(request, spec.maxBodyBytes)
+            : { ok: true as const };
       if (!body.ok) return failWith("VALIDATION_FAILED", "body could not be read");
       const params = spec.pathParams ? { params: { ...((await context?.params) ?? {}) } } : {};
       const parsed = parseInput(spec.input, {
@@ -297,6 +385,17 @@ export function internalBoundary<S extends z.ZodType>(
       // 9. Map
       if (result.ok) {
         const reply = result.value;
+        if (reply.file) {
+          const sent = respondFile(
+            reply.status,
+            reply.file,
+            [...cookies, ...(reply.cookies ?? [])],
+            correlationId,
+          );
+          if (sent) return sent;
+          log("route.failure", { code: "INTERNAL", correlationId });
+          return answerFailure(internal().error);
+        }
         return respond(
           reply.status,
           reply.json,

@@ -1,0 +1,34 @@
+{
+  "Rules": [
+    {
+      "ID": "exports-backstop-1-day",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "exports/" },
+      "Expiration": { "Days": 1 }
+    },
+    {
+      "ID": "uploads-backstop-2-days",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "uploads/" },
+      "Expiration": { "Days": 2 }
+    },
+    {
+      "ID": "quarantine-tmp-backstop-1-day",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "quarantine/tmp/" },
+      "Expiration": { "Days": 1 }
+    },
+    {
+      "ID": "quarantine-backstop-8-days",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "quarantine/" },
+      "Expiration": { "Days": 8 }
+    },
+    {
+      "ID": "incomplete-multipart-1-day",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    }
+  ]
+}

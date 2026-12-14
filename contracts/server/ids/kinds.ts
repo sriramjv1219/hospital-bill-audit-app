@@ -10,7 +10,7 @@ export interface IdKindDefinition {
 }
 
 /**
- * The 21 ID kinds with their prefixes (BR3.1). Random kinds carry 16 secure random bytes
+ * The 24 ID kinds with their prefixes (BR3.1). Random kinds carry 16 secure random bytes
  * (22 URL-safe base64 characters) after the prefix (BR3.2); `CheckId` is a named key.
  */
 export const ID_KINDS = {
@@ -28,8 +28,9 @@ export const ID_KINDS = {
   StaffId: { prefix: "stf_", formation: "random", inUrlPath: false, sessionScoped: false },
   TestBillId: { prefix: "tbl_", formation: "random", inUrlPath: true, sessionScoped: false },
   ChangeId: { prefix: "chg_", formation: "random", inUrlPath: true, sessionScoped: false },
-  AccuracyRunId: { prefix: "arn_", formation: "random", inUrlPath: false, sessionScoped: false },
-  PromotionId: { prefix: "prm_", formation: "random", inUrlPath: false, sessionScoped: false },
+  // inUrlPath true since change note CN-47: the test-set accuracy-run and promotion routes carry them.
+  AccuracyRunId: { prefix: "arn_", formation: "random", inUrlPath: true, sessionScoped: false },
+  PromotionId: { prefix: "prm_", formation: "random", inUrlPath: true, sessionScoped: false },
   BetaConsentId: { prefix: "bcn_", formation: "random", inUrlPath: false, sessionScoped: true },
   // Added by change note CN-8 with the bill model (bill-analysis Bolts 4 to 6).
   BillDocumentId: { prefix: "bdc_", formation: "random", inUrlPath: false, sessionScoped: true },
@@ -37,6 +38,15 @@ export const ID_KINDS = {
   // Added by change note CN-13 with rules-access (U9, Bolt 11).
   StaffSessionId: { prefix: "sts_", formation: "random", inUrlPath: false, sessionScoped: false },
   AccessLogId: { prefix: "alg_", formation: "random", inUrlPath: false, sessionScoped: false },
+  // Added by change note CN-47 with test-set-quality (U10, Bolt 24).
+  UploadId: { prefix: "upl_", formation: "random", inUrlPath: true, sessionScoped: false },
+  ContributorConsentId: {
+    prefix: "ccn_",
+    formation: "random",
+    inUrlPath: false,
+    sessionScoped: false,
+  },
+  ExportId: { prefix: "exp_", formation: "random", inUrlPath: true, sessionScoped: false },
 } as const satisfies Record<IdKind, IdKindDefinition>;
 
 /** All ID kinds, in table order. */

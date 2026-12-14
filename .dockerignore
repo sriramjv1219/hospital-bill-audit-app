@@ -12,6 +12,8 @@
 !reader/package-lock.json
 !reader/reader-image.lock.json
 !reader/src/
+# The renderer image (renderer/Dockerfile) takes only the tested bundle.
+!renderer-bundle.tgz
 # Never sent, even when inside a named folder.
 **/node_modules
 **/.DS_Store
