@@ -120,6 +120,20 @@ export interface LogFields {
   testSetOperation?: string;
   /** A test-set outcome or state, such as a render outcome (CN-48); kept only when checked. */
   testSetOutcome?: string;
+  /** Items a test-set job run looked at (CN-48, Bolt 25; BR11.6). */
+  itemsExamined?: number;
+  /** Items a test-set job run changed (CN-48, Bolt 25; BR11.6). */
+  itemsChanged?: number;
+  /** Items a test-set job run failed on (CN-48, Bolt 25; BR11.6). */
+  itemsFailed?: number;
+  /** Quarantined originals past their delete-by time (`test_set_quarantine_past_due`). */
+  quarantinePastDue?: number;
+  /** Originals the render job stopped trying (`test_set_render_gave_up`). */
+  renderGaveUp?: number;
+  /** Withdrawals not yet complete (`test_set_withdrawals_open`). */
+  withdrawalsOpen?: number;
+  /** Age in seconds of the oldest open withdrawal (`test_set_withdrawal_oldest_age_s`). */
+  withdrawalOldestAgeS?: number;
 }
 
 /** The whole-number count fields beside `count` (CN-23, CN-38). */
@@ -135,6 +149,14 @@ const COUNT_FIELDS = [
   "groupRowCount",
   "storeBytes",
   "cleanupAgeHours",
+  // test-set-quality job runs and gauges (CN-48, Bolt 25).
+  "itemsExamined",
+  "itemsChanged",
+  "itemsFailed",
+  "quarantinePastDue",
+  "renderGaveUp",
+  "withdrawalsOpen",
+  "withdrawalOldestAgeS",
 ] as const;
 
 /**

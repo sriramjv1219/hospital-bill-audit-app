@@ -20,6 +20,7 @@ import {
   hashing,
   withProgressLimit,
   type ByteRange,
+  type ListedObject,
   type ObjectStore,
   type PutBody,
   type PutOptions,
@@ -191,6 +192,32 @@ export class S3ObjectStore implements ObjectStore {
         token = page.IsTruncated ? page.NextContinuationToken : undefined;
       } while (token);
       return ok(keys.sort());
+    } catch {
+      return fail("STORE_UNAVAILABLE", "file area unavailable");
+    }
+  }
+
+  async listObjects(prefix: string): Promise<Result<ListedObject[]>> {
+    const objects: ListedObject[] = [];
+    let token: string | undefined;
+    try {
+      do {
+        const page = await this.client.send(
+          new ListObjectsV2Command({
+            Bucket: this.bucket(prefix),
+            Prefix: prefix,
+            ...(token ? { ContinuationToken: token } : {}),
+          }),
+        );
+        for (const item of page.Contents ?? []) {
+          if (!item.Key) continue;
+          // An object with no time is treated as just written, so the 1-hour grace keeps it.
+          const at = item.LastModified ?? new Date();
+          objects.push({ key: item.Key, lastModified: at.toISOString() });
+        }
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (token);
+      return ok(objects.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)));
     } catch {
       return fail("STORE_UNAVAILABLE", "file area unavailable");
     }

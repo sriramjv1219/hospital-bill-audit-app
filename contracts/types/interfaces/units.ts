@@ -530,6 +530,27 @@ export type ListTestBillsInput = In<typeof Ops.ListTestBillsInput>;
 export type ReadTestPageInput = In<typeof Ops.ReadTestPageInput>;
 /** Input of the C14 reads that name no bill. */
 export type TestSetStaffInput = In<typeof Ops.TestSetStaffInput>;
+/** Input of `withdrawByReferenceCode` (C14 additive, CN-39). */
+export type WithdrawByReferenceCodeInput = In<typeof Ops.WithdrawByReferenceCodeInput>;
+/** Input of `completeRedaction` (C14 additive, CN-39). */
+export type CompleteRedactionInput = In<typeof Ops.CompleteRedactionInput>;
+
+/** What a withdrawal answers (BR6.3; AC9.3.2): staff tell the contributor when backups expire. */
+export interface WithdrawalAnswer {
+  readonly withdrawalId: string;
+  readonly testBillId: TestBillId;
+  /** When the last backup that may hold the bill expires: 30 days after the request. */
+  readonly backupExpiresAt: string;
+}
+
+/** One beta original awaiting redaction, as the quarantine list shows it (BR2.5): no content. */
+export interface QuarantinedBill {
+  readonly testBillId: TestBillId;
+  readonly fileFormat: "pdf" | "png" | "jpeg";
+  readonly pageCount: number;
+  readonly storedAt: string;
+  readonly deleteBy: string;
+}
 /** The seven coverage attributes of a test bill (BR1.4). */
 export type TestBillCoverage = z.output<typeof Ops.TestBillCoverage>;
 
@@ -652,7 +673,18 @@ export interface TestSetQuality extends BetaHandoverSink {
   ): Promise<Result<{ differences: readonly LabelDifference[] }>>;
   /** Errors: LABELS_INCOMPLETE, ALREADY_RECONCILED, ROLE_DENIED, VALIDATION_FAILED. */
   reconcile(input: ReconcileInput): Promise<Result<void>>;
-  withdraw(input: WithdrawInput): Promise<Result<{ withdrawalId: string }>>;
+  /** Errors: NOT_FOUND, ROLE_DENIED, STORE_UNAVAILABLE. An already withdrawn bill answers its record. */
+  withdraw(input: WithdrawInput): Promise<Result<WithdrawalAnswer>>;
+  /** Every bill of the consent (BR6.6). Errors: NOT_FOUND, STEP_UP_REQUIRED, ROLE_DENIED. */
+  withdrawByReferenceCode(
+    input: WithdrawByReferenceCodeInput,
+  ): Promise<Result<{ withdrawals: readonly WithdrawalAnswer[] }>>;
+  /** Beta originals awaiting redaction, ops only (BR2.5). */
+  listQuarantine(input: TestSetStaffInput): Promise<Result<{ bills: readonly QuarantinedBill[] }>>;
+  /** One page picture of a beta original, ops only; one access-log entry each (BR2.5). */
+  readQuarantinePage(input: ReadTestPageInput): Promise<Result<TestPageFile>>;
+  /** Saves the redaction of a beta original: the original goes and the bill awaits the check (BR2.6). */
+  completeRedaction(input: CompleteRedactionInput): Promise<Result<{ state: "awaiting-check" }>>;
   /** Errors: SCHEMA_VERSION_UNKNOWN, UNLISTED_FIELD (BR4.1, BR4.2). */
   importAccuracyRun(
     input: ImportAccuracyRunInput,

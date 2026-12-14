@@ -4,8 +4,10 @@ The Labelled Test Set: registering test bills, their consents and the founder's 
 decision, redacted page uploads checked by a sandboxed renderer, the identifier check, blind
 labelling by two staff members and reconciliation, and the coverage report. It is the C14
 interface (`contracts/types/interfaces/units.ts`) and the test-set C2 routes under `/internal/api`.
-Group 1 (Bolt 24) is built; withdrawal, the beta hand-over, the hourly jobs (Bolt 25), accuracy
-runs, promotion, the dashboard and exports (Bolt 26) answer `NOT_IMPLEMENTED` until their steps.
+Groups 1 and 2 (Bolts 24 and 25) are built: the register, uploads, labels and the renderer, then
+withdrawal, the beta hand-over sink with its quarantine and redaction, the three jobs and the
+restore logic. Accuracy runs, promotion, the dashboard and exports (Bolt 26) answer
+`NOT_IMPLEMENTED` until their steps.
 
 **No real data, ever.** Every file, test, fixture, log and screenshot of this unit uses made-up
 (synthetic) values only, marked with `SYNTHETIC_NOTICE` (`contracts/server/vocabulary/testSet.ts`).
@@ -24,6 +26,10 @@ Every server module imports `boundary.ts` (which imports `server-only`).
 | `register/`    | test bills, consents, the residency decision, listing and the coverage report                                       |
 | `uploads/`     | upload sessions in 4 MiB chunks, completion with the content checks, page serving and on-demand pictures            |
 | `labels/`      | the identifier check, blind labels, differences and reconciliation                                                  |
+| `withdrawal/`  | withdrawal of one bill or every bill of a consent: content deleted at once, backups expire within 30 days           |
+| `sink/`        | the beta hand-over sink (C6 `BetaHandoverSink`), the quarantine view of beta originals and saving a redaction       |
+| `jobs/`        | the hourly quarantine sweep and withdrawal retry, and their counts; `render/renderJob.ts` is the 60 s render job    |
+| `restore/`     | steps 2 to 6 of the restore checklist (`scripts/test-set-quality/restore.ts` runs them)                             |
 | `health/`      | the health check: `SELECT 1` and `health/probe`, 1 s each, worked out at most every 30 s                            |
 | `routes/`      | the C2 route handlers (`TEST_SET_ROUTES`), built with rules-access's `internalBoundary`                             |
 | `model/`       | entities, the bill state machine, coverage, residency, label line IDs, differences and settlements                  |
@@ -89,4 +95,47 @@ npm run test-set-quality:migrate      # needs TEST_SET_MIGRATION_DATABASE_URL in
 npm run test-set-quality:fixtures     # rewrites tests/fixtures/synthetic/test-set-quality (add --check to compare)
 npm run test:s3:up / test:s3:down     # the local S3-compatible server (RustFS 1.0.7, pinned by digest)
 npm run renderer:build / renderer:lock / test:renderer
+npm run test-set-quality:restore -- --backup-at <ISO time> --access-log <file>   # see below
 ```
+
+## Jobs
+
+The container registers three jobs with the contracts job runner (`contracts/server/jobs`):
+`test-set-quarantine-sweep` and `test-set-withdrawal-retry` every hour, `test-set-render` every
+60 s. `startJobDriver(runner)` (`contracts/server/jobs/jobDriver.ts`) ticks the runner every minute;
+a tick never waits for a job and a running job is never started twice. No process starts the driver
+yet: the worker process that will is chosen with hosting. With the store closed every job does
+nothing. Each run logs one `test-set.job` line with counts only.
+
+| Job                         | What it does                                                                                                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test-set-quarantine-sweep` | deletes beta originals past their 7 days, abandoned uploads, expired exports and orphan objects older than 1 hour; drops closed rows; raises `alert.test-set.quarantine-past-due`       |
+| `test-set-withdrawal-retry` | retries queued file deletions in batches of 500 (at most 20,000 a run), completes withdrawals with nothing left to delete, raises `alert.test-set.withdrawal-incomplete` after 24 hours |
+| `test-set-render`           | claims a PDF beta original (a 10-minute claim, at most 3 attempts), draws its pages into the quarantine area for the redaction view                                                     |
+
+## Restore (synthetic stores only)
+
+`npm run test-set-quality:restore` runs steps 2 to 6 of the restore checklist
+(reliability-design section 8) after a person has restored the database and file backups (step 1).
+Until hosting is chosen it is run against synthetic stores only (the local test database and the
+local S3-compatible server), never against anything holding a real bill.
+
+1. Close the store: set `TEST_SET_STORE_CLOSED=1` on every process. The command refuses to run
+   without it in its own environment.
+2. Give it, through the environment only, `TEST_SET_APP_DATABASE_URL`, `TEST_SET_JOB_DATABASE_URL`,
+   the four `TEST_SET_S3_*` / bucket names and the job file credential
+   (`TEST_SET_FILE_JOB_ACCESS_KEY_ID`, `TEST_SET_FILE_JOB_SECRET_ACCESS_KEY`).
+3. Run it with the backup's time and a JSON-lines copy of the access log taken since then:
+
+   ```bash
+   TEST_SET_STORE_CLOSED=1 npm run test-set-quality:restore -- \
+     --backup-at 2026-12-01T02:00:00Z --access-log ./synthetic-access-log.jsonl
+   ```
+
+   It re-applies every withdrawal and deletion event, applies the withdrawals the access-log copy
+   records after the backup, deletes each bill awaiting redaction whose original is gone (a
+   `lost-in-restore` deletion event), returns to `awaiting-check` every in-set real bill checked
+   after the backup, and deletes every object no row names and everything under `exports/`. It prints one line of
+   counts and nothing else.
+
+4. Open the store again by hand (step 7): remove `TEST_SET_STORE_CLOSED` and restart.

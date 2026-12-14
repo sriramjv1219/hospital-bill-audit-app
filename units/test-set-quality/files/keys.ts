@@ -96,3 +96,73 @@ export function isTestSetKey(key: string): boolean {
 export function bucketOf(key: string): Bucket {
   return key.startsWith("bills/") ? "pages" : "working";
 }
+
+/** What a stored key is, read back from its fixed form (the sweeps; security-design section 7). */
+export type ParsedKey =
+  | {
+      readonly kind: "bill-page";
+      readonly testBillId: TestBillId;
+      readonly page: number;
+      readonly format: "pdf" | "png";
+    }
+  | { readonly kind: "bill-render"; readonly testBillId: TestBillId; readonly page: number }
+  | {
+      readonly kind: "quarantine-original";
+      readonly testBillId: TestBillId;
+      readonly format: "pdf" | "png" | "jpeg";
+    }
+  | { readonly kind: "quarantine-render"; readonly testBillId: TestBillId; readonly page: number }
+  | { readonly kind: "quarantine-tmp" }
+  | { readonly kind: "upload-chunk"; readonly uploadId: UploadId; readonly n: number }
+  | { readonly kind: "export"; readonly exportId: ExportId; readonly generation: number }
+  | { readonly kind: "health" };
+
+const PARSERS: readonly [RegExp, (m: RegExpExecArray) => ParsedKey][] = [
+  [
+    /^bills\/(tbl_[A-Za-z0-9_-]{22})\/page-(\d{2})\.(pdf|png)$/,
+    (m) => ({
+      kind: "bill-page",
+      testBillId: m[1] as TestBillId,
+      page: Number(m[2]),
+      format: m[3] as "pdf" | "png",
+    }),
+  ],
+  [
+    /^bills\/(tbl_[A-Za-z0-9_-]{22})\/render\/page-(\d{2})\.png$/,
+    (m) => ({ kind: "bill-render", testBillId: m[1] as TestBillId, page: Number(m[2]) }),
+  ],
+  [
+    /^quarantine\/(tbl_[A-Za-z0-9_-]{22})\/original\.(pdf|png|jpg)$/,
+    (m) => ({
+      kind: "quarantine-original",
+      testBillId: m[1] as TestBillId,
+      format: m[2] === "jpg" ? "jpeg" : (m[2] as "pdf" | "png"),
+    }),
+  ],
+  [
+    /^quarantine\/(tbl_[A-Za-z0-9_-]{22})\/render\/page-(\d{3})\.png$/,
+    (m) => ({ kind: "quarantine-render", testBillId: m[1] as TestBillId, page: Number(m[2]) }),
+  ],
+  [/^quarantine\/tmp\/[A-Za-z0-9_-]{22}$/, () => ({ kind: "quarantine-tmp" })],
+  [
+    /^uploads\/(upl_[A-Za-z0-9_-]{22})\/([1-6])$/,
+    (m) => ({ kind: "upload-chunk", uploadId: m[1] as UploadId, n: Number(m[2]) }),
+  ],
+  [
+    /^exports\/(exp_[A-Za-z0-9_-]{22})\/(\d{1,7})\.tar$/,
+    (m) => ({ kind: "export", exportId: m[1] as ExportId, generation: Number(m[2]) }),
+  ],
+  [/^health\/probe$/, () => ({ kind: "health" })],
+];
+
+/** Reads a key back into its parts, or `undefined` for a key outside the fixed forms. */
+export function parseTestSetKey(key: string): ParsedKey | undefined {
+  for (const [pattern, build] of PARSERS) {
+    const match = pattern.exec(key);
+    if (match) return build(match);
+  }
+  return undefined;
+}
+
+/** The prefixes the orphan sweep lists (security-design sections 6 and 7). */
+export const SWEPT_PREFIXES = ["bills/", "quarantine/", "uploads/", "exports/"] as const;

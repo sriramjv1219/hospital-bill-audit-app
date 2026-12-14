@@ -9,6 +9,7 @@ import {
   hashing,
   withProgressLimit,
   type ByteRange,
+  type ListedObject,
   type ObjectStore,
   type PutBody,
   type PutOptions,
@@ -35,12 +36,15 @@ export interface InMemoryObjectStoreOptions {
   readonly fault?: (operation: string, key: string) => FileFault;
   /** The no-progress limit for streamed bodies (tests shorten it). */
   readonly noProgressMs?: number;
+  /** The clock of last-modified times (tests pass their fake clock). */
+  readonly now?: () => number;
 }
 
 /** The in-memory file area: both buckets, with versioning on the pages bucket. */
 export class InMemoryObjectStore implements ObjectStore, UsageSource {
   private readonly current = new Map<string, Uint8Array>();
   private readonly history = new Map<string, Version[]>();
+  private readonly modified = new Map<string, number>();
 
   constructor(private readonly options: InMemoryObjectStoreOptions = {}) {}
 
@@ -84,6 +88,7 @@ export class InMemoryObjectStore implements ObjectStore, UsageSource {
     }
     this.keepOld(key);
     this.current.set(key, bytes);
+    this.touch(key);
     return ok({ sha256: sink.hash.digest("hex"), sizeBytes: sink.size });
   }
 
@@ -116,12 +121,30 @@ export class InMemoryObjectStore implements ObjectStore, UsageSource {
     if (this.faulty("delete", key)) return fail("STORE_UNAVAILABLE", "file area unavailable");
     this.keepOld(key);
     this.current.delete(key);
+    this.modified.delete(key);
     return okVoid();
   }
 
   async list(prefix: string): Promise<Result<string[]>> {
     if (this.faulty("list", prefix)) return fail("STORE_UNAVAILABLE", "file area unavailable");
     return ok([...this.current.keys()].filter((k) => k.startsWith(prefix)).sort());
+  }
+
+  async listObjects(prefix: string): Promise<Result<ListedObject[]>> {
+    if (this.faulty("list", prefix)) return fail("STORE_UNAVAILABLE", "file area unavailable");
+    return ok(
+      [...this.current.keys()]
+        .filter((k) => k.startsWith(prefix))
+        .sort()
+        .map((key) => ({
+          key,
+          lastModified: new Date(this.modified.get(key) ?? 0).toISOString(),
+        })),
+    );
+  }
+
+  private touch(key: string): void {
+    this.modified.set(key, (this.options.now ?? Date.now)());
   }
 
   async usedBytes(bucket: Bucket): Promise<Result<number>> {
@@ -139,6 +162,7 @@ export class InMemoryObjectStore implements ObjectStore, UsageSource {
   seed(key: string, bytes: Uint8Array): void {
     if (!isTestSetKey(key)) throw new RangeError("not a test-set key");
     this.current.set(key, bytes.slice());
+    this.touch(key);
   }
 
   /** Every current key (tests and the log scan). */

@@ -13,7 +13,7 @@ import {
 } from "@/units/rules-access/routes/boundary";
 
 /*
- * The Bolt 24 test-set routes (C2; CN-40, CN-TQ1, CN-TQ7; code-generation Step 22). Each is built
+ * The Bolt 24 and 25 test-set routes (C2; CN-40, CN-TQ1, CN-TQ7; code-generation Steps 22 and 36). Each is built
  * with rules-access's internal boundary, which checks the Origin, the staff session, the API rate
  * limit and the body size before anything else. The role check and its access-log entry happen in
  * the unit's own `authorize` call (allowed or denied), so every route sets `authorizeInCall`. The
@@ -273,6 +273,42 @@ const readPage = staffRoute(
   },
 );
 
+const listQuarantine = staffRoute(
+  { changesState: false, roles: OPS, input: z.strictObject({ query: NO_QUERY, body: NO_BODY }) },
+  async (unit, caller) => {
+    const done = await unit.listQuarantine({ staffId: caller.staffId });
+    return done.ok ? json(200, done.value) : done;
+  },
+);
+
+/** One page of a beta original, ops only: a sandboxed, never-cached file reply (BR2.5). */
+const readQuarantinePage = staffRoute(
+  {
+    changesState: false,
+    roles: OPS,
+    input: z.strictObject({ query: NO_QUERY, body: NO_BODY, params: PageParams }),
+    pathParams: true,
+  },
+  async (unit, caller, i) => {
+    const done = await unit.readQuarantinePage(
+      asInput({
+        staffId: caller.staffId,
+        testBillId: i.params.testBillId,
+        page: numberOf(i.params.page),
+      }),
+    );
+    if (!done.ok) return done;
+    return ok({
+      status: 200,
+      file: {
+        bytes: done.value.bytes,
+        contentType: done.value.contentType,
+        filename: done.value.filename,
+      },
+    });
+  },
+);
+
 const health = internalBoundary(
   {
     changesState: false,
@@ -286,7 +322,7 @@ const health = internalBoundary(
   },
 );
 
-/** The Bolt 24 test-set routes by C2 path and method; `app/internal/api/**` re-exports them. */
+/** The Bolt 24 and 25 test-set routes by C2 path and method; `app/internal/api/**` re-exports them. */
 export const TEST_SET_ROUTES: Readonly<Record<string, Readonly<Record<string, InternalHandler>>>> =
   Object.freeze({
     "/test-bills": {
@@ -325,4 +361,18 @@ export const TEST_SET_ROUTES: Readonly<Record<string, Readonly<Record<string, In
       }),
     },
     "/test-set/health": { GET: health },
+    // Bolt 25 (code-generation Step 36).
+    "/test-bills/{testBillId}/withdrawal": {
+      POST: postRoute(OPS, 202, (unit, i) => unit.withdraw(asInput(i)), { bill: true }),
+    },
+    "/withdrawals": {
+      POST: postRoute(OPS, 200, (unit, i) => unit.withdrawByReferenceCode(asInput(i)), {
+        stepUp: true,
+      }),
+    },
+    "/quarantine": { GET: listQuarantine },
+    "/quarantine/{testBillId}/pages/{page}": { GET: readQuarantinePage },
+    "/quarantine/{testBillId}/redaction": {
+      POST: postRoute(OPS, 200, (unit, i) => unit.completeRedaction(asInput(i)), { bill: true }),
+    },
   });

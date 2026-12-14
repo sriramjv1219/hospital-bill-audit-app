@@ -59,6 +59,13 @@ const ResidencyDecisionBody = withoutRouteFields(Ops.RecordResidencyDecisionInpu
   "staffId",
   "staffSessionId",
 ]);
+const WithdrawBody = withoutRouteFields(Ops.WithdrawInput.shape, ["staffId", "testBillId"]);
+const WithdrawByCodeBody = withoutRouteFields(Ops.WithdrawByReferenceCodeInput.shape, [
+  "staffId",
+  "staffSessionId",
+]);
+const RedactionBody = withoutRouteFields(Ops.CompleteRedactionInput.shape, ["staffId", "testBillId"]);
+const pageParams = testBillParams.extend({ page: z.int().min(1).max(60) });
 const LABELLER_ROLES: StaffRoleName[] = ["ops", "domain-admin"];
 const STRICT_ERRORS: readonly ErrorCode[] = ["UNLISTED_FIELD", "SCHEMA_VERSION_UNKNOWN", "RATE_LIMITED"];
 
@@ -438,12 +445,53 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
   },
   "/test-bills/{testBillId}/withdrawal": {
     POST: {
-      summary: "Withdraw a contributor's bill: delete original, labels and reconciliation (ADR-009).",
+      summary:
+        "Withdraw a bill: delete its files, labels and reconciliation; answer when the last backup expires (ADR-009; BR6).",
       changesState: true,
       roles: ["ops"],
       params: testBillParams,
-      success: { status: 202, description: "withdrawal recorded" },
-      errors: ["NOT_FOUND"],
+      body: WithdrawBody,
+      success: { status: 202, description: "withdrawal recorded, with backupExpiresAt" },
+      errors: ["NOT_FOUND", ...STRICT_ERRORS],
+    },
+  },
+  "/withdrawals": {
+    POST: {
+      summary:
+        "Withdraw every bill of the consent a reference code names; ops with a recent second factor (BR6.6).",
+      changesState: true,
+      roles: ["ops"],
+      body: WithdrawByCodeBody,
+      success: { status: 200, description: "the withdrawals, each with backupExpiresAt" },
+      errors: ["NOT_FOUND", "STEP_UP_REQUIRED", ...STRICT_ERRORS],
+    },
+  },
+  "/quarantine": {
+    GET: {
+      ...read("Beta originals awaiting redaction, never their content; ops only (BR2.5).", ["ops"]),
+      errors: STRICT_ERRORS,
+    },
+  },
+  "/quarantine/{testBillId}/pages/{page}": {
+    GET: {
+      ...read(
+        "One page of a beta original (sandboxed, inline, never cached); one access-log entry each; ops only (BR2.5).",
+        ["ops"],
+      ),
+      params: pageParams,
+      errors: ["NOT_FOUND", "RATE_LIMITED"],
+    },
+  },
+  "/quarantine/{testBillId}/redaction": {
+    POST: {
+      summary:
+        "Save the redaction of a beta original: the original is deleted and the bill awaits the check (BR2.6).",
+      changesState: true,
+      roles: ["ops"],
+      params: testBillParams,
+      body: RedactionBody,
+      success: { status: 200, description: "awaiting-check" },
+      errors: ["NOT_FOUND", ...STRICT_ERRORS],
     },
   },
   "/accuracy-runs": {

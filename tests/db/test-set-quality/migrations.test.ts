@@ -33,7 +33,11 @@ describeDb("test-set migrations", () => {
 
   it("applies every file from empty, in order, and records each one", async () => {
     const report = await applyTestSetMigrations(db.url);
-    expect(report.applied).toEqual(["0001_roles.sql", "0002_register_and_labels.sql"]);
+    expect(report.applied).toEqual([
+      "0001_roles.sql",
+      "0002_register_and_labels.sql",
+      "0003_withdrawal_sink_exports.sql",
+    ]);
     const rows = await db
       .admin()
       .query("SELECT name FROM test_set.ts_schema_migrations ORDER BY id");
@@ -43,7 +47,7 @@ describeDb("test-set migrations", () => {
   it("applies nothing on a second run", async () => {
     const report = await applyTestSetMigrations(db.url);
     expect(report.applied).toEqual([]);
-    expect(report.alreadyApplied).toHaveLength(2);
+    expect(report.alreadyApplied).toHaveLength(3);
   });
 
   it("refuses a file that changed after it was applied, and runs nothing", async () => {
@@ -62,7 +66,7 @@ describeDb("test-set migrations", () => {
     const recorded = await db
       .admin()
       .query("SELECT count(*)::int AS n FROM test_set.ts_schema_migrations");
-    expect(recorded.rows[0].n).toBe(2);
+    expect(recorded.rows[0].n).toBe(3);
   });
 
   it("applies 0001_roles.sql again on a second database of the same server", async () => {

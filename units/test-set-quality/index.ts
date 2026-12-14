@@ -1,6 +1,6 @@
 // The test-set-quality unit (U10): the C14 facade and the C6 BetaHandoverSink, built by
 // `createTestSetQuality` over its own store, file area and renderer (code-generation Step 1).
-// Server only. Operations of later groups answer NOT_IMPLEMENTED until their step.
+// Server only. Operations of Group 3 answer NOT_IMPLEMENTED until their step.
 import "@/units/test-set-quality/boundary";
 import type { Result } from "@/contracts/types/errors";
 import type {
@@ -23,7 +23,13 @@ import type {
   TestSetQuality,
 } from "@/contracts/types/interfaces/units";
 import { notImplemented } from "@/contracts/server/errors/result";
+import type { AcceptBetaOriginalAnswer } from "@/contracts/types/interfaces/c6";
 import type {
+  CompleteRedactionInput,
+  QuarantinedBill,
+  WithdrawalAnswer,
+  WithdrawByReferenceCodeInput,
+  WithdrawInput,
   CompleteUploadInput,
   CreateUploadInput,
   IdentifierCheckInput,
@@ -50,6 +56,14 @@ import * as labels from "@/units/test-set-quality/labels/labels";
 import * as register from "@/units/test-set-quality/register/register";
 import type { TestSetStore } from "@/units/test-set-quality/store/store";
 import * as uploads from "@/units/test-set-quality/uploads/uploads";
+import * as sink from "@/units/test-set-quality/sink/betaSink";
+import * as quarantine from "@/units/test-set-quality/sink/quarantine";
+import * as withdrawal from "@/units/test-set-quality/withdrawal/withdrawal";
+import type { ScheduledJob } from "@/contracts/types/interfaces/c6";
+import { quarantineSweepJob } from "@/units/test-set-quality/jobs/quarantineSweep";
+import { withdrawalRetryJob } from "@/units/test-set-quality/jobs/withdrawalRetry";
+import { RenderJob } from "@/units/test-set-quality/render/renderJob";
+import { restoreTestSet, type RestoreReport } from "@/units/test-set-quality/restore/restore";
 import { registerTestSetQualityLabels } from "@/units/test-set-quality/telemetry/labels";
 
 /** What the unit is built with; the container passes every part (composition root). */
@@ -75,9 +89,16 @@ export interface TestSetQualityDeps {
   readonly clock?: TestSetClock;
   /** `NODE_ENV` of this process: a test set-up decision is refused in production (NFR7.12). */
   readonly nodeEnv?: string;
+  /** The beta setting (BR2.7): the sink refuses with BETA_OFF when it is off. */
+  readonly betaEnabled?: boolean;
 }
 
-type Deps = register.RegisterDeps & uploads.UploadDeps & labels.LabelDeps;
+type Deps = register.RegisterDeps &
+  uploads.UploadDeps &
+  labels.LabelDeps &
+  withdrawal.WithdrawalDeps &
+  sink.BetaSinkDeps &
+  quarantine.QuarantineDeps;
 
 /** The C14 facade: every operation checks its input strictly and answers a `Result`. */
 export class TestSetQualityUnit implements TestSetQuality {
@@ -176,18 +197,59 @@ export class TestSetQualityUnit implements TestSetQuality {
   }
   private healthCheck?: HealthCheck;
 
+  /** The render job, with its background tasks (tests wait on `renderJob.idle()`). */
+  get renderJob(): RenderJob {
+    this.render ??= new RenderJob(this.ops);
+    return this.render;
+  }
+  private render?: RenderJob;
+
+  /**
+   * The three Group 2 jobs (Step 34): the hourly quarantine sweep and withdrawal retry, and the
+   * one-minute render job. The container registers them with the worker's runner.
+   */
+  get jobs(): readonly ScheduledJob[] {
+    return [quarantineSweepJob(this.ops), withdrawalRetryJob(this.ops), this.renderJob.job];
+  }
+
+  /** Steps 2 to 6 of the restore checklist, on this unit's store and file area (closed store only). */
+  restore(input: {
+    readonly backupAt: string;
+    readonly accessLogLines: readonly unknown[];
+  }): Promise<Result<RestoreReport>> {
+    return restoreTestSet(this.ops, input);
+  }
+
   /** The start-up check against the store (NFR7.12, BR2.7). */
   checkStartup(betaEnabled: boolean): Promise<Result<void>> {
     return register.checkStartup(this.ops, betaEnabled);
   }
 
-  /** Group 2 (Bolt 25). */
-  async withdraw(): Promise<Result<{ withdrawalId: string }>> {
-    return notImplemented();
+  /** Withdraws one bill (BR6.1 to BR6.4); the answer names when the last backup expires. */
+  withdraw(input: WithdrawInput): Promise<Result<WithdrawalAnswer>> {
+    return withdrawal.withdraw(this.ops, input);
   }
-  /** Group 2 (Bolt 25): the C6 beta hand-over sink. */
-  async acceptBetaOriginal(): Promise<Result<{ testBillId: TestBillId }>> {
-    return notImplemented();
+  /** Withdraws every bill of the consent a reference code names (BR6.6); ops with step-up. */
+  withdrawByReferenceCode(
+    input: WithdrawByReferenceCodeInput,
+  ): Promise<Result<{ withdrawals: readonly WithdrawalAnswer[] }>> {
+    return withdrawal.withdrawByReferenceCode(this.ops, input);
+  }
+  /** Beta originals awaiting redaction (BR2.5); ops only. */
+  listQuarantine(input: TestSetStaffInput): Promise<Result<{ bills: readonly QuarantinedBill[] }>> {
+    return quarantine.listQuarantine(this.ops, input);
+  }
+  /** One page of a beta original (BR2.5); ops only. */
+  readQuarantinePage(input: ReadTestPageInput): Promise<Result<TestPageFile>> {
+    return quarantine.readQuarantinePage(this.ops, input);
+  }
+  /** Saves a beta original's redaction (BR2.6). */
+  completeRedaction(input: CompleteRedactionInput): Promise<Result<{ state: "awaiting-check" }>> {
+    return quarantine.completeRedaction(this.ops, input);
+  }
+  /** The C6 beta hand-over sink (BR2.2, BR2.7, BR3.3). */
+  acceptBetaOriginal(input: unknown): Promise<Result<AcceptBetaOriginalAnswer>> {
+    return sink.acceptBetaOriginal(this.ops, input);
   }
   /** Group 3 (Bolt 26). */
   async importAccuracyRun(): Promise<Result<{ accuracyRunId: AccuracyRunId }>> {

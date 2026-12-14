@@ -379,7 +379,10 @@ describe("document-intake stand-in", () => {
   describe("beta hand-over (BR7.1 to BR7.3)", () => {
     const betaConsentId = "bcn_AAAAAAAAAAAAAAAAAAAAAA" as BetaConsentId;
 
-    async function withSink(betaEnabled: boolean, answer: Result<{ testBillId: TestBillId }>) {
+    async function withSink(
+      betaEnabled: boolean,
+      answer: Result<{ testBillId: TestBillId; referenceCode: string }>,
+    ) {
       await env.cleanup();
       const received: AcceptBetaOriginalInput[] = [];
       env = await testContainer({
@@ -396,7 +399,7 @@ describe("document-intake stand-in", () => {
     it("hands the original over when the beta is on and the session has beta consent, then deletes it", async () => {
       const { received, released } = await withSink(
         true,
-        ok({ testBillId: "tbl_AAAAAAAAAAAAAAAAAAAAAA" as TestBillId }),
+        ok({ testBillId: "tbl_AAAAAAAAAAAAAAAAAAAAAA" as TestBillId, referenceCode: "SYNTH12345" }),
       );
       expect(received).toEqual([{ file: SYNTHETIC, documentType: "itemised-bill", betaConsentId }]);
       expect(released).toEqual(ok({ deleted: true }));
@@ -406,7 +409,7 @@ describe("document-intake stand-in", () => {
     it("never calls the sink when the beta is off", async () => {
       const { received } = await withSink(
         false,
-        ok({ testBillId: "tbl_AAAAAAAAAAAAAAAAAAAAAA" as TestBillId }),
+        ok({ testBillId: "tbl_AAAAAAAAAAAAAAAAAAAAAA" as TestBillId, referenceCode: "SYNTH12345" }),
       );
       expect(received).toEqual([]);
       expect(await folderFiles()).toEqual([]);

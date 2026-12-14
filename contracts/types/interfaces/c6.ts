@@ -5,7 +5,7 @@
  */
 import type { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
-import type { SessionId, TestBillId } from "@/contracts/types/ids";
+import type { SessionId } from "@/contracts/types/ids";
 import type { PageReading } from "@/contracts/types/shapes";
 import type * as Ops from "@/contracts/server/schemas/operations";
 
@@ -37,8 +37,15 @@ export type AcceptBetaOriginalInput = z.output<typeof Ops.AcceptBetaOriginalInpu
 
 /** Where document-intake hands a closed-beta original before deleting its copy (D-CD10; BR7). */
 export interface BetaHandoverSink {
-  acceptBetaOriginal(input: AcceptBetaOriginalInput): Promise<Result<{ testBillId: TestBillId }>>;
+  /**
+   * Answers the new bill and the generated 10-character reference code the contributor is shown
+   * once, to ask for withdrawal later (BR3.3; change note CN-41, additive).
+   */
+  acceptBetaOriginal(input: AcceptBetaOriginalInput): Promise<Result<AcceptBetaOriginalAnswer>>;
 }
+
+/** What `acceptBetaOriginal` answers, derived from its schema (CN-41). */
+export type AcceptBetaOriginalAnswer = z.output<typeof Ops.AcceptBetaOriginalAnswer>;
 
 /** Input of `BillReaderAdapter.readPage` (C3), derived from its schema (NFR7.1; BR9.1). */
 export type ReadPageAdapterInput = z.output<typeof Ops.ReadPageAdapterInput>;

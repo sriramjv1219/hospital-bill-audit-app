@@ -1,19 +1,23 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import type { Result } from "@/contracts/types/errors";
-import type { ContributorConsentId, TestBillId, UploadId } from "@/contracts/types/ids";
+import type { ContributorConsentId, ExportId, TestBillId, UploadId } from "@/contracts/types/ids";
 import { fail, okVoid } from "@/contracts/server/errors/result";
 import type { TestSetRole } from "@/units/test-set-quality/config";
 import {
   AnswerKeyRecord,
+  BetaHandoverKeyRecord,
   BillFileRecord,
   ConsentRecord,
   DeletionEventRecord,
+  ExportArchiveRecord,
+  FileDeletionPendingRecord,
   LabelRecord,
   ReconciliationRecord,
   ResidencyDecisionRecord,
   TestBillRecord,
   UploadSessionRecord,
+  WithdrawalRecord,
 } from "@/units/test-set-quality/model/entities";
 import {
   STORE_RETRY_DELAYS_MS,
@@ -24,6 +28,7 @@ import {
 import type { TestSetPool } from "@/units/test-set-quality/store/pg/pool";
 import {
   StoreRefusal,
+  type RenderClaim,
   type TestSetStore,
   type TestSetTx,
 } from "@/units/test-set-quality/store/store";
@@ -37,6 +42,39 @@ import {
 
 type Row = Record<string, unknown>;
 
+/** The operations `txOver` implements itself; `bolt25Over` adds the rest. */
+type Bolt24Tx = Pick<
+  TestSetTx,
+  | "decisionInForce"
+  | "insertDecision"
+  | "consent"
+  | "consentByCode"
+  | "insertConsent"
+  | "deleteConsent"
+  | "bill"
+  | "insertBill"
+  | "updateBill"
+  | "deleteBill"
+  | "listBills"
+  | "inSetBills"
+  | "insertAnswerKey"
+  | "answerKey"
+  | "billFiles"
+  | "insertBillFile"
+  | "deleteBillFiles"
+  | "upload"
+  | "insertUpload"
+  | "updateUpload"
+  | "openUploads"
+  | "labels"
+  | "putLabel"
+  | "freezeLabels"
+  | "reconciliation"
+  | "insertReconciliation"
+  | "insertDeletionEvent"
+  | "deletionEvents"
+>;
+
 /** Unique constraints and the refusal each one means. */
 const UNIQUE_REFUSALS: Readonly<Record<string, ConstructorParameters<typeof StoreRefusal>[0]>> = {
   ts_residency_one_in_force: "ALREADY_IN_FORCE",
@@ -47,6 +85,9 @@ const UNIQUE_REFUSALS: Readonly<Record<string, ConstructorParameters<typeof Stor
   ts_reconciliation_test_bill_id_key: "ALREADY_RECONCILED",
   ts_answer_key_pkey: "VALIDATION_FAILED",
   ts_upload_session_pkey: "VALIDATION_FAILED",
+  ts_withdrawal_pkey: "VALIDATION_FAILED",
+  ts_withdrawal_test_bill_id_key: "VALIDATION_FAILED",
+  ts_export_archive_pkey: "VALIDATION_FAILED",
 };
 
 /** SQLSTATEs worth another try (reliability-design section 1). */
@@ -101,7 +142,7 @@ function consentOf(r: Row): ConsentRecord {
     consentKind: r.consent_kind,
     referenceCode: r.reference_code,
     givenOn: r.given_on,
-    collectedBy: r.collected_by,
+    collectedBy: opt(r.collected_by),
     withdrawnAt: opt(r.withdrawn_at),
   });
 }
@@ -131,8 +172,6 @@ function billOf(r: Row): TestBillRecord {
 }
 
 function fileOf(r: Row): BillFileRecord {
-  // The render columns arrive with migration 0003 (Bolt 25); until then a stored page counts as
-  // fully rendered, since a redacted page's picture is written at upload completion.
   return BillFileRecord.parse({
     testBillId: r.test_bill_id,
     kind: r.kind,
@@ -143,11 +182,99 @@ function fileOf(r: Row): BillFileRecord {
     storedAt: r.stored_at,
     deleteBy: opt(r.delete_by),
     pageCount: r.page_count,
-    pagesRendered: r.pages_rendered ?? r.page_count,
+    pagesRendered: r.pages_rendered,
     renderClaimedAt: opt(r.render_claimed_at),
-    renderAttempts: r.render_attempts ?? 0,
+    renderAttempts: r.render_attempts,
   });
 }
+
+function withdrawalOf(r: Row): WithdrawalRecord {
+  return WithdrawalRecord.parse({
+    withdrawalId: r.withdrawal_id,
+    testBillId: r.test_bill_id,
+    requestedBy: r.requested_by,
+    processedBy: r.processed_by,
+    withdrawnAt: r.withdrawn_at,
+    contentDeletedAt: r.content_deleted_at,
+    cachesClearedAt: opt(r.caches_cleared_at),
+    backupExpiresAt: r.backup_expires_at,
+    completedAt: opt(r.completed_at),
+  });
+}
+
+function pendingOf(r: Row): FileDeletionPendingRecord {
+  return FileDeletionPendingRecord.parse({
+    key: r.key,
+    withdrawalId: opt(r.withdrawal_id),
+    testBillId: opt(r.test_bill_id),
+    queuedAt: r.queued_at,
+    attempts: r.attempts,
+  });
+}
+
+function handoverKeyOf(r: Row): BetaHandoverKeyRecord {
+  return BetaHandoverKeyRecord.parse({
+    sha256: r.sha256,
+    testBillId: r.test_bill_id,
+    acceptedAt: r.accepted_at,
+  });
+}
+
+function archiveOf(r: Row): ExportArchiveRecord {
+  return ExportArchiveRecord.parse({
+    exportId: r.export_id,
+    state: r.state,
+    createdBy: r.created_by,
+    createdAt: r.created_at,
+    generation: r.generation,
+    claimedAt: opt(r.claimed_at),
+    lastProgressAt: opt(r.last_progress_at),
+    readyGeneration: opt(r.ready_generation),
+    attempts: r.attempts,
+    partsServed: r.parts_served,
+    partCount: opt(r.part_count),
+    sizeBytes: opt(
+      r.size_bytes === null || r.size_bytes === undefined ? null : Number(r.size_bytes),
+    ),
+    sha256: opt(r.sha256),
+    builtAt: opt(r.built_at),
+    expiresAt: opt(r.expires_at),
+    closedAt: opt(r.closed_at),
+  });
+}
+
+/** The render columns the render role may read (security-design section 14). */
+const RENDER_COLUMNS =
+  "test_bill_id, file_format, page_count, pages_rendered, render_attempts, render_claimed_at";
+
+function renderClaimOf(r: Row): RenderClaim {
+  const f = BillFileRecord.pick({
+    testBillId: true,
+    fileFormat: true,
+    pageCount: true,
+    pagesRendered: true,
+    renderAttempts: true,
+    renderClaimedAt: true,
+  }).parse({
+    testBillId: r.test_bill_id,
+    fileFormat: r.file_format,
+    pageCount: r.page_count,
+    pagesRendered: r.pages_rendered,
+    renderAttempts: r.render_attempts,
+    renderClaimedAt: opt(r.render_claimed_at),
+  });
+  return {
+    testBillId: f.testBillId,
+    fileFormat: f.fileFormat,
+    pageCount: f.pageCount,
+    pagesRendered: f.pagesRendered,
+    renderAttempts: f.renderAttempts,
+    ...(f.renderClaimedAt ? { renderClaimedAt: f.renderClaimedAt } : {}),
+  };
+}
+
+/** The row count of a `DELETE ... RETURNING 1`. */
+const counted = (rows: Row[]) => rows.length;
 
 function uploadOf(r: Row): UploadSessionRecord {
   return UploadSessionRecord.parse({
@@ -277,7 +404,7 @@ function txOver(client: PoolClient): TestSetTx {
           c.consentKind,
           c.referenceCode,
           c.givenOn,
-          c.collectedBy,
+          c.collectedBy ?? null,
           c.withdrawnAt ?? null,
         ],
       );
@@ -353,8 +480,9 @@ function txOver(client: PoolClient): TestSetTx {
     async insertBillFile(f) {
       await q(
         `INSERT INTO test_set.ts_bill_file (test_bill_id, kind, page_number, file_format, sha256,
-           size_bytes, stored_at, delete_by, page_count)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           size_bytes, stored_at, delete_by, page_count, pages_rendered, render_claimed_at,
+           render_attempts)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
         [
           f.testBillId,
           f.kind,
@@ -365,8 +493,17 @@ function txOver(client: PoolClient): TestSetTx {
           f.storedAt,
           f.deleteBy ?? null,
           f.pageCount,
+          f.pagesRendered,
+          f.renderClaimedAt ?? null,
+          f.renderAttempts,
         ],
       );
+    },
+    async deleteBillFiles(id, kind) {
+      await q("DELETE FROM test_set.ts_bill_file WHERE test_bill_id = $1 AND kind = $2", [
+        id,
+        kind,
+      ]);
     },
     async upload(id: UploadId, options) {
       const rows = await q(
@@ -471,6 +608,380 @@ function txOver(client: PoolClient): TestSetTx {
     async deletionEvents() {
       const rows = await q("SELECT * FROM test_set.ts_deletion_event ORDER BY at, event_id");
       return rows.map(deletionEventOf);
+    },
+    ...bolt25Over(q),
+  };
+}
+
+type Query = (sql: string, values?: unknown[]) => Promise<Row[]>;
+
+/** The Bolt 25 operations; each statement stays inside the grants of the role that calls it. */
+function bolt25Over(q: Query): Omit<TestSetTx, keyof Bolt24Tx> {
+  return {
+    async withdrawal(testBillId) {
+      const rows = await q("SELECT * FROM test_set.ts_withdrawal WHERE test_bill_id = $1", [
+        testBillId,
+      ]);
+      return rows[0] ? withdrawalOf(rows[0]) : undefined;
+    },
+    async lockArchivesOfBill(testBillId) {
+      const rows = await q(
+        `SELECT a.* FROM test_set.ts_export_archive a
+           JOIN test_set.ts_export_archive_bill b ON b.export_id = a.export_id
+         WHERE b.test_bill_id = $1 ORDER BY a.export_id FOR UPDATE OF a`,
+        [testBillId],
+      );
+      return rows.map(archiveOf);
+    },
+    async deleteBillContent(id) {
+      await q("DELETE FROM test_set.ts_answer_key WHERE test_bill_id = $1", [id]);
+      await q("DELETE FROM test_set.ts_bill_file WHERE test_bill_id = $1", [id]);
+      await q("DELETE FROM test_set.ts_reconciliation WHERE test_bill_id = $1", [id]);
+      await q("DELETE FROM test_set.ts_label WHERE test_bill_id = $1", [id]);
+    },
+    async insertWithdrawal(w) {
+      await q(
+        `INSERT INTO test_set.ts_withdrawal (withdrawal_id, test_bill_id, requested_by,
+           processed_by, withdrawn_at, content_deleted_at, caches_cleared_at, backup_expires_at,
+           completed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          w.withdrawalId,
+          w.testBillId,
+          w.requestedBy,
+          w.processedBy,
+          w.withdrawnAt,
+          w.contentDeletedAt,
+          w.cachesClearedAt ?? null,
+          w.backupExpiresAt,
+          w.completedAt ?? null,
+        ],
+      );
+    },
+    async openWithdrawals() {
+      const rows = await q(
+        `SELECT * FROM test_set.ts_withdrawal WHERE completed_at IS NULL
+         ORDER BY withdrawn_at, withdrawal_id`,
+      );
+      return rows.map(withdrawalOf);
+    },
+    async withdrawals() {
+      const rows = await q("SELECT * FROM test_set.ts_withdrawal ORDER BY test_bill_id");
+      return rows.map(withdrawalOf);
+    },
+    async completeWithdrawal(id, times) {
+      const rows = await q(
+        `UPDATE test_set.ts_withdrawal SET
+           caches_cleared_at = COALESCE($2::timestamptz, caches_cleared_at),
+           completed_at = COALESCE($3::timestamptz, completed_at)
+         WHERE withdrawal_id = $1 RETURNING withdrawal_id`,
+        [id, times.cachesClearedAt ?? null, times.completedAt ?? null],
+      );
+      if (rows.length === 0) throw new StoreRefusal("NOT_FOUND", "no withdrawal");
+    },
+    async billsOfConsent(id) {
+      const rows = await q(
+        "SELECT * FROM test_set.ts_test_bill WHERE consent_id = $1 ORDER BY test_bill_id",
+        [id],
+      );
+      return rows.map(billOf);
+    },
+    async withdrawConsent(id, at) {
+      const rows = await q(
+        `UPDATE test_set.ts_consent SET withdrawn_at = COALESCE(withdrawn_at, $2)
+         WHERE consent_id = $1 RETURNING consent_id`,
+        [id, at],
+      );
+      if (rows.length === 0) throw new StoreRefusal("NOT_FOUND", "no consent");
+    },
+    async billsInState(state) {
+      const rows = await q(
+        "SELECT * FROM test_set.ts_test_bill WHERE state = $1 ORDER BY test_bill_id",
+        [state],
+      );
+      return rows.map(billOf);
+    },
+    async queueDeletions(rows) {
+      for (const r of rows) {
+        await q(
+          `INSERT INTO test_set.ts_file_deletion_pending (key, withdrawal_id, test_bill_id,
+             queued_at, attempts) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (key) DO NOTHING`,
+          [r.key, r.withdrawalId ?? null, r.testBillId ?? null, r.queuedAt, r.attempts],
+        );
+      }
+    },
+    async pendingDeletions(limit) {
+      const rows = await q(
+        "SELECT * FROM test_set.ts_file_deletion_pending ORDER BY queued_at, key LIMIT $1",
+        [limit],
+      );
+      return rows.map(pendingOf);
+    },
+    async pendingOfWithdrawal(id) {
+      const rows = await q(
+        "SELECT * FROM test_set.ts_file_deletion_pending WHERE withdrawal_id = $1 ORDER BY key",
+        [id],
+      );
+      return rows.map(pendingOf);
+    },
+    async raiseDeletionAttempts(keys) {
+      if (keys.length === 0) return;
+      await q(
+        `UPDATE test_set.ts_file_deletion_pending SET attempts = attempts + 1
+         WHERE key = ANY($1::text[])`,
+        [[...keys]],
+      );
+    },
+    async removeDeletions(keys) {
+      if (keys.length === 0) return;
+      await q("DELETE FROM test_set.ts_file_deletion_pending WHERE key = ANY($1::text[])", [
+        [...keys],
+      ]);
+    },
+    async claimHandoverKey(key, windowMs) {
+      // One statement: the unique key makes a second identical claim wait for the first, then
+      // see its row and leave it (reliability-design section 6).
+      const claimed = await q(
+        `INSERT INTO test_set.ts_beta_handover_key (sha256, test_bill_id, accepted_at)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (sha256) DO UPDATE SET test_bill_id = EXCLUDED.test_bill_id,
+           accepted_at = EXCLUDED.accepted_at
+         WHERE test_set.ts_beta_handover_key.accepted_at
+               <= EXCLUDED.accepted_at - ($4::bigint * interval '1 millisecond')
+         RETURNING sha256`,
+        [key.sha256, key.testBillId, key.acceptedAt, windowMs],
+      );
+      if (claimed.length > 0) return { claimed: true };
+      const rows = await q("SELECT * FROM test_set.ts_beta_handover_key WHERE sha256 = $1", [
+        key.sha256,
+      ]);
+      if (!rows[0]) throw new TransientStoreFault("hand-over key vanished");
+      return { claimed: false, earlier: handoverKeyOf(rows[0]) };
+    },
+    async replaceHandoverKey(key) {
+      await q(
+        `INSERT INTO test_set.ts_beta_handover_key (sha256, test_bill_id, accepted_at)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (sha256) DO UPDATE SET test_bill_id = EXCLUDED.test_bill_id,
+           accepted_at = EXCLUDED.accepted_at`,
+        [key.sha256, key.testBillId, key.acceptedAt],
+      );
+    },
+    async deleteHandoverKeysBefore(before) {
+      return counted(
+        await q("DELETE FROM test_set.ts_beta_handover_key WHERE accepted_at <= $1 RETURNING 1", [
+          before,
+        ]),
+      );
+    },
+    async insertArchive(a, bills) {
+      await q(
+        `INSERT INTO test_set.ts_export_archive (export_id, state, created_by, created_at,
+           generation, claimed_at, last_progress_at, ready_generation, attempts, parts_served,
+           part_count, size_bytes, sha256, built_at, expires_at, closed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+        [
+          a.exportId,
+          a.state,
+          a.createdBy,
+          a.createdAt,
+          a.generation,
+          a.claimedAt ?? null,
+          a.lastProgressAt ?? null,
+          a.readyGeneration ?? null,
+          a.attempts,
+          a.partsServed,
+          a.partCount ?? null,
+          a.sizeBytes ?? null,
+          a.sha256 ?? null,
+          a.builtAt ?? null,
+          a.expiresAt ?? null,
+          a.closedAt ?? null,
+        ],
+      );
+      for (const b of bills) {
+        await q(
+          "INSERT INTO test_set.ts_export_archive_bill (export_id, test_bill_id) VALUES ($1, $2)",
+          [a.exportId, b],
+        );
+      }
+    },
+    async archive(id: ExportId) {
+      const rows = await q("SELECT * FROM test_set.ts_export_archive WHERE export_id = $1", [id]);
+      return rows[0] ? archiveOf(rows[0]) : undefined;
+    },
+    async closeArchive(id, state, closedAt) {
+      const rows = await q(
+        `UPDATE test_set.ts_export_archive SET state = $2, closed_at = $3
+         WHERE export_id = $1 RETURNING export_id`,
+        [id, state, closedAt],
+      );
+      if (rows.length === 0) throw new StoreRefusal("NOT_FOUND", "no archive");
+    },
+    async archivesExpiredBy(now) {
+      const rows = await q(
+        `SELECT * FROM test_set.ts_export_archive WHERE state = 'ready' AND expires_at <= $1
+         ORDER BY export_id`,
+        [now],
+      );
+      return rows.map(archiveOf);
+    },
+    async deleteClosedArchivesBefore(before) {
+      return counted(
+        await q(
+          `DELETE FROM test_set.ts_export_archive WHERE closed_at IS NOT NULL AND closed_at <= $1
+           RETURNING 1`,
+          [before],
+        ),
+      );
+    },
+    async expiredOriginals(now) {
+      const rows = await q(
+        `SELECT f.* FROM test_set.ts_bill_file f
+           JOIN test_set.ts_test_bill b ON b.test_bill_id = f.test_bill_id
+         WHERE f.kind = 'quarantined-original' AND f.delete_by <= $1
+           AND b.state = 'awaiting-redaction'
+         ORDER BY f.delete_by, f.test_bill_id`,
+        [now],
+      );
+      return rows.map(fileOf);
+    },
+    async uploadsExpiredBy(now) {
+      const rows = await q(
+        `SELECT * FROM test_set.ts_upload_session WHERE state = 'open' AND expires_at <= $1
+         ORDER BY expires_at, upload_id`,
+        [now],
+      );
+      return rows.map(uploadOf);
+    },
+    async closeUpload(id, state, closedAt) {
+      const rows = await q(
+        `UPDATE test_set.ts_upload_session SET state = $2, closed_at = $3
+         WHERE upload_id = $1 RETURNING upload_id`,
+        [id, state, closedAt],
+      );
+      if (rows.length === 0) throw new StoreRefusal("NOT_FOUND", "no upload");
+    },
+    async deleteClosedUploadsBefore(before) {
+      return counted(
+        await q(
+          `DELETE FROM test_set.ts_upload_session WHERE state <> 'open' AND closed_at <= $1
+           RETURNING 1`,
+          [before],
+        ),
+      );
+    },
+    async sweepFacts(ids) {
+      const bills = [...ids.testBillIds];
+      const billRows = bills.length
+        ? await q(
+            "SELECT test_bill_id, state FROM test_set.ts_test_bill WHERE test_bill_id = ANY($1::text[])",
+            [bills],
+          )
+        : [];
+      const fileRows = bills.length
+        ? await q(
+            `SELECT test_bill_id, kind, page_number, file_format FROM test_set.ts_bill_file
+             WHERE test_bill_id = ANY($1::text[])`,
+            [bills],
+          )
+        : [];
+      const uploadRows = ids.uploadIds.length
+        ? await q(
+            "SELECT upload_id, state FROM test_set.ts_upload_session WHERE upload_id = ANY($1::text[])",
+            [[...ids.uploadIds]],
+          )
+        : [];
+      const archiveRows = ids.exportIds.length
+        ? await q("SELECT * FROM test_set.ts_export_archive WHERE export_id = ANY($1::text[])", [
+            [...ids.exportIds],
+          ])
+        : [];
+      return {
+        bills: new Map(
+          billRows.map((r) => [
+            r.test_bill_id as TestBillId,
+            TestBillRecord.shape.state.parse(r.state),
+          ]),
+        ),
+        files: fileRows.map((r) =>
+          BillFileRecord.pick({
+            testBillId: true,
+            kind: true,
+            pageNumber: true,
+            fileFormat: true,
+          }).parse({
+            testBillId: r.test_bill_id,
+            kind: r.kind,
+            pageNumber: r.page_number,
+            fileFormat: r.file_format,
+          }),
+        ),
+        uploads: new Map(
+          uploadRows.map((r) => [
+            r.upload_id as UploadId,
+            UploadSessionRecord.shape.state.parse(r.state),
+          ]),
+        ),
+        archives: new Map(
+          archiveRows.map((r) => {
+            const a = archiveOf(r);
+            return [a.exportId, a];
+          }),
+        ),
+      };
+    },
+    async quarantinePastDue(now) {
+      const rows = await q(
+        `SELECT count(*) AS n FROM test_set.ts_bill_file
+         WHERE kind = 'quarantined-original' AND delete_by <= $1`,
+        [now],
+      );
+      return Number(rows[0]?.n ?? 0);
+    },
+    async renderGaveUp(maxAttempts) {
+      const rows = await q(
+        `SELECT count(*) AS n FROM test_set.ts_bill_file
+         WHERE kind = 'quarantined-original' AND render_attempts >= $1
+           AND pages_rendered < page_count`,
+        [maxAttempts],
+      );
+      return Number(rows[0]?.n ?? 0);
+    },
+    async claimRender(now, claimMs, maxAttempts) {
+      // SKIP LOCKED: two render workers never claim the same original.
+      const rows = await q(
+        `UPDATE test_set.ts_bill_file SET render_claimed_at = $1,
+           render_attempts = render_attempts + 1
+         WHERE (test_bill_id, kind, page_number) = (
+           SELECT test_bill_id, kind, page_number FROM test_set.ts_bill_file
+           WHERE kind = 'quarantined-original' AND file_format = 'pdf'
+             AND pages_rendered < page_count AND render_attempts < $3
+             AND (render_claimed_at IS NULL
+                  OR render_claimed_at <= $1::timestamptz - ($2::bigint * interval '1 millisecond'))
+           ORDER BY stored_at, test_bill_id LIMIT 1 FOR UPDATE SKIP LOCKED)
+         RETURNING ${RENDER_COLUMNS}`,
+        [now, claimMs, maxAttempts],
+      );
+      return rows[0] ? renderClaimOf(rows[0]) : undefined;
+    },
+    async renderClaimOf(testBillId) {
+      const rows = await q(
+        `SELECT ${RENDER_COLUMNS} FROM test_set.ts_bill_file
+         WHERE test_bill_id = $1 AND kind = 'quarantined-original' AND page_number = 1`,
+        [testBillId],
+      );
+      return rows[0] ? renderClaimOf(rows[0]) : undefined;
+    },
+    async recordRendered(testBillId, pagesRendered, at) {
+      const rows = await q(
+        `UPDATE test_set.ts_bill_file
+         SET pages_rendered = LEAST(page_count, GREATEST(pages_rendered, $2)),
+             render_claimed_at = $3
+         WHERE test_bill_id = $1 AND kind = 'quarantined-original' AND page_number = 1
+         RETURNING test_bill_id`,
+        [testBillId, pagesRendered, at],
+      );
+      return rows.length > 0;
     },
   };
 }

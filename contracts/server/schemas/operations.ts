@@ -709,8 +709,36 @@ export const ReadTestPageInput = z.strictObject({
 /** Input of the C14 reads that name no bill (coverage report, residency decision). */
 export const TestSetStaffInput = z.strictObject({ staffId: ids.StaffId });
 
-/** Input schema of `withdraw` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const WithdrawInput = z.strictObject({ staffId: ids.StaffId, testBillId: ids.TestBillId });
+/**
+ * Input schema of `withdraw` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED
+ * (NFR7.1, NFR7.2). With `referenceCode` the request is the contributor's, for one bill of that
+ * consent (BR6.6; CN-39, additive); without it staff withdraw the bill (a synthetic bill).
+ */
+export const WithdrawInput = z.strictObject({
+  staffId: ids.StaffId,
+  testBillId: ids.TestBillId,
+  referenceCode: ReferenceCode.optional(),
+});
+/**
+ * Input of `withdrawByReferenceCode` (C14 additive, CN-39; BR6.6): every bill of the consent the
+ * code names, and the consent marked withdrawn. Ops with a recent second factor.
+ */
+export const WithdrawByReferenceCodeInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  referenceCode: ReferenceCode,
+});
+/** Input of `completeRedaction` (C14 additive, CN-39; BR2.6): the beta bill's real coverage. */
+export const CompleteRedactionInput = z.strictObject({
+  staffId: ids.StaffId,
+  testBillId: ids.TestBillId,
+  coverage: TestBillCoverage,
+});
+/** What `acceptBetaOriginal` answers (C6 additive, CN-41; BR3.3). */
+export const AcceptBetaOriginalAnswer = z.strictObject({
+  testBillId: ids.TestBillId,
+  referenceCode: z.string().regex(/^[A-Za-z0-9]{10}$/),
+});
 /** `file` is read by the version-first reader (BR4.1, BR4.2), not by this schema. */
 export const ImportAccuracyRunInput = z.strictObject({ staffId: ids.StaffId, file: z.unknown() });
 /** Input schema of `promote` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */

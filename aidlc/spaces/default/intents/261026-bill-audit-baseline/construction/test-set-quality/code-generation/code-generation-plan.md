@@ -657,7 +657,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Data model and database
 
-- [ ] **Step 27: Data model additions for Bolt 25 (implement).** (BR2.2, BR2.5 to BR2.7, BR3.3, BR6.1 to BR6.7, FD R-13; security-design sections 6, 7, 14)
+- [x] **Step 27: Data model additions for Bolt 25 (implement).** (BR2.2, BR2.5 to BR2.7, BR3.3, BR6.1 to BR6.7, FD R-13; security-design sections 6, 7, 14)
   - `model/` adds these schemas:
     - WithdrawalRecord, with `withdrawnAt`, `completedAt` and `backupExpiresAt = withdrawnAt + 30 days`, recorded at withdrawal (AC9.3.2);
     - FileDeletionPending, with `attempts`;
@@ -669,13 +669,13 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     - the restore rules of reliability-design section 8, steps 4 to 6.
   - DeletionEvent kinds: `identifier-found`, `quarantine-expired`, `archive-withdrawn`, `archive-expired`, `upload-abandoned`, `lost-in-restore`. This settles FD R-13: sweep deletions are recorded as DeletionEvents.
 
-- [ ] **Step 28: Migration 0003 (implement).** (NFR7.2, NFR7.10, NFR8.2 to NFR8.6)
+- [x] **Step 28: Migration 0003 (implement).** (NFR7.2, NFR7.10, NFR8.2 to NFR8.6)
   - `migrations/test-set/0003_withdrawal_sink_exports.sql` creates the tables of Step 27 with their checks and indexes. It also sets:
     - the `renderAttempts` and `pagesRendered` columns, with the render role's column grant;
     - column grants per the security-design role matrix: web inserts ExportArchive and ExportArchiveBill and updates the state to `withdrawn`, `downloaded` or `deleted`; the job role deletes closed rows; the export role moves `building` to `ready` or `failed`;
     - no role may delete a DeletionEvent.
 
-- [ ] **Step 29: Data model and migration tests for Bolt 25.** (BR6, BR2.6; S13 to S17)
+- [x] **Step 29: Data model and migration tests for Bolt 25.** (BR6, BR2.6; S13 to S17)
   - Unit tests:
     - `withdrawalPlan` for every bill state, including archives in each state;
     - every row of the orphan decision table, including the 1-hour grace and the current generation of a `building` row never being deleted;
@@ -684,7 +684,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Data access
 
-- [ ] **Step 30: Store additions for Bolt 25 (implement).** (NFR3.6, NFR3.10, R-03)
+- [x] **Step 30: Store additions for Bolt 25 (implement).** (NFR3.6, NFR3.10, R-03)
   - In-memory and pg stores gain:
     - **Withdrawal transaction:** it first selects every ExportArchive named by the bill in ExportArchiveBill `FOR UPDATE`, in exportId order. It then changes the bill, the labels, the reconciliation and the links, sets those archives and open uploads to `withdrawn`, and inserts the FileDeletionPending rows, all in one transaction.
     - **FileDeletionPending** reads and removals.
@@ -692,7 +692,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     - **Sweep queries for the job role:** originals past `deleteBy`, uploads past `expiresAt`, archives past `expiresAt`, BetaHandoverKey rows older than 10 minutes, and closed rows past their keep time.
     - **Render claim for the render role:** one original with `pagesRendered` below its page count, no claim younger than 10 minutes and `renderAttempts` below 3. The claim sets `renderClaimedAt` and raises `renderAttempts`.
 
-- [ ] **Step 31: Store tests for Bolt 25.** (NFR3.6, NFR3.10)
+- [x] **Step 31: Store tests for Bolt 25.** (NFR3.6, NFR3.10)
   - The shared store suite gains the Bolt 25 operations.
   - Database tests:
     - `withdrawal.test.ts`: archive locks taken in order, records and pending rows atomic, a crash mid-transaction leaving everything;
@@ -701,7 +701,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Business logic
 
-- [ ] **Step 32: Withdrawal (implement).** (BR6.1 to BR6.7, BR7.2, BR11.1, AC9.3.1 to AC9.3.4, NFR8.2 to NFR8.5)
+- [x] **Step 32: Withdrawal (implement).** (BR6.1 to BR6.7, BR7.2, BR11.1, AC9.3.1 to AC9.3.4, NFR8.2 to NFR8.5)
   - `withdrawal/`:
     - **Three entry points:** by bill; by reference code, which withdraws every bill of that consent and marks the consent withdrawn so it can back no new bill (BR6.6); and all bills of a consent.
     - **Order of work:** the records transaction of Step 30 runs first; the web app then deletes the files in the same request; a failure is left to the hourly retry.
@@ -710,7 +710,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     - **Accuracy runs** that included the bill are marked for the dashboard (BR7.2), once Group 3 builds them.
   - The withdrawal routes write one access-log entry per withdrawal, with target type `withdrawal`.
 
-- [ ] **Step 33: Beta hand-over sink, quarantine and redaction of originals (implement).** (BR2.2, BR2.3, BR2.5 to BR2.7, BR3.3, BR11.6, NFR3.10, NFR7.7(b); C6 change note CN-41)
+- [x] **Step 33: Beta hand-over sink, quarantine and redaction of originals (implement).** (BR2.2, BR2.3, BR2.5 to BR2.7, BR3.3, BR11.6, NFR3.10, NFR7.7(b); C6 change note CN-41)
   - **Contract (C6, additive):** the `acceptBetaOriginal` answer gains `referenceCode`. Update `contracts/types/interfaces/c6.ts`, its schema and the DocumentIntakeStandIn, which ignores the new field.
   - **`sink/betaSink.ts`:**
     - **Refusals:** `BETA_OFF` when beta is off; `REAL_BILLS_NOT_ALLOWED` without a residency decision; `STORE_UNAVAILABLE` at 95% of the working quota, before storing anything.
@@ -723,7 +723,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
   - **Redaction of an original:** ops uploads redacted pages with Step 18's flow; saving them removes the original's BillFile rows and queues the original and its pictures; the bill goes to `awaiting-check`.
   - **Container:** test-set-quality becomes the default `betaSink` in `contracts/standins/container.ts`, unless an override is given.
 
-- [ ] **Step 34: Jobs, job driver, store-closed switch and restore logic (implement).** (NFR3.7, NFR2.2, NFR3.3; reliability-design sections 7 and 8; Q13; change note CN-49)
+- [x] **Step 34: Jobs, job driver, store-closed switch and restore logic (implement).** (NFR3.7, NFR2.2, NFR3.3; reliability-design sections 7 and 8; Q13; change note CN-49)
   - **`contracts/server/jobs/jobDriver.ts` (additive):** `startJobDriver(runner, { intervalMs: 60_000, clock })` calls `runner.runDue()` every 60 s and never awaits the previous call. case-processing adopts it later.
   - **`jobs/quarantineSweep.ts`** (`test-set-quarantine-sweep`, 1 h, job role):
     - deletes originals past `deleteBy`, with bill and consent, and DeletionEvent `quarantine-expired`;
@@ -746,7 +746,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     - step 5: return to awaiting the check every bill whose identifier check is in the access log after the backup;
     - step 6: delete objects with no row, and everything under `exports/`.
 
-- [ ] **Step 35: Business-logic, job and concurrency tests for Bolt 25.** (S13 to S19; reliability-design section 11; cicd stage 4)
+- [x] **Step 35: Business-logic, job and concurrency tests for Bolt 25.** (S13 to S19; reliability-design section 11; cicd stage 4)
   - **Unit tests, with a fake clock:**
     - withdrawal by bill, by reference code and for all bills;
     - the reference-code withdrawal blocking a new bill;
@@ -768,7 +768,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### API
 
-- [ ] **Step 36: Bolt 25 routes (implement).** (C2, CN-40, BR11.1, BR11.6)
+- [x] **Step 36: Bolt 25 routes (implement).** (C2, CN-40, BR11.1, BR11.6)
   - `test-bills/[testBillId]/withdrawal` (POST);
   - `withdrawals` (POST, by reference code; ops with step-up);
   - `quarantine` (GET list, ops);
@@ -777,7 +777,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
   Each route re-exports from `TEST_SET_ROUTES`. Regenerate the OpenAPI document.
 
-- [ ] **Step 37: Route tests for Bolt 25.** (NFR7.5, BR11.1)
+- [x] **Step 37: Route tests for Bolt 25.** (NFR7.5, BR11.1)
   - `tests/unit/test-set-quality/routes/bolt25.test.ts` covers the Step 23 checks for every new route, and also:
     - the support role refused everywhere;
     - originals reachable only through the quarantine routes, and only by ops;
@@ -786,7 +786,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Frontend slot: end-to-end route checks
 
-- [ ] **Step 38: Playwright route checks for Bolt 25.**
+- [x] **Step 38: Playwright route checks for Bolt 25.**
   - `tests/e2e/test-set-quality/bolt25.spec.ts` checks, on the production build:
     - a synthetic beta hand-over through the stand-in document-intake with beta on and a test-setup decision;
     - the quarantine list visible to ops only;
@@ -795,14 +795,14 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Environment and build configuration
 
-- [ ] **Step 39: Configuration for Group 2.**
+- [x] **Step 39: Configuration for Group 2.**
   - The `database` job runs the new test-set files; no new job is needed.
   - The container registers the three jobs of this group and the default `betaSink`.
   - `units/test-set-quality/README.md` gains the restore script usage, with synthetic stores only.
 
 #### Documentation and traceability
 
-- [ ] **Step 40: Documentation and traceability for Group 2.** (AC9.3.1 to AC9.3.4, AC9.5.2, AC9.5.3)
+- [x] **Step 40: Documentation and traceability for Group 2.** (AC9.3.1 to AC9.3.4, AC9.5.2, AC9.5.3)
   - Tick the steps.
   - Add the Group 2 rows to the test-to-AC table in `code-summary.md`.
   - Run the full unit-scoped set.

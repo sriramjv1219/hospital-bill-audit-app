@@ -115,6 +115,16 @@ export const LOG_EVENTS = {
   "test-set.labels-submitted": "info",
   "test-set.reconciled": "info",
   "test-set.health": "info",
+  // test-set-quality Bolt 25 (CN-48): withdrawals, the beta hand-over, redaction of an original,
+  // file deletions by kind, one line per job run (BR11.6) and the hourly gauges. IDs, codes,
+  // counts and durations only: never a reference code.
+  "test-set.withdrawn": "info",
+  "test-set.beta-accepted": "info",
+  "test-set.redaction-saved": "info",
+  "test-set.files-deleted": "info",
+  "test-set.file-delete-failed": "warn",
+  "test-set.job": "info",
+  "test-set.gauges": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */
@@ -128,6 +138,9 @@ export const ALERT_EVENTS = [
   "alert.consented-record-dropped",
   "alert.scheduled-job-failed",
   "alert.scheduled-job-missed",
+  // test-set-quality (observability-design section 3, alerts b and c).
+  "alert.test-set.quarantine-past-due",
+  "alert.test-set.withdrawal-incomplete",
 ] as const;
 
 /** An alert event from the closed list (BR5.6, BR6.4, BR7.2). */
@@ -158,6 +171,10 @@ export const LOG_STEPS = [
   // rules-access Bolt 12 (change note CN-15): the audit relay and the daily retention job.
   "access-log-relay",
   "access-log-retention",
+  // test-set-quality Bolt 25 (CN-48): the three jobs of Group 2.
+  "test-set-quarantine-sweep",
+  "test-set-withdrawal-retry",
+  "test-set-render",
 ] as const;
 
 /** A step name a log line may carry (NFR8.1). */

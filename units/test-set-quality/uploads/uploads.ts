@@ -16,7 +16,11 @@ import {
 import { billPageKey, billRenderKey, uploadChunkKey } from "@/units/test-set-quality/files/keys";
 import type { ObjectStore, UsageSource } from "@/units/test-set-quality/files/objectStore";
 import { checkQuota } from "@/units/test-set-quality/files/quota";
-import type { BillFileRecord, UploadSessionRecord } from "@/units/test-set-quality/model/entities";
+import type {
+  BillFileRecord,
+  TestBillRecord,
+  UploadSessionRecord,
+} from "@/units/test-set-quality/model/entities";
 import { canRegisterReal } from "@/units/test-set-quality/model/residency";
 import type { Renderer } from "@/units/test-set-quality/render/pool";
 import { isPng } from "@/units/test-set-quality/render/protocol";
@@ -71,7 +75,18 @@ function renderRequestId(): string {
   return `req_${newId("JobId").slice("job_".length)}`;
 }
 
-/** Create a session: the bill must be a consented bill awaiting the check (W1). */
+/**
+ * Whether a bill takes redacted pages: a consented bill awaiting the identifier check (W1), or a
+ * beta bill still awaiting the redaction of its original (W8; BR2.6).
+ */
+export function takesPages(bill: Pick<TestBillRecord, "source" | "state">): boolean {
+  return (
+    (bill.source === "consented" && bill.state === "awaiting-check") ||
+    (bill.source === "beta" && bill.state === "awaiting-redaction")
+  );
+}
+
+/** Create a session: the bill must take pages (consented awaiting the check, or beta in redaction). */
 export function createUpload(
   deps: UploadDeps,
   raw: unknown,
@@ -107,7 +122,7 @@ export function createUpload(
         return fail("REAL_BILLS_NOT_ALLOWED", "no residency decision is in force");
       }
       const bill = await tx.bill(i.testBillId);
-      if (!bill || bill.state !== "awaiting-check" || bill.source !== "consented") {
+      if (!bill || !takesPages(bill)) {
         return fail("NOT_FOUND", "no test bill awaiting its pages");
       }
       const files = await tx.billFiles(i.testBillId);
@@ -307,8 +322,7 @@ export function completeUpload(
         return fail("NOT_FOUND", "no open upload");
       const bill = await tx.bill(upload.testBillId, { forUpdate: true });
       // The bill may have been withdrawn or deleted while the page streamed.
-      if (!bill || bill.state !== "awaiting-check")
-        return fail("NOT_FOUND", "the bill no longer takes pages");
+      if (!bill || !takesPages(bill)) return fail("NOT_FOUND", "the bill no longer takes pages");
       await tx.insertBillFile(record);
       await tx.updateBill({ ...bill, redactedBy: i.staffId });
       await tx.updateUpload({ ...current, state: "completed", closedAt: instantOf(deps.clock) });

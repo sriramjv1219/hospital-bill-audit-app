@@ -214,6 +214,7 @@ function internalAccess(config: RuntimeConfig, overrides: ContainerOverrides): I
 function testSetQualityFor(
   rulesAccess: RulesAccessUnit,
   overrides: ContainerOverrides,
+  betaEnabled: boolean,
 ): TestSetQualityUnit {
   const config = readTestSetConfig(overrides.testSetEnv ?? process.env);
   if (!config.ok)
@@ -260,6 +261,7 @@ function testSetQualityFor(
     declaredChecks: new Set(CHECK_DECLARATIONS.map((d) => d.checkId)),
     ...(config.value.storeClosed ? { storeClosed: true } : {}),
     ...(process.env.NODE_ENV ? { nodeEnv: process.env.NODE_ENV } : {}),
+    betaEnabled,
   });
 }
 
@@ -268,7 +270,8 @@ function testSetQualityFor(
  * wired in the launch profile (BR10.6); the reader gateway's readers are on the profile's
  * allow-list and approved for its tier (BR9.4, NFR19.1); a current identifier key is held
  * (bill-analysis NFR7.2); every registry owner is wired and declares exactly its registry entries
- * (BR5.3, BR5.8). The two scheduled jobs are registered with the worker (D-CD9).
+ * (BR5.3, BR5.8). The scheduled jobs, test-set-quality's three among them, are registered with
+ * the worker (D-CD9).
  */
 export function createContainer(
   config: RuntimeConfig,
@@ -302,10 +305,17 @@ export function createContainer(
   if (!ring.ok) throw new StartupRefused("no current identifier key (NFR7.2)");
   const adapter: BillReaderAdapter = gateway.value;
   const tempFiles = new TempFileStore(config.tmpRoot);
+  const rulesAccess = createRulesAccess({
+    store: new InMemoryRulesAccessStore(),
+    access: internalAccess(config, overrides),
+  });
+  const betaEnabled = overrides.betaEnabled ?? config.betaEnabled;
+  const testSetQuality = testSetQualityFor(rulesAccess, overrides, betaEnabled);
+  // test-set-quality is the beta sink unless a test passes its own (code-generation Step 33).
   const documentIntake = new DocumentIntakeStandIn({
     tempFiles,
-    betaEnabled: overrides.betaEnabled ?? config.betaEnabled,
-    betaSink: overrides.betaSink,
+    betaEnabled,
+    betaSink: overrides.betaSink ?? testSetQuality,
     betaConsentFor: overrides.betaConsentFor,
   });
   const billAnalysis = createBillAnalysis({
@@ -313,11 +323,6 @@ export function createContainer(
     vault: new IdentifierVault(ring.value),
     gateway: gateway.value,
   });
-  const rulesAccess = createRulesAccess({
-    store: new InMemoryRulesAccessStore(),
-    access: internalAccess(config, overrides),
-  });
-  const testSetQuality = testSetQualityFor(rulesAccess, overrides);
   const findingsReport = createFindingsReport({
     store: new InMemoryReportStore(),
     rulesAccess: {
@@ -394,6 +399,8 @@ export function createContainer(
     feedbackInsights.deletionJob,
     rulesAccess.access.relay,
     rulesAccess.access.retention,
+    // test-set-quality's quarantine sweep, withdrawal retry and render job (Step 34).
+    ...testSetQuality.jobs,
   ]) {
     const registered = caseProcessing.runner.register(job);
     if (!registered.ok) throw new StartupRefused("scheduled job could not be registered (BR6.1)");

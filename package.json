@@ -35,6 +35,7 @@
     "test:s3:down": "node scripts/test-set-quality/test-s3.mjs down",
     "test-set-quality:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/test-set-quality/migrate.ts",
     "test-set-quality:fixtures": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/test-set-quality/make-fixtures.ts",
+    "test-set-quality:restore": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/test-set-quality/restore.ts",
     "renderer:build": "node renderer/build.mjs",
     "renderer:lock": "node scripts/renderer-lock.mjs",
     "test:renderer": "jest -c jest.renderer.config.ts tests/renderer",

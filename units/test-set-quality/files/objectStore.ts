@@ -48,6 +48,14 @@ export interface ObjectStore {
   delete(key: string): Promise<Result<void>>;
   /** Keys under a prefix (job credential only). */
   list(prefix: string): Promise<Result<string[]>>;
+  /** Keys under a prefix with their last-modified times, for the orphan sweep (job credential only). */
+  listObjects(prefix: string): Promise<Result<ListedObject[]>>;
+}
+
+/** One listed object: its key and when it was last written (ISO 8601, UTC). */
+export interface ListedObject {
+  readonly key: string;
+  readonly lastModified: string;
 }
 
 /** What the quota check reads: the bytes in use in a bucket. */

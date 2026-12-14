@@ -28,6 +28,10 @@ export const TEST_SET_OPERATIONS = [
   "readDifferences",
   "reconcile",
   "withdraw",
+  "withdrawByReferenceCode",
+  "listQuarantine",
+  "readQuarantinePage",
+  "completeRedaction",
   "acceptBetaOriginal",
   "importAccuracyRun",
   "promote",
@@ -60,6 +64,18 @@ export const TEST_SET_OUTCOMES = [
   "ALREADY_IN_FORCE",
   "NOT_IMPLEMENTED",
   "INTERNAL",
+  // Bolt 25: a sink retry, job outcomes and the kinds of file deletion (BR11.6).
+  "retry",
+  "failed",
+  "withdrawal",
+  "redaction",
+  "orphan",
+  "identifier-found",
+  "quarantine-expired",
+  "archive-withdrawn",
+  "archive-expired",
+  "upload-abandoned",
+  "lost-in-restore",
 ] as const;
 /** An outcome a test-set line carries. */
 export type TestSetOutcome = (typeof TEST_SET_OUTCOMES)[number];
