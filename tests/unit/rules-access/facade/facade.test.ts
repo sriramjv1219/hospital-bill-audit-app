@@ -47,6 +47,9 @@ const implemented = [
   "listChanges",
   "listOverdue",
   "anonymiseAccount",
+  // test-set-quality Bolt 26 (CN-43, CN-44):
+  "promotionBasis",
+  "checkAccess",
 ];
 /** Every operation is built: none answers NOT_IMPLEMENTED any more (plan Step 26). */
 const later: string[] = [];

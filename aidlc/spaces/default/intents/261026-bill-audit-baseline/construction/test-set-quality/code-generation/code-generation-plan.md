@@ -812,7 +812,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Contracts and rules-access (cross-unit)
 
-- [ ] **Step 41: Contract and rules-access changes for Bolt 26 (implement).** (FS section 10, CN-TQ5, CN-TQ6, FD R-14, RF1 A, NFR16.1; change notes CN-43 to CN-46, Q10, Q15)
+- [x] **Step 41: Contract and rules-access changes for Bolt 26 (implement).** (FS section 10, CN-TQ5, CN-TQ6, FD R-14, RF1 A, NFR16.1; change notes CN-43 to CN-46, Q10, Q15)
   - **Errors:** add `RUN_BILLS_INVALID`, `ALREADY_IMPORTED`, `SERVICE_NOT_APPROVED`, `LIBRARY_CHANGED` (409) and `EXPORT_TOO_LARGE`.
   - **C13 `promotionBasis(checkId, sinceVersion)` (Q10):**
     - it answers `{ versionInForce, lastNonPromotionVersion, changedSinceRun, checkState, promotionRecordId? }`;
@@ -832,7 +832,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
   - **`operations.ts` and `units.ts`:** typed `ImportAccuracyRunInput`, `PromoteInput`, `StartExportInput`, `ExportPartInput`, and a typed `TestSetDashboard` result in place of `Record<string, unknown>`.
   - **`migrations/0005_test_set_access.sql` (rules-access):** widens the `access_log.action` and `target_type` CHECK lists to the Step 3 values, in one transaction, run by the rules-access runner.
 
-- [ ] **Step 42: Tests for Step 41.** (NFR3.4, NFR16.1)
+- [x] **Step 42: Tests for Step 41.** (NFR3.4, NFR16.1)
   - **`tests/unit/rules-access/changes/promotionAndSync.test.ts`:**
     - the lock test: an approval waits on the library lock, a promotion with the old `expectedVersionInForce` then runs, and it is refused `LIBRARY_CHANGED` with no record used;
     - a matching version succeeds;
@@ -849,7 +849,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Data model and database
 
-- [ ] **Step 43: Data model for Bolt 26 (implement).** (BR7.1 to BR7.5, BR8.1 to BR8.12, BR9.1 to BR9.5, RF1 A, RF2 A, FD R-14)
+- [x] **Step 43: Data model for Bolt 26 (implement).** (BR7.1 to BR7.5, BR8.1 to BR8.12, BR9.1 to BR9.5, RF1 A, RF2 A, FD R-14)
   - `model/` adds the AccuracyRun import record (from C5 `AccuracyRunResult`), PromotionRecord (`pending`, `applied`, `failed` with reason `basis-changed` or `not-applied`), and AccuracyExport.
   - **`gate(check, run, newerRuns, basis)`**, pure, answers the ordered shortfalls:
     - `library-changed-since-run`;
@@ -863,7 +863,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
   - Dashboard figures: BR9.1 to BR9.4, the 95% and 90% flags, the runs affected by a withdrawal.
   - Export sizing with a tar-header margin. The `partsServed` bitset helpers.
 
-- [ ] **Step 44: Migration 0004 (implement).** (NFR7.10, NFR7.11; security-design section 8; infra R-12, R-13)
+- [x] **Step 44: Migration 0004 (implement).** (NFR7.10, NFR7.11; security-design section 8; infra R-12, R-13)
   - `migrations/test-set/0004_runs_promotions_exports.sql`:
     - creates the accuracy-run, promotion-record and AccuracyExport tables;
     - `UNIQUE (checkId) WHERE status = 'pending'`;
@@ -872,7 +872,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     - export-role grants for the claim, the final transaction and AccuracyExport inserts;
     - the `building` to `failed` move for the export role.
 
-- [ ] **Step 45: Data model and migration tests for Bolt 26.** (S20 to S23, BR7 to BR9)
+- [x] **Step 45: Data model and migration tests for Bolt 26.** (S20 to S23, BR7 to BR9)
   - Unit tests of the gate, one for each shortfall and boundary:
     - 9, 10, 29 and 30 bills;
     - a precision exactly at the target;
@@ -885,7 +885,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Data access
 
-- [ ] **Step 46: Store additions for Bolt 26 (implement).** (infra R-12, R-13, R-14)
+- [x] **Step 46: Store additions for Bolt 26 (implement).** (infra R-12, R-13, R-14)
   - In-memory and pg stores gain:
     - run import, refused `ALREADY_IMPORTED` the second time;
     - promotion record insert, where a duplicate pending insert is answered `LIBRARY_BUSY`;
@@ -904,7 +904,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     5. insert AccuracyExport.
   - **Part record:** one statement, `partsServed = partsServed | bit`, which sets `downloaded` when every bit is set, only while the state is `ready` with the same `readyGeneration`. It answers the resulting state.
 
-- [ ] **Step 47: Store tests for Bolt 26.**
+- [x] **Step 47: Store tests for Bolt 26.**
   - The shared store suite gains these operations.
   - Database tests:
     - `promotion.test.ts`: two promotions at once leave one pending record and one `LIBRARY_BUSY`;
@@ -917,7 +917,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Business logic
 
-- [ ] **Step 48: Import, promotion and settle (implement).** (BR7.1 to BR7.5, BR8.1 to BR8.12, NFR3.4, NFR3.5, NFR19.1; CN-TQ3, CN-TQ4 recorded only)
+- [x] **Step 48: Import, promotion and settle (implement).** (BR7.1 to BR7.5, BR8.1 to BR8.12, NFR3.4, NFR3.5, NFR19.1; CN-TQ3, CN-TQ4 recorded only)
   - **`import/`** reads the C5 file in order: version (`SCHEMA_VERSION_UNKNOWN`), then the strict schema, then the bill checks. Each run bill must exist and be in the set at the run's time (`RUN_BILLS_INVALID`). A run on real bills is refused `SERVICE_NOT_APPROVED` unless every service it names has a recorded processor approval. A run is imported once.
   - **`promotion/promote.ts`**, the two-read sequence of reliability-design section 2:
     1. basis 1;
@@ -931,7 +931,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
   - **`promotion/settle.ts`** runs on any read of a pending record 2 minutes or more old, and as `test-set-promotion-settle` (1 h, job role). It marks the record `applied` if the check is live with this record ID, otherwise `failed` with `not-applied`. A record still pending after a run emits the event for alert (d).
   - CN-TQ4 (accuracy-runner's real-bill mode) is not built here. See the follow-ups.
 
-- [ ] **Step 49: Dashboard (implement).** (BR9.1 to BR9.5, AC10.3.1, AC10.3.2, AC9.4.1, AC9.4.3, AC9.4.4, AC9.4.7, NFR1.3)
+- [x] **Step 49: Dashboard (implement).** (BR9.1 to BR9.5, AC10.3.1, AC10.3.2, AC9.4.1, AC9.4.3, AC9.4.4, AC9.4.7, NFR1.3)
   - `dashboard/` builds the typed `TestSetDashboard`:
     - per-check figures from the latest valid run;
     - line reading per format with the 95% and 90% flags;
@@ -940,7 +940,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     - pending promotions;
     - `groupedRatings` from feedback-insights with a 15 s limit, falling back to "ratings unavailable" (BR9.5).
 
-- [ ] **Step 50: Export (implement).** (CN-TQ2, BR11.3, NFR7.11, NFR8.5, NFR1.5, NFR14.5; security-design section 6; infra R-12 to R-14)
+- [x] **Step 50: Export (implement).** (CN-TQ2, BR11.3, NFR7.11, NFR8.5, NFR1.5, NFR14.5; security-design section 6; infra R-12 to R-14)
   - Add `tar-stream` and `@types/tar-stream` at exact versions. Run `npm audit` and `npm audit signatures`.
   - **`export/start.ts`:**
     - ops with step-up;
@@ -962,7 +962,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     - `NOT_FOUND` after `expiresAt`, after `downloaded`, or after `withdrawn`.
   - The export sweep rules of security-design section 6 are already in the orphan sweep (Step 34). `failed` archives are swept, and their rows are deleted after 30 days.
 
-- [ ] **Step 51: Business-logic and race tests for Bolt 26.** (S20 to S23, NFR3.4, NFR3.5; cicd stages 2 and 4)
+- [x] **Step 51: Business-logic and race tests for Bolt 26.** (S20 to S23, NFR3.4, NFR3.5; cicd stages 2 and 4)
   - **Unit tests, with a fake rules-access and a fake clock:**
     - **Import:** read order, each refusal, `ALREADY_IMPORTED`.
     - **Promotion two-read sequence:** a gate failure writes nothing; basis 2 differing gives `basis-changed`; `LIBRARY_CHANGED` gives `basis-changed`; a `setCheckLive` time-out leaves the record pending, and it settles at 2 minutes and hourly.
@@ -982,7 +982,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### API
 
-- [ ] **Step 52: Bolt 26 routes (implement).** (C2, CN-40, CN-TQ2)
+- [x] **Step 52: Bolt 26 routes (implement).** (C2, CN-40, CN-TQ2)
   - `accuracy-runs` (POST import, 4 MiB; GET list);
   - `accuracy-runs/[runId]` (GET);
   - `promotions` (POST, ops with step-up; GET list);
@@ -994,7 +994,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
   Regenerate the OpenAPI document.
 
-- [ ] **Step 53: Route tests for Bolt 26.** (NFR7.5, NFR7.11)
+- [x] **Step 53: Route tests for Bolt 26.** (NFR7.5, NFR7.11)
   - `tests/unit/test-set-quality/routes/bolt26.test.ts` covers the Step 23 checks, and also:
     - `PROMOTION_GATE_FAILED` with the ordered shortfall list;
     - `EXPORT_TOO_LARGE`;
@@ -1005,7 +1005,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Frontend slot: end-to-end route checks
 
-- [ ] **Step 54: Playwright route checks for Bolt 26.**
+- [x] **Step 54: Playwright route checks for Bolt 26.**
   - `tests/e2e/test-set-quality/bolt26.spec.ts`, on the production build:
     - import a synthetic C5 file;
     - a promotion is refused with `no-real-bills` (RF2 A: synthetic runs never promote);
@@ -1014,14 +1014,14 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Environment and build configuration
 
-- [ ] **Step 55: Alert definitions and the local evaluator (implement).** (NFR18.1 to NFR18.3, NFR13.1; monitoring-design alerts (a) to (l); Q11)
+- [x] **Step 55: Alert definitions and the local evaluator (implement).** (NFR18.1 to NFR18.3, NFR13.1; monitoring-design alerts (a) to (l); Q11)
   - **`monitoring/alerts/test-set-quality.yml`** is written in the JSON-compatible subset of YAML. It names the event or metric, condition, window, severity and route for:
     - (a) `alert.scheduled-job-failed` and `alert.scheduled-job-missed` for the five jobs;
     - (b) to (g) and (i) to (l) by their `alert.test-set.*` names;
     - (h) documented as raised by document-intake, with this unit's request counter.
   - **`scripts/test-set-quality/check-alerts.ts`** reads the definitions with `JSON.parse`, takes a synthetic event stream, and answers the fire and clear times.
 
-- [ ] **Step 56: Alert tests.** (cicd stage 6 "Alert tests")
+- [x] **Step 56: Alert tests.** (cicd stage 6 "Alert tests")
   - `tests/unit/test-set-quality/alerts/`: each alert (a) to (l) fires at its threshold and clears afterwards. The named cases are:
     - a `failed` archive raises (j) and not (e);
     - a `ready` archive past 2 hours raises (e);
@@ -1030,14 +1030,14 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
     - (l) fires after 10 minutes without a probe result, which (g) alone cannot see.
   - These tests run in the stage 1 Jest job with no path filter.
 
-- [ ] **Step 57: Timing and load tests and the performance job (implement, then run).** (NFR1.1 to NFR1.6, NFR2.1, NFR2.2, NFR14.1; performance-design section 9; cicd "test-set-quality-performance")
+- [x] **Step 57: Timing and load tests and the performance job (implement, then run).** (NFR1.1 to NFR1.6, NFR2.1, NFR2.2, NFR14.1; performance-design section 9; cicd "test-set-quality-performance")
   - `jest.test-set-quality-perf.config.ts` (testMatch `tests/perf/test-set-quality/**`, one worker) and `tests/perf/test-set-quality/`.
     - **Short form:** page open; one chunk; a page completion with a 25,000,000-byte synthetic PDF; a list at 2,000 bills; a 200 MB export; a 10-minute hourly job beside the one-minute jobs on a fake clock.
     - **Full form:** adds a 2 GiB export, the coverage report and the dashboard at 2,000 bills, and 5 staff at once at 10 times the pilot volume.
   - Results are written to `perf-results/test-set-quality.json` and compared with performance-design section 9. A miss is reported; it fails the job only when a test errors.
   - Seeding uses synthetic bills only, through `scripts/test-set-quality/make-fixtures.ts --seed 2000`.
 
-- [ ] **Step 58: CI configuration for Group 3.** (cicd stages 4 and 6)
+- [x] **Step 58: CI configuration for Group 3.** (cicd stages 4 and 6)
   - New job `test-set-quality-performance`, written like `findings-report-performance`. It always runs and reports. Its path filter is the database job's test-set paths plus `tests/perf/test-set-quality/`, `jest.test-set-quality-perf.config.ts`, `package-lock.json` and `.github/workflows/checks.yml`. It runs:
     1. its own `test:db:up` and `test:s3:up`;
     2. the seed;
@@ -1050,7 +1050,7 @@ jest.renderer.config.ts, jest.test-set-quality-perf.config.ts
 
 #### Documentation and traceability
 
-- [ ] **Step 59: Documentation, traceability and change notes.** (all ACs of the unit)
+- [x] **Step 59: Documentation, traceability and change notes.** (all ACs of the unit)
   - Record change notes CN-39 to CN-52 in `inception/contract-design/contract-summary.md` as additive changes, each naming its step.
   - Add the Group 3 rows to the test-to-AC table in `code-summary.md`.
   - Tick every step.

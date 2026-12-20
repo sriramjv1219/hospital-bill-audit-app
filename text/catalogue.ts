@@ -51,6 +51,15 @@ const ERROR_TEXT = {
   "error.labels-incomplete": "Both labels are needed before the bill can be reconciled.",
   "error.already-reconciled": "This bill has already been reconciled.",
   "error.already-in-force": "A residency decision is already in force.",
+  // test-set-quality (U10, Bolt 26; change notes CN-39 and CN-45). Staff-facing.
+  "error.run-bills-invalid":
+    "This result names a bill that is not registered or was withdrawn before the run.",
+  "error.already-imported": "This accuracy run has already been imported.",
+  "error.service-not-approved":
+    "This run read real bills on a service that is not approved for them.",
+  "error.library-changed":
+    "The rule library changed while this was being done. Please check the run and try again.",
+  "error.export-too-large": "This selection is larger than 2 GiB. Please choose fewer bills.",
 } as const;
 
 /** Labels and sentences on the skeleton screens and around the report's own wording. */

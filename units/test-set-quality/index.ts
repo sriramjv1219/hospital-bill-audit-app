@@ -1,16 +1,17 @@
 // The test-set-quality unit (U10): the C14 facade and the C6 BetaHandoverSink, built by
 // `createTestSetQuality` over its own store, file area and renderer (code-generation Step 1).
-// Server only. Operations of Group 3 answer NOT_IMPLEMENTED until their step.
+// Server only.
 import "@/units/test-set-quality/boundary";
 import type { Result } from "@/contracts/types/errors";
+import type { AccuracyRunId, ExportId, StaffId, TestBillId, UploadId } from "@/contracts/types/ids";
+import type { GroupedRatings } from "@/contracts/types/shapes";
 import type {
-  AccuracyRunId,
-  PromotionId,
-  StaffId,
-  TestBillId,
-  UploadId,
-} from "@/contracts/types/ids";
-import type {
+  AccuracyRunDetail,
+  AccuracyRunSummary,
+  ExportPartFile,
+  ExportView,
+  PromotionView,
+  TestSetDashboard,
   CoverageReport,
   LabelDifference,
   LabelledBillValidator,
@@ -22,7 +23,6 @@ import type {
   TestPageFile,
   TestSetQuality,
 } from "@/contracts/types/interfaces/units";
-import { notImplemented } from "@/contracts/server/errors/result";
 import type { AcceptBetaOriginalAnswer } from "@/contracts/types/interfaces/c6";
 import type {
   CompleteRedactionInput,
@@ -65,6 +65,14 @@ import { withdrawalRetryJob } from "@/units/test-set-quality/jobs/withdrawalRetr
 import { RenderJob } from "@/units/test-set-quality/render/renderJob";
 import { restoreTestSet, type RestoreReport } from "@/units/test-set-quality/restore/restore";
 import { registerTestSetQualityLabels } from "@/units/test-set-quality/telemetry/labels";
+import * as runs from "@/units/test-set-quality/import/importRun";
+import * as promotion from "@/units/test-set-quality/promotion/promote";
+import { promotionSettleJob } from "@/units/test-set-quality/promotion/settle";
+import * as board from "@/units/test-set-quality/dashboard/dashboard";
+import * as exportStart from "@/units/test-set-quality/export/start";
+import { readExportPart } from "@/units/test-set-quality/export/parts";
+import { ExportJob } from "@/units/test-set-quality/export/claim";
+import type { BuilderHooks } from "@/units/test-set-quality/export/builder";
 
 /** What the unit is built with; the container passes every part (composition root). */
 export interface TestSetQualityDeps {
@@ -91,6 +99,16 @@ export interface TestSetQualityDeps {
   readonly nodeEnv?: string;
   /** The beta setting (BR2.7): the sink refuses with BETA_OFF when it is off. */
   readonly betaEnabled?: boolean;
+  /** The export file credential's view (`bills/` read, `exports/` write); default `files`. */
+  readonly exportFiles?: ObjectStore;
+  /** feedback-insights' `groupedRatings` (C12), bound lazily by the container (BR9.5). */
+  readonly ratings?: () => Promise<Result<GroupedRatings>>;
+  /** The dashboard's longest wait for the ratings: 15 s; tests pass less. */
+  readonly ratingsTimeoutMs?: number;
+  /** The promotion's longest wait for `setCheckLive`: 30 s; tests pass less. */
+  readonly setCheckLiveTimeoutMs?: number;
+  /** Test seams of the export build (race tests only). */
+  readonly exportHooks?: BuilderHooks;
 }
 
 type Deps = register.RegisterDeps &
@@ -205,11 +223,18 @@ export class TestSetQualityUnit implements TestSetQuality {
   private render?: RenderJob;
 
   /**
-   * The three Group 2 jobs (Step 34): the hourly quarantine sweep and withdrawal retry, and the
-   * one-minute render job. The container registers them with the worker's runner.
+   * The five jobs: the hourly quarantine sweep, withdrawal retry and promotion settle, and the
+   * one-minute render and export-claim jobs (Steps 34, 48 and 50). The container registers them
+   * with the worker's runner.
    */
   get jobs(): readonly ScheduledJob[] {
-    return [quarantineSweepJob(this.ops), withdrawalRetryJob(this.ops), this.renderJob.job];
+    return [
+      quarantineSweepJob(this.ops),
+      withdrawalRetryJob(this.ops),
+      this.renderJob.job,
+      promotionSettleJob(this.ops),
+      this.exportJob.job,
+    ];
   }
 
   /** Steps 2 to 6 of the restore checklist, on this unit's store and file area (closed store only). */
@@ -251,18 +276,64 @@ export class TestSetQualityUnit implements TestSetQuality {
   acceptBetaOriginal(input: unknown): Promise<Result<AcceptBetaOriginalAnswer>> {
     return sink.acceptBetaOriginal(this.ops, input);
   }
-  /** Group 3 (Bolt 26). */
-  async importAccuracyRun(): Promise<Result<{ accuracyRunId: AccuracyRunId }>> {
-    return notImplemented();
+  /** W8: imports one accuracy-runner result file (BR7.1 to BR7.5). */
+  importAccuracyRun(input: unknown): Promise<Result<{ accuracyRunId: AccuracyRunId }>> {
+    return runs.importAccuracyRun(this.ops, input);
   }
-  /** Group 3 (Bolt 26). */
-  async promote(): Promise<Result<{ promotionId: PromotionId }>> {
-    return notImplemented();
+  /** Every imported run, newest first, with its withdrawn bills (BR7.5; AC9.3.2). */
+  listAccuracyRuns(
+    input: TestSetStaffInput,
+  ): Promise<Result<{ runs: readonly AccuracyRunSummary[] }>> {
+    return runs.listAccuracyRuns(this.ops, input);
   }
-  /** Group 3 (Bolt 26). */
-  async dashboard(): Promise<Result<Record<string, unknown>>> {
-    return notImplemented();
+  /** One run with its per-check figures (BR7.5). */
+  readAccuracyRun(input: unknown): Promise<Result<AccuracyRunDetail>> {
+    return runs.readAccuracyRun(this.ops, input);
   }
+  /** W9: the promotion gate and the two-read sequence (BR8.1 to BR8.12); ops with step-up. */
+  promote(input: unknown): Promise<Result<PromotionView>> {
+    return promotion.promote(this.ops, input);
+  }
+  /** Every promotion record, newest first, with its withdrawn bills (AC9.3.3). */
+  listPromotions(
+    input: TestSetStaffInput,
+  ): Promise<Result<{ promotions: readonly PromotionView[] }>> {
+    return promotion.listPromotions(this.ops, input);
+  }
+  /** One promotion record, settled first when pending 2 minutes or more (BR8.12). */
+  readPromotion(input: unknown): Promise<Result<PromotionView>> {
+    return promotion.readPromotion(this.ops, input);
+  }
+  /** W10: the dashboard (BR9.1 to BR9.5). */
+  dashboard(input: unknown): Promise<Result<TestSetDashboard>> {
+    return board.dashboard(this.ops, input);
+  }
+  /** W12: starts an export of reconciled, in-set real bills (BR11.3); ops with step-up. */
+  startExport(input: unknown): Promise<Result<{ exportId: ExportId }>> {
+    return exportStart.startExport(this.ops, input);
+  }
+  /** An export's state, to the account that started it only (R-13). */
+  readExport(input: unknown): Promise<Result<ExportView>> {
+    return exportStart.readExport(this.ops, input);
+  }
+  /** One part of a ready export (CN-TQ2; R-14). */
+  readExportPart(input: unknown): Promise<Result<ExportPartFile>> {
+    return readExportPart(this.ops, input);
+  }
+
+  /** The export-claim job, with its background builds (tests wait on `exportJob.idle()`). */
+  get exportJob(): ExportJob {
+    this.exports ??= new ExportJob({
+      store: this.deps.store,
+      files: this.deps.exportFiles ?? this.deps.files,
+      clock: this.clock,
+      validateLabelledBill: this.deps.validateLabelledBill,
+      ...(this.deps.storeClosed ? { storeClosed: true } : {}),
+      ...(this.deps.exportHooks ? { hooks: this.deps.exportHooks } : {}),
+    });
+    return this.exports;
+  }
+  private exports?: ExportJob;
 }
 
 /** Builds the test-set-quality unit (C14 and the C6 beta sink). */

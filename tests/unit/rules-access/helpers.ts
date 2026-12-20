@@ -95,7 +95,7 @@ export async function applyEdits(
   options: {
     by?: StaffId;
     reason?: string;
-    kind?: "edit" | "import" | "declaration-sync";
+    kind?: "edit" | "import" | "declaration-sync" | "promotion";
     rules?: EditRules;
     now?: Date;
   } = {},

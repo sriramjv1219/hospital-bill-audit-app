@@ -17,6 +17,11 @@
  *
  * Usage: `npx tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs
  * scripts/test-set-quality/make-fixtures.ts [--check]`.
+ *
+ * `--seed <n>` (code-generation Step 57) instead writes the timing tests' seed of `n` synthetic
+ * bill registrations (at most 2,000, the `registerSyntheticSet` limit) to `PERF_SEED_FILE`, under
+ * the git-ignored `perf-results/`. The timing tests register it into their own database. It is
+ * deterministic, made-up and never committed.
  */
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -118,7 +123,54 @@ export function fixtureFiles(): Map<string, Uint8Array> {
   return files;
 }
 
+/** Where `--seed` writes the timing tests' seed, relative to the repository root (git-ignored). */
+export const PERF_SEED_FILE = "perf-results/test-set-quality-seed.json";
+
+const SEED_STATES = ["kerala", "karnataka", "tamil-nadu", "maharashtra", "delhi"];
+const SEED_HOSPITALS = ["private", "trust", "government"];
+const SEED_PROCEDURES = ["appendectomy", "cataract", "knee-replacement", "angioplasty"];
+
+/**
+ * The timing tests' seed (Step 57): `count` synthetic bill registrations with made-up IDs,
+ * coverage spread over a few states, hospital types and procedures, and made-up answer-key
+ * fingerprints. Deterministic: the same count gives the same seed.
+ */
+export function perfSeed(count: number) {
+  if (!Number.isInteger(count) || count < 1 || count > 2000)
+    throw new Error("the seed holds 1 to 2,000 bills");
+  const hash = (text: string) => createHash("sha256").update(text).digest();
+  const bills = Array.from({ length: count }, (_, i) => {
+    const pdf = i % 3 !== 0;
+    return {
+      testBillId: `tbl_${hash(`perf-seed-bill-${i}`).toString("base64url").slice(0, 22)}`,
+      coverage: {
+        documentFormat: pdf ? "pdf" : "photo",
+        captureQuality: pdf ? "digital" : "good",
+        indianState: SEED_STATES[i % SEED_STATES.length],
+        hospitalType: SEED_HOSPITALS[i % SEED_HOSPITALS.length],
+        procedureType: SEED_PROCEDURES[i % SEED_PROCEDURES.length],
+        billType: "final",
+        hasDischargeSummary: i % 2 === 0,
+      },
+      answerKey: {
+        fingerprint: hash(`perf-seed-answer-key-${i}`).toString("hex"),
+        generatorVersion: "accuracy-gen-1",
+      },
+    };
+  });
+  return { schemaVersion: 1 as const, notice: SYNTHETIC_NOTICE, bills };
+}
+
+async function writeSeed(count: number): Promise<void> {
+  const target = path.resolve(PERF_SEED_FILE);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, json(perfSeed(count)));
+  console.log(`wrote ${count} synthetic seed bills to ${PERF_SEED_FILE}`);
+}
+
 async function main(): Promise<void> {
+  const seedAt = process.argv.indexOf("--seed");
+  if (seedAt >= 0) return writeSeed(Number(process.argv[seedAt + 1]));
   const check = process.argv.includes("--check");
   const root = path.resolve(FIXTURE_DIR);
   const stale: string[] = [];

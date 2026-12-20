@@ -157,10 +157,12 @@ describe("case-processing stand-in", () => {
       "consented-record-deletion",
       "access-log-relay",
       "access-log-retention",
-      // test-set-quality Step 34.
+      // test-set-quality Steps 34, 48 and 50.
       "test-set-quarantine-sweep",
       "test-set-withdrawal-retry",
       "test-set-render",
+      "test-set-promotion-settle",
+      "test-set-export-build",
     ]);
     const job = {
       name: "another-job",

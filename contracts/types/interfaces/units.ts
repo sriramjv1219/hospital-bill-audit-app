@@ -14,6 +14,7 @@ import type {
   CheckId,
   CheckRunId,
   CorrectionId,
+  ExportId,
   FileId,
   JobId,
   LineId,
@@ -27,6 +28,7 @@ import type {
   UploadId,
 } from "@/contracts/types/ids";
 import type {
+  AccuracyRunResult,
   CaseView,
   CheckOutcome,
   ConsentedClinicalSummary,
@@ -388,6 +390,12 @@ export type ApproveChangeInput = In<typeof Ops.ApproveChangeInput>;
 export type WithdrawChangeInput = In<typeof Ops.WithdrawChangeInput>;
 /** Input of `setCheckLive` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type SetCheckLiveInput = In<typeof Ops.SetCheckLiveInput>;
+/** Input of `promotionBasis` (C13 additive, CN-44), derived from its schema (NFR7.1). */
+export type PromotionBasisInput = In<typeof Ops.PromotionBasisInput>;
+/** What `promotionBasis` answers (C13 additive, CN-44; test-set-quality BR8.11, RF1 A). */
+export type PromotionBasis = In<typeof Ops.PromotionBasis>;
+/** Input of `checkAccess` (C13 additive, CN-TQ5; CN-43), derived from its schema (NFR7.1). */
+export type CheckAccessInput = In<typeof Ops.CheckAccessInput>;
 /** Input of `switchCheckState` (C13 rules-access; CN-16), derived from its schema (NFR7.1). */
 export type SwitchCheckStateInput = In<typeof Ops.SwitchCheckStateInput>;
 /** Input of `syncDeclarations` (C13 rules-access; CN-16), derived from its schema (NFR7.1). */
@@ -457,8 +465,19 @@ export interface RulesAccess {
   /** Errors: NOT_APPROVED, MISSING_PROVENANCE, STEP_UP_REQUIRED, LIBRARY_BUSY. */
   approveChange(input: ApproveChangeInput): Promise<Result<{ ruleLibraryVersion: string }>>;
   withdrawChange(input: WithdrawChangeInput): Promise<Result<void>>;
-  /** Errors: PROMOTION_REQUIRED, ROLE_DENIED, STEP_UP_REQUIRED. */
-  setCheckLive(input: SetCheckLiveInput): Promise<Result<void>>;
+  /**
+   * Answers the version it published (Q15). Errors: PROMOTION_REQUIRED, ROLE_DENIED,
+   * STEP_UP_REQUIRED, LIBRARY_CHANGED (the version in force is not `expectedVersionInForce`,
+   * compared inside the library lock; CN-TQ6, CN-45), LIBRARY_BUSY, NOT_FOUND.
+   */
+  setCheckLive(input: SetCheckLiveInput): Promise<Result<{ ruleLibraryVersion: string }>>;
+  /**
+   * The library facts a promotion needs, from one store read (CN-44; test-set-quality BR8.11).
+   * `changedSinceRun` is true only when a version published after `sinceVersion` holds a change of
+   * a kind other than `promotion` (RF1 A). Errors: NOT_FOUND (no version yet, the check has no
+   * stored row, or `sinceVersion` is not a published version), STORE_UNAVAILABLE.
+   */
+  promotionBasis(input: PromotionBasisInput): Promise<Result<PromotionBasis>>;
   /** "Switch now" (CN-16; BR4.6): proposed and approved at once. Errors: PROMOTION_REQUIRED, ROLE_DENIED, STEP_UP_REQUIRED. */
   switchCheckState(input: SwitchCheckStateInput): Promise<Result<{ ruleLibraryVersion: string }>>;
   /** The declaration sync (CN-16; BR4.2, BR4.3): its own version, or none when nothing differs. */
@@ -481,8 +500,18 @@ export interface RulesAccess {
   requireRole(input: RequireRoleInput): Promise<Result<void>>;
   /** Errors: STORE_UNAVAILABLE (the action is then refused, BR11.2). */
   logAccess(input: LogAccessInput): Promise<Result<void>>;
-  /** Role check and access-log entry in one call, before any data is read (BR11.1). Errors: ROLE_DENIED, STORE_UNAVAILABLE. */
+  /**
+   * Role check and access-log entry in one call, before any data is read (BR11.1). With `stepUp`,
+   * a second factor within that window is also required (CN-TQ5, CN-43). Errors: ROLE_DENIED,
+   * STEP_UP_REQUIRED (no entry written), NOT_SIGNED_IN, STORE_UNAVAILABLE.
+   */
   authorize(input: AuthorizeInput): Promise<Result<void>>;
+  /**
+   * The checks of `authorize` with no access-log entry (CN-TQ5, CN-43): only for test-set-quality's
+   * export parts 2 onwards and its export state read. Errors: ROLE_DENIED, STEP_UP_REQUIRED,
+   * NOT_SIGNED_IN, STORE_UNAVAILABLE.
+   */
+  checkAccess(input: CheckAccessInput): Promise<Result<void>>;
   addAccount(input: AddAccountInput): Promise<Result<{ accountId: StaffId }>>;
   setRoles(input: SetRolesInput): Promise<Result<void>>;
   deactivateAccount(input: AccountRefInput): Promise<Result<void>>;
@@ -509,6 +538,157 @@ export type ImportAccuracyRunInput = In<typeof Ops.ImportAccuracyRunInput>;
 export type PromoteInput = In<typeof Ops.PromoteInput>;
 /** Input of `dashboard` (C14 test-set-quality), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type DashboardInput = In<typeof Ops.DashboardInput>;
+/** Input of the C14 reads that name one accuracy run (CN-39). */
+export type AccuracyRunRefInput = In<typeof Ops.AccuracyRunRefInput>;
+/** Input of `readPromotion` (C14 additive, CN-39). */
+export type PromotionRefInput = In<typeof Ops.PromotionRefInput>;
+/** Input of `startExport` (C14 additive, CN-39, CN-TQ2). */
+export type StartExportInput = In<typeof Ops.StartExportInput>;
+/** Input of `readExport` (C14 additive, CN-39, CN-TQ2). */
+export type ExportRefInput = In<typeof Ops.ExportRefInput>;
+/** Input of `readExportPart` (C14 additive, CN-39, CN-TQ2). */
+export type ExportPartInput = In<typeof Ops.ExportPartInput>;
+
+/** A check's class (contracts CheckDeclaration.checkClass, CN-46): it sets the precision target (BR8.4). */
+export type TestSetCheckClass = "likely-error" | "worth-asking" | "no-class";
+
+/** One imported accuracy run as staff see it (BR7.5; AC9.3.2): IDs and scores only. */
+export interface AccuracyRunSummary {
+  readonly accuracyRunId: AccuracyRunId;
+  readonly runId: string;
+  readonly ranAt: string;
+  readonly ruleLibraryVersion: string;
+  readonly serviceApproved: boolean;
+  readonly bills: number;
+  readonly realBills: number;
+  readonly lineAccuracyPdf: number;
+  readonly lineAccuracyPhoto: number;
+  readonly checksMeasured: number;
+  readonly importedBy: StaffId;
+  readonly importedAt: string;
+  /** The run's bills that have since been withdrawn (BR6.7, AC9.3.2); the scores are never changed. */
+  readonly withdrawnSince: number;
+}
+
+/** One imported run in detail: the summary plus its per-check scores. */
+export interface AccuracyRunDetail extends AccuracyRunSummary {
+  readonly perCheck: readonly {
+    readonly checkId: CheckId;
+    readonly billsWithError: number;
+    readonly billsWithout: number;
+    readonly precision: number;
+    readonly missedIssueRate: number;
+  }[];
+}
+
+/** Why a promotion gate refused (BR8.2 to BR8.10), in the order the gate checks them. */
+export type PromotionShortfallKind =
+  | "library-changed-since-run"
+  | "newer-run-exists"
+  | "no-real-bills"
+  | "already-live"
+  | "not-measured"
+  | "bills-with-error"
+  | "bills-without"
+  | "precision";
+
+/** One shortfall of a refused promotion (BR8.6): counts and fractions only, never bill content. */
+export interface PromotionShortfall {
+  readonly kind: PromotionShortfallKind;
+  readonly measured?: number;
+  readonly required?: number;
+}
+
+/** A promotion record as staff see it (entities.md PromotionRecord; BR6.7, AC9.3.3). */
+export interface PromotionView {
+  readonly promotionId: PromotionId;
+  readonly checkId: CheckId;
+  readonly accuracyRunId: AccuracyRunId;
+  readonly ruleLibraryVersion: string;
+  readonly realBillsInRun: number;
+  readonly checkClass: TestSetCheckClass;
+  readonly target: number;
+  readonly billsWithError: number;
+  readonly billsWithout: number;
+  readonly measuredPrecision: number;
+  readonly state: "pending" | "applied" | "failed";
+  readonly failureCode?: string;
+  readonly promotedBy: StaffId;
+  readonly requestedAt: string;
+  readonly settledAt?: string;
+  /** How many of the run's bills have since been withdrawn (BR6.7); the record's counts stand. */
+  readonly withdrawnSince: number;
+}
+
+/** One reading figure of the dashboard (BR9.1, BR9.4): the newest run, the one before and a trend. */
+export interface DashboardFigure {
+  readonly latest: number;
+  readonly previous?: number;
+  /** Up to 10 runs, newest first. */
+  readonly trend: readonly { readonly accuracyRunId: AccuracyRunId; readonly value: number }[];
+  readonly target: number;
+  /** Below the target (0.95 PDF, 0.90 photo, or the check's precision target; BR9.4). */
+  readonly flagged: boolean;
+}
+
+/** One check's precision on the dashboard (BR9.1, BR9.4). */
+export interface DashboardCheck extends DashboardFigure {
+  readonly checkId: CheckId;
+  readonly checkClass: TestSetCheckClass;
+  readonly billsWithError: number;
+  readonly billsWithout: number;
+  readonly missedIssueRate: number;
+}
+
+/** The ratings part of the dashboard (BR9.5): as `groupedRatings` answered, or unavailable. */
+export type DashboardRatings =
+  | { readonly state: "available"; readonly ratings: GroupedRatings }
+  | { readonly state: "unavailable" };
+
+/** What `dashboard` answers (C14, CN-39; BR9.1 to BR9.5), typed in place of a record. */
+export type TestSetDashboard =
+  | {
+      readonly state: "no-run-yet";
+      readonly ratings: DashboardRatings;
+      readonly pendingPromotions: readonly PromotionView[];
+    }
+  | {
+      readonly state: "runs";
+      readonly latestRun: AccuracyRunSummary;
+      readonly readingPdf: DashboardFigure;
+      readonly readingPhoto: DashboardFigure;
+      /** Weighted by bills with the error (BR9.3); absent when no check has such a bill: "not measured". */
+      readonly missedIssueRate?: number;
+      readonly checks: readonly DashboardCheck[];
+      /** The newest run's coverage counts, as the result file gave them (C5). */
+      readonly coverage: AccuracyRunResult["coverage"];
+      /** Up to 10 runs, newest first, each with its withdrawn bills (BR6.7). */
+      readonly runs: readonly AccuracyRunSummary[];
+      readonly pendingPromotions: readonly PromotionView[];
+      readonly ratings: DashboardRatings;
+    };
+
+/** The state of an export archive as its building account sees it (security-design section 6; R-13). */
+export interface ExportView {
+  readonly exportId: ExportId;
+  readonly state:
+    "building" | "ready" | "withdrawn" | "downloaded" | "expired" | "deleted" | "failed";
+  readonly bills: number;
+  readonly sizeBytes?: number;
+  readonly partCount?: number;
+  readonly sha256?: string;
+  readonly expiresAt?: string;
+  readonly partsServed: readonly number[];
+}
+
+/** One served export part (CN-TQ2): bytes of `exports/<exportId>/<readyGeneration>.tar`. */
+export interface ExportPartFile {
+  readonly bytes: Uint8Array;
+  readonly part: number;
+  readonly partCount: number;
+  /** Records the part as served; the route calls it only after the whole part was sent (R-14). */
+  readonly onComplete: () => Promise<void>;
+}
 
 /** Input of `registerSyntheticSet` (C14 additive, CN-39). */
 export type RegisterSyntheticSetInput = In<typeof Ops.RegisterSyntheticSetInput>;
@@ -685,11 +865,36 @@ export interface TestSetQuality extends BetaHandoverSink {
   readQuarantinePage(input: ReadTestPageInput): Promise<Result<TestPageFile>>;
   /** Saves the redaction of a beta original: the original goes and the bill awaits the check (BR2.6). */
   completeRedaction(input: CompleteRedactionInput): Promise<Result<{ state: "awaiting-check" }>>;
-  /** Errors: SCHEMA_VERSION_UNKNOWN, UNLISTED_FIELD (BR4.1, BR4.2). */
+  /**
+   * Errors: SCHEMA_VERSION_UNKNOWN, UNLISTED_FIELD, VALIDATION_FAILED (BR7.1), RUN_BILLS_INVALID
+   * (BR7.2), ALREADY_IMPORTED (BR7.3), SERVICE_NOT_APPROVED (BR7.4), ROLE_DENIED.
+   */
   importAccuracyRun(
     input: ImportAccuracyRunInput,
   ): Promise<Result<{ accuracyRunId: AccuracyRunId }>>;
-  /** Errors: PROMOTION_GATE_FAILED. */
-  promote(input: PromoteInput): Promise<Result<{ promotionId: PromotionId }>>;
-  dashboard(input: DashboardInput): Promise<Result<Record<string, unknown>>>;
+  listAccuracyRuns(
+    input: TestSetStaffInput,
+  ): Promise<Result<{ runs: readonly AccuracyRunSummary[] }>>;
+  readAccuracyRun(input: AccuracyRunRefInput): Promise<Result<AccuracyRunDetail>>;
+  /**
+   * Answers the record, applied, failed or pending (BR8.7). Errors: PROMOTION_GATE_FAILED (with
+   * the ordered shortfalls), LIBRARY_BUSY, STEP_UP_REQUIRED, ROLE_DENIED, NOT_FOUND.
+   */
+  promote(input: PromoteInput): Promise<Result<PromotionView>>;
+  listPromotions(
+    input: TestSetStaffInput,
+  ): Promise<Result<{ promotions: readonly PromotionView[] }>>;
+  /** Settles a pending record 2 minutes or more old first (BR8.12). Errors: NOT_FOUND. */
+  readPromotion(input: PromotionRefInput): Promise<Result<PromotionView>>;
+  dashboard(input: DashboardInput): Promise<Result<TestSetDashboard>>;
+  /**
+   * Ops with step-up (BR11.3). Errors: REAL_BILLS_NOT_ALLOWED, EXPORT_TOO_LARGE, ALREADY_IN_FORCE
+   * (an export of this account is in progress, NFR14.5), VALIDATION_FAILED, STEP_UP_REQUIRED,
+   * ROLE_DENIED.
+   */
+  startExport(input: StartExportInput): Promise<Result<{ exportId: ExportId }>>;
+  /** The building account only, no entry (R-13). Errors: NOT_FOUND. */
+  readExport(input: ExportRefInput): Promise<Result<ExportView>>;
+  /** Part 1 with step-up and one entry; later parts by `checkAccess`. Errors: NOT_FOUND, STEP_UP_REQUIRED. */
+  readExportPart(input: ExportPartInput): Promise<Result<ExportPartFile>>;
 }

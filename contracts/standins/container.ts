@@ -207,14 +207,15 @@ function internalAccess(config: RuntimeConfig, overrides: ContainerOverrides): I
 /**
  * test-set-quality for the skeleton (code-generation Step 22): in-memory store and file area (the
  * `health/probe` object put in place as provisioning would), the renderer as a child process started
- * on first use, bill-analysis's strict LabelledBill check (Q7) and the declared checks. Its
- * `authorize` is rules-access's, and a call that asks for step-up is refused STEP_UP_REQUIRED after
- * the role check and its entry, until CN-TQ5 is built in rules-access (security-design section 2).
+ * on first use, bill-analysis's strict LabelledBill check (Q7) and the declared checks. Its access
+ * to rules-access is the unit itself: `authorize` with step-up and `checkAccess` (CN-TQ5),
+ * `promotionBasis` and `setCheckLive` (security-design sections 2 and 8).
  */
 function testSetQualityFor(
   rulesAccess: RulesAccessUnit,
   overrides: ContainerOverrides,
   betaEnabled: boolean,
+  ratings: NonNullable<TestSetQualityDeps["ratings"]>,
 ): TestSetQualityUnit {
   const config = readTestSetConfig(overrides.testSetEnv ?? process.env);
   if (!config.ok)
@@ -225,13 +226,9 @@ function testSetQualityFor(
     if (files instanceof InMemoryObjectStore)
       files.seed(HEALTH_PROBE_KEY, Uint8Array.of(0x6f, 0x6b));
   }
-  const access: TestSetAccess = {
-    authorize: async ({ stepUp, ...input }) => {
-      const allowed = await rulesAccess.authorize(input);
-      if (!allowed.ok || !stepUp) return allowed;
-      return fail("STEP_UP_REQUIRED", "step-up is not available until CN-TQ5");
-    },
-  };
+  // rules-access's own authorize (with step-up, CN-TQ5), checkAccess, promotionBasis and
+  // setCheckLive (security-design sections 2 and 8).
+  const access: TestSetAccess = rulesAccess;
   return createTestSetQuality({
     store: overrides.testSet?.store ?? new InMemoryTestSetStore(),
     files,
@@ -262,6 +259,8 @@ function testSetQualityFor(
     ...(config.value.storeClosed ? { storeClosed: true } : {}),
     ...(process.env.NODE_ENV ? { nodeEnv: process.env.NODE_ENV } : {}),
     betaEnabled,
+    // feedback-insights' groupedRatings (C12), bound lazily: that unit is built after this one.
+    ratings,
   });
 }
 
@@ -270,7 +269,7 @@ function testSetQualityFor(
  * wired in the launch profile (BR10.6); the reader gateway's readers are on the profile's
  * allow-list and approved for its tier (BR9.4, NFR19.1); a current identifier key is held
  * (bill-analysis NFR7.2); every registry owner is wired and declares exactly its registry entries
- * (BR5.3, BR5.8). The scheduled jobs, test-set-quality's three among them, are registered with
+ * (BR5.3, BR5.8). The scheduled jobs, test-set-quality's five among them, are registered with
  * the worker (D-CD9).
  */
 export function createContainer(
@@ -310,7 +309,13 @@ export function createContainer(
     access: internalAccess(config, overrides),
   });
   const betaEnabled = overrides.betaEnabled ?? config.betaEnabled;
-  const testSetQuality = testSetQualityFor(rulesAccess, overrides, betaEnabled);
+  // The dashboard's ratings source (BR9.5), set once feedback-insights exists below.
+  const ratingsSource: { groupedRatings?: TestSetQualityDeps["ratings"] } = {};
+  const testSetQuality = testSetQualityFor(rulesAccess, overrides, betaEnabled, () =>
+    ratingsSource.groupedRatings
+      ? ratingsSource.groupedRatings()
+      : Promise.resolve(fail("SERVICE_UNAVAILABLE", "ratings are not wired yet")),
+  );
   // test-set-quality is the beta sink unless a test passes its own (code-generation Step 33).
   const documentIntake = new DocumentIntakeStandIn({
     tempFiles,
@@ -358,6 +363,7 @@ export function createContainer(
     findingsReader,
     clock: systemClock,
   });
+  ratingsSource.groupedRatings = () => feedbackInsights.groupedRatings();
   const feedbackRateLimiter = createFeedbackRateLimiter({
     sessionStore: feedbackSessionStore,
     clock: systemClock,
@@ -399,7 +405,8 @@ export function createContainer(
     feedbackInsights.deletionJob,
     rulesAccess.access.relay,
     rulesAccess.access.retention,
-    // test-set-quality's quarantine sweep, withdrawal retry and render job (Step 34).
+    // test-set-quality's quarantine sweep, withdrawal retry, render job, promotion settle and
+    // export claim (Steps 34, 48 and 50).
     ...testSetQuality.jobs,
   ]) {
     const registered = caseProcessing.runner.register(job);

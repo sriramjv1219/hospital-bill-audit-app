@@ -1,7 +1,7 @@
 // The Bolt 25 routes on the production build (test-set-quality code-generation Step 38; NFR7.5,
 // BR11.1): the quarantine list for ops only, never prerendered; a quarantine page answer that is
 // never cached; a withdrawal answering with the backup expiry; and a withdrawal by reference code
-// that needs a recent second factor. The identity provider is the local fake one; every account
+// that reaches the unit once a recent second factor is proved. The identity provider is the local fake one; every account
 // and ID is invented. `next start` runs with NODE_ENV production and the beta setting is off in
 // every profile, so no beta hand-over and no consented bill can be made here (a test set-up
 // decision is refused in production, NFR7.12): the beta original's walk-through, its page's
@@ -126,15 +126,20 @@ test("a withdrawal answers 202 with the backup expiry; a cross-site one is refus
   expect(await read.json()).toMatchObject({ state: "withdrawn" });
 });
 
-test("a withdrawal by reference code needs a recent second factor", async ({ page }) => {
+test("a withdrawal by reference code reaches the unit with a fresh second factor", async ({
+  page,
+}) => {
+  // The sign-in proves a second factor 5 seconds ago, inside the 10-minute step-up window
+  // (CN-TQ5), so the request reaches the unit, which knows no such made-up code. The stale-session
+  // refusal (401 STEP_UP_REQUIRED) is covered in-process in routes/bolt25.test.ts, because the
+  // provider's sign-in refuses an `auth_time` older than 5 minutes.
   await signIn(page, OPS);
   const origin = new URL(page.url()).origin;
   const answer = await page.request.post("/internal/api/withdrawals", {
     headers: { Origin: origin },
     data: { referenceCode: "SYNREF9999" },
   });
-  expect(answer.status()).toBe(401);
-  expect(await answer.json()).toMatchObject({ code: "STEP_UP_REQUIRED" });
-  expect(answer.headers()["link"]).toContain("/internal/api/auth/step-up");
+  expect(answer.status()).toBe(404);
+  expect(await answer.json()).toMatchObject({ code: "NOT_FOUND" });
   expect(answer.headers()["cache-control"]).toBe("no-store");
 });

@@ -37,6 +37,14 @@ export const TEST_SET_OPERATIONS = [
   "promote",
   "dashboard",
   "health",
+  // Bolt 26 (CN-39): run and promotion reads, and the export.
+  "listAccuracyRuns",
+  "readAccuracyRun",
+  "listPromotions",
+  "readPromotion",
+  "startExport",
+  "readExport",
+  "readExportPart",
 ] as const;
 /** An operation a `test-set.request` line names. */
 export type TestSetOperation = (typeof TEST_SET_OPERATIONS)[number];
@@ -76,6 +84,24 @@ export const TEST_SET_OUTCOMES = [
   "archive-expired",
   "upload-abandoned",
   "lost-in-restore",
+  // Bolt 26: the new codes, a promotion record's states and reasons, an archive's states.
+  "RUN_BILLS_INVALID",
+  "ALREADY_IMPORTED",
+  "SERVICE_NOT_APPROVED",
+  "LIBRARY_CHANGED",
+  "LIBRARY_BUSY",
+  "EXPORT_TOO_LARGE",
+  "PROMOTION_GATE_FAILED",
+  "PROMOTION_REQUIRED",
+  "pending",
+  "applied",
+  "basis-changed",
+  "not-applied",
+  "building",
+  "ready",
+  "withdrawn",
+  "downloaded",
+  "lost",
 ] as const;
 /** An outcome a test-set line carries. */
 export type TestSetOutcome = (typeof TEST_SET_OUTCOMES)[number];

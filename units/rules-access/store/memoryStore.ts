@@ -15,9 +15,11 @@ import {
   DEFAULT_LOCK_LIMITS,
   LISTED_TARGETS,
   changeCursor,
+  checkStateOf,
   reviewCursor,
   type ChangeCursor,
   type ChangePage,
+  type CheckStateRow,
   type ItemPage,
   type ReviewCursor,
   type LibraryTx,
@@ -203,6 +205,26 @@ export class InMemoryRulesAccessStore implements RulesAccessStore {
           .sort((a, b) => (a.promotedAt < b.promotedAt ? -1 : a.promotedAt > b.promotedAt ? 1 : 0)),
       ),
     );
+  }
+
+  async latestNonPromotionVersion(): Promise<Result<LibraryVersion | undefined>> {
+    const down = this.unavailable<LibraryVersion | undefined>();
+    if (down) return down;
+    for (let i = this.state.versions.length - 1; i >= 0; i -= 1) {
+      const version = this.state.versions[i];
+      if (this.state.changes.get(version.changeId)?.kind !== "promotion") return ok(clone(version));
+    }
+    return ok(undefined);
+  }
+
+  async checkState(checkId: string): Promise<Result<CheckStateRow | undefined>> {
+    const down = this.unavailable<CheckStateRow | undefined>();
+    if (down) return down;
+    let best: StoredRevision | undefined;
+    for (const r of this.state.revisions)
+      if (r.itemType === "check" && r.itemKey === checkId && (!best || r.revision > best.revision))
+        best = r;
+    return ok(best ? checkStateOf(best) : undefined);
   }
 
   async withLibraryLock<T>(body: (tx: LibraryTx) => Promise<Result<T>>): Promise<Result<T>> {

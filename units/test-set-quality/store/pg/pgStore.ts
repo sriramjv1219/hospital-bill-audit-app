@@ -26,6 +26,8 @@ import {
   type RetryTiming,
 } from "@/units/test-set-quality/store/retry";
 import type { TestSetPool } from "@/units/test-set-quality/store/pg/pool";
+import { bolt26Over } from "@/units/test-set-quality/store/pg/pgBolt26";
+import type { Bolt26Tx } from "@/units/test-set-quality/store/inMemoryBolt26";
 import {
   StoreRefusal,
   type RenderClaim,
@@ -42,7 +44,7 @@ import {
 
 type Row = Record<string, unknown>;
 
-/** The operations `txOver` implements itself; `bolt25Over` adds the rest. */
+/** The operations `txOver` implements itself; `bolt25Over` and `bolt26Over` add the rest. */
 type Bolt24Tx = Pick<
   TestSetTx,
   | "decisionInForce"
@@ -88,6 +90,12 @@ const UNIQUE_REFUSALS: Readonly<Record<string, ConstructorParameters<typeof Stor
   ts_withdrawal_pkey: "VALIDATION_FAILED",
   ts_withdrawal_test_bill_id_key: "VALIDATION_FAILED",
   ts_export_archive_pkey: "VALIDATION_FAILED",
+  // Bolt 26 (migration 0004).
+  ts_accuracy_run_pkey: "VALIDATION_FAILED",
+  ts_accuracy_run_run_id_key: "ALREADY_IMPORTED",
+  ts_promotion_record_pkey: "VALIDATION_FAILED",
+  ts_promotion_one_pending: "LIBRARY_BUSY",
+  ts_accuracy_export_pkey: "VALIDATION_FAILED",
 };
 
 /** SQLSTATEs worth another try (reliability-design section 1). */
@@ -362,6 +370,7 @@ function txOver(client: PoolClient): TestSetTx {
     }
   };
   const lock = (forUpdate?: boolean) => (forUpdate ? " FOR UPDATE" : "");
+  const bolt25 = bolt25Over(q);
   return {
     async decisionInForce() {
       const rows = await q(
@@ -609,14 +618,20 @@ function txOver(client: PoolClient): TestSetTx {
       const rows = await q("SELECT * FROM test_set.ts_deletion_event ORDER BY at, event_id");
       return rows.map(deletionEventOf);
     },
-    ...bolt25Over(q),
+    ...bolt25,
+    ...bolt26Over(q, {
+      archiveOf,
+      billOf,
+      billColumns: BILL_COLUMNS,
+      insertArchive: bolt25.insertArchive,
+    }),
   };
 }
 
 type Query = (sql: string, values?: unknown[]) => Promise<Row[]>;
 
 /** The Bolt 25 operations; each statement stays inside the grants of the role that calls it. */
-function bolt25Over(q: Query): Omit<TestSetTx, keyof Bolt24Tx> {
+function bolt25Over(q: Query): Omit<TestSetTx, keyof Bolt24Tx | keyof Bolt26Tx> {
   return {
     async withdrawal(testBillId) {
       const rows = await q("SELECT * FROM test_set.ts_withdrawal WHERE test_bill_id = $1", [

@@ -16,7 +16,7 @@ export interface ErrorCodeDefinition {
 }
 
 /**
- * The closed error code registry: 41 codes, how each reaches a browser, and the handling
+ * The closed error code registry: 46 codes, how each reaches a browser, and the handling
  * entry for those that never do (BR1.2, BR1.6, BR1.7; Contract Design error code mapping
  * plus `NOT_IMPLEMENTED`, CN-5). `satisfies` keeps it exactly in step with {@link ErrorCode}.
  */
@@ -178,6 +178,33 @@ export const ERROR_REGISTRY = {
     raisedBy: ["C14"],
     browserCode: "ALREADY_IN_FORCE",
     httpStatus: { default: 409 },
+  },
+  // Added by change notes CN-39 and CN-45 with test-set-quality (U10, Bolt 26; functional-spec.md
+  // section 9; CN-TQ2, CN-TQ6).
+  RUN_BILLS_INVALID: {
+    raisedBy: ["C14"],
+    browserCode: "RUN_BILLS_INVALID",
+    httpStatus: { default: 422 },
+  },
+  ALREADY_IMPORTED: {
+    raisedBy: ["C14"],
+    browserCode: "ALREADY_IMPORTED",
+    httpStatus: { default: 409 },
+  },
+  SERVICE_NOT_APPROVED: {
+    raisedBy: ["C14"],
+    browserCode: "SERVICE_NOT_APPROVED",
+    httpStatus: { default: 422 },
+  },
+  LIBRARY_CHANGED: {
+    raisedBy: ["C13"],
+    browserCode: "LIBRARY_CHANGED",
+    httpStatus: { default: 409 },
+  },
+  EXPORT_TOO_LARGE: {
+    raisedBy: ["C14"],
+    browserCode: "EXPORT_TOO_LARGE",
+    httpStatus: { default: 422 },
   },
 } as const satisfies Record<ErrorCode, ErrorCodeDefinition>;
 

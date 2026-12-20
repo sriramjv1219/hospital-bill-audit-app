@@ -1,0 +1,2200 @@
+{
+  "stage": "code-generation",
+  "unit": "test-set-quality",
+  "upstream_ids": [
+    "AC9.1.1",
+    "AC9.1.2",
+    "AC9.1.3",
+    "AC9.1.4",
+    "AC9.1.5",
+    "AC9.1.6",
+    "AC9.2.1",
+    "AC9.2.2",
+    "AC9.3.1",
+    "AC9.3.2",
+    "AC9.3.3",
+    "AC9.3.4",
+    "AC9.4.1",
+    "AC9.4.2",
+    "AC9.4.3",
+    "AC9.4.4",
+    "AC9.4.5",
+    "AC9.4.6",
+    "AC9.4.7",
+    "AC9.5.1",
+    "AC9.5.2",
+    "AC9.5.3",
+    "AC10.1.1",
+    "AC10.1.2",
+    "AC10.1.3",
+    "AC10.1.4",
+    "AC10.1.5",
+    "AC10.1.6",
+    "AC10.3.1",
+    "AC10.3.2",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR1.6",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR2.4",
+    "BR2.5",
+    "BR2.6",
+    "BR2.7",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR4.1",
+    "BR4.2",
+    "BR4.3",
+    "BR4.4",
+    "BR4.5",
+    "BR4.6",
+    "BR4.7",
+    "BR5.1",
+    "BR5.2",
+    "BR5.3",
+    "BR6.1",
+    "BR6.2",
+    "BR6.3",
+    "BR6.4",
+    "BR6.5",
+    "BR6.6",
+    "BR6.7",
+    "BR7.1",
+    "BR7.2",
+    "BR7.3",
+    "BR7.4",
+    "BR7.5",
+    "BR8.1",
+    "BR8.2",
+    "BR8.3",
+    "BR8.4",
+    "BR8.5",
+    "BR8.6",
+    "BR8.7",
+    "BR8.8",
+    "BR8.9",
+    "BR8.10",
+    "BR8.11",
+    "BR8.12",
+    "BR9.1",
+    "BR9.2",
+    "BR9.3",
+    "BR9.4",
+    "BR9.5",
+    "BR9.6",
+    "BR10.1",
+    "BR10.2",
+    "BR10.3",
+    "BR11.1",
+    "BR11.2",
+    "BR11.3",
+    "BR11.4",
+    "BR11.5",
+    "BR11.6",
+    "NFR1.1",
+    "NFR1.2",
+    "NFR1.3",
+    "NFR1.4",
+    "NFR1.5",
+    "NFR1.6",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR3.4",
+    "NFR3.5",
+    "NFR3.6",
+    "NFR3.7",
+    "NFR3.8",
+    "NFR3.9",
+    "NFR3.10",
+    "NFR6.1",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR7.7",
+    "NFR7.8",
+    "NFR7.9",
+    "NFR7.10",
+    "NFR7.11",
+    "NFR7.12",
+    "NFR7.13",
+    "NFR7.14",
+    "NFR8.1",
+    "NFR8.2",
+    "NFR8.3",
+    "NFR8.4",
+    "NFR8.5",
+    "NFR8.6",
+    "NFR8.7",
+    "NFR9.1",
+    "NFR10.1",
+    "NFR14.1",
+    "NFR14.2",
+    "NFR14.3",
+    "NFR14.4",
+    "NFR14.5",
+    "NFR14.6",
+    "NFR14.7",
+    "NFR16.1",
+    "NFR18.2",
+    "NFR19.1"
+  ],
+  "counts": {
+    "acceptance_criteria": 30,
+    "nfr": 52,
+    "rules": 65
+  },
+  "coverage": [
+    {
+      "id": "AC9.1.1",
+      "status": "OK",
+      "rules": [
+        "BR1.1",
+        "BR1.2",
+        "BR3.1",
+        "BR3.2"
+      ],
+      "target": "units/test-set-quality/register/register.ts",
+      "targets": [
+        "units/test-set-quality/register/register.ts",
+        "app/internal/api/test-bills/route.ts",
+        "contracts/server/vocabulary/testSet.ts",
+        "migrations/test-set/0002_register_and_labels.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/contracts/contracts.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts",
+        "tests/e2e/test-set-quality/bolt24.spec.ts"
+      ]
+    },
+    {
+      "id": "AC9.1.2",
+      "status": "OK",
+      "rules": [
+        "BR2.1",
+        "BR2.3",
+        "BR2.4"
+      ],
+      "target": "units/test-set-quality/uploads/uploads.ts",
+      "targets": [
+        "units/test-set-quality/uploads/uploads.ts",
+        "units/test-set-quality/labels/labels.ts",
+        "app/internal/api/test-bills/[testBillId]/identifier-check/route.ts",
+        "app/internal/api/test-bills/[testBillId]/uploads/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts",
+        "tests/unit/test-set-quality/uploads/uploads.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.1.3",
+      "status": "OK",
+      "rules": [
+        "BR1.5",
+        "BR1.6"
+      ],
+      "target": "units/test-set-quality/register/register.ts",
+      "targets": [
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/model/stateMachine.ts",
+        "units/test-set-quality/store/store.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/model/stateMachine.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.1.4",
+      "status": "OK",
+      "rules": [
+        "BR11.5",
+        "BR2.1",
+        "BR11.4"
+      ],
+      "target": "migrations/test-set/0001_roles.sql",
+      "targets": [
+        "migrations/test-set/0001_roles.sql",
+        "units/test-set-quality/store/pg/pool.ts",
+        "infra/test-set/s3-policies/web.json",
+        "units/test-set-quality/config.ts",
+        "eslint.config.mjs"
+      ],
+      "tests": [
+        "tests/db/test-set-quality/roles.test.ts",
+        "tests/db/test-set-quality/roleMatrix.test.ts",
+        "tests/db/test-set-quality/s3Policies.test.ts",
+        "tests/unit/test-set-quality/files/s3Policies.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.1.5",
+      "status": "OK",
+      "rules": [
+        "BR9.6",
+        "BR1.4"
+      ],
+      "target": "units/test-set-quality/model/coverage.ts",
+      "targets": [
+        "units/test-set-quality/model/coverage.ts",
+        "units/test-set-quality/register/register.ts",
+        "app/internal/api/test-bills/coverage/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/coverage.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.1.6",
+      "status": "OK",
+      "rules": [
+        "BR1.3",
+        "BR10.1",
+        "BR10.2"
+      ],
+      "target": "units/test-set-quality/model/residency.ts",
+      "targets": [
+        "units/test-set-quality/model/residency.ts",
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/uploads/uploads.ts",
+        "app/internal/api/residency-decision/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/residency.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/uploads/uploads.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.2.1",
+      "status": "OK",
+      "rules": [
+        "BR4.2",
+        "BR4.3",
+        "BR4.5",
+        "BR4.6",
+        "BR4.7",
+        "BR5.1",
+        "BR5.2",
+        "BR5.3"
+      ],
+      "target": "units/test-set-quality/labels/labels.ts",
+      "targets": [
+        "units/test-set-quality/labels/labels.ts",
+        "units/test-set-quality/model/labels.ts",
+        "app/internal/api/test-bills/[testBillId]/labels/route.ts",
+        "app/internal/api/test-bills/[testBillId]/differences/route.ts",
+        "app/internal/api/test-bills/[testBillId]/reconciliation/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts",
+        "tests/unit/test-set-quality/model/labels.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.2.2",
+      "status": "OK",
+      "rules": [
+        "BR4.4",
+        "BR4.1"
+      ],
+      "target": "units/test-set-quality/labels/labels.ts",
+      "targets": [
+        "units/test-set-quality/labels/labels.ts",
+        "units/test-set-quality/model/labels.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.3.1",
+      "status": "OK",
+      "rules": [
+        "BR6.1",
+        "BR6.2",
+        "BR6.3",
+        "BR6.6"
+      ],
+      "target": "units/test-set-quality/withdrawal/withdrawal.ts",
+      "targets": [
+        "units/test-set-quality/withdrawal/withdrawal.ts",
+        "units/test-set-quality/model/withdrawal.ts",
+        "units/test-set-quality/jobs/withdrawalRetry.ts",
+        "app/internal/api/test-bills/[testBillId]/withdrawal/route.ts",
+        "app/internal/api/withdrawals/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts",
+        "tests/db/test-set-quality/withdrawal.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.3.2",
+      "status": "OK",
+      "rules": [
+        "BR6.5",
+        "BR7.2"
+      ],
+      "target": "units/test-set-quality/import/importRun.ts",
+      "targets": [
+        "units/test-set-quality/import/importRun.ts",
+        "units/test-set-quality/export/start.ts",
+        "units/test-set-quality/dashboard/dashboard.ts",
+        "app/internal/api/accuracy-runs/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts",
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts",
+        "tests/unit/test-set-quality/export/export.test.ts",
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.3.3",
+      "status": "OK",
+      "rules": [
+        "BR6.7"
+      ],
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/withdrawal/withdrawal.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.3.4",
+      "status": "OK",
+      "rules": [
+        "BR6.4",
+        "BR11.1"
+      ],
+      "target": "units/test-set-quality/withdrawal/withdrawal.ts",
+      "targets": [
+        "units/test-set-quality/withdrawal/withdrawal.ts",
+        "units/test-set-quality/run.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.4.1",
+      "status": "OK",
+      "rules": [
+        "BR7.5",
+        "BR9.1"
+      ],
+      "target": "units/test-set-quality/import/importRun.ts",
+      "targets": [
+        "units/test-set-quality/import/importRun.ts",
+        "units/test-set-quality/dashboard/dashboard.ts",
+        "app/internal/api/accuracy-runs/route.ts",
+        "app/internal/api/dashboard/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts",
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.4.2",
+      "status": "N/A",
+      "target": "accuracy-runner (U12) and the release checks link an accuracy run to each release; test-set-quality only imports the run (functional-design N/A; functional-spec.md section 1)",
+      "note": "Owned by accuracy-runner (U12); this unit's import is traced under AC9.4.1 and BR7.1 to BR7.5."
+    },
+    {
+      "id": "AC9.4.3",
+      "status": "OK",
+      "rules": [
+        "BR9.6"
+      ],
+      "target": "units/test-set-quality/model/coverage.ts",
+      "targets": [
+        "units/test-set-quality/model/coverage.ts",
+        "units/test-set-quality/register/register.ts",
+        "app/internal/api/test-bills/coverage/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/coverage.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.4.4",
+      "status": "OK",
+      "rules": [
+        "BR9.4"
+      ],
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/dashboard/dashboard.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.4.5",
+      "status": "N/A",
+      "target": "accuracy-runner (U12) measures line reading on at least 100 bills per format; this unit only flags figures below 95% and 90% (BR9.4, units/test-set-quality/model/runs.ts)",
+      "note": "Owned by accuracy-runner (U12) per functional design; the flags are traced under AC9.4.4 and BR9.4."
+    },
+    {
+      "id": "AC9.4.6",
+      "status": "N/A",
+      "target": "accuracy-runner (U12) reports accuracy per Indian bill feature and for drug lines; this unit's labels carry the feature tags it reads (PageLine in units/test-set-quality/model/labels.ts)",
+      "note": "Owned by accuracy-runner (U12) per functional design; sign-off correction: the FD row should name PageLine, not LineLabel."
+    },
+    {
+      "id": "AC9.4.7",
+      "status": "OK",
+      "rules": [
+        "BR7.4"
+      ],
+      "target": "units/test-set-quality/import/importRun.ts",
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.5.1",
+      "status": "N/A",
+      "target": "family-ui (U8) shows the separate beta consent screen and session-privacy (U2) records the beta consent before upload; test-set-quality only receives originals afterwards through BetaHandoverSink (functional-spec.md section 1, W3)",
+      "note": "Owned by family-ui (U8) and session-privacy (U2); the sink is traced under AC9.5.2."
+    },
+    {
+      "id": "AC9.5.2",
+      "status": "OK",
+      "rules": [
+        "BR2.2",
+        "BR2.3",
+        "BR2.5",
+        "BR2.6",
+        "BR3.3",
+        "BR11.6"
+      ],
+      "target": "units/test-set-quality/sink/betaSink.ts",
+      "targets": [
+        "units/test-set-quality/sink/betaSink.ts",
+        "units/test-set-quality/sink/quarantine.ts",
+        "units/test-set-quality/jobs/quarantineSweep.ts",
+        "app/internal/api/quarantine/route.ts",
+        "app/internal/api/quarantine/[testBillId]/redaction/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/db/test-set-quality/sink.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts"
+      ]
+    },
+    {
+      "id": "AC9.5.3",
+      "status": "OK",
+      "rules": [
+        "BR2.7"
+      ],
+      "target": "units/test-set-quality/sink/betaSink.ts",
+      "targets": [
+        "units/test-set-quality/sink/betaSink.ts",
+        "units/test-set-quality/config.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/unit/contracts/standins/documentIntake.test.ts"
+      ]
+    },
+    {
+      "id": "AC10.1.1",
+      "status": "OK",
+      "rules": [
+        "BR8.2",
+        "BR8.3",
+        "BR8.4",
+        "BR8.7",
+        "BR8.10",
+        "BR8.11",
+        "BR8.12"
+      ],
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/promotion/settle.ts",
+        "units/test-set-quality/model/runs.ts",
+        "units/rules-access/index.ts",
+        "app/internal/api/promotions/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/db/test-set-quality/promotion.test.ts",
+        "tests/unit/rules-access/facade/promotionBasisAndAccess.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts"
+      ]
+    },
+    {
+      "id": "AC10.1.2",
+      "status": "OK",
+      "rules": [
+        "BR8.3",
+        "BR8.5"
+      ],
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/promotion/promote.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts"
+      ]
+    },
+    {
+      "id": "AC10.1.3",
+      "status": "OK",
+      "rules": [
+        "BR8.3",
+        "BR8.6"
+      ],
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/promotion/promote.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts"
+      ]
+    },
+    {
+      "id": "AC10.1.4",
+      "status": "OK",
+      "rules": [
+        "BR8.4",
+        "BR8.5"
+      ],
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "contracts/server/declarations/checkDeclarations.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/contracts/checkClass.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts"
+      ]
+    },
+    {
+      "id": "AC10.1.5",
+      "status": "OK",
+      "rules": [
+        "BR8.1"
+      ],
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/run.ts",
+        "app/internal/api/promotions/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts"
+      ]
+    },
+    {
+      "id": "AC10.1.6",
+      "status": "OK",
+      "rules": [
+        "BR8.9"
+      ],
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/model/runs.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/db/test-set-quality/promotion.test.ts"
+      ]
+    },
+    {
+      "id": "AC10.3.1",
+      "status": "OK",
+      "rules": [
+        "BR9.1",
+        "BR9.3"
+      ],
+      "target": "units/test-set-quality/dashboard/dashboard.ts",
+      "targets": [
+        "units/test-set-quality/dashboard/dashboard.ts",
+        "units/test-set-quality/model/runs.ts",
+        "app/internal/api/dashboard/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts"
+      ]
+    },
+    {
+      "id": "AC10.3.2",
+      "status": "OK",
+      "rules": [
+        "BR9.2"
+      ],
+      "target": "units/test-set-quality/dashboard/dashboard.ts",
+      "tests": [
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts",
+        "tests/e2e/test-set-quality/bolt26.spec.ts"
+      ]
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "units/test-set-quality/register/register.ts",
+      "targets": [
+        "units/test-set-quality/register/register.ts",
+        "migrations/test-set/0002_register_and_labels.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "units/test-set-quality/register/register.ts",
+      "targets": [
+        "units/test-set-quality/register/register.ts",
+        "contracts/server/vocabulary/testSet.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/contracts/contracts.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "units/test-set-quality/model/residency.ts",
+      "targets": [
+        "units/test-set-quality/model/residency.ts",
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/sink/betaSink.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/residency.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/sink/betaSink.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.4",
+      "status": "OK",
+      "target": "units/test-set-quality/model/coverage.ts",
+      "targets": [
+        "units/test-set-quality/model/coverage.ts",
+        "contracts/server/vocabulary/testSet.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/coverage.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/contracts/contracts.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.5",
+      "status": "OK",
+      "target": "units/test-set-quality/register/register.ts",
+      "targets": [
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/model/stateMachine.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.6",
+      "status": "OK",
+      "target": "units/test-set-quality/register/register.ts",
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "units/test-set-quality/uploads/uploads.ts",
+      "targets": [
+        "units/test-set-quality/uploads/uploads.ts",
+        "migrations/test-set/0002_register_and_labels.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/uploads/uploads.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "units/test-set-quality/sink/betaSink.ts",
+      "targets": [
+        "units/test-set-quality/sink/betaSink.ts",
+        "units/test-set-quality/model/stateMachine.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/db/test-set-quality/sink.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.3",
+      "status": "OK",
+      "target": "units/test-set-quality/labels/labels.ts",
+      "targets": [
+        "units/test-set-quality/labels/labels.ts",
+        "units/test-set-quality/store/store.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.4",
+      "status": "OK",
+      "target": "units/test-set-quality/model/stateMachine.ts",
+      "targets": [
+        "units/test-set-quality/model/stateMachine.ts",
+        "units/test-set-quality/labels/labels.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/stateMachine.test.ts",
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.5",
+      "status": "OK",
+      "target": "units/test-set-quality/sink/quarantine.ts",
+      "targets": [
+        "units/test-set-quality/sink/quarantine.ts",
+        "units/test-set-quality/routes/handlers.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.6",
+      "status": "OK",
+      "target": "units/test-set-quality/sink/quarantine.ts",
+      "targets": [
+        "units/test-set-quality/sink/quarantine.ts",
+        "units/test-set-quality/jobs/quarantineSweep.ts",
+        "units/test-set-quality/model/sweep.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts",
+        "tests/unit/test-set-quality/model/sweep.test.ts",
+        "tests/db/test-set-quality/sweep.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.7",
+      "status": "OK",
+      "target": "units/test-set-quality/sink/betaSink.ts",
+      "targets": [
+        "units/test-set-quality/sink/betaSink.ts",
+        "units/test-set-quality/config.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "units/test-set-quality/register/register.ts",
+      "targets": [
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/model/entities.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "units/test-set-quality/register/register.ts",
+      "targets": [
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/store/store.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.3",
+      "status": "OK",
+      "target": "units/test-set-quality/sink/betaSink.ts",
+      "targets": [
+        "units/test-set-quality/sink/betaSink.ts",
+        "migrations/test-set/0003_withdrawal_sink_exports.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/unit/test-set-quality/logs/logScanBolt25.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.1",
+      "status": "OK",
+      "target": "units/test-set-quality/labels/labels.ts",
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.2",
+      "status": "OK",
+      "target": "units/test-set-quality/labels/labels.ts",
+      "targets": [
+        "units/test-set-quality/labels/labels.ts",
+        "units/test-set-quality/store/store.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.3",
+      "status": "OK",
+      "target": "units/test-set-quality/labels/labels.ts",
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.4",
+      "status": "OK",
+      "target": "units/test-set-quality/labels/labels.ts",
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.5",
+      "status": "OK",
+      "target": "units/test-set-quality/labels/labels.ts",
+      "targets": [
+        "units/test-set-quality/labels/labels.ts",
+        "migrations/test-set/0002_register_and_labels.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.6",
+      "status": "OK",
+      "target": "units/test-set-quality/model/labels.ts",
+      "tests": [
+        "tests/unit/test-set-quality/model/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.7",
+      "status": "OK",
+      "target": "units/test-set-quality/model/labels.ts",
+      "targets": [
+        "units/test-set-quality/model/labels.ts",
+        "contracts/server/ids/testSetLineId.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/labels.test.ts",
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR5.1",
+      "status": "OK",
+      "target": "units/test-set-quality/model/labels.ts",
+      "targets": [
+        "units/test-set-quality/model/labels.ts",
+        "units/test-set-quality/labels/labels.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/labels.test.ts",
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR5.2",
+      "status": "OK",
+      "target": "units/test-set-quality/model/labels.ts",
+      "targets": [
+        "units/test-set-quality/model/labels.ts",
+        "units/test-set-quality/labels/labels.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR5.3",
+      "status": "OK",
+      "target": "units/test-set-quality/labels/labels.ts",
+      "targets": [
+        "units/test-set-quality/labels/labels.ts",
+        "migrations/test-set/0002_register_and_labels.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.1",
+      "status": "OK",
+      "target": "units/test-set-quality/withdrawal/withdrawal.ts",
+      "targets": [
+        "units/test-set-quality/withdrawal/withdrawal.ts",
+        "units/test-set-quality/model/withdrawal.ts",
+        "migrations/test-set/0003_withdrawal_sink_exports.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts",
+        "tests/unit/test-set-quality/model/withdrawal.test.ts",
+        "tests/db/test-set-quality/withdrawal.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.2",
+      "status": "OK",
+      "target": "units/test-set-quality/jobs/withdrawalRetry.ts",
+      "targets": [
+        "units/test-set-quality/jobs/withdrawalRetry.ts",
+        "units/test-set-quality/withdrawal/withdrawal.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/jobs/jobs.test.ts",
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.3",
+      "status": "OK",
+      "target": "units/test-set-quality/model/withdrawal.ts",
+      "targets": [
+        "units/test-set-quality/model/withdrawal.ts",
+        "units/test-set-quality/model/restore.ts",
+        "units/test-set-quality/restore/restore.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/withdrawal.test.ts",
+        "tests/unit/test-set-quality/model/restore.test.ts",
+        "tests/unit/test-set-quality/restore/restore.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.4",
+      "status": "OK",
+      "target": "units/test-set-quality/withdrawal/withdrawal.ts",
+      "tests": [
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.5",
+      "status": "OK",
+      "target": "units/test-set-quality/export/start.ts",
+      "targets": [
+        "units/test-set-quality/export/start.ts",
+        "units/test-set-quality/import/importRun.ts",
+        "units/test-set-quality/export/builder.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/export/export.test.ts",
+        "tests/unit/test-set-quality/import/importRun.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.6",
+      "status": "OK",
+      "target": "units/test-set-quality/withdrawal/withdrawal.ts",
+      "targets": [
+        "units/test-set-quality/withdrawal/withdrawal.ts",
+        "units/test-set-quality/store/store.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.7",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/promotion/promote.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.1",
+      "status": "OK",
+      "target": "units/test-set-quality/import/importRun.ts",
+      "targets": [
+        "units/test-set-quality/import/importRun.ts",
+        "units/test-set-quality/routes/handlers.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.2",
+      "status": "OK",
+      "target": "units/test-set-quality/import/importRun.ts",
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.3",
+      "status": "OK",
+      "target": "units/test-set-quality/import/importRun.ts",
+      "targets": [
+        "units/test-set-quality/import/importRun.ts",
+        "migrations/test-set/0004_runs_promotions_exports.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts",
+        "tests/db/test-set-quality/runsMigration.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.4",
+      "status": "OK",
+      "target": "units/test-set-quality/import/importRun.ts",
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.5",
+      "status": "OK",
+      "target": "units/test-set-quality/import/importRun.ts",
+      "targets": [
+        "units/test-set-quality/import/importRun.ts",
+        "units/test-set-quality/model/runs.ts",
+        "migrations/test-set/0004_runs_promotions_exports.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.1",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/run.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.2",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/promotion/promote.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.3",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.4",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "contracts/server/declarations/checkDeclarations.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/contracts/checkClass.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.5",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.6",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/promotion/promote.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.7",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "migrations/test-set/0004_runs_promotions_exports.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/db/test-set-quality/promotion.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.8",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/promotion/promote.ts",
+        "migrations/test-set/0004_runs_promotions_exports.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/db/test-set-quality/promotion.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.9",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/db/test-set-quality/promotion.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.10",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/promotion/promote.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.11",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/boundary.ts",
+        "units/rules-access/index.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/unit/rules-access/facade/promotionBasisAndAccess.test.ts"
+      ]
+    },
+    {
+      "id": "BR8.12",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/settle.ts",
+      "targets": [
+        "units/test-set-quality/promotion/settle.ts",
+        "units/test-set-quality/promotion/promote.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/db/test-set-quality/promotion.test.ts"
+      ]
+    },
+    {
+      "id": "BR9.1",
+      "status": "OK",
+      "target": "units/test-set-quality/dashboard/dashboard.ts",
+      "targets": [
+        "units/test-set-quality/dashboard/dashboard.ts",
+        "units/test-set-quality/model/runs.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts"
+      ]
+    },
+    {
+      "id": "BR9.2",
+      "status": "OK",
+      "target": "units/test-set-quality/dashboard/dashboard.ts",
+      "tests": [
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+      ]
+    },
+    {
+      "id": "BR9.3",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+      ]
+    },
+    {
+      "id": "BR9.4",
+      "status": "OK",
+      "target": "units/test-set-quality/model/runs.ts",
+      "targets": [
+        "units/test-set-quality/model/runs.ts",
+        "units/test-set-quality/dashboard/dashboard.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/runs.test.ts",
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+      ]
+    },
+    {
+      "id": "BR9.5",
+      "status": "OK",
+      "target": "units/test-set-quality/dashboard/dashboard.ts",
+      "tests": [
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+      ]
+    },
+    {
+      "id": "BR9.6",
+      "status": "OK",
+      "target": "units/test-set-quality/model/coverage.ts",
+      "targets": [
+        "units/test-set-quality/model/coverage.ts",
+        "units/test-set-quality/register/register.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/coverage.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "BR10.1",
+      "status": "OK",
+      "target": "units/test-set-quality/register/register.ts",
+      "targets": [
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/model/residency.ts",
+        "app/internal/api/residency-decision/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts"
+      ]
+    },
+    {
+      "id": "BR10.2",
+      "status": "OK",
+      "target": "units/test-set-quality/model/residency.ts",
+      "targets": [
+        "units/test-set-quality/model/residency.ts",
+        "units/test-set-quality/register/register.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/residency.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts"
+      ]
+    },
+    {
+      "id": "BR10.3",
+      "status": "OK",
+      "target": "units/test-set-quality/model/residency.ts",
+      "targets": [
+        "units/test-set-quality/model/residency.ts",
+        "units/test-set-quality/register/register.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/residency.test.ts"
+      ]
+    },
+    {
+      "id": "BR11.1",
+      "status": "OK",
+      "target": "units/test-set-quality/run.ts",
+      "targets": [
+        "units/test-set-quality/run.ts",
+        "units/test-set-quality/boundary.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts",
+        "tests/e2e/test-set-quality/bolt25.spec.ts"
+      ]
+    },
+    {
+      "id": "BR11.2",
+      "status": "OK",
+      "target": "units/test-set-quality/run.ts",
+      "targets": [
+        "units/test-set-quality/run.ts",
+        "units/test-set-quality/export/start.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts"
+      ]
+    },
+    {
+      "id": "BR11.3",
+      "status": "OK",
+      "target": "units/test-set-quality/export/start.ts",
+      "targets": [
+        "units/test-set-quality/export/start.ts",
+        "units/test-set-quality/export/builder.ts",
+        "units/test-set-quality/export/parts.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/export/export.test.ts",
+        "tests/db/test-set-quality/parts.test.ts"
+      ],
+      "note": "Export access-log entries use target type export, not test-bill (deviation 36, accepted by the founder; BR11.3 wording to be corrected at design sign-off)."
+    },
+    {
+      "id": "BR11.4",
+      "status": "OK",
+      "target": "units/test-set-quality/telemetry/labels.ts",
+      "targets": [
+        "units/test-set-quality/telemetry/labels.ts",
+        "units/test-set-quality/register/register.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/logs/logScan.test.ts",
+        "tests/unit/test-set-quality/logs/logScanBolt25.test.ts",
+        "tests/unit/test-set-quality/logs/logScanBolt26.test.ts"
+      ]
+    },
+    {
+      "id": "BR11.5",
+      "status": "OK",
+      "target": "units/test-set-quality/config.ts",
+      "targets": [
+        "units/test-set-quality/config.ts",
+        "units/test-set-quality/store/pg/pool.ts",
+        "migrations/test-set/0001_roles.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/db/test-set-quality/roles.test.ts"
+      ]
+    },
+    {
+      "id": "BR11.6",
+      "status": "OK",
+      "target": "units/test-set-quality/jobs/jobRun.ts",
+      "targets": [
+        "units/test-set-quality/jobs/jobRun.ts",
+        "units/test-set-quality/jobs/quarantineSweep.ts",
+        "units/test-set-quality/jobs/withdrawalRetry.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/jobs/jobs.test.ts",
+        "tests/unit/test-set-quality/logs/logScanBolt25.test.ts",
+        "tests/unit/test-set-quality/logs/logScanBolt26.test.ts"
+      ]
+    },
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "units/test-set-quality/store/store.ts",
+      "targets": [
+        "units/test-set-quality/store/store.ts",
+        "units/test-set-quality/store/pg/pgStore.ts",
+        "units/test-set-quality/model/coverage.ts"
+      ],
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts"
+      ]
+    },
+    {
+      "id": "NFR1.2",
+      "status": "OK",
+      "target": "units/test-set-quality/uploads/uploads.ts",
+      "targets": [
+        "units/test-set-quality/uploads/uploads.ts",
+        "units/test-set-quality/render/pool.ts"
+      ],
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts",
+        "tests/renderer/timing.test.ts"
+      ]
+    },
+    {
+      "id": "NFR1.3",
+      "status": "OK",
+      "target": "units/test-set-quality/dashboard/dashboard.ts",
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts",
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+      ]
+    },
+    {
+      "id": "NFR1.4",
+      "status": "OK",
+      "target": "units/test-set-quality/import/importRun.ts",
+      "targets": [
+        "units/test-set-quality/import/importRun.ts",
+        "units/test-set-quality/promotion/promote.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/import/importRun.test.ts",
+        "tests/unit/test-set-quality/promotion/promote.test.ts"
+      ]
+    },
+    {
+      "id": "NFR1.5",
+      "status": "OK",
+      "target": "units/test-set-quality/export/builder.ts",
+      "targets": [
+        "units/test-set-quality/export/builder.ts",
+        "units/test-set-quality/export/claim.ts",
+        "units/test-set-quality/export/parts.ts"
+      ],
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts",
+        "tests/unit/test-set-quality/export/export.test.ts"
+      ]
+    },
+    {
+      "id": "NFR1.6",
+      "status": "OK",
+      "target": "units/test-set-quality/withdrawal/withdrawal.ts",
+      "targets": [
+        "units/test-set-quality/withdrawal/withdrawal.ts",
+        "units/test-set-quality/labels/labels.ts",
+        "units/test-set-quality/register/register.ts"
+      ],
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts",
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts"
+      ]
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "units/test-set-quality/sink/betaSink.ts",
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts",
+        "tests/unit/test-set-quality/sink/betaSink.test.ts"
+      ]
+    },
+    {
+      "id": "NFR2.2",
+      "status": "OK",
+      "target": "units/test-set-quality/jobs/quarantineSweep.ts",
+      "targets": [
+        "units/test-set-quality/jobs/quarantineSweep.ts",
+        "units/test-set-quality/jobs/withdrawalRetry.ts",
+        "units/test-set-quality/promotion/settle.ts",
+        "contracts/server/jobs/jobDriver.ts"
+      ],
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts",
+        "tests/unit/test-set-quality/jobs/jobDriver.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "units/test-set-quality/health/health.ts",
+      "targets": [
+        "units/test-set-quality/health/health.ts",
+        "app/internal/api/test-set/health/route.ts",
+        "monitoring/alerts/test-set-quality.yml"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/routes/bolt24.test.ts",
+        "tests/e2e/test-set-quality/bolt24.spec.ts",
+        "tests/unit/test-set-quality/alerts/alerts.test.ts"
+      ],
+      "note": "The external once-a-minute probe and the monthly availability figure run on the host once hosting is chosen."
+    },
+    {
+      "id": "NFR3.2",
+      "status": "OK",
+      "target": "units/test-set-quality/sink/betaSink.ts",
+      "targets": [
+        "units/test-set-quality/sink/betaSink.ts",
+        "contracts/standins/documentIntake.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/unit/contracts/standins/documentIntake.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.3",
+      "status": "OK",
+      "target": "units/test-set-quality/restore/restore.ts",
+      "targets": [
+        "units/test-set-quality/restore/restore.ts",
+        "units/test-set-quality/model/restore.ts",
+        "scripts/test-set-quality/restore.ts",
+        "infra/test-set/s3-policies/lifecycle-pages.json"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/restore/restore.test.ts",
+        "tests/db/test-set-quality/restore.test.ts",
+        "tests/db/test-set-quality/recoveryPoint.test.ts"
+      ],
+      "note": "Daily database backups themselves are the host's, configured when hosting is chosen."
+    },
+    {
+      "id": "NFR3.4",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "migrations/test-set/0004_runs_promotions_exports.sql",
+        "units/rules-access/index.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/db/test-set-quality/promotion.test.ts",
+        "tests/unit/rules-access/facade/promotionBasisAndAccess.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.5",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/promotion/settle.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/db/test-set-quality/promotion.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.6",
+      "status": "OK",
+      "target": "units/test-set-quality/withdrawal/withdrawal.ts",
+      "targets": [
+        "units/test-set-quality/withdrawal/withdrawal.ts",
+        "units/test-set-quality/store/store.ts",
+        "migrations/test-set/0003_withdrawal_sink_exports.sql",
+        "units/test-set-quality/jobs/withdrawalRetry.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/store/storeContractBolt25.ts",
+        "tests/db/test-set-quality/withdrawal.test.ts",
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.7",
+      "status": "OK",
+      "target": "units/test-set-quality/jobs/jobRun.ts",
+      "targets": [
+        "units/test-set-quality/jobs/jobRun.ts",
+        "contracts/server/jobs/jobDriver.ts",
+        "units/test-set-quality/jobs/quarantineSweep.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/jobs/jobs.test.ts",
+        "tests/unit/test-set-quality/jobs/jobDriver.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.8",
+      "status": "OK",
+      "target": "units/test-set-quality/store/store.ts",
+      "targets": [
+        "units/test-set-quality/store/store.ts",
+        "units/test-set-quality/store/pg/pgStore.ts",
+        "units/test-set-quality/store/retry.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/store/pgStore.mock.test.ts",
+        "tests/unit/test-set-quality/store/store.memory.test.ts",
+        "tests/unit/test-set-quality/dashboard/dashboard.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.9",
+      "status": "OK",
+      "target": "units/test-set-quality/uploads/uploads.ts",
+      "targets": [
+        "units/test-set-quality/uploads/uploads.ts",
+        "units/test-set-quality/export/parts.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/uploads/uploads.test.ts",
+        "tests/unit/test-set-quality/export/export.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.10",
+      "status": "OK",
+      "target": "units/test-set-quality/sink/betaSink.ts",
+      "targets": [
+        "units/test-set-quality/sink/betaSink.ts",
+        "units/test-set-quality/store/store.ts",
+        "migrations/test-set/0003_withdrawal_sink_exports.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/db/test-set-quality/sink.test.ts"
+      ]
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "units/test-set-quality/model/labels.ts",
+      "targets": [
+        "units/test-set-quality/model/labels.ts",
+        "units/test-set-quality/model/runs.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/labels.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "units/test-set-quality/store/pg/pool.ts",
+      "targets": [
+        "units/test-set-quality/store/pg/pool.ts",
+        "units/test-set-quality/files/s3/s3ObjectStore.ts",
+        "units/test-set-quality/config.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/config/config.test.ts",
+        "tests/unit/test-set-quality/files/files.test.ts",
+        "tests/db/test-set-quality/store.test.ts"
+      ],
+      "note": "Encryption at rest is a provider setting checked when hosting is chosen."
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "migrations/test-set/0001_roles.sql",
+      "targets": [
+        "migrations/test-set/0001_roles.sql",
+        "units/test-set-quality/store/pg/pgStore.ts",
+        "infra/test-set/s3-policies/web.json",
+        "units/test-set-quality/files/keys.ts"
+      ],
+      "tests": [
+        "tests/db/test-set-quality/roles.test.ts",
+        "tests/db/test-set-quality/roleMatrix.test.ts",
+        "tests/db/test-set-quality/s3Policies.test.ts",
+        "tests/unit/test-set-quality/files/s3Policies.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "units/test-set-quality/run.ts",
+      "targets": [
+        "units/test-set-quality/run.ts",
+        "units/test-set-quality/boundary.ts",
+        "units/test-set-quality/uploads/uploads.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts",
+        "tests/unit/test-set-quality/files/files.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "units/test-set-quality/run.ts",
+      "targets": [
+        "units/test-set-quality/run.ts",
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/export/parts.ts",
+        "units/rules-access/index.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/routes/bolt24.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts",
+        "tests/unit/rules-access/facade/promotionBasisAndAccess.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "units/test-set-quality/model/parseStrict.ts",
+      "targets": [
+        "units/test-set-quality/model/parseStrict.ts",
+        "units/test-set-quality/routes/handlers.ts",
+        "contracts/server/schemas/operations.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/contracts/contracts.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts",
+        "tests/e2e/test-set-quality/bolt24.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "units/test-set-quality/telemetry/labels.ts",
+      "targets": [
+        "units/test-set-quality/telemetry/labels.ts",
+        "contracts/server/log/events.ts",
+        "units/test-set-quality/import/importRun.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/logs/logScan.test.ts",
+        "tests/unit/test-set-quality/logs/logScanBolt25.test.ts",
+        "tests/unit/test-set-quality/logs/logScanBolt26.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "units/test-set-quality/uploads/uploads.ts",
+      "targets": [
+        "units/test-set-quality/uploads/uploads.ts",
+        "units/test-set-quality/files/objectStore.ts",
+        "units/test-set-quality/render/pool.ts",
+        "renderer/src/render.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/uploads/uploads.test.ts",
+        "tests/renderer/renderer.test.ts",
+        "tests/unit/test-set-quality/sink/betaSink.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.8",
+      "status": "OK",
+      "target": "units/test-set-quality/config.ts",
+      "targets": [
+        "units/test-set-quality/config.ts",
+        "migrations/test-set/0001_roles.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/config/config.test.ts",
+        "tests/db/test-set-quality/roleMatrix.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.9",
+      "status": "OK",
+      "target": "units/test-set-quality/routes/handlers.ts",
+      "targets": [
+        "units/test-set-quality/routes/handlers.ts",
+        "contracts/server/routes/boundary.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/routes/bolt24.test.ts",
+        "tests/unit/test-set-quality/routes/bolt25.test.ts",
+        "tests/e2e/test-set-quality/bolt25.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR7.10",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "migrations/test-set/0004_runs_promotions_exports.sql",
+        "units/test-set-quality/store/pg/pgBolt26.ts"
+      ],
+      "tests": [
+        "tests/db/test-set-quality/promotion.test.ts",
+        "tests/db/test-set-quality/runsMigration.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.11",
+      "status": "OK",
+      "target": "units/test-set-quality/export/start.ts",
+      "targets": [
+        "units/test-set-quality/export/start.ts",
+        "units/test-set-quality/export/builder.ts",
+        "units/test-set-quality/export/parts.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/export/export.test.ts",
+        "tests/unit/test-set-quality/routes/bolt26.test.ts",
+        "tests/e2e/test-set-quality/bolt26.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR7.12",
+      "status": "OK",
+      "target": "units/test-set-quality/model/residency.ts",
+      "targets": [
+        "units/test-set-quality/model/residency.ts",
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/config.ts",
+        "units/test-set-quality/sink/betaSink.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/residency.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/config/config.test.ts",
+        "tests/unit/test-set-quality/sink/betaSink.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.13",
+      "status": "N/A",
+      "target": "units/test-set-quality/routes/handlers.ts",
+      "targets": [
+        "units/test-set-quality/routes/handlers.ts",
+        "app/internal/api/test-set/health/route.ts",
+        "units/test-set-quality/sink/betaSink.ts",
+        "renderer/src/render.ts"
+      ],
+      "note": "Release gate: the pre-launch third-party security test (cicd-pipeline stage 10) covers these routes, the renderer and the sink; it is not code here."
+    },
+    {
+      "id": "NFR7.14",
+      "status": "OK",
+      "target": "units/test-set-quality/health/health.ts",
+      "targets": [
+        "units/test-set-quality/health/health.ts",
+        "app/internal/api/test-set/health/route.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/routes/bolt24.test.ts",
+        "tests/e2e/test-set-quality/bolt24.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR8.1",
+      "status": "OK",
+      "target": "units/test-set-quality/model/entities.ts",
+      "targets": [
+        "units/test-set-quality/model/entities.ts",
+        "units/test-set-quality/sink/betaSink.ts",
+        "migrations/test-set/0002_register_and_labels.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/sink/betaSink.test.ts",
+        "tests/unit/test-set-quality/logs/logScanBolt25.test.ts"
+      ]
+    },
+    {
+      "id": "NFR8.2",
+      "status": "OK",
+      "target": "units/test-set-quality/jobs/quarantineSweep.ts",
+      "targets": [
+        "units/test-set-quality/jobs/quarantineSweep.ts",
+        "units/test-set-quality/sink/quarantine.ts",
+        "units/test-set-quality/model/sweep.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/jobs/jobs.test.ts",
+        "tests/db/test-set-quality/sweep.test.ts",
+        "tests/unit/test-set-quality/sink/betaSink.test.ts"
+      ]
+    },
+    {
+      "id": "NFR8.3",
+      "status": "OK",
+      "target": "units/test-set-quality/withdrawal/withdrawal.ts",
+      "targets": [
+        "units/test-set-quality/withdrawal/withdrawal.ts",
+        "units/test-set-quality/jobs/withdrawalRetry.ts",
+        "migrations/test-set/0003_withdrawal_sink_exports.sql"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts",
+        "tests/db/test-set-quality/withdrawal.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR8.4",
+      "status": "OK",
+      "target": "units/test-set-quality/labels/labels.ts",
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts"
+      ]
+    },
+    {
+      "id": "NFR8.5",
+      "status": "OK",
+      "target": "units/test-set-quality/export/parts.ts",
+      "targets": [
+        "units/test-set-quality/export/parts.ts",
+        "units/test-set-quality/jobs/quarantineSweep.ts",
+        "units/test-set-quality/model/sweep.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/export/export.test.ts",
+        "tests/db/test-set-quality/parts.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR8.6",
+      "status": "OK",
+      "target": "units/test-set-quality/uploads/uploads.ts",
+      "targets": [
+        "units/test-set-quality/uploads/uploads.ts",
+        "units/test-set-quality/jobs/quarantineSweep.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/uploads/uploads.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR8.7",
+      "status": "OK",
+      "target": "units/test-set-quality/README.md",
+      "targets": [
+        "units/test-set-quality/README.md",
+        ".gitignore",
+        "scripts/test-set-quality/make-fixtures.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/logs/logScan.test.ts",
+        "tests/unit/test-set-quality/model/entities.test.ts"
+      ]
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "units/test-set-quality/model/residency.ts",
+      "targets": [
+        "units/test-set-quality/model/residency.ts",
+        "units/test-set-quality/register/register.ts",
+        "units/test-set-quality/sink/betaSink.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/model/residency.test.ts",
+        "tests/unit/test-set-quality/register/register.test.ts",
+        "tests/unit/test-set-quality/sink/betaSink.test.ts"
+      ],
+      "note": "Choosing the location is the founder's hosting decision; the code refuses real bills until a residency decision is recorded."
+    },
+    {
+      "id": "NFR10.1",
+      "status": "OK",
+      "target": "units/test-set-quality/run.ts",
+      "targets": [
+        "units/test-set-quality/run.ts",
+        "units/test-set-quality/withdrawal/withdrawal.ts",
+        "units/test-set-quality/labels/labels.ts",
+        "units/test-set-quality/export/start.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/withdrawal/withdrawal.test.ts",
+        "tests/unit/test-set-quality/labels/labels.test.ts",
+        "tests/unit/test-set-quality/export/export.test.ts"
+      ]
+    },
+    {
+      "id": "NFR14.1",
+      "status": "OK",
+      "target": "units/test-set-quality/store/store.ts",
+      "targets": [
+        "units/test-set-quality/store/store.ts",
+        "units/test-set-quality/store/pg/pgStore.ts"
+      ],
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts"
+      ]
+    },
+    {
+      "id": "NFR14.2",
+      "status": "OK",
+      "target": "units/test-set-quality/files/quota.ts",
+      "targets": [
+        "units/test-set-quality/files/quota.ts",
+        "monitoring/alerts/test-set-quality.yml"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/files/files.test.ts",
+        "tests/db/test-set-quality/quota.test.ts",
+        "tests/unit/test-set-quality/alerts/alerts.test.ts"
+      ]
+    },
+    {
+      "id": "NFR14.3",
+      "status": "OK",
+      "target": "units/test-set-quality/routes/handlers.ts",
+      "targets": [
+        "units/test-set-quality/routes/handlers.ts",
+        "units/test-set-quality/model/labels.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/labels/labels.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts"
+      ]
+    },
+    {
+      "id": "NFR14.4",
+      "status": "OK",
+      "target": "units/test-set-quality/jobs/quarantineSweep.ts",
+      "targets": [
+        "units/test-set-quality/jobs/quarantineSweep.ts",
+        "units/test-set-quality/sink/betaSink.ts"
+      ],
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR14.5",
+      "status": "OK",
+      "target": "units/test-set-quality/export/start.ts",
+      "targets": [
+        "units/test-set-quality/export/start.ts",
+        "units/test-set-quality/model/runs.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/export/export.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR14.6",
+      "status": "OK",
+      "target": "units/test-set-quality/run.ts",
+      "targets": [
+        "units/test-set-quality/run.ts",
+        "units/test-set-quality/export/parts.ts",
+        "units/test-set-quality/health/health.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/export/export.test.ts",
+        "tests/unit/test-set-quality/routes/bolt24.test.ts"
+      ]
+    },
+    {
+      "id": "NFR14.7",
+      "status": "OK",
+      "target": "units/test-set-quality/model/coverage.ts",
+      "targets": [
+        "units/test-set-quality/model/coverage.ts",
+        "units/test-set-quality/dashboard/dashboard.ts"
+      ],
+      "tests": [
+        "tests/perf/test-set-quality/testSetQuality.perf.test.ts"
+      ],
+      "note": "Re-checking queries beyond 2,000 bills is a release-checklist item when the set passes 1,500 bills."
+    },
+    {
+      "id": "NFR16.1",
+      "status": "OK",
+      "target": "units/test-set-quality/promotion/promote.ts",
+      "targets": [
+        "units/test-set-quality/promotion/promote.ts",
+        "units/test-set-quality/model/runs.ts",
+        "units/rules-access/index.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/promotion/promote.test.ts",
+        "tests/unit/rules-access/facade/promotionBasisAndAccess.test.ts",
+        "tests/unit/test-set-quality/model/runs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR18.2",
+      "status": "Deferred",
+      "target": "monitoring/alerts/test-set-quality.yml",
+      "targets": [
+        "monitoring/alerts/test-set-quality.yml",
+        "scripts/test-set-quality/check-alerts.ts",
+        "units/test-set-quality/promotion/settle.ts",
+        "units/test-set-quality/export/claim.ts",
+        "units/test-set-quality/jobs/quarantineSweep.ts"
+      ],
+      "tests": [
+        "tests/unit/test-set-quality/alerts/alerts.test.ts",
+        "tests/unit/test-set-quality/jobs/jobs.test.ts"
+      ],
+      "note": "Alerts (a) to (l) are defined and tested on a synthetic stream; the host metrics behind (c), (d), (e), (f), (g) and (l) and the paging service are wired when hosting is chosen (deviation 43, carried by the founder to Build and Test)."
+    },
+    {
+      "id": "NFR19.1",
+      "status": "N/A",
+      "target": "units/test-set-quality/import/importRun.ts",
+      "note": "Release gate: provider data-processing and no-training terms are checked with the hosting decision (not code here); the runner's reading-service approval is enforced at import (BR7.4)."
+    }
+  ]
+}

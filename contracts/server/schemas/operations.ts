@@ -378,12 +378,37 @@ export const WithdrawChangeInput = z.strictObject({
   staffId: ids.StaffId,
   changeId: ids.ChangeId,
 });
-/** Input schema of `setCheckLive` (C13): called only by test-set-quality's promotion (BR4.7). */
+/**
+ * Input schema of `setCheckLive` (C13): called only by test-set-quality's promotion (BR4.7). The
+ * caller names the library version it read with `promotionBasis`; rules-access compares it with the
+ * version in force inside the library lock and refuses `LIBRARY_CHANGED` when they differ (CN-TQ6;
+ * change note CN-45).
+ */
 export const SetCheckLiveInput = z.strictObject({
   staffId: ids.StaffId,
   staffSessionId: ids.StaffSessionId.optional(),
   checkId: ids.CheckId,
   promotionRecordId: ids.PromotionId,
+  expectedVersionInForce: versionLabel,
+});
+/**
+ * Input schema of `promotionBasis` (C13 additive; change note CN-44; test-set-quality BR8.11): the
+ * check and the library version label a run measured. A system read for the promotion and the
+ * settle step; it names no staff member and writes no access-log entry.
+ */
+export const PromotionBasisInput = z.strictObject({
+  checkId: ids.CheckId,
+  sinceVersion: versionLabel,
+});
+/** A check's state as `promotionBasis` answers it: a stored check's state, or `retired`. */
+export const PromotionBasisCheckState = z.enum(["live", "shadow", "off", "retired"]);
+/** What `promotionBasis` answers (C13 additive, CN-44; BR8.11, RF1 A), read from the store. */
+export const PromotionBasis = z.strictObject({
+  versionInForce: versionLabel,
+  lastNonPromotionVersion: versionLabel,
+  changedSinceRun: z.boolean(),
+  checkState: PromotionBasisCheckState,
+  promotionRecordId: ids.PromotionId.optional(),
 });
 /** Input schema of `switchCheckState` (C13; CN-16): "switch now", ops with step-up, to shadow or off with a typed reason (BR4.5, BR4.6). */
 export const SwitchCheckStateInput = z.strictObject({
@@ -420,13 +445,37 @@ export const LogAccessInput = z.strictObject({
   targetId: z.string().min(1).max(80).optional(),
   outcome: AccessOutcome,
 });
-/** Input schema of `authorize` (C13): the role check and the access-log entry in one call (CN-13; BR11.1). */
+/** The longest step-up window a caller may ask for: the 10 minutes of rules-access's step-up (BR9.4). */
+export const MAX_STEP_UP_SECONDS = 600;
+/** A step-up window in whole seconds, 1 to 600 (CN-TQ5; change note CN-43). */
+const stepUpSeconds = z.int().min(1).max(MAX_STEP_UP_SECONDS);
+/**
+ * Input schema of `authorize` (C13): the role check and the access-log entry in one call (CN-13;
+ * BR11.1). With `stepUp` the staff session must also hold a second factor within that many
+ * seconds; a lapsed one is refused `STEP_UP_REQUIRED` and writes no entry (CN-TQ5; CN-43).
+ */
 export const AuthorizeInput = z.strictObject({
   staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
   roles: z.array(StaffRole).min(1).max(3),
   action: z.enum(ACCESS_LOG_ACTIONS),
   targetType: z.enum(ACCESS_LOG_TARGET_TYPES),
   targetId: z.string().min(1).max(80).optional(),
+  stepUp: z.strictObject({ withinSeconds: stepUpSeconds }).optional(),
+});
+/**
+ * Input schema of `checkAccess` (C13 additive, CN-TQ5; change note CN-43): the same role and
+ * step-up checks as `authorize`, answering allow or deny and writing no access-log entry. Used only
+ * by test-set-quality's export module (export parts 2 onwards and the export state read).
+ */
+export const CheckAccessInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId,
+  roles: z.array(StaffRole).min(1).max(3),
+  action: z.enum(ACCESS_LOG_ACTIONS),
+  targetType: z.enum(ACCESS_LOG_TARGET_TYPES),
+  targetId: z.string().min(1).max(80).optional(),
+  stepUpWithinSeconds: stepUpSeconds.optional(),
 });
 /** Input of the C13 operations that export the snapshot file (ops only, step-up; BR5.9). */
 export const ExportSnapshotFileInput = z.strictObject({
@@ -739,13 +788,61 @@ export const AcceptBetaOriginalAnswer = z.strictObject({
   testBillId: ids.TestBillId,
   referenceCode: z.string().regex(/^[A-Za-z0-9]{10}$/),
 });
-/** `file` is read by the version-first reader (BR4.1, BR4.2), not by this schema. */
+/**
+ * Input schema of `importAccuracyRun` (C14): the parsed C5 result file. `file` is read by the
+ * version-first reader (BR7.1: `readVersioned("accuracy-run-result", …)`), not by this schema, so a
+ * file of an unknown version answers SCHEMA_VERSION_UNKNOWN rather than a shape error.
+ */
 export const ImportAccuracyRunInput = z.strictObject({ staffId: ids.StaffId, file: z.unknown() });
-/** Input schema of `promote` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/**
+ * Input schema of `promote` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED
+ * (NFR7.1, NFR7.2). Ops with a recent second factor (BR8.1), so the staff session is passed on.
+ */
 export const PromoteInput = z.strictObject({
   staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
   checkId: ids.CheckId,
   accuracyRunId: ids.AccuracyRunId,
+});
+/** Input of the C14 reads that name one accuracy run. */
+export const AccuracyRunRefInput = z.strictObject({
+  staffId: ids.StaffId,
+  accuracyRunId: ids.AccuracyRunId,
+});
+/** Input of the C14 reads that name one promotion record (`readPromotion`). */
+export const PromotionRefInput = z.strictObject({
+  staffId: ids.StaffId,
+  promotionId: ids.PromotionId,
+});
+/** The most bills one export may take (scalability design: the whole set is at most 500 bills). */
+export const MAX_EXPORT_BILLS = 500;
+/**
+ * Input schema of `startExport` (C14 additive, CN-TQ2; security-design section 6): ops with a
+ * recent second factor names reconciled, in-set real bills, each once.
+ */
+export const StartExportInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  testBillIds: z
+    .array(ids.TestBillId)
+    .min(1)
+    .max(MAX_EXPORT_BILLS)
+    .refine((list) => new Set(list).size === list.length, "each bill once"),
+});
+/** Input of the C14 export state read (`readExport`): the building account only (R-13). */
+export const ExportRefInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  exportId: ids.ExportId,
+});
+/** The most parts an export has: 2 GiB in parts of 4 MiB (security-design section 6). */
+export const MAX_EXPORT_PARTS = 512;
+/** Input of `readExportPart` (C14 additive, CN-TQ2): one ranged part, numbered from 1. */
+export const ExportPartInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId.optional(),
+  exportId: ids.ExportId,
+  part: z.int().min(1).max(MAX_EXPORT_PARTS),
 });
 /** Input schema of `dashboard` (C14 test-set-quality); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const DashboardInput = z.strictObject({ staffId: ids.StaffId });

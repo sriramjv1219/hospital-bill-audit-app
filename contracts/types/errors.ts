@@ -51,7 +51,14 @@ export type ErrorCode =
   | "LABELS_COMPLETE"
   | "LABELS_INCOMPLETE"
   | "ALREADY_RECONCILED"
-  | "ALREADY_IN_FORCE";
+  | "ALREADY_IN_FORCE"
+  // test-set-quality (U10, Bolt 26; functional-spec.md section 9, CN-TQ2, CN-TQ6; change notes
+  // CN-39 and CN-45).
+  | "RUN_BILLS_INVALID"
+  | "ALREADY_IMPORTED"
+  | "SERVICE_NOT_APPROVED"
+  | "LIBRARY_CHANGED"
+  | "EXPORT_TOO_LARGE";
 
 /** The codes a browser may receive from C1 or C2 (entities.md, `browserCode`). */
 export type BrowserErrorCode =
@@ -86,7 +93,13 @@ export type BrowserErrorCode =
   | "LABELS_COMPLETE"
   | "LABELS_INCOMPLETE"
   | "ALREADY_RECONCILED"
-  | "ALREADY_IN_FORCE";
+  | "ALREADY_IN_FORCE"
+  // test-set-quality (U10, Bolt 26; change notes CN-39 and CN-45).
+  | "RUN_BILLS_INVALID"
+  | "ALREADY_IMPORTED"
+  | "SERVICE_NOT_APPROVED"
+  | "LIBRARY_CHANGED"
+  | "EXPORT_TOO_LARGE";
 
 /** A text-catalogue key for an error message: `error.<code in lower kebab case>` (BR1.6, NFR13.1). */
 export type ErrorMessageKey = `error.${string}`;

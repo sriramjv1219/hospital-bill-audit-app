@@ -4,6 +4,7 @@ import type { ChangeId, PromotionId, StaffId } from "@/contracts/types/ids";
 import type { ItemType } from "@/units/rules-access/model/common";
 import type {
   ChangeStatus,
+  CheckState,
   ItemEdit,
   LibraryVersion,
   NewRevision,
@@ -11,6 +12,22 @@ import type {
   RuleChange,
   StoredRevision,
 } from "@/units/rules-access/model/library";
+
+/** A check's standing as `checkState` reads it (C13 promotionBasis, CN-44). */
+export interface CheckStateRow {
+  readonly state: CheckState | "retired";
+  readonly promotionRecordId?: PromotionId;
+}
+
+/** Reads a check's standing from its latest revision: ended means retired. */
+export function checkStateOf(revision: StoredRevision): CheckStateRow {
+  if (revision.ended) return { state: "retired" };
+  const state = revision.value.state as CheckState;
+  const record = revision.value.promotionRecordId;
+  return typeof record === "string" && record.length > 0
+    ? { state, promotionRecordId: record as PromotionId }
+    : { state };
+}
 
 /** What snapshot building reads: the candidate revisions and the version each list last changed at. */
 export interface SnapshotRows {
@@ -176,6 +193,17 @@ export interface RulesAccessStore {
   }): Promise<Result<ItemPage>>;
   /** Every promotion of a check, oldest first. */
   promotionsOf(checkId: string): Promise<Result<readonly PromotionRef[]>>;
+  /**
+   * The newest version whose change is of a kind other than `promotion` (C13 promotionBasis, CN-44;
+   * test-set-quality RF1 A), or `undefined` when there is none.
+   */
+  latestNonPromotionVersion(): Promise<Result<LibraryVersion | undefined>>;
+  /**
+   * A check's standing from its latest stored revision (C13 promotionBasis, CN-44): its state, or
+   * `retired` when the revision ended it, and the promotion record it went live with, if any.
+   * `undefined` when the check has no stored row.
+   */
+  checkState(checkId: string): Promise<Result<CheckStateRow | undefined>>;
   /**
    * Runs `body` in one transaction under the library-wide lock (30 s wait, then `LIBRARY_BUSY`; 90 s
    * transaction limit). A failure from `body` rolls everything back unless it called

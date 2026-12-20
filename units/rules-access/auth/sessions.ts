@@ -100,11 +100,16 @@ export class SessionService {
     return this.ensureActive(found.value);
   }
 
-  /** Whether the session proved a second factor in the last 10 minutes (NFR7.5). */
-  hasFreshSecondFactor(session: StaffSession): boolean {
+  /**
+   * Whether the session proved a second factor in the last 10 minutes (NFR7.5), or within the
+   * shorter `withinMs` a caller asks for (CN-TQ5; change note CN-43). A longer window is capped at
+   * the 10 minutes, so no caller can widen step-up.
+   */
+  hasFreshSecondFactor(session: StaffSession, withinMs: number = SESSION_LIMITS.stepUpMs): boolean {
     if (!session.lastSecondFactorAt) return false;
+    const limit = Math.min(withinMs, SESSION_LIMITS.stepUpMs);
     const age = this.now().getTime() - Date.parse(session.lastSecondFactorAt);
-    return age >= -60_000 && age <= SESSION_LIMITS.stepUpMs;
+    return age >= -60_000 && age <= limit;
   }
 
   /** Ends a session; answers whether it was open. */

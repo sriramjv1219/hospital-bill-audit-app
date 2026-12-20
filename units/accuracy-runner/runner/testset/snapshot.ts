@@ -31,6 +31,8 @@ export const NO_RULE_STORE: RulesAccessDeps["store"] = {
   listChanges: refuse,
   listReviewDue: refuse,
   promotionsOf: refuse,
+  latestNonPromotionVersion: refuse,
+  checkState: refuse,
   withLibraryLock: refuse,
   close: async () => undefined,
 };

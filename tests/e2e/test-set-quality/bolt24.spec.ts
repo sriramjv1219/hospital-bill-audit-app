@@ -107,3 +107,34 @@ test("a signed-in ops account registers a synthetic bill and reads it back", asy
   const decision = await page.request.get("/internal/api/residency-decision");
   expect(await decision.json()).toEqual({ inForce: false });
 });
+
+test("the residency decision POST is refused cross-site and to support, and records nothing", async ({
+  page,
+}) => {
+  // The decision is never recorded on the shared production build: one in force would change the
+  // other end-to-end checks (the export start refused without one). Recording with a fresh second
+  // factor, and STEP_UP_REQUIRED for a stale one (CN-TQ5), run in-process in routes/bolt24.test.ts.
+  const decision = {
+    decidedOn: "2026-12-14",
+    summary: "made-up residency decision",
+    whereRecorded: "synthetic register",
+  };
+  await signIn(page, "synthetic-e2e-support");
+  const origin = new URL(page.url()).origin;
+  const denied = await page.request.post("/internal/api/residency-decision", {
+    headers: { Origin: origin },
+    data: decision,
+  });
+  expect(denied.status()).toBe(403);
+  expect(await denied.json()).toMatchObject({ code: "ROLE_DENIED" });
+  await signIn(page, OPS);
+  const foreign = await page.request.post("/internal/api/residency-decision", {
+    headers: { Origin: "https://attacker.example" },
+    data: decision,
+  });
+  expect(foreign.status()).toBe(403);
+  expect(await foreign.json()).toMatchObject({ code: "ORIGIN_REJECTED" });
+  expect(foreign.headers()["cache-control"]).toBe("no-store");
+  const read = await page.request.get("/internal/api/residency-decision");
+  expect(await read.json()).toEqual({ inForce: false });
+});

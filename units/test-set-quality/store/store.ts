@@ -1,6 +1,13 @@
 import "server-only";
 import type { ErrorCode, Result } from "@/contracts/types/errors";
-import type { ContributorConsentId, ExportId, TestBillId, UploadId } from "@/contracts/types/ids";
+import type {
+  AccuracyRunId,
+  ContributorConsentId,
+  ExportId,
+  PromotionId,
+  TestBillId,
+  UploadId,
+} from "@/contracts/types/ids";
 import type { TestBillState } from "@/contracts/server/vocabulary/testSet";
 import type { TestSetRole } from "@/units/test-set-quality/config";
 import type {
@@ -20,6 +27,11 @@ import type {
   WithdrawalRecord,
 } from "@/units/test-set-quality/model/entities";
 import type { SweepFacts } from "@/units/test-set-quality/model/sweep";
+import type {
+  AccuracyExportRecord,
+  AccuracyRunRecord,
+  PromotionRecord,
+} from "@/units/test-set-quality/model/runs";
 
 /*
  * The test-set store port (code-generation Step 9; NFR3.8, BR11.5). Every read and write happens
@@ -220,6 +232,102 @@ export interface TestSetTx {
   renderClaimOf(testBillId: TestBillId): Promise<RenderClaim | undefined>;
   /** Records one more page drawn and refreshes the claim; false when the row is gone. */
   recordRendered(testBillId: TestBillId, pagesRendered: number, at: string): Promise<boolean>;
+
+  // ---------- Bolt 26 ----------
+
+  // Accuracy runs (BR7)
+  /** Refused `ALREADY_IMPORTED` when a run with the same runId exists (BR7.3). */
+  insertRun(run: AccuracyRunRecord): Promise<void>;
+  run(id: AccuracyRunId): Promise<AccuracyRunRecord | undefined>;
+  /** Every imported run, newest first (ranAt, then runId). */
+  runs(): Promise<AccuracyRunRecord[]>;
+  /** The registered bills among `ids` (a bill not registered is absent), in ID order. */
+  billsByIds(ids: readonly TestBillId[]): Promise<TestBillRecord[]>;
+  /** The IDs of every withdrawn bill (BR6.7). */
+  withdrawnBillIds(): Promise<TestBillId[]>;
+
+  // Promotion records (BR8.7, BR8.12; security-design section 8)
+  /** Refused `LIBRARY_BUSY` when the check already has a pending record. */
+  insertPromotion(record: PromotionRecord): Promise<void>;
+  promotion(id: PromotionId): Promise<PromotionRecord | undefined>;
+  /** Every promotion record, newest request first. */
+  promotions(): Promise<PromotionRecord[]>;
+  /** The check's pending record, if any. */
+  pendingPromotionOf(checkId: string): Promise<PromotionRecord | undefined>;
+  /** Pending records requested at or before `before`, oldest first. */
+  pendingPromotionsBefore(before: string): Promise<PromotionRecord[]>;
+  /** Moves a pending record to applied or failed; false when it was not pending any more. */
+  settlePromotion(
+    id: PromotionId,
+    status: "applied" | "failed",
+    failedReason: string | undefined,
+    settledAt: string,
+  ): Promise<boolean>;
+
+  // Exports (security-design section 6; infrastructure R-12 to R-14)
+  /**
+   * Starts an export in one step: refused `ALREADY_IN_FORCE` while the account has an archive
+   * `building`, or `ready` and not past its `expiresAt` at `now` (NFR14.5); else inserts the
+   * archive (generation 0) and its stored selection. Two starts by one account run one at a time.
+   */
+  startArchive(
+    archive: ExportArchiveRecord,
+    bills: readonly TestBillId[],
+    now: string,
+  ): Promise<void>;
+  /** The archive's stored selection, in ID order. */
+  archiveBillIds(id: ExportId): Promise<TestBillId[]>;
+  /**
+   * The export claim (export role): first moves to `failed` each stalled `building` archive (no
+   * progress for `stallMs`) that already had `maxAttempts` claims; then, unless another `building`
+   * archive made progress within `stallMs`, claims the oldest unclaimed or stalled one by raising
+   * its generation and attempts. Claims run one at a time (one advisory lock).
+   */
+  claimArchive(
+    now: string,
+    stallMs: number,
+    maxAttempts: number,
+  ): Promise<{ claimed?: ExportArchiveRecord; failed: ExportId[] }>;
+  /** Refreshes `lastProgressAt` while the archive is `building` at `generation`; false if lost. */
+  refreshArchive(id: ExportId, generation: number, at: string): Promise<boolean>;
+  /** The archive, locked for the rest of the transaction (`FOR UPDATE`). */
+  lockArchive(id: ExportId): Promise<ExportArchiveRecord | undefined>;
+  /** The archive's bills, locked `FOR SHARE`, so an uncommitted withdrawal is waited for (R-03). */
+  lockArchiveBills(
+    id: ExportId,
+  ): Promise<Pick<TestBillRecord, "testBillId" | "source" | "state">[]>;
+  /** Sets `ready` only while `building` at `generation`; false when the build lost. */
+  markArchiveReady(
+    id: ExportId,
+    generation: number,
+    built: {
+      readonly sizeBytes: number;
+      readonly partCount: number;
+      readonly sha256: string;
+      readonly builtAt: string;
+      readonly expiresAt: string;
+    },
+  ): Promise<boolean>;
+  /** Sets a lost build's archive `withdrawn` or `failed`, only while `building` at `generation`. */
+  markArchiveLost(
+    id: ExportId,
+    generation: number,
+    state: "withdrawn" | "failed",
+    at: string,
+  ): Promise<boolean>;
+  insertAccuracyExport(record: AccuracyExportRecord): Promise<void>;
+  accuracyExports(): Promise<AccuracyExportRecord[]>;
+  /**
+   * Records one served part in one statement (R-14): adds it to `partsServed` and, when every part
+   * is in, sets `downloaded`, only while `ready` at `readyGeneration`. Answers the archive after
+   * the change, or `undefined` when it was not ready at that generation.
+   */
+  recordPart(
+    id: ExportId,
+    readyGeneration: number,
+    part: number,
+    at: string,
+  ): Promise<ExportArchiveRecord | undefined>;
 }
 
 /** The test-set store. */

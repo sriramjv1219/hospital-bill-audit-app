@@ -6,7 +6,11 @@ import type { StaffRole } from "@/contracts/types/interfaces/units";
 import type { AccessLogAction, AccessLogTargetType } from "@/contracts/server/vocabulary/accessLog";
 import { fail, internal } from "@/contracts/server/errors/result";
 import { log, logFault } from "@/contracts/server/log/logger";
-import type { TestSetAccess, TestSetClock } from "@/units/test-set-quality/boundary";
+import {
+  STEP_UP_WITHIN_SECONDS,
+  type TestSetAccess,
+  type TestSetClock,
+} from "@/units/test-set-quality/boundary";
 import { parseStrict } from "@/units/test-set-quality/model/parseStrict";
 import type { TestSetOperation } from "@/units/test-set-quality/telemetry/labels";
 
@@ -78,7 +82,15 @@ export async function authorize(
     action: request.action,
     targetType: request.targetType,
     ...(request.targetId !== undefined ? { targetId: request.targetId } : {}),
-    ...(request.stepUp ? { stepUp: request.stepUp } : {}),
+    // CN-TQ5: a second factor within 10 minutes; no session at all is STEP_UP_REQUIRED.
+    ...(request.stepUp
+      ? {
+          stepUp: { withinSeconds: STEP_UP_WITHIN_SECONDS },
+          ...(request.stepUp.staffSessionId
+            ? { staffSessionId: request.stepUp.staffSessionId }
+            : {}),
+        }
+      : {}),
   });
   if (answer.ok) return answer;
   const passed: readonly ErrorCode[] = [

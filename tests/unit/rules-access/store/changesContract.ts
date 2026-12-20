@@ -217,6 +217,57 @@ export function describeChangesContract(name: string, factory: StoreFactory): vo
       });
     });
 
+    it("reads the last non-promotion version and a check's standing for promotionBasis (CN-44)", async () => {
+      await open();
+      expect(await store.latestNonPromotionVersion()).toEqual({ ok: true, value: undefined });
+      expect(await store.checkState(CHECK)).toEqual({ ok: true, value: undefined });
+      await applyEdits(store, [checkAdd("shadow")], {
+        kind: "declaration-sync",
+        rules: { allowLive: false, declarationSync: true },
+      });
+      expect(await store.checkState(CHECK)).toEqual({ ok: true, value: { state: "shadow" } });
+      const record = newId("PromotionId") as PromotionId;
+      await applyEdits(
+        store,
+        [
+          {
+            targetType: "check",
+            targetKey: CHECK,
+            operation: "replace",
+            beforeRevision: 1,
+            after: { state: "live", thresholds: {}, promotionRecordId: record, ...provenance() },
+          },
+        ],
+        { kind: "promotion", rules: { allowLive: true, declarationSync: false } },
+      );
+      const lastEdit = await store.latestNonPromotionVersion();
+      expect(lastEdit).toMatchObject({ ok: true, value: { number: 1 } });
+      expect(await store.latestVersion()).toMatchObject({ ok: true, value: { number: 2 } });
+      expect(await store.checkState(CHECK)).toEqual({
+        ok: true,
+        value: { state: "live", promotionRecordId: record },
+      });
+      await applyEdits(
+        store,
+        [
+          {
+            targetType: "check",
+            targetKey: CHECK,
+            operation: "end",
+            beforeRevision: 2,
+            endOn: "2026-12-02",
+          },
+        ],
+        { kind: "declaration-sync", rules: { allowLive: true, declarationSync: true } },
+      );
+      expect(await store.latestNonPromotionVersion()).toMatchObject({
+        ok: true,
+        value: { number: 3 },
+      });
+      expect(await store.checkState(CHECK)).toEqual({ ok: true, value: { state: "retired" } });
+      expect(await store.checkState("chk_not-stored")).toEqual({ ok: true, value: undefined });
+    });
+
     it("rolls back the version when the after-apply write fails: all or nothing", async () => {
       await open();
       const change = await save(store, [refAdd("gst-rate", "a", { rate: 0.1 })], NOW);

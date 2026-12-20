@@ -371,6 +371,8 @@ describe("the store-closed switch (reliability-design section 8)", () => {
       "test-set-quarantine-sweep",
       "test-set-withdrawal-retry",
       "test-set-render",
+      "test-set-promotion-settle",
+      "test-set-export-build",
     ]);
     for (const job of closed.unit.jobs)
       expect(await job.run()).toEqual({ ok: true, value: { processed: 0 } });

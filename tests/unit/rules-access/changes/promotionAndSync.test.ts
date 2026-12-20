@@ -6,10 +6,17 @@ import { CHECK_DECLARATIONS } from "@/contracts/server/declarations/checkDeclara
 import { newId } from "@/contracts/server/ids/newId";
 import { runDeclarationSync } from "@/units/rules-access/setup/commands";
 import { BUILDER, applyEdits, provenance } from "../helpers";
-import { changeHarness, type ChangeHarness } from "./changeHarness";
+import { ceilingFix, changeHarness, proposal, type ChangeHarness } from "./changeHarness";
 
 const SHADOW_CHECK = "chk_dup-03" as CheckId; // shadow in the fixture states
 const LIVE_CHECK = "chk_cal-01" as CheckId;
+
+/** The label of the version in force, as test-set-quality would read it from promotionBasis (CN-45). */
+async function inForce(h: ChangeHarness): Promise<string> {
+  const latest = await h.library.latestVersion();
+  if (!latest.ok || !latest.value) throw new Error("no library version");
+  return `${latest.value.number}.${latest.value.publishedAt.slice(0, 10)}`;
+}
 
 async function checkRow(h: ChangeHarness, checkId: string) {
   const rows = await h.library.withLibraryLock((tx) =>
@@ -32,8 +39,10 @@ describe("setCheckLive: the one road to live (BR4.7)", () => {
       staffSessionId: ops.staffSessionId,
       checkId: SHADOW_CHECK,
       promotionRecordId: record,
+      expectedVersionInForce: await inForce(h),
     });
-    expect(promoted).toEqual({ ok: true, value: undefined });
+    // Q15: the contract answers the version the promotion published.
+    expect(promoted).toEqual({ ok: true, value: { ruleLibraryVersion: expect.any(String) } });
     const row = await checkRow(h, SHADOW_CHECK);
     expect(row?.value).toMatchObject({ state: "live", promotionRecordId: record });
     expect(row?.source).toBe(`promotion ${record}`);
@@ -74,22 +83,23 @@ describe("setCheckLive: the one road to live (BR4.7)", () => {
     const support = await h.caller(["support"]);
     const admin = await h.caller(["domain-admin"]);
     const ops = await h.caller(["ops"]);
-    const input = (who: { staffId: StaffId; staffSessionId: StaffSessionId }) => ({
+    const input = async (who: { staffId: StaffId; staffSessionId: StaffSessionId }) => ({
       staffId: who.staffId,
       staffSessionId: who.staffSessionId,
       checkId: SHADOW_CHECK,
       promotionRecordId: newId("PromotionId") as PromotionId,
+      expectedVersionInForce: await inForce(h),
     });
-    expect(await h.unit.setCheckLive(input(support))).toMatchObject({
+    expect(await h.unit.setCheckLive(await input(support))).toMatchObject({
       ok: false,
       error: { code: "ROLE_DENIED" },
     });
-    expect(await h.unit.setCheckLive(input(admin))).toMatchObject({
+    expect(await h.unit.setCheckLive(await input(admin))).toMatchObject({
       ok: false,
       error: { code: "ROLE_DENIED" },
     });
     await h.stale(ops);
-    expect(await h.unit.setCheckLive(input(ops))).toMatchObject({
+    expect(await h.unit.setCheckLive(await input(ops))).toMatchObject({
       ok: false,
       error: { code: "STEP_UP_REQUIRED" },
     });
@@ -98,6 +108,7 @@ describe("setCheckLive: the one road to live (BR4.7)", () => {
         staffId: ops.staffId,
         checkId: SHADOW_CHECK,
         promotionRecordId: newId("PromotionId") as PromotionId,
+        expectedVersionInForce: await inForce(h),
       }),
     ).toMatchObject({ ok: false, error: { code: "STEP_UP_REQUIRED" } });
   });
@@ -110,17 +121,26 @@ describe("setCheckLive: the one road to live (BR4.7)", () => {
         ...who,
         checkId: LIVE_CHECK,
         promotionRecordId: newId("PromotionId") as PromotionId,
+        expectedVersionInForce: await inForce(h),
       }),
     ).toMatchObject({ ok: false, error: { code: "PROMOTION_REQUIRED" } });
     const record = newId("PromotionId") as PromotionId;
     expect(
-      (await h.unit.setCheckLive({ ...who, checkId: SHADOW_CHECK, promotionRecordId: record })).ok,
+      (
+        await h.unit.setCheckLive({
+          ...who,
+          checkId: SHADOW_CHECK,
+          promotionRecordId: record,
+          expectedVersionInForce: await inForce(h),
+        })
+      ).ok,
     ).toBe(true);
     expect(
       await h.unit.setCheckLive({
         ...who,
         checkId: "chk_dup-04" as CheckId,
         promotionRecordId: record,
+        expectedVersionInForce: await inForce(h),
       }),
     ).toMatchObject({ ok: false, error: { code: "PROMOTION_REQUIRED" } });
     expect(
@@ -128,6 +148,7 @@ describe("setCheckLive: the one road to live (BR4.7)", () => {
         ...who,
         checkId: "chk_not-declared" as CheckId,
         promotionRecordId: newId("PromotionId") as PromotionId,
+        expectedVersionInForce: await inForce(h),
       }),
     ).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
   });
@@ -155,8 +176,89 @@ describe("setCheckLive: the one road to live (BR4.7)", () => {
         staffSessionId: ops.staffSessionId,
         checkId: SHADOW_CHECK,
         promotionRecordId: newId("PromotionId") as PromotionId,
+        expectedVersionInForce: await inForce(h),
       }),
     ).toMatchObject({ ok: false, error: { code: "PROMOTION_REQUIRED" } });
+  });
+});
+
+describe("setCheckLive compares the version in force inside the library lock (CN-TQ6, CN-45)", () => {
+  let h: ChangeHarness;
+  beforeEach(async () => {
+    h = await changeHarness({ fixtureStates: true });
+  });
+
+  it("refuses LIBRARY_CHANGED when an approval waiting on the lock publishes first, and uses no record", async () => {
+    const ops = await h.caller(["ops"]);
+    const admin = await h.caller(["domain-admin"]);
+    const proposed = await h.unit.proposeChange(proposal(admin, [ceilingFix(1, 170)]) as never);
+    if (!proposed.ok) throw new Error("proposal refused");
+    const read = await inForce(h); // what promotionBasis answered before the approval
+    const record = newId("PromotionId") as PromotionId;
+
+    // Hold the library lock, queue the approval, then the promotion with the old version.
+    let release: () => void = () => undefined;
+    const held = h.library.withLibraryLock(
+      () =>
+        new Promise<{ ok: true; value: undefined }>((resolve) => {
+          release = () => resolve({ ok: true, value: undefined });
+        }),
+    );
+    const approval = h.unit.approveChange({
+      staffId: h.builder.staffId,
+      staffSessionId: h.builder.staffSessionId,
+      changeId: proposed.value.changeId,
+    });
+    const promotion = h.unit.setCheckLive({
+      staffId: ops.staffId,
+      staffSessionId: ops.staffSessionId,
+      checkId: SHADOW_CHECK,
+      promotionRecordId: record,
+      expectedVersionInForce: read,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    release();
+    await held;
+    expect((await approval).ok).toBe(true);
+    expect(await promotion).toMatchObject({ ok: false, error: { code: "LIBRARY_CHANGED" } });
+    expect(h.library.dumpPromotions()).toEqual([]);
+    expect((await checkRow(h, SHADOW_CHECK))?.value.state).toBe("shadow");
+
+    // The same record ID was not used, so it succeeds against the version now in force.
+    const now = await inForce(h);
+    expect(now).not.toBe(read);
+    const again = await h.unit.setCheckLive({
+      staffId: ops.staffId,
+      staffSessionId: ops.staffSessionId,
+      checkId: SHADOW_CHECK,
+      promotionRecordId: record,
+      expectedVersionInForce: now,
+    });
+    expect(again.ok).toBe(true);
+    // A used record ID is still refused, even with the right version.
+    expect(
+      await h.unit.setCheckLive({
+        staffId: ops.staffId,
+        staffSessionId: ops.staffSessionId,
+        checkId: "chk_dup-04" as CheckId,
+        promotionRecordId: record,
+        expectedVersionInForce: await inForce(h),
+      }),
+    ).toMatchObject({ ok: false, error: { code: "PROMOTION_REQUIRED" } });
+  });
+
+  it("refuses an expected version that is not a library label, writing nothing", async () => {
+    const ops = await h.caller(["ops"]);
+    expect(
+      await h.unit.setCheckLive({
+        staffId: ops.staffId,
+        staffSessionId: ops.staffSessionId,
+        checkId: SHADOW_CHECK,
+        promotionRecordId: newId("PromotionId") as PromotionId,
+        expectedVersionInForce: "v-latest",
+      }),
+    ).toMatchObject({ ok: false, error: { code: "VALIDATION_FAILED" } });
+    expect(h.library.dumpPromotions()).toEqual([]);
   });
 });
 

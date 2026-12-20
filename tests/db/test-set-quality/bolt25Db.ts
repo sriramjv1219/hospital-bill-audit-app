@@ -4,6 +4,7 @@
 // render credential for the render job). A fake clock starts at the real time, because the file
 // area stamps objects with the real time. Synthetic data only.
 import type { TestSetRole } from "@/units/test-set-quality/config";
+import type { TestSetQualityDeps } from "@/units/test-set-quality";
 import { ok } from "@/contracts/server/errors/result";
 import type { ObjectStore } from "@/units/test-set-quality/files/objectStore";
 import { createTestSetPool, type TestSetPool } from "@/units/test-set-quality/store/pg/pool";
@@ -41,7 +42,12 @@ export interface DbHarness extends Omit<Harness, "files"> {
 /** Builds the unit over PostgreSQL and the web credential, beta on, with a decision in force. */
 export async function dbHarness(
   db: TsTestDatabase,
-  options: { readonly files?: ObjectStore; readonly quotas?: { working?: number } } = {},
+  options: {
+    readonly files?: ObjectStore;
+    readonly quotas?: { working?: number };
+    /** Any other part of the unit (Bolt 26: the export credential's view and the build seams). */
+    readonly overrides?: Partial<TestSetQualityDeps>;
+  } = {},
 ): Promise<DbHarness> {
   const pg = await pgStoreAllRoles(db);
   const clock = new FakeClock(Date.now());
@@ -53,6 +59,7 @@ export async function dbHarness(
     ...(options.quotas ? { quotas: options.quotas } : {}),
     clock,
     betaEnabled: true,
+    ...options.overrides,
   });
   h.access
     .grant(OPS_A, "ops")
@@ -78,7 +85,8 @@ export async function truncateAll(db: TsTestDatabase): Promise<void> {
     test_set.ts_upload_session, test_set.ts_bill_file, test_set.ts_answer_key,
     test_set.ts_test_bill, test_set.ts_consent, test_set.ts_residency_decision,
     test_set.ts_deletion_event, test_set.ts_withdrawal, test_set.ts_file_deletion_pending,
-    test_set.ts_beta_handover_key, test_set.ts_export_archive, test_set.ts_export_archive_bill`);
+    test_set.ts_beta_handover_key, test_set.ts_export_archive, test_set.ts_export_archive_bill,
+    test_set.ts_promotion_record, test_set.ts_accuracy_run, test_set.ts_accuracy_export`);
 }
 
 const down = { ok: false as const, error: { code: "STORE_UNAVAILABLE" as const, reason: "down" } };
