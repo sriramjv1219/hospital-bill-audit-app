@@ -84,7 +84,11 @@ async function inBatches<T>(items: readonly T[], limit: number, task: (item: T) 
  * runs read, bill model, checks, findings and report in order in this process, one job per
  * session. After the read step it releases every file's original, whatever the outcome
  * (FR2.3, BR10.2); a page that cannot be read is counted as failed and the job carries on
- * (BR9.2). Every job pins the same deep-frozen snapshot (BR8.2).
+ * (BR9.2). Every job pins the same deep-frozen snapshot (BR8.2). `startJob` from `bill-model`
+ * skips the read step and rebuilds from the readings already held (document-intake BR11.2,
+ * CN-DI1). Before each build it asks document-intake's `billModelInputs` and passes the bill stage
+ * and the documents to `buildBillModel`; after it, it passes the duplicate pairs and the
+ * summary-bill files back through `recordBillModelResults` (document-intake W11).
  */
 export class CaseProcessingStandIn implements CaseProcessing {
   /** The worker's job registry; nothing is scheduled in the skeleton (D-CD9). */
@@ -127,10 +131,12 @@ export class CaseProcessingStandIn implements CaseProcessing {
         this.jobs.put(i.sessionId, job.jobId, job);
         this.current.set(i.sessionId, job.jobId);
         log("job.started", { jobId: job.jobId });
-        const run = this.runJob(i.sessionId, job).catch((error: unknown) => {
-          logFault("unit.fault", error, { jobId: job.jobId });
-          job.state = "failed";
-        });
+        const run = this.runJob(i.sessionId, job, i.from === "bill-model").catch(
+          (error: unknown) => {
+            logFault("unit.fault", error, { jobId: job.jobId });
+            job.state = "failed";
+          },
+        );
         this.running.set(i.sessionId, run);
         return ok({ jobId: job.jobId });
       });
@@ -231,7 +237,7 @@ export class CaseProcessingStandIn implements CaseProcessing {
     return true;
   }
 
-  private async runJob(sessionId: SessionId, job: JobRecord): Promise<void> {
+  private async runJob(sessionId: SessionId, job: JobRecord, rebuild = false): Promise<void> {
     let snapshot = this.snapshot;
     if (this.deps.rulesAccess) {
       // One pin per run: the run keeps this label whatever is approved meanwhile (BR5.7).
@@ -246,17 +252,13 @@ export class CaseProcessingStandIn implements CaseProcessing {
       job.ruleLibraryVersion = snapshot.ruleLibraryVersion;
     }
     job.steps.read = "running";
-    const readOk = await this.readStep(sessionId, job);
+    // A rebuild reads nothing again: the readings held are used (document-intake BR11.2).
+    const readOk = rebuild ? true : await this.readStep(sessionId, job);
     if (!this.endStep(job, "read", readOk) || this.stopped(job)) return;
 
     job.steps["bill-model"] = "running";
-    const billStage = this.deps.billStageFor?.(sessionId);
-    const model = await this.deps.analysis.buildBillModel({
-      sessionId,
-      snapshot,
-      ...(billStage ? { billStage } : {}),
-    });
-    if (!this.endStep(job, "bill-model", model.ok) || this.stopped(job)) return;
+    const built = await this.billModelStep(sessionId, snapshot);
+    if (!this.endStep(job, "bill-model", built) || this.stopped(job)) return;
 
     job.steps.checks = "running";
     const checks = await this.deps.analysis.runChecks({ sessionId, snapshot });
@@ -294,6 +296,37 @@ export class CaseProcessingStandIn implements CaseProcessing {
     job.reportReady = true;
     job.state = "completed";
     log("job.completed", { jobId: job.jobId });
+  }
+
+  /**
+   * The bill-model step (document-intake W11): document-intake's current inputs, the build, then
+   * its results back to document-intake. A failure of either document-intake call fails the step,
+   * so a build never runs on stale types and a prompt never shows stale results.
+   */
+  private async billModelStep(sessionId: SessionId, snapshot: RuleSnapshot): Promise<boolean> {
+    const inputs = await this.deps.intake.billModelInputs(sessionId);
+    if (!inputs.ok) {
+      log("unit.failure", { step: "bill-model", code: inputs.error.code });
+      return false;
+    }
+    const billStage = inputs.value.billStage ?? this.deps.billStageFor?.(sessionId);
+    const model = await this.deps.analysis.buildBillModel({
+      sessionId,
+      snapshot,
+      ...(billStage ? { billStage } : {}),
+      documents: inputs.value.documents,
+    });
+    if (!model.ok) return false;
+    const recorded = await this.deps.intake.recordBillModelResults({
+      sessionId,
+      duplicatePages: model.value.duplicatePages,
+      summaryBillFileIds: model.value.summaryBillFileIds,
+    });
+    if (!recorded.ok) {
+      log("unit.failure", { step: "bill-model", code: recorded.error.code });
+      return false;
+    }
+    return true;
   }
 
   /** Records a step's end; a failed step fails the job (retry is offered in a later unit). */

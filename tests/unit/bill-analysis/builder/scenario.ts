@@ -2,6 +2,7 @@
 // them (restricted values sealed), then the bill model built, confirmed and corrected. Every bill,
 // name and number here is invented for software tests; no real or redacted bill is ever used.
 import type { FileId, PageId, SessionId } from "@/contracts/types/ids";
+import type { BuildBillModelInput } from "@/contracts/types/interfaces/units";
 import type { BillStage, PageReading, RuleSnapshot } from "@/contracts/types/shapes";
 import { newId } from "@/contracts/server/ids/newId";
 import { FIXTURE_SNAPSHOT } from "@/units/bill-analysis/fixtures/snapshot";
@@ -201,12 +202,27 @@ export class Scenario {
     };
   }
 
-  build(billStage?: BillStage, snapshot: RuleSnapshot = FIXTURE_SNAPSHOT) {
+  build(
+    billStage?: BillStage,
+    snapshot: RuleSnapshot = FIXTURE_SNAPSHOT,
+    documents?: BuildBillModelInput["documents"],
+  ) {
     return buildBillModel(this.deps(), {
       sessionId: this.sessionId,
       snapshot,
       ...(billStage ? { billStage } : {}),
+      ...(documents ? { documents } : {}),
     });
+  }
+
+  /** Builds with document-intake's `documents` list (CN-DI1) and returns the stored model. */
+  async builtWith(
+    documents: NonNullable<BuildBillModelInput["documents"]>,
+    billStage?: BillStage,
+  ): Promise<BillModel> {
+    const result = await this.build(billStage, FIXTURE_SNAPSHOT, documents);
+    if (!result.ok) throw new Error(`build failed: ${result.error.code} ${result.error.reason}`);
+    return this.model();
   }
 
   /** Builds and returns the stored model, failing the test if the build fails. */

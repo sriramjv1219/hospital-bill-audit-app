@@ -34,6 +34,11 @@ export const DOCUMENT_INTAKE = {
   completeFile: false,
   unlockPdf: true,
   setDocumentType: true,
+  // CN-DI2 (document-intake Step 26): the stand-in answers the bill-model inputs and accepts the
+  // results, so the skeleton's job keeps running; it never flags a file, so Keep is not built.
+  keepFile: true,
+  billModelInputs: false,
+  recordBillModelResults: false,
   setBillStage: true,
   checklist: false,
   pagesToProcess: false,

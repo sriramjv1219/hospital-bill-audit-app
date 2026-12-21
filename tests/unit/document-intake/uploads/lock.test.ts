@@ -169,7 +169,6 @@ describe("the service boundary", () => {
 
   it.each([
     "unlockPdf",
-    "setDocumentType",
     "pagesToProcess",
     "pageImage",
     "recordPageQuality",
@@ -178,11 +177,6 @@ describe("the service boundary", () => {
     const h = setUp();
     const inputs: Record<typeof name, unknown> = {
       unlockPdf: { sessionId: SESSION, fileId: `fil_${"F".repeat(22)}`, password: "x" },
-      setDocumentType: {
-        sessionId: SESSION,
-        fileId: `fil_${"F".repeat(22)}`,
-        documentType: "final-bill",
-      },
       pagesToProcess: SESSION,
       pageImage: { sessionId: SESSION, pageId: `pag_${"P".repeat(22)}` },
       recordPageQuality: { sessionId: SESSION, pageId: `pag_${"P".repeat(22)}`, legibility: 0.5 },

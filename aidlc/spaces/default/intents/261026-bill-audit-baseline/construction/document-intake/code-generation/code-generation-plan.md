@@ -499,7 +499,7 @@ tests/fixtures/synthetic/document-intake/
 
 #### Contracts and other units (cross-unit, one commit with every consumer)
 
-- [ ] **Step 26: Contract additions for Group 2 (implement).** (CN-DI1, CN-DI2)
+- [x] **Step 26: Contract additions for Group 2 (implement).** (CN-DI1, CN-DI2)
   - `setDocumentType` gains `scope` (`document` or `file`).
   - New C8 operations: `keepFile`, `billModelInputs`, `recordBillModelResults`.
   - C1 routes: `POST /uploads/{fileId}/keep`, and `GET /uploads` completed with every field of BR3.9.
@@ -507,7 +507,7 @@ tests/fixtures/synthetic/document-intake/
   - `buildBillModel` gains the optional `documents` input. Its answer gains `duplicatePages` and `summaryBillFileIds`.
   - `ExtractionResult` and the reader adapter's output gain the optional `printedTitle` (at most 80 characters, page 1 only) and `contentFound`.
 
-- [ ] **Step 27: Type rules (implement).** (BR6.1 to BR6.7) Pure modules:
+- [x] **Step 27: Type rules (implement).** (BR6.1 to BR6.7) Pure modules:
   - the title-word table in its fixed order;
   - the suggestion from PDF words, else the file name, else `unclassified-bill`, applied to a whole photo document;
   - the family correction by scope;
@@ -515,21 +515,21 @@ tests/fixtures/synthetic/document-intake/
   - not-a-hospital-document, for one file only;
   - one confirm-type per document.
 
-- [ ] **Step 28: Type rule tests.** At least 15:
+- [x] **Step 28: Type rule tests.** At least 15:
   - each table row, and the order ("Discharge Summary" never becomes a final bill);
   - S2, S3 and S18;
   - a family type is never overwritten;
   - IMG_0042 stays `unclassified-bill`;
   - a title in another script matches nothing.
 
-- [ ] **Step 29: CN-DI1 in bill-analysis, the reader adapter and the case-processing stand-in (implement).** (CN-DI1, CN-20, NFR16.1; Q8)
+- [x] **Step 29: CN-DI1 in bill-analysis, the reader adapter and the case-processing stand-in (implement).** (CN-DI1, CN-20, NFR16.1; Q8)
   - bill-analysis `buildBillModel` uses the listed types, leaves removed files out, and keys `type|doc:<documentId>` when `documents` is given. This applies whenever `documents` is given, so a bill number only merges documents (FD R-03).
   - Its answer carries `duplicatePages` (from `pages.ts`, the page read first kept) and `summaryBillFileIds`.
   - The reader prompt asks for `printedTitle` and `contentFound`. The recorded-output adapter accepts them, and the adapter accepts a one-page PDF part.
   - The case-processing stand-in calls `billModelInputs` before each build and `recordBillModelResults` after it, and accepts `from: bill-model`.
   - Run `npm run check:logic-digest` and record the new value. An accuracy run is required before this prompt goes live.
 
-- [ ] **Step 30: Tests for Step 29.** bill-analysis's existing tests still pass, plus new ones:
+- [x] **Step 30: Tests for Step 29.** bill-analysis's existing tests still pass, plus new ones:
   - eight photos of one document with no bill number build one bill;
   - a corrected type makes the final bill primary;
   - a removed file gives no lines;
@@ -539,7 +539,7 @@ tests/fixtures/synthetic/document-intake/
 
 #### Data model and database
 
-- [ ] **Step 31: Types, resume, listing and bill-model inputs (implement).** (W2 step 3, W3, W6, W7 step 3, W11; BR3.2, BR3.3, BR3.9, BR6.2 to BR6.6, BR11.1, BR11.2)
+- [x] **Step 31: Types, resume, listing and bill-model inputs (implement).** (W2 step 3, W3, W6, W7 step 3, W11; BR3.2, BR3.3, BR3.9, BR6.2 to BR6.6, BR11.1, BR11.2)
   - Migration `0002_types_and_reading.sql`: the type columns and the reading columns of `page`, and `duplicate_pages` and `summary_bill_file_ids` on the checklist.
   - Resume by re-announce, and `receivedOffset`.
   - `listFiles` with every field of BR3.9, with no names.
@@ -549,13 +549,13 @@ tests/fixtures/synthetic/document-intake/
   - `recordBillModelResults` replacing the lists.
   - The type suggestion at completion from the renderer's page-1 text, else the file-name match. The text is dropped after matching.
 
-- [ ] **Step 32: Migration and store tests for Group 2.** The migration from empty and as a no-op. Store tests for the new columns, and for scope `document` updating every photo of the document in one transaction.
+- [x] **Step 32: Migration and store tests for Group 2.** The migration from empty and as a no-op. Store tests for the new columns, and for scope `document` updating every photo of the document in one transaction.
 
-- [ ] **Step 33: Resumable-upload logic hardening (implement).** (US2.10; NFR11.1; reliability-design section 6)
+- [x] **Step 33: Resumable-upload logic hardening (implement).** (US2.10; NFR11.1; reliability-design section 6)
   - Answers for a chunk at the wrong offset, a parallel chunk, a chunk after a dropped connection, and an abandoned write after 30 s.
   - The offset answer reflects only durably stored bytes.
 
-- [ ] **Step 34: Business-logic tests for Group 2.** At least 15 tests per component:
+- [x] **Step 34: Business-logic tests for Group 2.** At least 15 tests per component:
   - S8 (a drop at 12 MB of 20 MB, the page reloaded, resumed from 12,582,912);
   - S9;
   - S21 (a type correction followed by a rebuild, with no reader call);
@@ -566,19 +566,19 @@ tests/fixtures/synthetic/document-intake/
 
 #### API
 
-- [ ] **Step 35: Group 2 routes (implement).** The keep route and the completed list route. The type route with scope, and the offset route (`HEAD /uploads/{fileId}`). OpenAPI entries.
+- [x] **Step 35: Group 2 routes (implement).** The keep route and the completed list route. The type route with scope, and the offset route (`HEAD /uploads/{fileId}`). OpenAPI entries.
 
-- [ ] **Step 36: Route tests for Group 2.** At least 10: Origin on keep and type, the scope values, `no-store`, the list's fields, and the offset header.
+- [x] **Step 36: Route tests for Group 2.** At least 10: Origin on keep and type, the scope values, `no-store`, the list's fields, and the offset header.
 
 #### Frontend slot
 
-- [ ] **Step 37: Playwright route checks for Group 2.**
+- [x] **Step 37: Playwright route checks for Group 2.**
   - Drop and resume mid-upload (the Bolt 28 demo): the route test aborts the chunk stream at 12 MB and resumes from `HEAD`.
   - A type correction with scope `document`.
 
 #### Documentation and traceability
 
-- [ ] **Step 38: Configuration, documentation and traceability for Group 2.**
+- [x] **Step 38: Configuration, documentation and traceability for Group 2.**
   - CI path filters gain bill-analysis's changed paths for the database and accuracy jobs where they already apply.
   - Record the new logic digest.
   - The `traceability.json` part for Group 2.

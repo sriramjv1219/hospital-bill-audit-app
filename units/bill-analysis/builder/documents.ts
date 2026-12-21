@@ -59,14 +59,88 @@ export interface Documents {
   readonly supporting: Map<SupportingType, PageInBuild[]>;
 }
 
+/** How bill pages are keyed into documents (CN-DI1). */
+export interface GroupOptions {
+  /**
+   * True when `buildBillModel` was given document-intake's `documents`: the pages of one
+   * document-intake document with one type form one bill document whatever bill numbers they
+   * print, and a bill number only merges such documents of the same type, never splits one
+   * (document-intake FD review R-03). A page of a file that was not listed is keyed by its file.
+   */
+  readonly byDocument?: boolean;
+}
+
+/** A page's bill-document key when keyed by document (CN-DI1). */
+function documentKeyOf(type: string, page: PageInBuild): string {
+  return page.documentId ? `${type}|doc:${page.documentId}` : `${type}|file:${page.record.fileId}`;
+}
+
+/** Adds a page to a group, creating it when needed. */
+function addPage(
+  groups: Map<string, DocumentGroup>,
+  key: string,
+  type: string,
+  role: BillRole,
+  page: PageInBuild,
+): void {
+  const group = groups.get(key) ?? {
+    documentKey: key,
+    documentType: type,
+    role,
+    fileIds: [],
+    pages: [],
+  };
+  if (!group.fileIds.includes(page.record.fileId)) group.fileIds.push(page.record.fileId);
+  group.pages.push(page);
+  groups.set(key, group);
+}
+
+/**
+ * Merges document groups of one type that share a printed bill number into the first of them
+ * (CN-DI1): a bill number only joins documents, never splits one. Each group's bill number is the
+ * first one read on its pages, in build order.
+ */
+function mergeByBillNumber(groups: Map<string, DocumentGroup>): Map<string, DocumentGroup> {
+  const merged = new Map<string, DocumentGroup>();
+  const byNumber = new Map<string, DocumentGroup>();
+  for (const group of groups.values()) {
+    const numbers = [
+      ...new Set(
+        group.pages.flatMap((p) => (p.billNumber ? [normaliseBillNumber(p.billNumber)] : [])),
+      ),
+    ].filter((n) => n.length > 0);
+    const first = group.pages.find((p) => p.billNumber)?.billNumber;
+    const target = numbers
+      .map((n) => byNumber.get(`${group.documentType}|${n}`))
+      .find((g) => g !== undefined);
+    if (target) {
+      for (const fileId of group.fileIds) {
+        if (!target.fileIds.includes(fileId)) target.fileIds.push(fileId);
+      }
+      target.pages.push(...group.pages);
+      for (const n of numbers) byNumber.set(`${group.documentType}|${n}`, target);
+      continue;
+    }
+    const own: DocumentGroup = { ...group, ...(first ? { billNumber: first } : {}) };
+    merged.set(own.documentKey, own);
+    for (const n of numbers) byNumber.set(`${group.documentType}|${n}`, own);
+  }
+  return merged;
+}
+
 /**
  * Assigns each read page to a bill document or a supporting record by its document type (BR3.3).
  * Bill files of one type that share a bill number join one document, as do the pages of one file
- * (document-intake's order); a file with no bill number read is its own document. Documents keep
- * the order of their first page.
+ * (document-intake's order); a file with no bill number read is its own document. With
+ * `byDocument` (CN-DI1) the pages of one document-intake document join one bill document per
+ * type, and a shared bill number merges such documents. Documents keep the order of their first
+ * page.
  */
-export function groupDocuments(pages: readonly PageInBuild[]): Documents {
-  const groups = new Map<string, DocumentGroup>();
+export function groupDocuments(
+  pages: readonly PageInBuild[],
+  options: GroupOptions = {},
+): Documents {
+  let groups = new Map<string, DocumentGroup>();
   const supporting = new Map<SupportingType, PageInBuild[]>();
   for (const page of pages) {
     const type = page.record.documentType;
@@ -78,21 +152,26 @@ export function groupDocuments(pages: readonly PageInBuild[]): Documents {
     }
     const role = billRoleOf(type);
     if (!role) continue; // not-a-hospital-document, investigation-report: no bill content
+    if (options.byDocument) {
+      addPage(groups, documentKeyOf(type, page), type, role, page);
+      continue;
+    }
     const key = page.billNumber
       ? `${type}|bn:${normaliseBillNumber(page.billNumber)}`
       : `${type}|file:${page.record.fileId}`;
-    const group = groups.get(key) ?? {
-      documentKey: key,
-      documentType: type,
-      role,
-      ...(page.billNumber ? { billNumber: page.billNumber } : {}),
-      fileIds: [],
-      pages: [],
-    };
-    if (!group.fileIds.includes(page.record.fileId)) group.fileIds.push(page.record.fileId);
-    group.pages.push(page);
-    groups.set(key, group);
+    if (!groups.has(key) && page.billNumber) {
+      groups.set(key, {
+        documentKey: key,
+        documentType: type,
+        role,
+        billNumber: page.billNumber,
+        fileIds: [],
+        pages: [],
+      });
+    }
+    addPage(groups, key, type, role, page);
   }
+  if (options.byDocument) groups = mergeByBillNumber(groups);
   for (const group of groups.values()) {
     // Printed page numbers order a document only when every page prints one; otherwise the
     // intake order (file, then page) stands, so two unnumbered files never interleave.

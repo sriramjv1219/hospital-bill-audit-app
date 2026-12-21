@@ -121,12 +121,12 @@ jobs:
 
       # The end-to-end run starts a second server of the same build with document-intake switched
       # on (DOCUMENT_INTAKE_WIRING=unit, playwright.config.ts), whose child-process renderer needs
-      # the bundle (document-intake code-generation Steps 23 and 24). The stand-in stays the
+      # the bundle (document-intake code-generation Steps 23, 24 and 37). The stand-in stays the
       # default on the first server until Step 50.
       - name: Build the renderer bundle for the intake end-to-end checks
         run: npm run renderer:build
 
-      - name: End-to-end tests (skeleton on the stand-in; document-intake Bolt 27 with the unit on)
+      - name: End-to-end tests (skeleton on the stand-in; document-intake Bolts 27 and 28 with the unit on)
         run: npm run test:e2e
 
       - name: Keep the Playwright report when end-to-end tests fail

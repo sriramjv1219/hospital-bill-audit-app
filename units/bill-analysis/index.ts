@@ -1,10 +1,11 @@
 import "server-only";
 import type { Result } from "@/contracts/types/errors";
-import type { CaseId, CheckRunId, CorrectionId, SessionId } from "@/contracts/types/ids";
+import type { CheckRunId, CorrectionId, SessionId } from "@/contracts/types/ids";
 import type {
   ApplyCaseConfirmationInput,
   ApplyLineCorrectionInput,
   BillAnalysis,
+  BuildBillModelAnswer,
   BuildBillModelInput,
   ReadPageInput,
   RunChecksInput,
@@ -14,7 +15,6 @@ import type {
   CaseView,
   CheckOutcome,
   ConsentedClinicalSummary,
-  ConsistencyIssue,
   ExtractionResult,
   LineView,
   LinesView,
@@ -102,9 +102,7 @@ export class BillAnalysisUnit implements BillAnalysis {
     );
   }
 
-  buildBillModel(
-    input: BuildBillModelInput,
-  ): Promise<Result<{ caseId: CaseId; consistencyIssues: ConsistencyIssue[] }>> {
+  buildBillModel(input: BuildBillModelInput): Promise<Result<BuildBillModelAnswer>> {
     return operation(Ops.BuildBillModelInput, input, (i) => buildBillModel(this.parts, i));
   }
 

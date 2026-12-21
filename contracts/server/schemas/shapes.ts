@@ -49,6 +49,13 @@ export const PageReading = z.strictObject({
   totals: z.array(ReadValue).max(200),
   dischargeSummaryFields: z.array(ReadValue).max(200),
   unreadLines: z.array(z.strictObject({ position: Position, reason: shortText })).max(2000),
+  /**
+   * The title printed at the top of the page, as read, at most 80 characters (CN-DI1). Used once
+   * by document-intake for the type and dropped (document-intake BR1.2, BR6.3).
+   */
+  printedTitle: z.string().min(1).max(80).optional(),
+  /** Whether the reader found anything of a hospital document on the page (CN-DI1; BR6.5). */
+  contentFound: z.boolean().optional(),
 });
 
 /** A check's state and thresholds as pinned in a snapshot (C6 CheckSetting). */
@@ -321,6 +328,14 @@ export const ExtractionResult = z.strictObject({
     .optional(),
   readerName: versionLabel.optional(),
   readerVersion: versionLabel.optional(),
+  /**
+   * Change note CN-DI1: the title printed at the top of page 1 of a file (page 1 only, at most 80
+   * characters) and whether the page showed anything of a hospital document. A narrow exception
+   * to "values read are never returned": document-intake uses the title once and drops it
+   * (document-intake BR1.2, BR6.3, BR6.5). bill-analysis never stores the title.
+   */
+  printedTitle: z.string().min(1).max(80).optional(),
+  contentFound: z.boolean().optional(),
 });
 
 /** Why a check could not run (bill-analysis entities.md CheckOutcome `reasonNotRun`; BR6.4). */

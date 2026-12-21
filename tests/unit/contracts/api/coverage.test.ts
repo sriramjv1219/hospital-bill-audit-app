@@ -25,7 +25,7 @@ describe("route wrapper coverage", () => {
   const files = routeFiles();
 
   it("finds the route files", () => {
-    expect(files.length).toBe(27);
+    expect(files.length).toBe(28);
   });
 
   it.each(files.map((file) => [path.relative(APP_API, file), file]))(

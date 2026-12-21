@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { calendarDate, ids, sha256Hex } from "@/contracts/server/schemas/primitives";
-import { BillStage } from "@/contracts/server/schemas/shapes";
+import { BillStage, DocumentType } from "@/contracts/server/schemas/shapes";
 import { STAFF_ROLES } from "@/contracts/server/vocabulary/vocabulary";
 import {
   PlanChoice,
@@ -75,8 +75,15 @@ export const AnnounceUploadBody = z.strictObject({
 /** `POST /api/uploads/{fileId}/password` (FR4.9): used once, never stored or logged. */
 export const PasswordBody = z.strictObject({ password: z.string().min(1).max(1024) });
 
-/** `PUT /api/uploads/{fileId}/type` (FR4.5). */
-export const DocumentTypeBody = z.strictObject({ documentType: z.string().min(1).max(64) });
+/**
+ * `PUT /api/uploads/{fileId}/type` (FR4.5; document-intake BR6.1, BR6.4, CN-DI2): a type from the
+ * fixed list and, optionally, where it applies (`document` by default for a photo, `file` for a
+ * PDF).
+ */
+export const DocumentTypeBody = z.strictObject({
+  documentType: DocumentType,
+  scope: z.enum(["document", "file"]).optional(),
+});
 
 /** `PUT /api/case`: only the fields the user confirms or corrects (C1 CaseConfirmation). */
 export const CaseConfirmationBody = z.strictObject({

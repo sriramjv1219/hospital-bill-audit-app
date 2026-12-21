@@ -86,6 +86,21 @@ export function splitUnreadRows(reading: PageReading): {
 const isoSeconds = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /**
+ * What a read page hands back for document-intake's types (CN-DI1): the printed title of page 1
+ * of a file only, and whether the reader found hospital content. Neither is stored here: the title
+ * goes back once to document-intake, which matches it and drops it (document-intake BR1.2, BR6.3).
+ */
+export function typeHints(
+  reading: Pick<PageReading, "printedTitle" | "contentFound">,
+  pageNumber: number,
+): Pick<ExtractionResult, "printedTitle" | "contentFound"> {
+  return {
+    ...(pageNumber === 1 && reading.printedTitle ? { printedTitle: reading.printedTitle } : {}),
+    ...(reading.contentFound !== undefined ? { contentFound: reading.contentFound } : {}),
+  };
+}
+
+/**
  * W1, reading one page (functional-spec.md section 2; BR1.1 to BR1.7). The page goes only
  * through the unit's reader gateway. A reader failure stores a `failed` page and returns
  * `READ_FAILED`; a page below the legibility minimum stores `unreadable` with no values; a read
@@ -198,6 +213,7 @@ export async function readPage(
     legibility: reading.legibility,
     ...pageOfPage,
     ...labels,
+    ...typeHints(reading, input.pageNumber),
   });
 }
 

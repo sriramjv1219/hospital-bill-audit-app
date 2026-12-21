@@ -336,9 +336,13 @@ paths:
       responses: { '204': { description: unlocked }, '422': { description: PASSWORD_WRONG } }
   /uploads/{fileId}/type:
     put:
-      summary: Correct a file's document type (FR4.5)
-      requestBody: { content: { application/json: { schema: { type: object, required: [documentType], properties: { documentType: { type: string } } } } } }
+      summary: "Correct a file's document type (FR4.5); scope document (the default for a photo) sets every photo of its document, file this file only (document-intake CN-DI2)"
+      requestBody: { content: { application/json: { schema: { type: object, required: [documentType], properties: { documentType: { type: string }, scope: { type: string, enum: [document, file] } } } } } }
       responses: { '204': { description: recorded } }
+  /uploads/{fileId}/keep:
+    post:
+      summary: "Keep a file flagged \"This doesn't look like a hospital document\" (BR6.5; document-intake CN-DI2)"
+      responses: { '204': { description: kept }, '404': { description: NOT_FOUND } }
   /checklist:
     get:
       summary: Present, missing and optional documents, plus page prompts (FR4.6, FR4.7, FR4.10)

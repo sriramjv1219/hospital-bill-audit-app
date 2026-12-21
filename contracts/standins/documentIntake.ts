@@ -6,11 +6,13 @@ import type { BetaHandoverSink } from "@/contracts/types/interfaces/c6";
 import type {
   AnnounceFileInput,
   AppendChunkInput,
+  BillModelInputs,
   DocumentIntake,
   FileListing,
   FileRefInput,
   PageRefInput,
   PageToProcess,
+  RecordBillModelResultsInput,
   RecordPageQualityInput,
   SetBillStageInput,
   SetDocumentTypeInput,
@@ -30,6 +32,7 @@ import {
   CHUNK_SIZE,
   FileRefInput as FileRefSchema,
   PageRefInput as PageRefSchema,
+  RecordBillModelResultsInput as RecordBillModelResultsSchema,
 } from "@/contracts/server/schemas/operations";
 import { ids } from "@/contracts/server/schemas/primitives";
 import { KeyedStore } from "@/contracts/server/store/keyedStore";
@@ -244,6 +247,35 @@ export class DocumentIntakeStandIn implements DocumentIntake {
   async setDocumentType(input: SetDocumentTypeInput): Promise<Result<void>> {
     void input;
     return notImplemented();
+  }
+
+  /** Not part of the skeleton: the stand-in never flags a file as not a hospital document. */
+  async keepFile(input: FileRefInput): Promise<Result<void>> {
+    void input;
+    return notImplemented();
+  }
+
+  /**
+   * CN-DI2 `billModelInputs`, as far as the skeleton knows: every file whose page exists, each
+   * its own document of type `unclassified-bill`. The stand-in keeps no bill stage and cannot tell
+   * a removal from a release (both delete the original), so it lists no removed file.
+   */
+  billModelInputs(sessionId: SessionId): Promise<Result<BillModelInputs>> {
+    return operation(ids.SessionId, sessionId, async (sid) =>
+      ok({
+        documents: this.pages.list(sid).map((page) => ({
+          fileId: page.fileId,
+          documentId: page.documentId,
+          documentType: page.documentType,
+          removed: false,
+        })),
+      }),
+    );
+  }
+
+  /** CN-DI2 `recordBillModelResults`: accepted; the skeleton raises no page prompts. */
+  recordBillModelResults(input: RecordBillModelResultsInput): Promise<Result<void>> {
+    return operation(RecordBillModelResultsSchema, input, async () => okVoid());
   }
 
   async setBillStage(input: SetBillStageInput): Promise<Result<void>> {

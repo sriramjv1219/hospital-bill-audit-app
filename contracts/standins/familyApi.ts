@@ -631,6 +631,70 @@ const removeFile: FamilyRoute = {
   ),
 };
 
+const documentType: FamilyRoute = {
+  doc: {
+    summary:
+      "Correct a file's document type (FR4.5, BR6.4): scope `document` (the default for a photo) " +
+      "sets every photo of its document, `file` this file only; a PDF is always set alone.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "type set as the family's choice" },
+    errors: ["NOT_FOUND", "RATE_LIMITED"],
+    params: fileParams,
+    body: DocumentTypeBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      rateLimit: intakeRateLimit,
+      input: routeInput({ params: fileParams, body: DocumentTypeBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const set = await container.documentIntake.setDocumentType({
+        sessionId,
+        fileId: input.params.fileId,
+        ...input.body,
+      });
+      return set.ok ? ok(replyEmpty(204)) : set;
+    },
+  ),
+};
+
+const keepFile: FamilyRoute = {
+  doc: {
+    summary: 'Keep on the "not a hospital document" prompt; the file stays in the check (BR6.5).',
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "kept" },
+    errors: ["NOT_FOUND", "RATE_LIMITED"],
+    params: fileParams,
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      rateLimit: intakeRateLimit,
+      input: routeInput({ params: fileParams }),
+    },
+    async ({ sessionId, input, container }) => {
+      const kept = await container.documentIntake.keepFile({
+        sessionId,
+        fileId: input.params.fileId,
+      });
+      return kept.ok ? ok(replyEmpty(204)) : kept;
+    },
+  ),
+};
+
 const completeFile: FamilyRoute = {
   doc: {
     summary: "Finish a file; the server checks the SHA-256 against the announced value.",
@@ -823,13 +887,8 @@ export const FAMILY_API = {
       errors: ["PASSWORD_WRONG"],
     }),
   },
-  "/uploads/{fileId}/type": {
-    PUT: notBuilt("Correct a file's document type (FR4.5).", {
-      changesState: true,
-      params: fileParams,
-      body: DocumentTypeBody,
-    }),
-  },
+  "/uploads/{fileId}/type": { PUT: documentType },
+  "/uploads/{fileId}/keep": { POST: keepFile },
   "/checklist": { GET: checklist },
   "/processing": { POST: startProcessing },
   "/processing/retry": {

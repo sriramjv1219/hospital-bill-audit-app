@@ -1,5 +1,5 @@
 import "server-only";
-import type { FileId } from "@/contracts/types/ids";
+import type { DocumentId, FileId, PageId } from "@/contracts/types/ids";
 import type { ReadLine, ReadValue } from "@/contracts/types/shapes";
 import type { ConsistencyIssueRecord } from "@/units/bill-analysis/model/billModel";
 import type { ExtractionRecord } from "@/units/bill-analysis/model/reading";
@@ -20,6 +20,11 @@ export interface PageInBuild {
   readonly printedPage: number;
   /** The page's bill number, else its file's (the first one read on any page of the file). */
   readonly billNumber?: string;
+  /**
+   * The document-intake document the page's file is in, when `buildBillModel` was given
+   * `documents` (CN-DI1): the pages of one document join one bill document.
+   */
+  readonly documentId?: DocumentId;
 }
 
 /** The text of a header field on a page that is not sealed. */
@@ -41,8 +46,12 @@ export function normaliseBillNumber(text: string): string {
 /**
  * The read pages of a session in build order (W2 step 2): by file, in the order the files were
  * first read, then by page number. Pages that were not read (failed or unreadable) are left out.
+ * `documentOf` gives each file's document-intake document, when known (CN-DI1).
  */
-export function orderPages(records: readonly ExtractionRecord[]): PageInBuild[] {
+export function orderPages(
+  records: readonly ExtractionRecord[],
+  documentOf?: ReadonlyMap<FileId, DocumentId>,
+): PageInBuild[] {
   const read = records.filter((r) => r.state === "read");
   const fileOrder = new Map<FileId, number>();
   const fileBillNumber = new Map<FileId, string>();
@@ -64,11 +73,13 @@ export function orderPages(records: readonly ExtractionRecord[]): PageInBuild[] 
   return byPage.map((record) => {
     const own = headerText(record, "billNumber")?.text.trim();
     const billNumber = own ?? fileBillNumber.get(record.fileId);
+    const documentId = documentOf?.get(record.fileId);
     return {
       record,
       fileOrder: fileOrder.get(record.fileId)!,
       printedPage: record.pageOfPage?.current ?? record.pageNumber,
       ...(billNumber ? { billNumber } : {}),
+      ...(documentId ? { documentId } : {}),
     };
   });
 }
@@ -106,18 +117,32 @@ function matchingShare(a: readonly ReadLine[], b: readonly ReadLine[]): number {
   return matched / shorter.length;
 }
 
-/** The key under which near copies are looked for: same type, bill (or file) and printed page. */
+/**
+ * The key under which near copies are looked for: same type, bill (or document, else file) and
+ * printed page. A page photographed twice is two photo files of one document, so the document
+ * ID stands in for the file ID when it is known (CN-DI1; document-intake FD review R-03).
+ */
 function nearKey(page: PageInBuild): string {
   const bill = page.billNumber
     ? `bn:${normaliseBillNumber(page.billNumber)}`
-    : `file:${page.record.fileId}`;
+    : page.documentId
+      ? `doc:${page.documentId}`
+      : `file:${page.record.fileId}`;
   return `${page.record.documentType}|${bill}|${page.printedPage}`;
+}
+
+/** A page left out as a copy, and the page kept in its place (CN-DI1 `duplicatePages`). */
+export interface DuplicatePair {
+  readonly copyPageId: PageId;
+  readonly keptPageId: PageId;
 }
 
 /** The pages to build from, and one `duplicate-page` issue for each copy left out (BR1.6). */
 export interface DuplicatePages {
   readonly kept: PageInBuild[];
   readonly issues: Omit<ConsistencyIssueRecord, "caseId">[];
+  /** Each copy left out with the page kept (the page read first), in page order (CN-DI1). */
+  readonly pairs: DuplicatePair[];
 }
 
 /**
@@ -162,9 +187,11 @@ export function findDuplicatePages(
     byNearKey.set(key, [...(byNearKey.get(key) ?? []), page]);
   }
   const issues: DuplicatePages["issues"] = [];
+  const pairs: DuplicatePair[] = [];
   for (const page of pages) {
     const original = copies.get(page);
     if (!original) continue;
+    pairs.push({ copyPageId: page.record.pageId, keptPageId: original.record.pageId });
     const fileIds = [...new Set([original.record.fileId, page.record.fileId])];
     issues.push({
       issueId: `duplicate-page:${page.record.pageId}`,
@@ -175,5 +202,5 @@ export function findDuplicatePages(
       resolved: false,
     });
   }
-  return { kept: pages.filter((page) => !copies.has(page)), issues };
+  return { kept: pages.filter((page) => !copies.has(page)), issues, pairs };
 }
