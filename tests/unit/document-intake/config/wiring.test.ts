@@ -1,17 +1,19 @@
 // The C8 wiring switch and the dev and E2E profile in the contracts container (code-generation
-// Step 18; Q2, Q3): the stand-in stays the default until Step 24.
-import { DocumentIntakeStandIn } from "@/contracts/standins/documentIntake";
+// Steps 18 and 50; Q2, Q3): the unit is the default since Step 50, and the container no longer
+// wires the stand-in.
+import type { RuntimeConfig } from "@/contracts/server/config/runtimeConfig";
+import { createContainer, StartupRefused } from "@/contracts/standins/container";
 import { IntakeService, readIntakeWiring } from "@/units/document-intake";
 import { okRun, sha256, syntheticFile } from "../uploads/harness";
 import { FakeTransport } from "../render/fakeRenderer";
 import { openSession, testContainer } from "../../contracts/harness/standIns";
 
 describe("DOCUMENT_INTAKE_WIRING", () => {
-  it("defaults to the stand-in", () => {
-    expect(readIntakeWiring({})).toEqual({ ok: true, value: "stand-in" });
+  it("defaults to the unit", () => {
+    expect(readIntakeWiring({})).toEqual({ ok: true, value: "unit" });
     expect(readIntakeWiring({ DOCUMENT_INTAKE_WIRING: "" })).toEqual({
       ok: true,
-      value: "stand-in",
+      value: "unit",
     });
   });
 
@@ -27,10 +29,21 @@ describe("DOCUMENT_INTAKE_WIRING", () => {
 });
 
 describe("the contracts container", () => {
-  it("wires the stand-in by default", async () => {
+  it("wires the unit by default", async () => {
     const env = await testContainer();
-    expect(env.c.documentIntake).toBeInstanceOf(DocumentIntakeStandIn);
+    expect(env.c.documentIntake).toBeInstanceOf(IntakeService);
+    expect(env.c.owners["document-intake"]).toBe(env.c.documentIntake);
     await env.cleanup();
+  });
+
+  it("refuses to start with the stand-in, which only its own tests build now", async () => {
+    const config: RuntimeConfig = {
+      profile: "test",
+      siteOrigin: "http://localhost:3100",
+      tmpRoot: "/nonexistent/hbc-wiring-test",
+      betaEnabled: false,
+    };
+    expect(() => createContainer(config, { intakeWiring: "stand-in" })).toThrow(StartupRefused);
   });
 
   it("wires the unit's dev profile behind the switch, through the family flow", async () => {

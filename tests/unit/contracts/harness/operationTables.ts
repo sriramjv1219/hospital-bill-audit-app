@@ -25,7 +25,38 @@ export const SESSION_PRIVACY = {
   discardEverything: false,
 } as const satisfies Record<MethodNames<SessionPrivacy>, boolean>;
 
+// The real document-intake unit (code-generation Step 50) replaced its stand-in as the container's
+// C8: none of its operations returns the stand-in's NOT_IMPLEMENTED.
 export const DOCUMENT_INTAKE = {
+  announceFile: false,
+  listFiles: false,
+  removeFile: false,
+  receivedOffset: false,
+  appendChunk: false,
+  completeFile: false,
+  unlockPdf: false,
+  setDocumentType: false,
+  keepFile: false,
+  billModelInputs: false,
+  recordBillModelResults: false,
+  setBillStage: false,
+  checklist: false,
+  pagesToProcess: false,
+  pageImage: false,
+  recordReadResults: false,
+  skipReupload: false,
+  releaseOriginal: false,
+  deleteSessionData: false,
+} as const satisfies Record<
+  Exclude<MethodNames<DocumentIntake>, "listSessionKeyedEntities">,
+  boolean
+>;
+
+/**
+ * The document-intake stand-in's operations (its own tests only since document-intake
+ * code-generation Step 50, until Step 64 removes it).
+ */
+export const DOCUMENT_INTAKE_STAND_IN = {
   announceFile: false,
   listFiles: true,
   removeFile: false,
@@ -43,7 +74,10 @@ export const DOCUMENT_INTAKE = {
   checklist: false,
   pagesToProcess: false,
   pageImage: false,
-  recordPageQuality: true,
+  // CN-DI2 (document-intake Step 39): the stand-in accepts every read result so the skeleton's
+  // job keeps running; it never asks for a re-upload, so a skip is refused, not NOT_IMPLEMENTED.
+  recordReadResults: false,
+  skipReupload: false,
   releaseOriginal: false,
   deleteSessionData: false,
 } as const satisfies Record<

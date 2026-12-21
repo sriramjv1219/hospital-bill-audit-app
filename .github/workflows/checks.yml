@@ -110,6 +110,11 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # Since document-intake code-generation Step 50 the contracts container wires the unit as C8,
+      # and its child-process renderer cuts every upload, in the unit and contract tests too.
+      - name: Build the renderer bundle (the unit, contract and end-to-end tests cut with it)
+        run: npm run renderer:build
+
       - name: Unit and integration tests with coverage (80% line floor)
         run: npx jest --coverage
 
@@ -119,14 +124,9 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      # The end-to-end run starts a second server of the same build with document-intake switched
-      # on (DOCUMENT_INTAKE_WIRING=unit, playwright.config.ts), whose child-process renderer needs
-      # the bundle (document-intake code-generation Steps 23, 24 and 37). The stand-in stays the
-      # default on the first server until Step 50.
-      - name: Build the renderer bundle for the intake end-to-end checks
-        run: npm run renderer:build
-
-      - name: End-to-end tests (skeleton on the stand-in; document-intake Bolts 27 and 28 with the unit on)
+      # Both end-to-end servers wire document-intake as C8 (the default since Step 50), with the
+      # renderer bundle built above.
+      - name: End-to-end tests (skeleton and document-intake Bolts 27 to 29, with the unit)
         run: npm run test:e2e
 
       - name: Keep the Playwright report when end-to-end tests fail

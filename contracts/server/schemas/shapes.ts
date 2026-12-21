@@ -202,29 +202,46 @@ export const CHECKLIST_ITEM_CODES = [
 /** One checklist item code (BR10.1, CN-DI2). */
 export const ChecklistItemCode = z.enum(CHECKLIST_ITEM_CODES);
 
+/** The kinds of page prompt (document-intake BR7.5; CN-DI2 adds `read-failed` and `confirm-type`). */
+export const PAGE_PROMPT_KINDS = [
+  "missing-page",
+  "duplicate-page",
+  "out-of-order",
+  "unreadable",
+  "read-failed",
+  "not-a-hospital-document",
+  "confirm-type",
+  "summary-bill",
+] as const;
+
+/**
+ * One page prompt (document-intake W13 step 4, BR7.5; CN-DI2). Every prompt names its document.
+ * Where a prompt is about one file or one page it names them too, and `pageNumber` is the page's
+ * position in its document ("Page 4 of the pharmacy bill"). A missing-page prompt carries the
+ * printed numbers that never arrived, and an out-of-order prompt the printed numbers in the order
+ * used. No text from the file is ever carried (BR1.2).
+ */
+export const PagePrompt = z.strictObject({
+  documentId: ids.DocumentId,
+  fileId: ids.FileId.optional(),
+  pageId: ids.PageId.optional(),
+  pageNumber: z.int().min(1).optional(),
+  prompt: z.enum(PAGE_PROMPT_KINDS),
+  missingPageNumbers: z.array(z.int().min(1).max(1000)).min(1).max(1000).optional(),
+  orderUsed: z.array(z.int().min(1).max(1000)).min(1).max(1000).optional(),
+});
+
 /**
  * C1 document checklist (FR4.6, FR4.7, FR4.10). Change note CN-DI2 makes `present`, `missing`
- * and `optional` item codes and adds the bill stage the checklist was built for (BR1.4).
+ * and `optional` item codes, adds the bill stage the checklist was built for (BR1.4), and gives
+ * each page prompt its document, its page and the prompt's own numbers.
  */
 export const Checklist = z.strictObject({
   billStage: BillStage.optional(),
   present: z.array(ChecklistItemCode),
   missing: z.array(ChecklistItemCode),
   optional: z.array(ChecklistItemCode),
-  pagePrompts: z.array(
-    z.strictObject({
-      fileId: ids.FileId,
-      pageNumber: z.int().min(1),
-      prompt: z.enum([
-        "missing-page",
-        "duplicate-page",
-        "out-of-order",
-        "unreadable",
-        "not-a-hospital-document",
-        "summary-bill",
-      ]),
-    }),
-  ),
+  pagePrompts: z.array(PagePrompt),
 });
 
 /**

@@ -30,7 +30,11 @@ export async function sessionFoldersLeft(): Promise<string[]> {
   return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 }
 
-/** Opens the start screen, gives consent, declares, and arrives at the upload screen. */
+/**
+ * Opens the start screen, gives consent, declares, and arrives at the upload screen. Then answers
+ * the bill stage, which document-intake (the container's C8 since its code-generation Step 50) asks
+ * before any file; the skeleton's screens do not ask it yet, so the test does, as the screen will.
+ */
 export async function passStartScreen(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("start-continue")).toBeEnabled();
@@ -39,6 +43,11 @@ export async function passStartScreen(page: Page): Promise<void> {
   await page.getByTestId("start-authorised").check();
   await page.getByTestId("start-continue").click();
   await expect(page).toHaveURL(/\/upload$/);
+  const staged = await page.request.put("/api/case/bill-stage", {
+    headers: { Origin: BASE_URL },
+    data: { billStage: "at-discharge" },
+  });
+  expect(staged.status()).toBe(204);
 }
 
 /** Uploads one fixture and starts the check, arriving at the report screen. */

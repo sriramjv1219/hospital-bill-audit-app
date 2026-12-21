@@ -78,6 +78,12 @@ export async function upload(
   sessionId: SessionId,
   bytes: Uint8Array,
 ): Promise<FileId> {
+  // document-intake asks the bill stage before any file (BR1.4; code-generation Step 50). The
+  // stand-in's own tests use this too, and the stand-in leaves the bill stage NOT_IMPLEMENTED.
+  const staged = await c.documentIntake.setBillStage({ sessionId, billStage: "at-discharge" });
+  if (!staged.ok && staged.error.code !== "NOT_IMPLEMENTED") {
+    throw new Error(`bill stage failed: ${staged.error.code}`);
+  }
   const announced = await c.documentIntake.announceFile({
     sessionId,
     fileName: "bill.pdf",

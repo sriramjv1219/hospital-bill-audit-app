@@ -224,9 +224,13 @@ components:
           items:
             type: object
             properties:
-              fileId: { type: string }
+              documentId: { type: string }
+              fileId: { type: string, description: "optional for document-level prompts (document-intake CN-DI2)" }
+              pageId: { type: string }
               pageNumber: { type: integer }
-              prompt: { type: string, enum: [missing-page, duplicate-page, out-of-order, unreadable, not-a-hospital-document, summary-bill] }
+              prompt: { type: string, enum: [missing-page, duplicate-page, out-of-order, unreadable, read-failed, not-a-hospital-document, confirm-type, summary-bill] }
+              missingPageNumbers: { type: array, items: { type: integer } }
+              orderUsed: { type: array, items: { type: integer } }
     FirstLook:
       type: object
       properties:
@@ -333,7 +337,7 @@ paths:
     post:
       summary: Unlock a protected PDF; the password is used once and never stored or logged (FR4.9)
       requestBody: { content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
-      responses: { '204': { description: unlocked }, '422': { description: PASSWORD_WRONG } }
+      responses: { '204': { description: unlocked }, '422': { description: "PASSWORD_WRONG (with attemptsLeft), or PASSWORD_ATTEMPTS_USED on the fifth wrong password (document-intake CN-DI2)" } }
   /uploads/{fileId}/type:
     put:
       summary: "Correct a file's document type (FR4.5); scope document (the default for a photo) sets every photo of its document, file this file only (document-intake CN-DI2)"
@@ -343,6 +347,10 @@ paths:
     post:
       summary: "Keep a file flagged \"This doesn't look like a hospital document\" (BR6.5; document-intake CN-DI2)"
       responses: { '204': { description: kept }, '404': { description: NOT_FOUND } }
+  /pages/{pageId}/skip:
+    post:
+      summary: "Go on without a better copy of an unreadable or failed page (BR7.7; document-intake CN-DI2)"
+      responses: { '204': { description: skipped }, '404': { description: NOT_FOUND } }
   /checklist:
     get:
       summary: Present, missing and optional documents, plus page prompts (FR4.6, FR4.7, FR4.10)
@@ -793,13 +801,14 @@ C8_document-intake:
   receivedOffset: { input: { sessionId, fileId }, output: "Result<{ offset: integer }>" }
   appendChunk: { input: { sessionId, fileId, offset, bytes }, output: "Result<void>", errors: [UPLOAD_OFFSET_MISMATCH] }
   completeFile: { input: { sessionId, fileId }, output: "Result<void>", errors: [CHECKSUM_MISMATCH, LIMIT_PAGES, PASSWORD_REQUIRED] }
-  unlockPdf: { input: { sessionId, fileId, password }, output: "Result<void>", errors: [PASSWORD_WRONG] }
+  unlockPdf: { input: { sessionId, fileId, password }, output: "Result<void>", errors: [PASSWORD_WRONG, PASSWORD_ATTEMPTS_USED] }   # PASSWORD_WRONG carries attemptsLeft (document-intake CN-DI2)
   setDocumentType: { input: { sessionId, fileId, documentType }, output: "Result<void>" }
   setBillStage: { input: { sessionId, billStage }, output: "Result<void>" }
   checklist: { input: SessionId, output: "Result<{ present, missing, optional, pagePrompts }>" }
   pagesToProcess: { input: SessionId, output: "Result<[{ fileId, pageId, pageNumber, documentType }]>" }   # for case-processing
   pageImage: { input: { sessionId, pageId }, output: "Result<bytes>" }                                     # for case-processing only
-  recordPageQuality: { input: { sessionId, pageId, legibility, pageOfPage }, output: "Result<void>" }
+  recordReadResults: { input: { sessionId, pageId, readState, "legibility?", "pageOfPage?", "contentFound?", "printedTitle?" }, output: "Result<void>" }   # replaces recordPageQuality (document-intake CN-DI2)
+  skipReupload: { input: { sessionId, pageId }, output: "Result<void>" }   # document-intake CN-DI2
   releaseOriginal: { input: { sessionId, fileId }, output: "Result<{ deleted: true }>" }   # after extraction, success or failure (FR2.3); beta sessions go through BetaHandoverSink first
   implements: [SessionDataOwner]
 C9_case-processing:

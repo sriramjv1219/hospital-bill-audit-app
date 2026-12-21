@@ -125,8 +125,10 @@ export type SetDocumentTypeInput = In<typeof Ops.SetDocumentTypeInput>;
 export type SetBillStageInput = In<typeof Ops.SetBillStageInput>;
 /** Input of `pageRef` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type PageRefInput = In<typeof Ops.PageRefInput>;
-/** Input of `recordPageQuality` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
-export type RecordPageQualityInput = In<typeof Ops.RecordPageQualityInput>;
+/** Input of `recordReadResults` (C8 document-intake, CN-DI2), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RecordReadResultsInput = In<typeof Ops.RecordReadResultsInput>;
+/** Input of `skipReupload` (C8 document-intake, CN-DI2), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type SkipReuploadInput = In<typeof Ops.SkipReuploadInput>;
 
 /** Input of `recordBillModelResults` (C8 document-intake, CN-DI2), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordBillModelResultsInput = In<typeof Ops.RecordBillModelResultsInput>;
@@ -172,7 +174,11 @@ export interface DocumentIntake extends SessionDataOwner {
   appendChunk(input: AppendChunkInput): Promise<Result<void>>;
   /** Errors: CHECKSUM_MISMATCH, LIMIT_PAGES, PASSWORD_REQUIRED. */
   completeFile(input: FileRefInput): Promise<Result<void>>;
-  /** Errors: PASSWORD_WRONG. The password is used once, never stored or logged (NFR8.4). */
+  /**
+   * Errors: PASSWORD_WRONG (with `attemptsLeft`), PASSWORD_ATTEMPTS_USED after the fifth wrong
+   * password, VALIDATION_FAILED when the file is not waiting for one (BR5.1 to BR5.3, CN-DI2).
+   * The password is used once, never stored or logged (NFR8.4).
+   */
   unlockPdf(input: UnlockPdfInput): Promise<Result<void>>;
   /**
    * Sets a family's type on the file, or on every photo of its document for scope `document`
@@ -191,7 +197,17 @@ export interface DocumentIntake extends SessionDataOwner {
   pagesToProcess(sessionId: SessionId): Promise<Result<PageToProcess[]>>;
   /** For case-processing only. */
   pageImage(input: PageRefInput): Promise<Result<Uint8Array>>;
-  recordPageQuality(input: RecordPageQualityInput): Promise<Result<void>>;
+  /**
+   * For case-processing, once per page after the read step (W9, BR7.1; replaces
+   * `recordPageQuality`, CN-DI2). Errors: NOT_FOUND for a page not in the session,
+   * VALIDATION_FAILED once the page's part is no longer held.
+   */
+  recordReadResults(input: RecordReadResultsInput): Promise<Result<void>>;
+  /**
+   * The family goes on without a better copy of an unreadable or failed page (BR7.7, CN-DI2).
+   * Errors: NOT_FOUND, VALIDATION_FAILED when no re-upload was asked for the page.
+   */
+  skipReupload(input: SkipReuploadInput): Promise<Result<void>>;
   /** After reading, success or failure (FR2.3, BR7, BR10.2). */
   releaseOriginal(input: FileRefInput): Promise<Result<{ deleted: true }>>;
 }

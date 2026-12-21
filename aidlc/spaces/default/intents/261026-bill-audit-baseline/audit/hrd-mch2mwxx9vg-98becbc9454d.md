@@ -86852,3 +86852,928 @@
 **Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
 
 ---
+
+## Subagent Completed
+**Timestamp**: 2026-12-21T09:25:48Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a78d0399290af660f
+**Message**: Merged, pull main and start group 3
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-21T09:57:20Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-21T09:58:57Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a3beb1d0a5e8bc5b6
+**Message**: how is Group 3 going?
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:08:38Z
+**Event**: SENSOR_FIRED
+**Fire id**: af700322
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/contracts/standins/caseProcessingReadResults.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:08:44Z
+**Event**: SENSOR_PASSED
+**Fire id**: af700322
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/contracts/standins/caseProcessingReadResults.test.ts
+**Duration ms**: 5264
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:08:44Z
+**Event**: SENSOR_FIRED
+**Fire id**: 4b0e275f
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/contracts/standins/caseProcessingReadResults.test.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-21T10:08:52Z
+**Event**: SENSOR_FAILED
+**Fire id**: 4b0e275f
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/contracts/standins/caseProcessingReadResults.test.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-4b0e275f.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:09:40Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0957b5f5
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/contracts/group3Contracts.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:09:43Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0957b5f5
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/contracts/group3Contracts.test.ts
+**Duration ms**: 3310
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:09:43Z
+**Event**: SENSOR_FIRED
+**Fire id**: 6acf196a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/contracts/group3Contracts.test.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-21T10:09:46Z
+**Event**: SENSOR_FAILED
+**Fire id**: 6acf196a
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/contracts/group3Contracts.test.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-6acf196a.md
+**Findings count**: 2
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:11:07Z
+**Event**: SENSOR_FIRED
+**Fire id**: b652235a
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/passwords.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:11:11Z
+**Event**: SENSOR_PASSED
+**Fire id**: b652235a
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/passwords.ts
+**Duration ms**: 3927
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:11:11Z
+**Event**: SENSOR_FIRED
+**Fire id**: 37676ce0
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/passwords.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:11:14Z
+**Event**: SENSOR_PASSED
+**Fire id**: 37676ce0
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/passwords.ts
+**Duration ms**: 3256
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:11:44Z
+**Event**: SENSOR_FIRED
+**Fire id**: 64dd490d
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/documentPages.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:11:47Z
+**Event**: SENSOR_PASSED
+**Fire id**: 64dd490d
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/documentPages.ts
+**Duration ms**: 3324
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:11:47Z
+**Event**: SENSOR_FIRED
+**Fire id**: 52046098
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/documentPages.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:11:51Z
+**Event**: SENSOR_PASSED
+**Fire id**: 52046098
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/documentPages.ts
+**Duration ms**: 3688
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:12:02Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0b851224
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/order.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:12:05Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0b851224
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/order.ts
+**Duration ms**: 3370
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:12:06Z
+**Event**: SENSOR_FIRED
+**Fire id**: 015fe6cc
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/order.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:12:08Z
+**Event**: SENSOR_PASSED
+**Fire id**: 015fe6cc
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/order.ts
+**Duration ms**: 2656
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:12:56Z
+**Event**: SENSOR_FIRED
+**Fire id**: 42663179
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/prompts.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:13:00Z
+**Event**: SENSOR_PASSED
+**Fire id**: 42663179
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/prompts.ts
+**Duration ms**: 3426
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:13:00Z
+**Event**: SENSOR_FIRED
+**Fire id**: a6996c44
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/prompts.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:13:03Z
+**Event**: SENSOR_PASSED
+**Fire id**: a6996c44
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/model/prompts.ts
+**Duration ms**: 2768
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:14:07Z
+**Event**: SENSOR_FIRED
+**Fire id**: 68c7f8db
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/model/group3Model.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:14:11Z
+**Event**: SENSOR_PASSED
+**Fire id**: 68c7f8db
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/model/group3Model.test.ts
+**Duration ms**: 3667
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:14:11Z
+**Event**: SENSOR_FIRED
+**Fire id**: 16b0b2f5
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/model/group3Model.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:14:15Z
+**Event**: SENSOR_PASSED
+**Fire id**: 16b0b2f5
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/model/group3Model.test.ts
+**Duration ms**: 4068
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:17:30Z
+**Event**: SENSOR_FIRED
+**Fire id**: 6d9c6f47
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/uploads/unlock.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:17:44Z
+**Event**: SENSOR_PASSED
+**Fire id**: 6d9c6f47
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/uploads/unlock.ts
+**Duration ms**: 14615
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:17:44Z
+**Event**: SENSOR_FIRED
+**Fire id**: 173100f9
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/uploads/unlock.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-21T10:17:49Z
+**Event**: SENSOR_FAILED
+**Fire id**: 173100f9
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/uploads/unlock.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-173100f9.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:19:28Z
+**Event**: SENSOR_FIRED
+**Fire id**: 8a5bafc7
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/reading/pages.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:19:33Z
+**Event**: SENSOR_PASSED
+**Fire id**: 8a5bafc7
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/reading/pages.ts
+**Duration ms**: 4217
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:19:33Z
+**Event**: SENSOR_FIRED
+**Fire id**: def4e55d
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/reading/pages.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:19:37Z
+**Event**: SENSOR_PASSED
+**Fire id**: def4e55d
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/reading/pages.ts
+**Duration ms**: 4065
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:20:10Z
+**Event**: SENSOR_FIRED
+**Fire id**: 113dd81d
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/reading/results.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:20:14Z
+**Event**: SENSOR_PASSED
+**Fire id**: 113dd81d
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/reading/results.ts
+**Duration ms**: 3567
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:20:14Z
+**Event**: SENSOR_FIRED
+**Fire id**: 081a395d
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/reading/results.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:20:17Z
+**Event**: SENSOR_PASSED
+**Fire id**: 081a395d
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/reading/results.ts
+**Duration ms**: 2911
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:20:58Z
+**Event**: SENSOR_FIRED
+**Fire id**: 6a6e6b76
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/deletion/release.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:21:02Z
+**Event**: SENSOR_PASSED
+**Fire id**: 6a6e6b76
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/document-intake/deletion/release.ts
+**Duration ms**: 3797
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:21:02Z
+**Event**: SENSOR_FIRED
+**Fire id**: d874d2ca
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/deletion/release.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:21:05Z
+**Event**: SENSOR_PASSED
+**Fire id**: d874d2ca
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/document-intake/deletion/release.ts
+**Duration ms**: 3260
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:24:14Z
+**Event**: SENSOR_FIRED
+**Fire id**: 8ceea2b3
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/db/document-intake/group3.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:24:18Z
+**Event**: SENSOR_PASSED
+**Fire id**: 8ceea2b3
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/db/document-intake/group3.test.ts
+**Duration ms**: 3490
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:24:18Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3f8ced18
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/db/document-intake/group3.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:24:22Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3f8ced18
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/db/document-intake/group3.test.ts
+**Duration ms**: 4166
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:25:29Z
+**Event**: SENSOR_FIRED
+**Fire id**: b0564357
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/store/group3Store.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:25:33Z
+**Event**: SENSOR_PASSED
+**Fire id**: b0564357
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/store/group3Store.test.ts
+**Duration ms**: 4015
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:25:33Z
+**Event**: SENSOR_FIRED
+**Fire id**: 024d1c95
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/store/group3Store.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:25:36Z
+**Event**: SENSOR_PASSED
+**Fire id**: 024d1c95
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/store/group3Store.test.ts
+**Duration ms**: 2988
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-21T10:25:36Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: functional-design
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-21T10:27:02Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a56efccbc6684ec68
+**Message**: <summary>\n1. Primary Request and Intent:\n   Delegated developer-agent build pass (orchestrator brief, conversation language English) for document-intake unit (U3), **Group 3 only (Bolt 29), Steps 39–5
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:29:27Z
+**Event**: SENSOR_FIRED
+**Fire id**: b7e8d44f
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/reading/unlock.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:29:31Z
+**Event**: SENSOR_PASSED
+**Fire id**: b7e8d44f
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/reading/unlock.test.ts
+**Duration ms**: 4201
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:29:31Z
+**Event**: SENSOR_FIRED
+**Fire id**: 61598744
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/reading/unlock.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:29:36Z
+**Event**: SENSOR_PASSED
+**Fire id**: 61598744
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/reading/unlock.test.ts
+**Duration ms**: 4434
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:31:34Z
+**Event**: SENSOR_FIRED
+**Fire id**: 78ca7429
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/reading/reading.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:31:47Z
+**Event**: SENSOR_PASSED
+**Fire id**: 78ca7429
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/reading/reading.test.ts
+**Duration ms**: 12911
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:31:47Z
+**Event**: SENSOR_FIRED
+**Fire id**: ea0d301b
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/reading/reading.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:32:00Z
+**Event**: SENSOR_PASSED
+**Fire id**: ea0d301b
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/reading/reading.test.ts
+**Duration ms**: 13351
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:33:17Z
+**Event**: SENSOR_FIRED
+**Fire id**: db2d3748
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/checklist/prompts.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:33:21Z
+**Event**: SENSOR_PASSED
+**Fire id**: db2d3748
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/checklist/prompts.test.ts
+**Duration ms**: 3924
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:33:21Z
+**Event**: SENSOR_FIRED
+**Fire id**: 1fa509c9
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/checklist/prompts.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:33:24Z
+**Event**: SENSOR_PASSED
+**Fire id**: 1fa509c9
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/checklist/prompts.test.ts
+**Duration ms**: 3243
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:33:55Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3ef669f0
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/renderer/document-intake/unlock.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:33:59Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3ef669f0
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/renderer/document-intake/unlock.test.ts
+**Duration ms**: 3529
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:33:59Z
+**Event**: SENSOR_FIRED
+**Fire id**: a710c7fd
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/renderer/document-intake/unlock.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:34:02Z
+**Event**: SENSOR_PASSED
+**Fire id**: a710c7fd
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/renderer/document-intake/unlock.test.ts
+**Duration ms**: 3120
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:35:41Z
+**Event**: SENSOR_FIRED
+**Fire id**: 5cb7b1fa
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: contracts/server/routes/passwordBody.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:35:45Z
+**Event**: SENSOR_PASSED
+**Fire id**: 5cb7b1fa
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: contracts/server/routes/passwordBody.ts
+**Duration ms**: 4494
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:35:45Z
+**Event**: SENSOR_FIRED
+**Fire id**: f0680e35
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: contracts/server/routes/passwordBody.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:35:48Z
+**Event**: SENSOR_PASSED
+**Fire id**: f0680e35
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: contracts/server/routes/passwordBody.ts
+**Duration ms**: 3116
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:39:38Z
+**Event**: SENSOR_FIRED
+**Fire id**: 77118e26
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/routes/bolt29.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:39:43Z
+**Event**: SENSOR_PASSED
+**Fire id**: 77118e26
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/routes/bolt29.test.ts
+**Duration ms**: 4188
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:39:43Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3456a768
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/routes/bolt29.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:39:46Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3456a768
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/document-intake/routes/bolt29.test.ts
+**Duration ms**: 3818
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:44:15Z
+**Event**: SENSOR_FIRED
+**Fire id**: 2e7a20c8
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/renderer/document-intake/recordingKeys.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-21T10:44:19Z
+**Event**: SENSOR_PASSED
+**Fire id**: 2e7a20c8
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/renderer/document-intake/recordingKeys.test.ts
+**Duration ms**: 3973
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-21T10:44:19Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3cbac08e
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/renderer/document-intake/recordingKeys.test.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-21T10:44:23Z
+**Event**: SENSOR_FAILED
+**Fire id**: 3cbac08e
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/renderer/document-intake/recordingKeys.test.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-3cbac08e.md
+**Findings count**: 2
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-21T11:09:51Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-developer-agent
+**Agent ID**: afa3058f05bea59d7
+**Message**: Group 3 (Steps 39 to 50) is built and Steps 39 to 50 are ticked in the plan. Nothing else in the plan changed, and I stopped before Step 51. The unit is now the container's default C8, and every check
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-21T11:09:51Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-21T11:23:31Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-21T11:24:03Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: afd986566755ebe48
+**Message**: Commit Group 3 and push it for a PR
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-21T13:27:01Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---

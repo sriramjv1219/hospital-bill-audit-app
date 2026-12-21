@@ -11,7 +11,7 @@ import { log, registerLogValueValidator } from "@/contracts/server/log/logger";
 import { LOCK_BUSY_REASON } from "@/units/document-intake/store/store";
 import { BUSY_QUEUE_FULL, BUSY_WAIT } from "@/units/document-intake/render/permits";
 
-/** The operations a call line names (C8, Groups 1 and 2). */
+/** The operations a call line names (C8, Groups 1 to 3). */
 export const INTAKE_OPERATIONS = [
   "setBillStage",
   "checklist",
@@ -28,7 +28,8 @@ export const INTAKE_OPERATIONS = [
   "recordBillModelResults",
   "pagesToProcess",
   "pageImage",
-  "recordPageQuality",
+  "recordReadResults",
+  "skipReupload",
   "releaseOriginal",
   "deleteSessionData",
 ] as const;

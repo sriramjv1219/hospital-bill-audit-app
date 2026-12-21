@@ -3,7 +3,7 @@
 // read or written: it answers as absent, and the caller answers NOT_FOUND.
 import "@/units/document-intake/boundary";
 import type { Result } from "@/contracts/types/errors";
-import type { FileId, PageId, SessionId } from "@/contracts/types/ids";
+import type { DocumentId, FileId, PageId, SessionId } from "@/contracts/types/ids";
 import type { BillStage } from "@/contracts/types/shapes";
 import type {
   IntakeChecklist,
@@ -41,12 +41,27 @@ export type FilePatch = Partial<
 >;
 
 /**
- * The reading fields of a page a write may change (migration 0002; BR7.1). The re-upload and order
- * fields follow with their migration (0003).
+ * The fields of a page a write may change: its reading results (migration 0002; BR7.1), and the
+ * re-upload, order and title-match fields (migration 0003; BR4.3, BR6.3, BR7.2 to BR7.4, BR7.7).
  */
 export type PagePatch = Partial<
-  Pick<IntakePage, "readState" | "legibility" | "printedPage" | "printedTotal" | "contentFound">
+  Pick<
+    IntakePage,
+    | "readState"
+    | "legibility"
+    | "printedPage"
+    | "printedTotal"
+    | "contentFound"
+    | "detectedOrder"
+    | "reuploadRequested"
+    | "replacedByFileId"
+    | "reuploadSkipped"
+    | "titleType"
+  >
 >;
+
+/** The fields of a document a write may change: its order used (migration 0003; BR4.3, BR4.4). */
+export type DocumentPatch = Partial<Pick<IntakeDocument, "pageOrder" | "orderChanged">>;
 
 /** What the bill-model step answered, as `recordBillModelResults` keeps it (W11 step 2). */
 export interface BillModelResults {
@@ -94,6 +109,8 @@ export interface IntakeTx extends IntakeReader {
     condition?: FileCondition,
   ): Promise<IntakeFile | undefined>;
   insertDocument(document: IntakeDocument): Promise<void>;
+  /** Changes a document's order fields, answering the changed document, or `undefined` when absent. */
+  updateDocument(documentId: DocumentId, patch: DocumentPatch): Promise<IntakeDocument | undefined>;
   insertPages(pages: readonly IntakePage[]): Promise<void>;
   /** Changes a page's reading fields, answering the changed page, or `undefined` when absent. */
   updatePage(pageId: PageId, patch: PagePatch): Promise<IntakePage | undefined>;

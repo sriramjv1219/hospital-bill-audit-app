@@ -92,6 +92,11 @@ export interface IntakePage {
   reuploadRequested: boolean;
   replacedByFileId?: FileId;
   reuploadSkipped: boolean;
+  /**
+   * The type the printed title on page 1 of a file matched in the title-word table, kept until the
+   * document's refinement runs (BR6.3). Only the match is kept, never the title (BR1.2).
+   */
+  titleType?: DocumentType;
 }
 
 /** DocumentChecklist (entities.md) with `deletionStartedAt` (reliability-design section 5). */

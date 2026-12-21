@@ -1,4 +1,7 @@
-// Step 10: document-intake stand-in behaviour (C8; BR7.1 to BR7.3, BR10.2, D-CD16, NFR8.3).
+// Step 10: document-intake stand-in behaviour (C8; BR7.1 to BR7.3, BR10.2, D-CD16, NFR8.3). Since
+// document-intake code-generation Step 50 the container wires the unit, so these tests build the
+// stand-in themselves over the container's temporary folders; it stays importable only by its own
+// tests until Step 64.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Result } from "@/contracts/types/errors";
@@ -6,22 +9,63 @@ import type { BetaConsentId, FileId, SessionId, TestBillId } from "@/contracts/t
 import type { AcceptBetaOriginalInput } from "@/contracts/types/interfaces/c6";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { CHUNK_SIZE } from "@/contracts/server/schemas/operations";
-import { MAX_FILE_BYTES, MAX_FILES } from "@/contracts/standins/documentIntake";
+import type { ContainerOverrides } from "@/contracts/standins/container";
+import {
+  DocumentIntakeStandIn,
+  MAX_FILE_BYTES,
+  MAX_FILES,
+} from "@/contracts/standins/documentIntake";
 import { captureLogs, type CapturedLogs } from "../harness/logCapture";
+import { DOCUMENT_INTAKE_STAND_IN } from "../harness/operationTables";
+import { shapeSuite } from "../harness/shapeSuite";
 import {
   openSession,
   readFixture,
   sha256,
-  testContainer,
+  testContainer as containerFor,
   upload,
   type TestContainer,
 } from "../harness/standIns";
+
+/** A test container whose C8 is the stand-in, built here over the container's temporary folders. */
+async function testContainer(
+  options: Pick<ContainerOverrides, "betaEnabled" | "betaSink" | "betaConsentFor"> = {},
+): Promise<TestContainer> {
+  const env = await containerFor(
+    options.betaEnabled !== undefined ? { betaEnabled: options.betaEnabled } : {},
+  );
+  const documentIntake = new DocumentIntakeStandIn({
+    tempFiles: env.c.tempFiles,
+    betaEnabled: options.betaEnabled ?? env.c.config.betaEnabled,
+    betaSink: options.betaSink ?? env.c.testSetQuality,
+    betaConsentFor: options.betaConsentFor,
+  });
+  return { ...env, c: { ...env.c, documentIntake } };
+}
 
 function code(result: Result<unknown>) {
   return result.ok ? "OK" : result.error.code;
 }
 
 const SYNTHETIC = new TextEncoder().encode("synthetic file bytes for an upload test");
+
+// The shape suite over the stand-in's operations, moved here from shapeSuite.test.ts with the
+// Step 50 swap.
+let shapeEnv: TestContainer;
+beforeAll(async () => {
+  shapeEnv = await testContainer();
+});
+afterAll(() => shapeEnv.cleanup());
+shapeSuite("document-intake stand-in (C8)", () =>
+  Object.entries(DOCUMENT_INTAKE_STAND_IN).map(([name, notImplemented]) => ({
+    name,
+    notImplemented,
+    call: (input: unknown) =>
+      (shapeEnv.c.documentIntake as unknown as Record<string, (i: unknown) => Promise<unknown>>)[
+        name
+      ](input),
+  })),
+);
 
 describe("document-intake stand-in", () => {
   let env: TestContainer;

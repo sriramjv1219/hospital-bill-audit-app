@@ -9,6 +9,7 @@ import type {
   FindingsReport,
   PageToProcess,
   PinnedSnapshot,
+  RecordReadResultsInput,
   StartJobInput,
 } from "@/contracts/types/interfaces/units";
 import type { BillStage, CheckOutcome, Progress, RuleSnapshot } from "@/contracts/types/shapes";
@@ -352,6 +353,12 @@ export class CaseProcessingStandIn implements CaseProcessing {
     return true;
   }
 
+  /**
+   * Reads one page, then records its result with document-intake once the read step has answered,
+   * read, unreadable or failed (document-intake W9, CN-DI2). The printed title of page 1 goes to
+   * document-intake once and is not kept here (BR1.2, BR6.3). A page whose image is no longer held
+   * is not read and has no result to record.
+   */
   private async readOnePage(sessionId: SessionId, page: PageToProcess): Promise<boolean> {
     const image = await this.deps.intake.pageImage({ sessionId, pageId: page.pageId });
     if (!image.ok) return false;
@@ -364,6 +371,27 @@ export class CaseProcessingStandIn implements CaseProcessing {
       documentType: page.documentType,
       adapter: this.deps.adapter,
     });
+    const result: RecordReadResultsInput = read.ok
+      ? {
+          sessionId,
+          pageId: page.pageId,
+          readState: read.value.state,
+          ...(read.value.state === "failed"
+            ? {}
+            : {
+                ...(read.value.legibility !== undefined
+                  ? { legibility: read.value.legibility }
+                  : {}),
+                ...(read.value.pageOfPage ? { pageOfPage: read.value.pageOfPage } : {}),
+                ...(read.value.contentFound !== undefined
+                  ? { contentFound: read.value.contentFound }
+                  : {}),
+                ...(read.value.printedTitle ? { printedTitle: read.value.printedTitle } : {}),
+              }),
+        }
+      : { sessionId, pageId: page.pageId, readState: "failed" };
+    const recorded = await this.deps.intake.recordReadResults(result);
+    if (!recorded.ok) log("unit.failure", { step: "read", code: recorded.error.code });
     return read.ok;
   }
 

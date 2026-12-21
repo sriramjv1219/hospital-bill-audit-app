@@ -31,7 +31,6 @@ import { InMemoryGuardedSessionStore } from "@/contracts/server/store/guardedSes
 import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
 import { TempFileStore } from "@/contracts/server/store/tempFileStore";
 import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
-import { DocumentIntakeStandIn } from "@/contracts/standins/documentIntake";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { bindFindingClassifier } from "@/contracts/standins/findingClassifier";
 import { STUB_RULE_SNAPSHOT } from "@/contracts/standins/stubSnapshot";
@@ -108,8 +107,8 @@ export interface StandInContainer {
   readonly tempFiles: TempFileStore;
   readonly sessionPrivacy: SessionPrivacyStandIn;
   /**
-   * C8: the contracts stand-in, or the real document-intake unit in its dev and E2E profile
-   * (in-memory stores, child-process renderer) when DOCUMENT_INTAKE_WIRING is `unit`.
+   * C8: the document-intake unit in its dev and E2E profile (in-memory stores, child-process
+   * renderer), the default since code-generation Step 50.
    */
   readonly documentIntake: DocumentIntake;
   /** The upload routes' per-session rate count, 300 a minute (document-intake NFR7.4, LC-2). */
@@ -144,6 +143,10 @@ export interface ContainerOverrides {
   /** The reader program in the `reader-test` profile, for example `["node", "reader/src/main.ts"]`. */
   readonly readerCommand?: readonly string[];
   readonly betaEnabled?: boolean;
+  /**
+   * The beta sink and consent lookup the document-intake stand-in used. Not wired since Step 50:
+   * the unit's own beta hand-over comes in Step 56.
+   */
   readonly betaSink?: BetaHandoverSink;
   readonly betaConsentFor?: (sessionId: SessionId) => BetaConsentId | undefined;
   readonly ownerDeletionPolicy?: RetryPolicy;
@@ -173,7 +176,10 @@ export interface ContainerOverrides {
   readonly testSet?: Partial<Pick<TestSetQualityDeps, "store" | "files" | "usage" | "renderer">>;
   /** The test-set environment (TEST_SET_*); default `process.env`. */
   readonly testSetEnv?: TestSetEnv;
-  /** Which C8 is wired; default DOCUMENT_INTAKE_WIRING from `process.env` (Steps 18 and 24). */
+  /**
+   * Which C8 is wired; default DOCUMENT_INTAKE_WIRING from `process.env` (Steps 18 and 50). Only
+   * `unit` starts since Step 50: `stand-in` is refused at start-up.
+   */
   readonly intakeWiring?: IntakeWiring;
   /** Replaces parts of document-intake's dev profile (tests): stores, permits, renderer. */
   readonly intake?: IntakeProfileOptions;
@@ -346,18 +352,15 @@ export function createContainer(
       ? ratingsSource.groupedRatings()
       : Promise.resolve(fail("SERVICE_UNAVAILABLE", "ratings are not wired yet")),
   );
-  const intakeWiring = intakeWiringFor(overrides);
-  // test-set-quality is the beta sink unless a test passes its own (code-generation Step 33). The
-  // unit's beta hand-over comes with its own group; until then the unit keeps no original.
-  const documentIntake: DocumentIntake =
-    intakeWiring === "unit"
-      ? createDocumentIntake(overrides.intake).service
-      : new DocumentIntakeStandIn({
-          tempFiles,
-          betaEnabled,
-          betaSink: overrides.betaSink ?? testSetQuality,
-          betaConsentFor: overrides.betaConsentFor,
-        });
+  // C8 is the document-intake unit (code-generation Step 50). The contracts stand-in it replaced is
+  // importable only by its own tests until Step 64, so the container no longer wires it; the
+  // unit's beta hand-over comes with its own group (Step 56), and until then it keeps no original.
+  if (intakeWiringFor(overrides) !== "unit") {
+    throw new StartupRefused(
+      "the document-intake stand-in is no longer wired; DOCUMENT_INTAKE_WIRING must be unit",
+    );
+  }
+  const documentIntake: DocumentIntake = createDocumentIntake(overrides.intake).service;
   const billAnalysis = createBillAnalysis({
     store,
     vault: new IdentifierVault(ring.value),

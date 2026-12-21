@@ -588,17 +588,17 @@ tests/fixtures/synthetic/document-intake/
 
 #### Contracts (cross-unit)
 
-- [ ] **Step 39: Contract changes for Group 3 (implement).** (CN-DI2)
+- [x] **Step 39: Contract changes for Group 3 (implement).** (CN-DI2)
   - `recordReadResults` replaces `recordPageQuality`. This is breaking for the case-processing stand-in only, which is updated in this same step.
   - New operations: `skipReupload` and the C1 route `POST /pages/{pageId}/skip`.
   - C1 `Checklist.pagePrompts` items gain `documentId`, `pageId?`, `missingPageNumbers?` and `orderUsed?`, and the kinds `read-failed` and `confirm-type`. `fileId` becomes optional.
   - `PASSWORD_WRONG` carries `attemptsLeft`.
 
-- [ ] **Step 40: Contract tests for Step 39.** Schema tests, the case-processing stand-in calling `recordReadResults` after each read, and the prompt shape.
+- [x] **Step 40: Contract tests for Step 39.** Schema tests, the case-processing stand-in calling `recordReadResults` after each read, and the prompt shape.
 
 #### Data model and database
 
-- [ ] **Step 41: Data model for Group 3 (implement).** (BR4.3 to BR4.5, BR5.2, BR5.3, BR7.1 to BR7.5, BR7.7) Pure modules:
+- [x] **Step 41: Data model for Group 3 (implement).** (BR4.3 to BR4.5, BR5.2, BR5.3, BR7.1 to BR7.5, BR7.7) Pure modules:
   - page order from printed numbers, with a repeated number right after its first;
   - `orderChanged`;
   - the missing-page rule, which waits while a re-upload is pending;
@@ -606,28 +606,28 @@ tests/fixtures/synthetic/document-intake/
   - the replacement placement;
   - password attempts left.
 
-- [ ] **Step 42: Protected PDFs (implement).** (W5; BR5.1 to BR5.5; NFR7.11, NFR8.7)
+- [x] **Step 42: Protected PDFs (implement).** (W5; BR5.1 to BR5.5; NFR7.11, NFR8.7)
   - `unlockPdf` by state.
   - The password goes only on the renderer's standard input after the 4-byte length, for one attempt, never in a log, error or argument. Its buffer is overwritten after the write.
   - A wrong password returns the file to `locked` and raises `wrongPasswordCount`. The fifth refuses the file with PASSWORD_ATTEMPTS_USED and deletes its bytes.
   - The right password continues from completion step 5. The original is deleted once the parts exist, also in a beta session.
 
-- [ ] **Step 43: Reading results and re-uploads (implement).** (W8, W9, W12; BR4.5, BR6.3, BR6.5, BR6.6, BR7.1 to BR7.4, BR7.7)
+- [x] **Step 43: Reading results and re-uploads (implement).** (W8, W9, W12; BR4.5, BR6.3, BR6.5, BR6.6, BR7.1 to BR7.4, BR7.7)
   - `pagesToProcess` in document order with `documentId` and the current type, a replacement standing in the replaced page's place.
   - `pageImage` only for held parts.
   - `recordReadResults`, which replaces a result only while the part is held. When every page of a document has a result, it runs refinement, not-a-hospital-document, confirm-type and page order. The titles are dropped.
   - A re-upload with `replacesPageId`: only for a requested page, counted nothing, one page only, taking the old page's place.
   - `skipReupload`.
 
-- [ ] **Step 44: Migration `0003_reupload_and_order.sql` and store additions for Group 3 (implement).** `replacement_applied`, `reupload_requested`, `reupload_skipped` and `replaced_by_file_id` as needed, and the page-order columns. Store methods for the reading results, in one transaction per document.
+- [x] **Step 44: Migration `0003_reupload_and_order.sql` and store additions for Group 3 (implement).** `replacement_applied`, `reupload_requested`, `reupload_skipped` and `replaced_by_file_id` as needed, and the page-order columns. Store methods for the reading results, in one transaction per document.
 
-- [ ] **Step 45: Store tests for Group 3.** The migration, the replacement index with a replacement in `splitting`, and a result after release refused.
+- [x] **Step 45: Store tests for Group 3.** The migration, the replacement index with a replacement in `splitting`, and a result after release refused.
 
 #### Business logic tests
 
-- [ ] **Step 46: Checklist prompts, first form (implement).** (W13 steps 3 and 4; BR7.5) The page prompts derived from files, pages and documents (unreadable, read-failed, missing-page, out-of-order, not-a-hospital-document, confirm-type). Duplicate-page and summary-bill follow in Group 4 from the bill-model lists.
+- [x] **Step 46: Checklist prompts, first form (implement).** (W13 steps 3 and 4; BR7.5) The page prompts derived from files, pages and documents (unreadable, read-failed, missing-page, out-of-order, not-a-hospital-document, confirm-type). Duplicate-page and summary-bill follow in Group 4 from the bill-model lists.
 
-- [ ] **Step 47: Business-logic tests for Group 3.** At least 15 tests per component:
+- [x] **Step 47: Business-logic tests for Group 3.** At least 15 tests per component:
   - S10 and S11 (attempts left 4, 3, 2, 1; then the fifth refuses with no bytes; Skip removes it);
   - S13 to S17 (the missing page named, the unreadable prompt before missing, the order prompt, a re-upload at 20 files and 60 pages accepted, a 3-page replacement refused, a read failure asking for the page again);
   - two parallel replacements give one `ALREADY_UPLOADED`;
@@ -635,13 +635,13 @@ tests/fixtures/synthetic/document-intake/
 
 #### API
 
-- [ ] **Step 48: Group 3 routes (implement).** The password route with `attemptsLeft`, the skip route, and the prompt fields in `GET /checklist`. OpenAPI entries.
+- [x] **Step 48: Group 3 routes (implement).** The password route with `attemptsLeft`, the skip route, and the prompt fields in `GET /checklist`. OpenAPI entries.
 
-- [ ] **Step 49: Route tests for Group 3.** At least 10: the password never echoed, `attemptsLeft`, PASSWORD_ATTEMPTS_USED, the skip route's Origin check, and the prompt shapes.
+- [x] **Step 49: Route tests for Group 3.** At least 10: the password never echoed, `attemptsLeft`, PASSWORD_ATTEMPTS_USED, the skip route's Origin check, and the prompt shapes.
 
 #### Frontend slot and documentation
 
-- [ ] **Step 50: Playwright checks, configuration and traceability for Group 3.**
+- [x] **Step 50: Playwright checks, configuration and traceability for Group 3.**
   - **Swap the stand-in (moved from Step 24, founder decision 2026-12-21):**
     - The container uses document-intake by default. The old stand-in stays importable only by its own tests until Step 64.
     - The skeleton journey and the contract journey tests set the bill stage before uploading.
