@@ -81,6 +81,7 @@ describe("POST /api/uploads (announce)", () => {
         sizeBytes: 1,
         sha256: "0".repeat(64),
         mediaType: "application/pdf",
+        groupingKey: "g1",
       },
     });
     expect(foreign.status).toBe(403);

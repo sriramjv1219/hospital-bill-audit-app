@@ -3,6 +3,7 @@ import type { ErrorCode, Result } from "@/contracts/types/errors";
 import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
 import type {
   BillAnalysis,
+  DocumentIntake,
   FindingClassifier,
   FindingsReport,
   PinnedSnapshot,
@@ -51,6 +52,14 @@ import {
 } from "@/units/feedback-insights";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
 import {
+  createDocumentIntake,
+  InMemoryRateCounter,
+  readIntakeWiring,
+  type RateCounter,
+  type IntakeProfileOptions,
+  type IntakeWiring,
+} from "@/units/document-intake";
+import {
   ChildProcessTransport,
   createTestSetQuality,
   defaultChildTransportOptions,
@@ -98,7 +107,13 @@ export interface StandInContainer {
   readonly adapter: BillReaderAdapter;
   readonly tempFiles: TempFileStore;
   readonly sessionPrivacy: SessionPrivacyStandIn;
-  readonly documentIntake: DocumentIntakeStandIn;
+  /**
+   * C8: the contracts stand-in, or the real document-intake unit in its dev and E2E profile
+   * (in-memory stores, child-process renderer) when DOCUMENT_INTAKE_WIRING is `unit`.
+   */
+  readonly documentIntake: DocumentIntake;
+  /** The upload routes' per-session rate count, 300 a minute (document-intake NFR7.4, LC-2). */
+  readonly intakeRateCounter: RateCounter;
   readonly billAnalysis: BillAnalysisUnit;
   /** The real rules-access unit over an in-memory library (synthetic data only until a store is chosen). */
   readonly rulesAccess: RulesAccessUnit;
@@ -158,10 +173,25 @@ export interface ContainerOverrides {
   readonly testSet?: Partial<Pick<TestSetQualityDeps, "store" | "files" | "usage" | "renderer">>;
   /** The test-set environment (TEST_SET_*); default `process.env`. */
   readonly testSetEnv?: TestSetEnv;
+  /** Which C8 is wired; default DOCUMENT_INTAKE_WIRING from `process.env` (Steps 18 and 24). */
+  readonly intakeWiring?: IntakeWiring;
+  /** Replaces parts of document-intake's dev profile (tests): stores, permits, renderer. */
+  readonly intake?: IntakeProfileOptions;
+  /** Replaces the upload routes' rate count (tests). */
+  readonly intakeRateCounter?: RateCounter;
 }
 
 /** Why the container refused to start; start-up failures are fatal. */
 export class StartupRefused extends Error {}
+
+/** The C8 wiring: the override, else DOCUMENT_INTAKE_WIRING (read by document-intake's config). */
+function intakeWiringFor(overrides: ContainerOverrides): IntakeWiring {
+  if (overrides.intakeWiring) return overrides.intakeWiring;
+  const read = readIntakeWiring(process.env);
+  if (!read.ok)
+    throw new StartupRefused(`document-intake configuration refused: ${read.error.reason}`);
+  return read.value;
+}
 
 /**
  * The reader engine behind the gateway: the recorded-output adapter in the code-test tier, the
@@ -316,13 +346,18 @@ export function createContainer(
       ? ratingsSource.groupedRatings()
       : Promise.resolve(fail("SERVICE_UNAVAILABLE", "ratings are not wired yet")),
   );
-  // test-set-quality is the beta sink unless a test passes its own (code-generation Step 33).
-  const documentIntake = new DocumentIntakeStandIn({
-    tempFiles,
-    betaEnabled,
-    betaSink: overrides.betaSink ?? testSetQuality,
-    betaConsentFor: overrides.betaConsentFor,
-  });
+  const intakeWiring = intakeWiringFor(overrides);
+  // test-set-quality is the beta sink unless a test passes its own (code-generation Step 33). The
+  // unit's beta hand-over comes with its own group; until then the unit keeps no original.
+  const documentIntake: DocumentIntake =
+    intakeWiring === "unit"
+      ? createDocumentIntake(overrides.intake).service
+      : new DocumentIntakeStandIn({
+          tempFiles,
+          betaEnabled,
+          betaSink: overrides.betaSink ?? testSetQuality,
+          betaConsentFor: overrides.betaConsentFor,
+        });
   const billAnalysis = createBillAnalysis({
     store,
     vault: new IdentifierVault(ring.value),
@@ -418,6 +453,7 @@ export function createContainer(
     tempFiles,
     sessionPrivacy,
     documentIntake,
+    intakeRateCounter: overrides.intakeRateCounter ?? new InMemoryRateCounter(systemClock),
     billAnalysis,
     rulesAccess,
     caseProcessing,

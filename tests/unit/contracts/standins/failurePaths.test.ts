@@ -56,6 +56,7 @@ describe("Bolt 1 failure paths", () => {
       sizeBytes: bytes.byteLength * 2,
       sha256: "a".repeat(64),
       mediaType: "application/pdf",
+      groupingKey: "g1",
     });
     const fileId = announced.ok ? announced.value.fileId : (undefined as never);
     await env.c.documentIntake.appendChunk({ sessionId, fileId, offset: 0, bytes });
@@ -84,6 +85,7 @@ describe("Bolt 1 failure paths", () => {
       sizeBytes: bytes.byteLength,
       sha256: "a".repeat(64),
       mediaType: "application/pdf",
+      groupingKey: "g1",
     });
     const fileId = announced.ok ? announced.value.fileId : (undefined as never);
     const original = env.c.tempFiles.append.bind(env.c.tempFiles);

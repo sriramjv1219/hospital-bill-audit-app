@@ -1,8 +1,10 @@
 #!/bin/sh
-# Installs the renderer launcher (test-set-quality code-generation Q4 A): the tested bundle under
-# /opt/hbc-renderer (root-owned, read-only), its locked dependencies, the renderer user, the client
-# group, and the two systemd units. Prints the SHA-256 of the bundle and of both units, which
-# renderer-checks records in renderer-tested.json. Run as root on a Linux host with systemd:
+# Installs the renderer launcher (test-set-quality code-generation Q4 A; document-intake
+# code-generation Step 15): the tested bundle under /opt/hbc-renderer (root-owned, read-only), its
+# locked dependencies, the renderer user, the client group, and the systemd units. Install order:
+# the shared slice and both launchers first; the intake permit rows (migration 0001) second. Prints
+# the SHA-256 of the bundle and of every unit, which renderer-checks records in
+# renderer-tested.json. Run as root on a Linux host with systemd:
 #   sudo renderer/launcher/install.sh renderer-bundle.tgz [app-user]
 set -eu
 BUNDLE="${1:-renderer-bundle.tgz}"
@@ -20,10 +22,17 @@ tar -xzf "$BUNDLE" -C /opt/hbc-renderer
 (cd /opt/hbc-renderer && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null)
 chown -R root:root /opt/hbc-renderer
 chmod -R a-w /opt/hbc-renderer
+install -m 0644 "$HERE/hbc-renderer.slice" /etc/systemd/system/hbc-renderer.slice
 install -m 0644 "$HERE/hbc-renderer.socket" /etc/systemd/system/hbc-renderer.socket
 install -m 0644 "$HERE/hbc-renderer@.service" "/etc/systemd/system/hbc-renderer@.service"
+install -m 0644 "$HERE/hbc-renderer-intake.socket" /etc/systemd/system/hbc-renderer-intake.socket
+install -m 0644 "$HERE/hbc-renderer-intake@.service" "/etc/systemd/system/hbc-renderer-intake@.service"
 systemctl daemon-reload
 systemctl enable --now hbc-renderer.socket
+systemctl enable --now hbc-renderer-intake.socket
 echo "bundle $(sha256sum "$BUNDLE" | cut -d' ' -f1)"
 echo "socket $(sha256sum "$HERE/hbc-renderer.socket" | cut -d' ' -f1)"
 echo "service $(sha256sum "$HERE/hbc-renderer@.service" | cut -d' ' -f1)"
+echo "slice $(sha256sum "$HERE/hbc-renderer.slice" | cut -d' ' -f1)"
+echo "intake-socket $(sha256sum "$HERE/hbc-renderer-intake.socket" | cut -d' ' -f1)"
+echo "intake-service $(sha256sum "$HERE/hbc-renderer-intake@.service" | cut -d' ' -f1)"

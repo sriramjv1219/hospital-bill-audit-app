@@ -130,6 +130,18 @@ export const LOG_EVENTS = {
   "test-set.run-imported": "info",
   "test-set.promotion": "info",
   "test-set.export": "info",
+  // document-intake Bolt 27 (change note CN-DI2; observability-design section 1): one line per
+  // call (operation, outcome, waited, duration), per completion (burst, outcome), per renderer
+  // call (mode, outcome), per designed busy answer (reason), per reverted cut (reason), per
+  // deletion (kind, outcome) and the permit gauge. Codes, labels, counts and durations only:
+  // never a session, file, document or page ID, a file name, a password, a title or page text.
+  "document-intake.call": "info",
+  "document-intake.completion": "info",
+  "document-intake.render": "info",
+  "document-intake.busy": "warn",
+  "document-intake.cut-reverted": "warn",
+  "document-intake.deletion": "info",
+  "document-intake.permits": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */
@@ -152,6 +164,9 @@ export const ALERT_EVENTS = [
   "alert.test-set.promotion-pending",
   "alert.test-set.export-stale",
   "alert.test-set.export-failed",
+  // document-intake (CN-DI2; observability-design section 2): a file's bytes past the 24-hour
+  // cap in a sweep run, with the count only.
+  "alert.document-intake.stale-original",
 ] as const;
 
 /** An alert event from the closed list (BR5.6, BR6.4, BR7.2). */
@@ -189,6 +204,9 @@ export const LOG_STEPS = [
   // test-set-quality Bolt 26 (CN-48): the settle job and the export claim job.
   "test-set-promotion-settle",
   "test-set-export-build",
+  // document-intake (CN-DI2): the clean-up job and a renderer cut.
+  "document-intake-sweep",
+  "document-intake-cut",
 ] as const;
 
 /** A step name a log line may carry (NFR8.1). */

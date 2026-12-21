@@ -395,6 +395,83 @@ function testSetSyntax({ setCheckLive = false, groupedRatings = false, checkAcce
   ];
 }
 
+/**
+ * Import boundaries for the document-intake unit (document-intake code-generation plan Step 1;
+ * security-design sections 1, 6 and 15; NFR7.2, NFR7.7, NFR21.1; TS-1, TS-9):
+ * - document-intake imports only contracts: never the app and no other unit (test-set-quality,
+ *   session-privacy and the others arrive as contracts interfaces, injected by the container);
+ * - only `store/pg/**` imports `pg`; only `files/s3/**` imports `@aws-sdk/client-s3`;
+ * - each credential's client is built only in its own module: the web and worker clients of
+ *   `store/pg/` and `files/s3/` are imported only by their own folder and by the composition point
+ *   `index.ts`;
+ * - only `render/transports/**` opens a process or a socket, and the transports are reached only
+ *   through `render/intakeClient.ts` (and composed in `index.ts`);
+ * - no usage-reporting package anywhere in the unit.
+ */
+const diPgRestriction = {
+  name: "pg",
+  message: "Only units/document-intake/store/pg may import pg (NFR7.2).",
+};
+const diS3Restriction = {
+  name: "@aws-sdk/client-s3",
+  message: "Only units/document-intake/files/s3 may import @aws-sdk/client-s3 (NFR7.2).",
+};
+const DI_ONLY_TRANSPORTS =
+  "Only units/document-intake/render/transports may open processes or sockets (NFR7.7).";
+const diProcessModules = ["node:child_process", "child_process", "node:net", "net"].map((name) => ({
+  name,
+  message: DI_ONLY_TRANSPORTS,
+}));
+const diPaths = [
+  pinoRestriction,
+  cryptoRandomRestriction,
+  cryptoRandomRestrictionBare,
+  diPgRestriction,
+  diS3Restriction,
+  ...diProcessModules,
+];
+const diCredentialClients = [
+  {
+    regex: "(^|/)(store/pg|files/s3)/(webClient|workerClient)(\\.ts)?$",
+    message:
+      "A document-intake credential client is used only in its own folder and index.ts (NFR7.2).",
+  },
+];
+const diTransports = [
+  {
+    regex: "(^|/)render/transports/",
+    message:
+      "The renderer is reached only through units/document-intake/render/intakeClient.ts (NFR7.7).",
+  },
+];
+/** The document-intake import rule, with some modules or patterns allowed. */
+function documentIntakeImports({
+  allowModules = [],
+  allowClients = false,
+  allowTransports = false,
+} = {}) {
+  return [
+    "error",
+    {
+      paths: diPaths.filter((p) => !allowModules.includes(p.name)),
+      patterns: [
+        {
+          group: ["@/app/*", "@/app/**"],
+          message: "units/document-intake never imports the app.",
+        },
+        {
+          regex: "^@/units/(?!document-intake(/|$))",
+          message:
+            "document-intake imports only contracts; other units arrive through interfaces (TS-9).",
+        },
+        ...usageReportingPatterns,
+        ...(allowClients ? [] : diCredentialClients),
+        ...(allowTransports ? [] : diTransports),
+      ],
+    },
+  ];
+}
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -661,6 +738,48 @@ const eslintConfig = defineConfig([
   {
     files: ["units/test-set-quality/render/renderJob.ts"],
     rules: { "no-restricted-imports": testSetImports({ allowClients: tsClients.render }) },
+  },
+  {
+    files: ["units/document-intake/**"],
+    rules: { "no-restricted-imports": documentIntakeImports() },
+  },
+  {
+    // The composition point builds the credential clients and the transports.
+    files: ["units/document-intake/index.ts"],
+    rules: {
+      "no-restricted-imports": documentIntakeImports({
+        allowClients: true,
+        allowTransports: true,
+      }),
+    },
+  },
+  {
+    files: ["units/document-intake/store/pg/**"],
+    rules: {
+      "no-restricted-imports": documentIntakeImports({ allowModules: ["pg"], allowClients: true }),
+    },
+  },
+  {
+    files: ["units/document-intake/files/s3/**"],
+    rules: {
+      "no-restricted-imports": documentIntakeImports({
+        allowModules: ["@aws-sdk/client-s3"],
+        allowClients: true,
+      }),
+    },
+  },
+  {
+    files: ["units/document-intake/render/intakeClient.ts"],
+    rules: { "no-restricted-imports": documentIntakeImports({ allowTransports: true }) },
+  },
+  {
+    files: ["units/document-intake/render/transports/**"],
+    rules: {
+      "no-restricted-imports": documentIntakeImports({
+        allowModules: diProcessModules.map((p) => p.name),
+        allowTransports: true,
+      }),
+    },
   },
   {
     files: ["units/accuracy-runner/**"],

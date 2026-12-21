@@ -46,7 +46,13 @@ export async function openSession(): Promise<string> {
 export function announce(cookie: string, sizeBytes: number, digest = "0".repeat(64)) {
   return call(uploadsRoute.POST, "POST", "/uploads", {
     cookie,
-    json: { fileName: "bill.pdf", sizeBytes, sha256: digest, mediaType: "application/pdf" },
+    json: {
+      fileName: "bill.pdf",
+      sizeBytes,
+      sha256: digest,
+      mediaType: "application/pdf",
+      groupingKey: "g1",
+    },
   });
 }
 

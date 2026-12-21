@@ -1,0 +1,1004 @@
+{
+  "stage": "code-generation",
+  "unit": "document-intake",
+  "note": "Group 1 part (Bolt 27, Steps 1 to 25). Groups 2 to 4 add their parts; Step 64 writes the full file with every AC, BR and NFR ID. The contracts stand-in stays the container's default until Step 50; the unit runs with DOCUMENT_INTAKE_WIRING=unit.",
+  "groups": {
+    "1": {
+      "stories": [
+        "US2.11",
+        "US2.1",
+        "US2.3"
+      ],
+      "steps": "1 to 25",
+      "ids": [
+        "AC2.1.1",
+        "AC2.1.2",
+        "AC2.1.3",
+        "AC2.1.4",
+        "AC2.3.1",
+        "AC2.3.2",
+        "AC2.3.3",
+        "AC2.3.4",
+        "AC2.3.5",
+        "AC2.11.1",
+        "AC2.11.2",
+        "AC2.11.3",
+        "BR1.1",
+        "BR1.2",
+        "BR1.3",
+        "BR1.4",
+        "BR1.5",
+        "BR2.1",
+        "BR2.2",
+        "BR2.3",
+        "BR2.4",
+        "BR2.5",
+        "BR3.1",
+        "BR3.2",
+        "BR3.3",
+        "BR3.4",
+        "BR3.5",
+        "BR3.6",
+        "BR3.7",
+        "BR3.8",
+        "BR3.10",
+        "BR3.11",
+        "BR4.1",
+        "BR4.2",
+        "BR6.2",
+        "NFR3.3",
+        "NFR3.4",
+        "NFR3.6",
+        "NFR3.11",
+        "NFR4.1",
+        "NFR4.2",
+        "NFR7.2",
+        "NFR7.3",
+        "NFR7.4",
+        "NFR7.5",
+        "NFR7.7",
+        "NFR7.8",
+        "NFR7.9",
+        "NFR7.10",
+        "NFR7.16",
+        "NFR7.17",
+        "NFR9.1",
+        "NFR11.1",
+        "NFR11.2",
+        "NFR18.1",
+        "NFR18.4",
+        "NFR20.1",
+        "NFR21.1"
+      ]
+    }
+  },
+  "upstream_ids": [
+    "AC2.1.1",
+    "AC2.1.2",
+    "AC2.1.3",
+    "AC2.1.4",
+    "AC2.3.1",
+    "AC2.3.2",
+    "AC2.3.3",
+    "AC2.3.4",
+    "AC2.3.5",
+    "AC2.11.1",
+    "AC2.11.2",
+    "AC2.11.3",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR2.4",
+    "BR2.5",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR3.4",
+    "BR3.5",
+    "BR3.6",
+    "BR3.7",
+    "BR3.8",
+    "BR3.10",
+    "BR3.11",
+    "BR4.1",
+    "BR4.2",
+    "BR6.2",
+    "NFR3.3",
+    "NFR3.4",
+    "NFR3.6",
+    "NFR3.11",
+    "NFR4.1",
+    "NFR4.2",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.7",
+    "NFR7.8",
+    "NFR7.9",
+    "NFR7.10",
+    "NFR7.16",
+    "NFR7.17",
+    "NFR9.1",
+    "NFR11.1",
+    "NFR11.2",
+    "NFR18.1",
+    "NFR18.4",
+    "NFR20.1",
+    "NFR21.1"
+  ],
+  "counts": {
+    "acceptance_criteria": 12,
+    "nfr": 23,
+    "rules": 23
+  },
+  "coverage": [
+    {
+      "id": "AC2.1.1",
+      "status": "OK",
+      "rules": [
+        "BR3.5",
+        "BR3.8"
+      ],
+      "note": "Each format is accepted and cut; the type suggestions of BR6.1 come with Group 2 (Steps 26 to 38).",
+      "target": "units/document-intake/model/formats.ts",
+      "targets": [
+        "units/document-intake/model/formats.ts",
+        "units/document-intake/uploads/chunks.ts",
+        "units/document-intake/uploads/complete.ts",
+        "renderer/src/intake/inspect.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/renderer/document-intake/pdf.test.ts",
+        "tests/renderer/document-intake/service.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.1.2",
+      "status": "OK",
+      "rules": [
+        "BR3.5",
+        "BR3.8",
+        "BR4.1",
+        "BR4.2"
+      ],
+      "target": "units/document-intake/uploads/chunks.ts",
+      "targets": [
+        "units/document-intake/uploads/chunks.ts",
+        "units/document-intake/model/placement.ts",
+        "renderer/src/intake/cut.ts",
+        "renderer/src/intake/photos.ts",
+        "renderer/src/intake/heic.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/renderer/document-intake/pdf.test.ts",
+        "tests/renderer/document-intake/photos.test.ts",
+        "tests/renderer/document-intake/heic.test.ts",
+        "tests/e2e/document-intake/bolt27.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.1.3",
+      "status": "N/A",
+      "note": "family-ui (U8) shows the WhatsApp help on the upload screen; no server behaviour."
+    },
+    {
+      "id": "AC2.1.4",
+      "status": "OK",
+      "rules": [
+        "BR3.5",
+        "BR8.2"
+      ],
+      "target": "units/document-intake/uploads/chunks.ts",
+      "targets": [
+        "units/document-intake/uploads/chunks.ts",
+        "units/document-intake/model/formats.ts",
+        "text/catalogue.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts",
+        "tests/e2e/document-intake/bolt27.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.3.1",
+      "status": "OK",
+      "rules": [
+        "BR2.1",
+        "BR2.5"
+      ],
+      "target": "units/document-intake/uploads/announce.ts",
+      "targets": [
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/model/limits.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts",
+        "tests/e2e/document-intake/bolt27.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.3.2",
+      "status": "OK",
+      "rules": [
+        "BR2.2",
+        "BR2.5"
+      ],
+      "note": "25 MB is 25,000,000 bytes (D-CD16).",
+      "target": "units/document-intake/uploads/announce.ts",
+      "targets": [
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/model/limits.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts",
+        "tests/e2e/document-intake/bolt27.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.3.3",
+      "status": "OK",
+      "rules": [
+        "BR2.3",
+        "BR2.5"
+      ],
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/model/limits.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.3.4",
+      "status": "OK",
+      "rules": [
+        "BR2.1",
+        "BR2.2"
+      ],
+      "target": "units/document-intake/uploads/announce.ts",
+      "targets": [
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/model/limits.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/model/model.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.3.5",
+      "status": "OK",
+      "rules": [
+        "BR2.3",
+        "BR3.8",
+        "BR8.2"
+      ],
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.11.1",
+      "status": "OK",
+      "rules": [
+        "BR1.3",
+        "BR1.4"
+      ],
+      "note": "The server side: no file is announced before the stage (BILL_STAGE_REQUIRED). The screen is family-ui's.",
+      "target": "units/document-intake/uploads/announce.ts",
+      "targets": [
+        "units/document-intake/uploads/announce.ts",
+        "contracts/standins/familyApi.ts",
+        "app/api/case/bill-stage/route.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts",
+        "tests/e2e/document-intake/bolt27.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.11.2",
+      "status": "OK",
+      "rules": [
+        "BR1.4"
+      ],
+      "target": "units/document-intake/uploads/announce.ts",
+      "targets": [
+        "units/document-intake/uploads/announce.ts",
+        "app/api/checklist/route.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts",
+        "tests/e2e/document-intake/bolt27.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.11.3",
+      "status": "N/A",
+      "note": "bill-analysis (U4) BR3.5 compares the documents with the bill stage."
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "units/document-intake/uploads/chunks.ts",
+      "targets": [
+        "units/document-intake/uploads/chunks.ts",
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/uploads/remove.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/uploads/removal.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "units/document-intake/model/records.ts",
+      "targets": [
+        "units/document-intake/model/records.ts",
+        "units/document-intake/telemetry/events.ts",
+        "units/document-intake/uploads/context.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/lock.test.ts",
+        "tests/unit/document-intake/model/model.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "contracts/server/schemas/requests.ts",
+      "targets": [
+        "contracts/server/schemas/requests.ts",
+        "units/document-intake/uploads/announce.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/contracts/contracts.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.4",
+      "status": "OK",
+      "target": "units/document-intake/uploads/announce.ts",
+      "targets": [
+        "units/document-intake/uploads/announce.ts",
+        "app/api/case/bill-stage/route.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts",
+        "tests/e2e/document-intake/bolt27.spec.ts"
+      ]
+    },
+    {
+      "id": "BR1.5",
+      "status": "OK",
+      "target": "units/document-intake/uploads/service.ts",
+      "targets": [
+        "units/document-intake/uploads/service.ts",
+        "contracts/standins/familyApi.ts",
+        "app/api/uploads/route.ts",
+        "app/api/uploads/[fileId]/route.ts",
+        "app/api/uploads/[fileId]/complete/route.ts",
+        "app/api/case/bill-stage/route.ts",
+        "app/api/checklist/route.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/lock.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "units/document-intake/model/limits.ts",
+      "targets": [
+        "units/document-intake/model/limits.ts",
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/model.test.ts",
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "units/document-intake/model/limits.ts",
+      "targets": [
+        "units/document-intake/model/limits.ts",
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/model.test.ts",
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.3",
+      "status": "OK",
+      "target": "units/document-intake/model/limits.ts",
+      "targets": [
+        "units/document-intake/model/limits.ts",
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/model.test.ts",
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.4",
+      "status": "OK",
+      "note": "The one-page check of a replacement; the replacement link itself is Step 43.",
+      "target": "units/document-intake/model/limits.ts",
+      "targets": [
+        "units/document-intake/model/limits.ts",
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/model.test.ts",
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.5",
+      "status": "OK",
+      "target": "units/document-intake/model/limits.ts",
+      "targets": [
+        "units/document-intake/model/limits.ts",
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/model.test.ts",
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "units/document-intake/model/limits.ts",
+      "targets": [
+        "units/document-intake/model/limits.ts",
+        "units/document-intake/uploads/announce.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "units/document-intake/uploads/chunks.ts",
+      "targets": [
+        "units/document-intake/uploads/chunks.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.3",
+      "status": "OK",
+      "target": "units/document-intake/uploads/announce.ts",
+      "targets": [
+        "units/document-intake/uploads/announce.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.4",
+      "status": "OK",
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/completion.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.5",
+      "status": "OK",
+      "target": "units/document-intake/model/formats.ts",
+      "targets": [
+        "units/document-intake/model/formats.ts",
+        "units/document-intake/uploads/chunks.ts",
+        "renderer/src/intake/inspect.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/model.test.ts",
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/renderer/document-intake/service.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.6",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts",
+      "targets": [
+        "contracts/server/schemas/operations.ts",
+        "units/document-intake/uploads/service.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/contracts/contracts.test.ts",
+        "tests/unit/document-intake/uploads/lock.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.7",
+      "status": "OK",
+      "target": "units/document-intake/render/intakeClient.ts",
+      "targets": [
+        "units/document-intake/render/intakeClient.ts",
+        "units/document-intake/uploads/complete.ts",
+        "renderer/src/main.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/render/permitsAndClient.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts",
+        "tests/renderer/document-intake/limits.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.8",
+      "status": "OK",
+      "target": "renderer/src/intake/cut.ts",
+      "targets": [
+        "renderer/src/intake/cut.ts",
+        "renderer/src/intake/clean.ts",
+        "renderer/src/intake/photos.ts",
+        "renderer/src/intake/heic.ts",
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/routeTest.test.ts",
+        "tests/renderer/document-intake/clean.test.ts",
+        "tests/renderer/document-intake/photos.test.ts",
+        "tests/renderer/document-intake/heic.test.ts",
+        "tests/renderer/document-intake/service.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.10",
+      "status": "OK",
+      "target": "units/document-intake/model/answers.ts",
+      "targets": [
+        "units/document-intake/model/answers.ts",
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/uploads/remove.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/model.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts",
+        "tests/unit/document-intake/uploads/removal.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.11",
+      "status": "OK",
+      "target": "units/document-intake/uploads/announce.ts",
+      "targets": [
+        "units/document-intake/uploads/announce.ts",
+        "units/document-intake/store/inMemoryStore.ts",
+        "units/document-intake/store/pg/pgStore.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/db/document-intake/store.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.1",
+      "status": "OK",
+      "target": "units/document-intake/model/placement.ts",
+      "targets": [
+        "units/document-intake/model/placement.ts",
+        "units/document-intake/uploads/chunks.ts",
+        "units/document-intake/uploads/list.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/model.test.ts",
+        "tests/unit/document-intake/uploads/uploads.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.2",
+      "status": "OK",
+      "target": "units/document-intake/model/placement.ts",
+      "targets": [
+        "units/document-intake/model/placement.ts",
+        "units/document-intake/uploads/chunks.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.2",
+      "status": "OK",
+      "note": "The PDF-words and file-name suggestions; the rest of US2.4 comes with Group 2.",
+      "target": "units/document-intake/model/titleWords.ts",
+      "targets": [
+        "units/document-intake/model/titleWords.ts",
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/titleWords.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts",
+        "tests/renderer/document-intake/service.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.3",
+      "status": "OK",
+      "target": "units/document-intake/uploads/context.ts",
+      "targets": [
+        "units/document-intake/uploads/context.ts",
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/uploads/remove.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/completion.test.ts",
+        "tests/unit/document-intake/uploads/removal.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.4",
+      "status": "OK",
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.6",
+      "status": "OK",
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/files/keys.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.11",
+      "status": "OK",
+      "target": "units/document-intake/uploads/context.ts",
+      "targets": [
+        "units/document-intake/uploads/context.ts",
+        "units/document-intake/uploads/remove.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/removal.test.ts"
+      ]
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "renderer/src/intake/cut.ts",
+      "targets": [
+        "renderer/src/intake/cut.ts",
+        "renderer/src/intake/check.ts"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/pdf.test.ts",
+        "tests/renderer/document-intake/service.test.ts"
+      ]
+    },
+    {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "renderer/src/intake/photos.ts",
+      "targets": [
+        "renderer/src/intake/photos.ts",
+        "renderer/src/intake/heic.ts"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/photos.test.ts",
+        "tests/renderer/document-intake/heic.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "units/document-intake/config.ts",
+      "targets": [
+        "units/document-intake/config.ts",
+        "eslint.config.mjs"
+      ],
+      "tests": [
+        "tests/unit/document-intake/config/config.test.ts",
+        "tests/unit/document-intake/architecture/boundaries.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "contracts/standins/familyApi.ts",
+      "targets": [
+        "contracts/standins/familyApi.ts",
+        "app/api/uploads/route.ts",
+        "app/api/uploads/[fileId]/route.ts",
+        "app/api/uploads/[fileId]/complete/route.ts",
+        "app/api/case/bill-stage/route.ts",
+        "app/api/checklist/route.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/routes/routes.test.ts",
+        "tests/e2e/document-intake/bolt27.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "units/document-intake/store/rateCount.ts",
+      "targets": [
+        "units/document-intake/store/rateCount.ts",
+        "units/document-intake/store/pg/rateCount.ts",
+        "contracts/standins/familyApi.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/store/rateCount.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts",
+        "tests/db/document-intake/rateCount.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts",
+      "targets": [
+        "contracts/server/schemas/operations.ts",
+        "contracts/server/schemas/requests.ts",
+        "units/document-intake/uploads/service.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/lock.test.ts",
+        "tests/unit/document-intake/routes/routes.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "renderer/src/main.ts",
+      "targets": [
+        "renderer/src/main.ts",
+        "contracts/server/renderer/protocol.ts",
+        "units/document-intake/render/intakeClient.ts",
+        "renderer/src/intake/qpdfLoad.ts",
+        "renderer/launcher/hbc-renderer-intake@.service"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/routeTest.test.ts",
+        "tests/renderer/document-intake/qpdfShim.test.ts",
+        "tests/renderer/document-intake/limits.test.ts",
+        "tests/renderer/document-intake/launcher.test.ts",
+        "tests/unit/document-intake/render/transports.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.8",
+      "status": "OK",
+      "target": "renderer/src/main.ts",
+      "targets": [
+        "renderer/src/main.ts",
+        "contracts/server/renderer/protocol.ts",
+        "units/document-intake/render/intakeClient.ts",
+        "renderer/src/intake/qpdfLoad.ts",
+        "renderer/launcher/hbc-renderer-intake@.service"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/routeTest.test.ts",
+        "tests/renderer/document-intake/qpdfShim.test.ts",
+        "tests/renderer/document-intake/limits.test.ts",
+        "tests/renderer/document-intake/launcher.test.ts",
+        "tests/unit/document-intake/render/transports.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.9",
+      "status": "OK",
+      "target": "renderer/src/main.ts",
+      "targets": [
+        "renderer/src/main.ts",
+        "contracts/server/renderer/protocol.ts",
+        "units/document-intake/render/intakeClient.ts",
+        "renderer/src/intake/qpdfLoad.ts",
+        "renderer/launcher/hbc-renderer-intake@.service"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/routeTest.test.ts",
+        "tests/renderer/document-intake/qpdfShim.test.ts",
+        "tests/renderer/document-intake/limits.test.ts",
+        "tests/renderer/document-intake/launcher.test.ts",
+        "tests/unit/document-intake/render/transports.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.10",
+      "status": "OK",
+      "target": "renderer/src/main.ts",
+      "targets": [
+        "renderer/src/main.ts",
+        "contracts/server/renderer/protocol.ts",
+        "units/document-intake/render/intakeClient.ts",
+        "renderer/src/intake/qpdfLoad.ts",
+        "renderer/launcher/hbc-renderer-intake@.service"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/routeTest.test.ts",
+        "tests/renderer/document-intake/qpdfShim.test.ts",
+        "tests/renderer/document-intake/limits.test.ts",
+        "tests/renderer/document-intake/launcher.test.ts",
+        "tests/unit/document-intake/render/transports.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.16",
+      "status": "OK",
+      "target": "renderer/src/main.ts",
+      "targets": [
+        "renderer/src/main.ts",
+        "contracts/server/renderer/protocol.ts",
+        "units/document-intake/render/intakeClient.ts",
+        "renderer/src/intake/qpdfLoad.ts",
+        "renderer/launcher/hbc-renderer-intake@.service"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/routeTest.test.ts",
+        "tests/renderer/document-intake/qpdfShim.test.ts",
+        "tests/renderer/document-intake/limits.test.ts",
+        "tests/renderer/document-intake/launcher.test.ts",
+        "tests/unit/document-intake/render/transports.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.17",
+      "status": "OK",
+      "target": "renderer/src/main.ts",
+      "targets": [
+        "renderer/src/main.ts",
+        "contracts/server/renderer/protocol.ts",
+        "units/document-intake/render/intakeClient.ts",
+        "renderer/src/intake/qpdfLoad.ts",
+        "renderer/launcher/hbc-renderer-intake@.service"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/routeTest.test.ts",
+        "tests/renderer/document-intake/qpdfShim.test.ts",
+        "tests/renderer/document-intake/limits.test.ts",
+        "tests/renderer/document-intake/launcher.test.ts",
+        "tests/unit/document-intake/render/transports.test.ts"
+      ]
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "units/document-intake/config.ts",
+      "targets": [
+        "units/document-intake/config.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/config/config.test.ts"
+      ]
+    },
+    {
+      "id": "NFR11.1",
+      "status": "OK",
+      "target": "units/document-intake/uploads/chunks.ts",
+      "targets": [
+        "units/document-intake/uploads/chunks.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts"
+      ]
+    },
+    {
+      "id": "NFR11.2",
+      "status": "OK",
+      "target": "contracts/server/routes/chunkBody.ts",
+      "targets": [
+        "contracts/server/routes/chunkBody.ts",
+        "contracts/standins/familyApi.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/routes/routes.test.ts"
+      ]
+    },
+    {
+      "id": "NFR18.1",
+      "status": "OK",
+      "target": "units/document-intake/telemetry/events.ts",
+      "targets": [
+        "units/document-intake/telemetry/events.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/telemetry/events.test.ts",
+        "tests/unit/document-intake/uploads/completion.test.ts"
+      ]
+    },
+    {
+      "id": "NFR18.4",
+      "status": "OK",
+      "target": "units/document-intake/telemetry/events.ts",
+      "targets": [
+        "units/document-intake/telemetry/events.ts",
+        "contracts/server/log/logger.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/telemetry/events.test.ts",
+        "tests/unit/document-intake/uploads/lock.test.ts"
+      ]
+    },
+    {
+      "id": "NFR20.1",
+      "status": "OK",
+      "target": "jest.config.ts",
+      "targets": [
+        "jest.config.ts",
+        "jest.db.config.ts",
+        "jest.renderer.config.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/runner-smoke.test.ts",
+        "tests/db/document-intake/runner-smoke.test.ts",
+        "tests/renderer/document-intake/runner-smoke.test.ts"
+      ]
+    },
+    {
+      "id": "NFR21.1",
+      "status": "OK",
+      "target": "units/document-intake/README.md",
+      "targets": [
+        "units/document-intake/README.md",
+        ".github/workflows/checks.yml",
+        "playwright.config.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/architecture/boundaries.test.ts"
+      ]
+    }
+  ]
+}

@@ -27,6 +27,8 @@ export const SESSION_PRIVACY = {
 
 export const DOCUMENT_INTAKE = {
   announceFile: false,
+  listFiles: true,
+  removeFile: false,
   receivedOffset: false,
   appendChunk: false,
   completeFile: false,

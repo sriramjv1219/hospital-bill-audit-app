@@ -1,0 +1,16 @@
+{
+  "Rules": [
+    {
+      "ID": "intake-objects-2-days",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "intake/" },
+      "Expiration": { "Days": 2 }
+    },
+    {
+      "ID": "incomplete-multipart-1-day",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    }
+  ]
+}

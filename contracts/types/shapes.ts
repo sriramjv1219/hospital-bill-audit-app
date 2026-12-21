@@ -38,6 +38,10 @@ export type ClosedSessionMarker = z.output<typeof S.ClosedSessionMarker>;
 export type AccuracyRunResult = z.output<typeof S.AccuracyRunResult>;
 /** Type of the `Progress` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type Progress = z.output<typeof S.Progress>;
+/** Type of the `DocumentType` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type DocumentType = z.output<typeof S.DocumentType>;
+/** Type of the `ChecklistItemCode` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type ChecklistItemCode = z.output<typeof S.ChecklistItemCode>;
 /** Type of the `Checklist` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type Checklist = z.output<typeof S.Checklist>;
 /** Type of the `FirstLook` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */

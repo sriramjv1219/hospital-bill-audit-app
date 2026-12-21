@@ -1,0 +1,36 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] /NeedAppearances true >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R /Annots [6 0 R] >>
+endobj
+5 0 obj
+<< /Length 130 >>
+stream
+BT /F1 14 Tf 72 780 Td (DISCHARGE SUMMARY) Tj 0 -22 Td (PAGE 1 OF 1) Tj 0 -22 Td (SYNTHETIC TEST DOCUMENT - NOT A REAL BILL) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (synthetic_field) /V (synthetic) /Rect [72 600 300 620] /P 4 0 R >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000112 00000 n 
+0000000169 00000 n 
+0000000239 00000 n 
+0000000381 00000 n 
+0000000562 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+689
+%%EOF

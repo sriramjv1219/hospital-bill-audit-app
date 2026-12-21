@@ -45,6 +45,7 @@ describe("document-intake stand-in", () => {
       sizeBytes,
       sha256: digest,
       mediaType: "application/pdf",
+      groupingKey: "g1",
     });
   }
 
@@ -158,7 +159,7 @@ describe("document-intake stand-in", () => {
       expect(good).toMatch(/^fil_/);
     });
 
-    it("makes each completed file one page of type itemised-bill, and gives its bytes back", async () => {
+    it("makes each completed file one page of type unclassified-bill, and gives its bytes back", async () => {
       const bill = await readFixture("skeleton-bill.pdf");
       const fileId = await upload(env.c, sessionId, bill);
       const pages = await env.c.documentIntake.pagesToProcess(sessionId);
@@ -168,7 +169,8 @@ describe("document-intake stand-in", () => {
             fileId,
             pageId: expect.stringMatching(/^pag_/),
             pageNumber: 1,
-            documentType: "itemised-bill",
+            documentId: expect.stringMatching(/^doc_/),
+            documentType: "unclassified-bill",
           },
         ]),
       );
@@ -401,7 +403,9 @@ describe("document-intake stand-in", () => {
         true,
         ok({ testBillId: "tbl_AAAAAAAAAAAAAAAAAAAAAA" as TestBillId, referenceCode: "SYNTH12345" }),
       );
-      expect(received).toEqual([{ file: SYNTHETIC, documentType: "itemised-bill", betaConsentId }]);
+      expect(received).toEqual([
+        { file: SYNTHETIC, documentType: "unclassified-bill", betaConsentId },
+      ]);
       expect(released).toEqual(ok({ deleted: true }));
       expect(await folderFiles()).toEqual([]);
     });

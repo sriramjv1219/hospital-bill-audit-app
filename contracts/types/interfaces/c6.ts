@@ -1,11 +1,12 @@
 /**
- * The four shared interfaces C6 and C3 fix (entities.md "Interfaces").
+ * The shared interfaces C6 and C3 fix (entities.md "Interfaces"), plus `SessionLiveness` and
+ * `BetaConsentLookup` added by document-intake change note CN-DI4.
  *
  * Client-safe: type declarations only (NFR7.6).
  */
 import type { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
-import type { SessionId } from "@/contracts/types/ids";
+import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
 import type { PageReading } from "@/contracts/types/shapes";
 import type * as Ops from "@/contracts/server/schemas/operations";
 
@@ -61,4 +62,25 @@ export interface BillReaderAdapter {
   readonly schemaVersion: 1;
   /** Errors: READ_TIMEOUT, READ_REJECTED, SERVICE_UNAVAILABLE, INTERNAL. */
   readPage(input: ReadPageAdapterInput): Promise<Result<PageReading>>;
+}
+
+/** What `SessionLiveness.isLive` answers (document-intake change note CN-DI4). */
+export type SessionLivenessAnswer = "live" | "ended" | "unavailable";
+
+/**
+ * Whether a session is still live, for document-intake's sweep (CN-DI4; document-intake
+ * BR9.2). Implemented by session-privacy. `ended` only when the session store was read and
+ * holds no live session with that ID; any error, time-out or missing wiring is `unavailable`,
+ * so a session is never treated as ended by mistake.
+ */
+export interface SessionLiveness {
+  isLive(sessionId: SessionId): Promise<Result<SessionLivenessAnswer>>;
+}
+
+/**
+ * The session's closed-beta consent, if any, for document-intake's hand-over (CN-DI4;
+ * document-intake BR8.5). Implemented by session-privacy; `null` when there is none.
+ */
+export interface BetaConsentLookup {
+  betaConsentFor(sessionId: SessionId): Promise<Result<BetaConsentId | null>>;
 }

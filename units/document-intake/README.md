@@ -1,0 +1,132 @@
+# document-intake (U3)
+
+Receives a family's files in chunks, cuts them into one-page parts in the isolated renderer, keeps
+the records the checks need, and deletes every original once it has been read. It is the only unit
+that ever holds an original file. Design: `aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/document-intake/`.
+
+Synthetic, script-generated files only, in every environment and every test. No real bill, including
+a redacted one, is ever placed in this repository, a fixture, CI, a developer machine or any
+environment.
+
+## Build state
+
+Group 1 of the code generation plan (Bolt 27: the bill stage, real uploads and limits, the stores,
+the renderer permits and the renderer's intake modes) is built:
+
+| Part                                                                                   | Folder       |
+| -------------------------------------------------------------------------------------- | ------------ |
+| Configuration, the credential refusal and the C8 wiring switch                         | `config.ts`  |
+| Pure data model: states, limits, formats, answers by state, placement, title words     | `model/`     |
+| Record store port, in-memory store, PostgreSQL store, permits, arrivals and rate count | `store/`     |
+| Byte store port, keys, in-memory byte store, S3 adapter                                | `files/`     |
+| Renderer permits, the intake renderer client and its three transports                  | `render/`    |
+| Bill stage, announce, chunks, completion, removal, listing, session deletion, service  | `uploads/`   |
+| Closed-list log lines and the burst label                                              | `telemetry/` |
+| The dev and E2E profile `createDocumentIntake` (the unit's composition point)          | `index.ts`   |
+
+Answering NOT_IMPLEMENTED until their group: `unlockPdf` (Group 2), `setDocumentType` (Group 2),
+`pagesToProcess`, `pageImage`, `recordPageQuality` and `releaseOriginal` (Group 3). The beta
+hand-over, the clean-up job and the full checklist come with later groups.
+
+## The stand-in stays the default until Step 50
+
+The contracts container (`contracts/standins/container.ts`) wires the contracts stand-in as C8 by
+default. case-processing reads pages through `pagesToProcess`, `pageImage` and `releaseOriginal`,
+which are built in Step 43, so the swap waits for Step 50 (founder decision, 2026-12-21). Until
+then this unit runs behind the switch:
+
+| `DOCUMENT_INTAKE_WIRING` | C8 in the container                                                       |
+| ------------------------ | ------------------------------------------------------------------------- |
+| unset or `stand-in`      | the contracts stand-in (the skeleton journey and the contract tests)      |
+| `unit`                   | this unit's dev and E2E profile: in-memory stores, child-process renderer |
+
+Any other value stops start-up, naming only the variable. The unit's end-to-end checks
+(`tests/e2e/document-intake/`) run against a second server of the same build on port 3102 with
+`DOCUMENT_INTAKE_WIRING=unit` (`playwright.config.ts`); the skeleton's server on port 3100 keeps the
+stand-in.
+
+## Process kinds
+
+| `DOCUMENT_INTAKE_PROCESS` | Holds                                                               | Does                                                    |
+| ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------- |
+| `web` (default)           | `di_web`, the web object-store credential (no listing), probe token | the C1 upload routes, completion and the renderer calls |
+| `worker`                  | `di_worker`, the worker object-store credential (listing, no put)   | the clean-up job (a later group)                        |
+
+The migration login `di_migrate` is held by the migration command only, never by a running process.
+
+## Profiles
+
+- **Dev and E2E** (`createDocumentIntake()` in `index.ts`): the in-memory record store, the
+  in-memory byte store, 4 in-memory renderer permits, the in-memory rate count and the
+  child-process renderer. Tests may replace any part (`IntakeProfileOptions`). Synthetic data only;
+  nothing leaves the process except the renderer's own child process.
+- **Production**: the PostgreSQL store, permits, arrival log and rate count (`store/pg/`) and the
+  S3 byte store (`files/s3/`), one client per process kind. Its composition waits for hosting; it is
+  not wired yet.
+
+## Renderer forms
+
+The renderer (`renderer/`, bundled by `npm run renderer:build` into `renderer/dist/renderer.mjs`)
+reads one request and one file on its standard input and answers on its standard output. The intake
+modes are `intake-inspect` and `intake-cut`; the password, when there is one, follows the request
+header on standard input and is never an argument.
+
+| `DOCUMENT_INTAKE_RENDERER_TRANSPORT` | Form                                                                                                                                           |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `child` (default)                    | a child process under `--permission`, reading only the bundle and its pinned packages, an empty environment, a 512 MiB heap (dev, CI)          |
+| `container`                          | `docker run` of the renderer image: no network, read-only root, no inherited environment, a 1 GiB memory limit                                 |
+| `socket`                             | the systemd launcher's intake socket (`hbc-renderer-intake.socket`, at most 4 connections, each renderer stopped after 35 s, in the slice cap) |
+
+qpdf (Apache-2.0) and libheif (LGPL-3.0) run as WebAssembly inside the renderer. qpdf.js reads
+`process.binding("constants")` while it loads, so `renderer/src/intake/qpdfLoad.ts` answers that one
+name, refuses every other, and restores `process.binding` afterwards (founder decision, Step 15). Both
+builds are pinned by version, integrity hash and file hash.
+
+## Usage reporting
+
+Next.js usage reporting stays off on every machine, build server and host: set
+`NEXT_TELEMETRY_DISABLED=1` (NFR21.1). Neither store client sends usage data, and the WebAssembly
+builds run inside the renderer, which has no network.
+
+## Environment
+
+Read only through `config.ts`. Values come from the environment, filled from the platform's secret
+store; never from a file in the repository. A process refuses to start with a credential it does not
+need.
+
+| Name                                                                                         | Process             | Meaning                                                     |
+| -------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------- |
+| `DOCUMENT_INTAKE_PROCESS`                                                                    | both                | `web` (default) or `worker`                                 |
+| `DOCUMENT_INTAKE_WEB_DATABASE_URL`                                                           | web                 | `di_web`, with `sslmode=verify-full`                        |
+| `DOCUMENT_INTAKE_WORKER_DATABASE_URL`                                                        | worker              | `di_worker`, with `sslmode=verify-full`                     |
+| `DOCUMENT_INTAKE_MIGRATION_DATABASE_URL`                                                     | migration step only | `di_migrate`; a running process refuses it                  |
+| `DOCUMENT_INTAKE_S3_ENDPOINT`, `DOCUMENT_INTAKE_S3_REGION`, `DOCUMENT_INTAKE_BUCKET`         | both                | the intake bucket; the three come together                  |
+| `DOCUMENT_INTAKE_FILE_WEB_ACCESS_KEY_ID`, `DOCUMENT_INTAKE_FILE_WEB_SECRET_ACCESS_KEY`       | web                 | put, get and delete on `intake/*`, no listing               |
+| `DOCUMENT_INTAKE_FILE_WORKER_ACCESS_KEY_ID`, `DOCUMENT_INTAKE_FILE_WORKER_SECRET_ACCESS_KEY` | worker              | get, delete and listing                                     |
+| `DOCUMENT_INTAKE_BUCKET_QUOTA_BYTES`                                                         | both                | the planned quota, for the 80% alert                        |
+| `DOCUMENT_INTAKE_RENDERER_TRANSPORT`                                                         | both                | `child` (default), `socket` or `container`                  |
+| `DOCUMENT_INTAKE_RENDERER_SOCKET`                                                            | both                | the intake launcher's socket, socket form only              |
+| `DOCUMENT_INTAKE_PERMITS`                                                                    | both                | 4 by default; checked against the permit rows               |
+| `DOCUMENT_INTAKE_PROBE_TOKEN`                                                                | web                 | the probe session's secret (R-06)                           |
+| `DOCUMENT_INTAKE_BETA`                                                                       | both                | `1` turns the closed beta on; refused in the launch profile |
+| `DOCUMENT_INTAKE_WIRING`                                                                     | both                | `stand-in` (default until Step 50) or `unit`                |
+
+## Schema and roles
+
+- Roles, logins and passwords: `infra/document-intake/roles.sql`, run by whoever provisions the record
+  store (and by the database tests on their throwaway server). Migrations never create roles (R-05).
+- Schema: `migrations/document-intake/`, applied by `npm run document-intake:migrate` with
+  `DOCUMENT_INTAKE_MIGRATION_DATABASE_URL`, through the shared runner
+  `contracts/server/store/migrate.ts`. Shipped files are never renumbered or edited.
+
+## Tests
+
+Synthetic, script-generated files only (`npm run document-intake:fixtures`). Before any `npm`
+command run `nvm use`, and keep `NEXT_TELEMETRY_DISABLED=1`.
+
+| Suite                        | Command                                                                                                                                   | Needs                                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| unit, business logic, routes | `npx jest tests/unit/document-intake`                                                                                                     | nothing                                                                                                                      |
+| database and bucket          | `npm run test:db:up && npm run test:s3:up && npm run test:s3:intake`, then `npx jest --config jest.db.config.ts tests/db/document-intake` | Docker; stop with `npm run test:s3:intake -- down`, `npm run test:s3:down`, `npm run test:db:down`                           |
+| renderer, intake modes       | `npm run renderer:build`, then `npx jest -c jest.renderer.config.ts tests/renderer/document-intake`                                       | the container form needs Docker, the launcher form Linux with systemd; each skips with its reason when missing (fails in CI) |
+| end to end                   | `npm run renderer:build`, then `npx playwright test tests/e2e/document-intake`                                                            | the production build (Playwright starts both servers)                                                                        |

@@ -46,6 +46,11 @@
               "NOT_FOUND",
               "STORE_UNAVAILABLE",
               "RATE_LIMITED",
+              "BILL_STAGE_REQUIRED",
+              "UNSUPPORTED_FORMAT",
+              "ALREADY_UPLOADED",
+              "FILE_DAMAGED",
+              "REPLACEMENT_NOT_ONE_PAGE",
               "INTERNAL"
             ]
           },
@@ -669,9 +674,9 @@
     },
     "/case/bill-stage": {
       "put": {
-        "summary": "Answer \"When are you checking?\" (US2.11).",
+        "summary": "Answer \"When are you checking?\"; asked before any file (US2.11, BR1.4).",
         "operationId": "putCaseBillStage",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -698,7 +703,7 @@
         },
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "recorded"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -711,7 +716,7 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
             "content": {
               "application/json": {
                 "schema": {
@@ -722,6 +727,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -754,6 +769,203 @@
       }
     },
     "/uploads": {
+      "get": {
+        "summary": "Every file not removed, without names, so a reloaded screen shows what arrived (BR3.9).",
+        "operationId": "getUploads",
+        "x-skeleton": "implemented",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fileId": {
+                            "type": "string",
+                            "maxLength": 26,
+                            "pattern": "^fil_[A-Za-z0-9_-]{22}$"
+                          },
+                          "documentId": {
+                            "type": "string",
+                            "maxLength": 26,
+                            "pattern": "^doc_[A-Za-z0-9_-]{22}$"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "uploadState": {
+                            "type": "string",
+                            "enum": [
+                              "announced",
+                              "receiving",
+                              "locked",
+                              "splitting",
+                              "complete",
+                              "refused",
+                              "removed",
+                              "released"
+                            ]
+                          },
+                          "refusalCode": {
+                            "type": "string",
+                            "enum": [
+                              "UNSUPPORTED_FORMAT",
+                              "LIMIT_PAGES",
+                              "PASSWORD_ATTEMPTS_USED",
+                              "FILE_DAMAGED",
+                              "REPLACEMENT_NOT_ONE_PAGE",
+                              "TIMED_OUT"
+                            ]
+                          },
+                          "receivedBytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "documentType": {
+                            "type": "string",
+                            "enum": [
+                              "final-bill",
+                              "interim-bill",
+                              "summary-bill",
+                              "pharmacy-bill",
+                              "consumable-bill",
+                              "unclassified-bill",
+                              "implant-invoice",
+                              "implant-sticker",
+                              "estimate",
+                              "package-letter",
+                              "discharge-summary",
+                              "payment-receipt",
+                              "investigation-report",
+                              "not-a-hospital-document"
+                            ]
+                          },
+                          "typeSource": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "pdf-words",
+                              "file-name",
+                              "printed-title",
+                              "family"
+                            ]
+                          },
+                          "pageCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "passwordProtected": {
+                            "type": "boolean"
+                          },
+                          "attemptsLeft": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5
+                          }
+                        },
+                        "required": [
+                          "fileId",
+                          "uploadState",
+                          "receivedBytes",
+                          "sizeBytes",
+                          "sha256",
+                          "documentType",
+                          "typeSource",
+                          "passwordProtected"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "files"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GATE_NOT_PASSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "summary": "Announce a file before sending chunks; checks the file and size limits (FR4.4).",
         "operationId": "postUploads",
@@ -784,13 +996,23 @@
                     "minLength": 3,
                     "maxLength": 100,
                     "pattern": "^[a-z0-9.+-]+\\/[a-z0-9.+-]+$"
+                  },
+                  "groupingKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "replacesPageId": {
+                    "type": "string",
+                    "maxLength": 26,
+                    "pattern": "^pag_[A-Za-z0-9_-]{22}$"
                   }
                 },
                 "required": [
                   "fileName",
                   "sizeBytes",
                   "sha256",
-                  "mediaType"
+                  "mediaType",
+                  "groupingKey"
                 ],
                 "additionalProperties": false
               }
@@ -845,7 +1067,7 @@
             }
           },
           "409": {
-            "description": "LIMIT_FILES or LIMIT_FILE_SIZE",
+            "description": "ALREADY_UPLOADED or BILL_STAGE_REQUIRED or LIMIT_FILES or LIMIT_FILE_SIZE",
             "content": {
               "application/json": {
                 "schema": {
@@ -856,6 +1078,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -949,6 +1181,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1061,8 +1303,28 @@
               }
             }
           },
+          "415": {
+            "description": "UNSUPPORTED_FORMAT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1145,6 +1407,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1238,7 +1510,17 @@
             }
           },
           "422": {
-            "description": "CHECKSUM_MISMATCH or LIMIT_PAGES or PASSWORD_REQUIRED or VALIDATION_FAILED",
+            "description": "CHECKSUM_MISMATCH or FILE_DAMAGED or LIMIT_PAGES or PASSWORD_REQUIRED or REPLACEMENT_NOT_ONE_PAGE or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1473,25 +1755,87 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "billStage": {
+                      "type": "string",
+                      "enum": [
+                        "still-in-hospital",
+                        "at-discharge",
+                        "already-paid"
+                      ]
+                    },
                     "present": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "maxLength": 64
+                        "enum": [
+                          "final-bill",
+                          "interim-bill",
+                          "summary-bill",
+                          "pharmacy-bill",
+                          "consumable-bill",
+                          "unclassified-bill",
+                          "implant-invoice",
+                          "implant-sticker",
+                          "estimate",
+                          "package-letter",
+                          "discharge-summary",
+                          "payment-receipt",
+                          "investigation-report",
+                          "not-a-hospital-document",
+                          "itemised-bill",
+                          "estimate-or-package-letter",
+                          "implant-invoice-or-sticker"
+                        ]
                       }
                     },
                     "missing": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "maxLength": 64
+                        "enum": [
+                          "final-bill",
+                          "interim-bill",
+                          "summary-bill",
+                          "pharmacy-bill",
+                          "consumable-bill",
+                          "unclassified-bill",
+                          "implant-invoice",
+                          "implant-sticker",
+                          "estimate",
+                          "package-letter",
+                          "discharge-summary",
+                          "payment-receipt",
+                          "investigation-report",
+                          "not-a-hospital-document",
+                          "itemised-bill",
+                          "estimate-or-package-letter",
+                          "implant-invoice-or-sticker"
+                        ]
                       }
                     },
                     "optional": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "maxLength": 64
+                        "enum": [
+                          "final-bill",
+                          "interim-bill",
+                          "summary-bill",
+                          "pharmacy-bill",
+                          "consumable-bill",
+                          "unclassified-bill",
+                          "implant-invoice",
+                          "implant-sticker",
+                          "estimate",
+                          "package-letter",
+                          "discharge-summary",
+                          "payment-receipt",
+                          "investigation-report",
+                          "not-a-hospital-document",
+                          "itemised-bill",
+                          "estimate-or-package-letter",
+                          "implant-invoice-or-sticker"
+                        ]
                       }
                     },
                     "pagePrompts": {
@@ -1563,6 +1907,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
