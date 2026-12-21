@@ -14,6 +14,7 @@ import type {
   CheckId,
   CheckRunId,
   CorrectionId,
+  DocumentId,
   ExportId,
   FileId,
   JobId,
@@ -35,6 +36,7 @@ import type {
   GroupedRatings,
   Checklist,
   ConsistencyIssue,
+  DocumentType,
   ExtractionResult,
   FirstLook,
   LineView,
@@ -126,18 +128,34 @@ export type PageRefInput = In<typeof Ops.PageRefInput>;
 /** Input of `recordPageQuality` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordPageQualityInput = In<typeof Ops.RecordPageQualityInput>;
 
-/** A page ready for case-processing to read. */
+/** The answer of `listFiles` (C8 document-intake, BR3.9), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type FileListing = z.output<typeof Ops.FileListing>;
+/** One listed file (C8 document-intake, BR3.9). */
+export type ListedFile = z.output<typeof Ops.ListedFile>;
+
+/** A page ready for case-processing to read. `documentId` is added by change note CN-DI2. */
 export interface PageToProcess {
   readonly fileId: FileId;
   readonly pageId: PageId;
   readonly pageNumber: number;
-  readonly documentType: string;
+  readonly documentId: DocumentId;
+  readonly documentType: DocumentType;
 }
 
 /** C8: uploads, pages and the deletion of originals (FR2.3, FR4.4). */
 export interface DocumentIntake extends SessionDataOwner {
-  /** Errors: LIMIT_FILES, LIMIT_FILE_SIZE. */
+  /**
+   * Errors: BILL_STAGE_REQUIRED, LIMIT_FILES, LIMIT_FILE_SIZE, ALREADY_UPLOADED (with the
+   * existing `fileId`), REPLACEMENT_NOT_ONE_PAGE, NOT_FOUND (CN-DI2).
+   */
   announceFile(input: AnnounceFileInput): Promise<Result<{ fileId: FileId; chunkSize: number }>>;
+  /** Every file not removed, without names, so a reloaded screen shows what arrived (BR3.9, CN-DI2). */
+  listFiles(sessionId: SessionId): Promise<Result<FileListing>>;
+  /**
+   * Removes a file in any state: every stored byte is deleted and it stops counting in the
+   * limits; a second call answers success (BR8.3, BR3.10, CN-DI2). C1's DELETE maps to it.
+   */
+  removeFile(input: FileRefInput): Promise<Result<{ removed: true }>>;
   receivedOffset(input: FileRefInput): Promise<Result<{ offset: number }>>;
   /** Errors: UPLOAD_OFFSET_MISMATCH. */
   appendChunk(input: AppendChunkInput): Promise<Result<void>>;

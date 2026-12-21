@@ -6,7 +6,7 @@
  */
 import type { z } from "zod";
 
-/** The 24 kinds of ID that cross unit boundaries (`BillDocumentId` added by CN-8; `StaffSessionId` and `AccessLogId` by CN-13; `UploadId`, `ContributorConsentId` and `ExportId` by CN-47). */
+/** The 26 kinds of ID that cross unit boundaries (`BillDocumentId` added by CN-8; `StaffSessionId` and `AccessLogId` by CN-13; `UploadId`, `ContributorConsentId` and `ExportId` by CN-47; `DocumentId` and `ChecklistId` by document-intake CN-DI3). */
 export type IdKind =
   | "SessionId"
   | "FileId"
@@ -31,7 +31,9 @@ export type IdKind =
   | "AccessLogId"
   | "UploadId"
   | "ContributorConsentId"
-  | "ExportId";
+  | "ExportId"
+  | "DocumentId"
+  | "ChecklistId";
 
 /**
  * An ID of one kind. The brand makes each kind its own type, so a `LineId` cannot be
@@ -87,3 +89,7 @@ export type UploadId = Id<"UploadId">;
 export type ContributorConsentId = Id<"ContributorConsentId">;
 /** Typed ID of kind `ExportId`: prefix `exp_` plus 22 URL-safe characters; one export archive for an accuracy run (change note CN-47; test-set-quality CN-TQ2). */
 export type ExportId = Id<"ExportId">;
+/** Typed ID of kind `DocumentId`: prefix `doc_` plus 22 URL-safe characters; one document as the family gave it, a PDF or the photos of one camera run (document-intake change note CN-DI3). */
+export type DocumentId = Id<"DocumentId">;
+/** Typed ID of kind `ChecklistId`: prefix `dcl_` plus 22 URL-safe characters; a session's document checklist, never in a URL path (document-intake CN-DI3; `chk_` is CheckId's prefix). */
+export type ChecklistId = Id<"ChecklistId">;

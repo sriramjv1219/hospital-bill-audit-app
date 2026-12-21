@@ -1,5 +1,8 @@
-# The renderer image (test-set-quality infrastructure-specification "The renderer", Q4 A): Node with
-# pdf.js and @napi-rs/canvas only, holding the one bundle renderer-checks tested. Build from the
+# The renderer image (test-set-quality infrastructure-specification "The renderer", Q4 A; document-
+# intake code-generation Step 15): Node with pdf.js, @napi-rs/canvas, and the WebAssembly builds of
+# qpdf (@neslinesli93/qpdf-wasm) and libheif (libheif-js, with its LGPL notices), holding the one
+# bundle renderer-checks tested. qpdf.wasm and libheif.wasm are installed from the renderer's own
+# lockfile into /app/node_modules, inside the read-only program folder. Build from the
 # repository root, after `npm run renderer:build`:
 #   docker build -f renderer/Dockerfile -t hbc-renderer .
 # Run it only as the renderer pool's container form does:

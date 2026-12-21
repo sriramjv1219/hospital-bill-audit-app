@@ -1,0 +1,74 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /OpenAction 9 0 R /Names << /JavaScript 10 0 R /EmbeddedFiles 12 0 R >> /AA << /WC 9 0 R >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents 5 0 R /Annots [8 0 R 14 0 R] /AA << /O 9 0 R >> >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents 6 0 R >>
+endobj
+5 0 obj
+<< /Length 97 >>
+stream
+BT /F1 16 Tf 72 760 Td (FINAL BILL) Tj 0 -24 Td (SYNTHETIC TEST DOCUMENT - NOT A REAL BILL) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Length 95 >>
+stream
+BT /F1 16 Tf 72 760 Td (PAGE TWO) Tj 0 -24 Td (SYNTHETIC TEST DOCUMENT - NOT A REAL BILL) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Link /Rect [72 700 300 720] /A << /S /URI /URI (http://example.invalid/) >> >>
+endobj
+9 0 obj
+<< /S /JavaScript /JS (app.alert\(1\)) >>
+endobj
+10 0 obj
+<< /Names [(a) 9 0 R] >>
+endobj
+11 0 obj
+<< /Type /EmbeddedFile /Length 20 >>
+stream
+synthetic attachment
+endstream
+endobj
+12 0 obj
+<< /Names [(x.txt) 13 0 R] >>
+endobj
+13 0 obj
+<< /Type /Filespec /F (x.txt) /EF << /F 11 0 R >> >>
+endobj
+14 0 obj
+<< /Type /Annot /Subtype /Link /Rect [72 600 300 620] /A << /S /Launch /F (calc.exe) >> >>
+endobj
+xref
+0 15
+0000000000 65535 f 
+0000000009 00000 n 
+0000000150 00000 n 
+0000000213 00000 n 
+0000000381 00000 n 
+0000000507 00000 n 
+0000000654 00000 n 
+0000000799 00000 n 
+0000000869 00000 n 
+0000000989 00000 n 
+0000001046 00000 n 
+0000001087 00000 n 
+0000001178 00000 n 
+0000001224 00000 n 
+0000001293 00000 n 
+trailer
+<< /Size 15 /Root 1 0 R >>
+startxref
+1400
+%%EOF

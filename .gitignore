@@ -140,6 +140,8 @@ perf-results/
 
 # test-set-quality: the local S3 emulator's connection file (random credentials, never committed)
 .test-set-s3.json
+# document-intake: the intake bucket's throwaway web and worker credentials (never committed)
+.document-intake-s3.json
 # test-set-quality: the renderer's build output (renderer/build.mjs), rebuilt by the checks
 renderer/dist/
 renderer-bundle.tgz

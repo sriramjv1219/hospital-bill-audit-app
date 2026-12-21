@@ -1,9 +1,11 @@
 {
   "schemaVersion": 1,
-  "notice": "Pinned renderer packages and base images (test-set-quality security-design section 5; infrastructure-specification \"The renderer\"). Checked by `npm run renderer:lock`: the exact versions below are installed, the renderer's own package.json and lockfile pin the same, and @napi-rs/canvas is the only native module in the renderer's dependency tree. The base images reuse the bill reader's pinned digests (reader/reader-image.lock.json).",
+  "notice": "Pinned renderer packages and base images (test-set-quality security-design section 5; infrastructure-specification \"The renderer\"). Checked by `npm run renderer:lock`: the exact versions below are installed, the renderer's own package.json and lockfile pin the same, and @napi-rs/canvas is the only native module in the renderer's dependency tree. @neslinesli93/qpdf-wasm and libheif-js (document-intake Step 15) are WebAssembly builds, not native modules. The base images reuse the bill reader's pinned digests (reader/reader-image.lock.json).",
   "packages": {
     "pdfjs-dist": "6.5.438",
-    "@napi-rs/canvas": "1.1.1"
+    "@napi-rs/canvas": "1.1.1",
+    "@neslinesli93/qpdf-wasm": "0.3.1",
+    "libheif-js": "1.23.7"
   },
   "nativeModules": ["@napi-rs/canvas"],
   "baseImages": {

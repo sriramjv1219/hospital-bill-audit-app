@@ -66,6 +66,10 @@ export const AnnounceUploadBody = z.strictObject({
     .min(3)
     .max(100)
     .regex(/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/),
+  /** Photos of one camera run or picker choice share it (document-intake BR4.1, CN-DI2). */
+  groupingKey: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  /** Set when the file replaces one page (document-intake BR7.4, CN-DI2). */
+  replacesPageId: ids.PageId.optional(),
 });
 
 /** `POST /api/uploads/{fileId}/password` (FR4.9): used once, never stored or logged. */

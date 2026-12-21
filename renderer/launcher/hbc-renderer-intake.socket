@@ -1,0 +1,17 @@
+# The intake renderer launcher's socket (document-intake code-generation Step 15; R-02, R-03). One
+# connection is one file: systemd starts one renderer per connection (Accept=yes). MaxConnections
+# equals the permit count, 4, so a fifth connection is refused even if the permit rows were wrong.
+# Only the app user's group may connect. test-set-quality's hbc-renderer.socket keeps 8.
+[Unit]
+Description=Document-intake renderer launcher socket
+
+[Socket]
+ListenStream=/run/hbc-renderer-intake.sock
+Accept=yes
+SocketMode=0660
+SocketUser=root
+SocketGroup=hbc-render-clients
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

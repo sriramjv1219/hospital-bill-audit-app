@@ -1,12 +1,13 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { Result } from "@/contracts/types/errors";
-import type { BetaConsentId, FileId, PageId, SessionId } from "@/contracts/types/ids";
+import type { BetaConsentId, DocumentId, FileId, PageId, SessionId } from "@/contracts/types/ids";
 import type { BetaHandoverSink } from "@/contracts/types/interfaces/c6";
 import type {
   AnnounceFileInput,
   AppendChunkInput,
   DocumentIntake,
+  FileListing,
   FileRefInput,
   PageRefInput,
   PageToProcess,
@@ -15,7 +16,7 @@ import type {
   SetDocumentTypeInput,
   UnlockPdfInput,
 } from "@/contracts/types/interfaces/units";
-import type { Checklist } from "@/contracts/types/shapes";
+import type { Checklist, DocumentType } from "@/contracts/types/shapes";
 import { fail, notImplemented, ok, okVoid } from "@/contracts/server/errors/result";
 import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
 import { newId } from "@/contracts/server/ids/newId";
@@ -39,8 +40,11 @@ import { nowInstant, operation } from "@/contracts/standins/operation";
 export const MAX_FILES = 20;
 /** At most 25,000,000 bytes per file (FR4.4, D-CD16). */
 export const MAX_FILE_BYTES = 25_000_000;
-/** In the skeleton every file is one page of this document type. */
-export const SKELETON_DOCUMENT_TYPE = "itemised-bill";
+/**
+ * In the skeleton every file is one page of this document type: a hospital bill whose type is
+ * not yet known (document-intake change note CN-DI2 replaced `itemised-bill`).
+ */
+export const SKELETON_DOCUMENT_TYPE: DocumentType = "unclassified-bill";
 
 type FileState = "ANNOUNCED" | "RECEIVING" | "COMPLETE" | "ORIGINAL_DELETED";
 
@@ -62,13 +66,16 @@ interface FileRecord {
   releasing?: Promise<Result<{ deleted: true }>>;
   pageId?: PageId;
   originalDeletedAt?: string;
+  /** In the skeleton each file is its own document (CN-DI2 `pagesToProcess.documentId`). */
+  readonly documentId: DocumentId;
 }
 
 interface PageRecord {
   readonly pageId: PageId;
   readonly fileId: FileId;
   readonly pageNumber: number;
-  readonly documentType: string;
+  readonly documentId: DocumentId;
+  readonly documentType: DocumentType;
 }
 
 /** What the document-intake stand-in is built with. */
@@ -112,6 +119,7 @@ export class DocumentIntakeStandIn implements DocumentIntake {
           state: "ANNOUNCED",
           received: 0,
           appending: false,
+          documentId: newId("DocumentId"),
         });
         return ok({ fileId, chunkSize: CHUNK_SIZE });
       }),
@@ -203,11 +211,28 @@ export class DocumentIntakeStandIn implements DocumentIntake {
           pageId,
           fileId: file.fileId,
           pageNumber: 1,
+          documentId: file.documentId,
           documentType: SKELETON_DOCUMENT_TYPE,
         });
         log("upload.completed", { count: 1 });
         return okVoid();
       }),
+    );
+  }
+
+  /** Not part of the skeleton (CN-DI2); the real unit lists files without names (BR3.9). */
+  async listFiles(sessionId: SessionId): Promise<Result<FileListing>> {
+    void sessionId;
+    return notImplemented();
+  }
+
+  /**
+   * The skeleton's removal is its release: the original and any chunks are deleted (BR10.2).
+   * C1's DELETE maps here (CN-DI2).
+   */
+  removeFile(input: FileRefInput): Promise<Result<{ removed: true }>> {
+    return this.releaseOriginal(input).then((released) =>
+      released.ok ? ok({ removed: true as const }) : released,
     );
   }
 
@@ -239,10 +264,11 @@ export class DocumentIntakeStandIn implements DocumentIntake {
         return file?.state === "COMPLETE";
       });
       return ok(
-        pages.map(({ fileId, pageId, pageNumber, documentType }) => ({
+        pages.map(({ fileId, pageId, pageNumber, documentId, documentType }) => ({
           fileId,
           pageId,
           pageNumber,
+          documentId,
           documentType,
         })),
       );

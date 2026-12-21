@@ -7,6 +7,8 @@ Description=Test-set renderer (one file)
 
 [Service]
 Type=simple
+# Joins the host-wide renderer slice with the intake renderers (document-intake Step 15; R-03).
+Slice=hbc-renderer.slice
 ExecStart=/usr/bin/node --permission --allow-fs-read=/opt/hbc-renderer --allow-addons --max-old-space-size=512 /opt/hbc-renderer/dist/renderer.mjs
 StandardInput=socket
 StandardOutput=socket

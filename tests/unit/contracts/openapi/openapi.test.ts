@@ -89,7 +89,9 @@ describe("OpenAPI generation", () => {
     const complete = doc.paths["/uploads/{fileId}/complete"].post;
     expect(complete.responses["422"].description).toContain("LIMIT_PAGES");
     const announce = doc.paths["/uploads"].post;
-    expect(announce.responses["409"].description).toBe("LIMIT_FILES or LIMIT_FILE_SIZE");
+    expect(announce.responses["409"].description).toBe(
+      "ALREADY_UPLOADED or BILL_STAGE_REQUIRED or LIMIT_FILES or LIMIT_FILE_SIZE",
+    );
     expect(announce.requestBody.content["application/json"].schema.additionalProperties).toBe(false);
     expect(doc.paths["/uploads/{fileId}"].head.responses["200"].headers["Upload-Offset"]).toBeDefined();
     expect(doc.paths["/case"].get["x-skeleton"]).toMatch(/not-implemented/);

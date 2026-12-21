@@ -119,7 +119,14 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: End-to-end tests
+      # The end-to-end run starts a second server of the same build with document-intake switched
+      # on (DOCUMENT_INTAKE_WIRING=unit, playwright.config.ts), whose child-process renderer needs
+      # the bundle (document-intake code-generation Steps 23 and 24). The stand-in stays the
+      # default on the first server until Step 50.
+      - name: Build the renderer bundle for the intake end-to-end checks
+        run: npm run renderer:build
+
+      - name: End-to-end tests (skeleton on the stand-in; document-intake Bolt 27 with the unit on)
         run: npm run test:e2e
 
       - name: Keep the Playwright report when end-to-end tests fail
@@ -317,7 +324,9 @@ jobs:
           fi
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
           changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
-          if printf '%s\n' "$changed" | grep -Eq '^(renderer/|units/test-set-quality/render/|tests/renderer/|scripts/renderer-lock\.mjs|jest\.renderer\.config\.ts)'; then
+          # document-intake's intake modes (cicd-pipeline section 2): its renderer client and
+          # transports, the intake routes of the renderer and their tests.
+          if printf '%s\n' "$changed" | grep -Eq '^(renderer/|units/test-set-quality/render/|units/document-intake/render/|tests/renderer/|scripts/renderer-lock\.mjs|jest\.renderer\.config\.ts|contracts/server/renderer/)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=short" >> "$GITHUB_OUTPUT"
           else
             echo "no renderer paths changed"; echo "run=false" >> "$GITHUB_OUTPUT"
@@ -334,9 +343,21 @@ jobs:
         if: steps.paths.outputs.run == 'true'
         run: npm ci
 
-      - name: Renderer lock matches the installed renderer packages
+      # Also @neslinesli93/qpdf-wasm 0.3.1 and libheif-js 1.23.7 (libheif 1.23.7) at their exact
+      # pins and integrity hashes, in the renderer and root lockfiles; @napi-rs/canvas stays the
+      # only native module (document-intake cicd-pipeline section 2).
+      - name: Renderer lock matches the installed renderer packages (pdf.js, canvas, qpdf, libheif)
         if: steps.paths.outputs.run == 'true'
         run: npm run renderer:lock
+
+      # The child-process form reads these from node_modules; the image copies them into /app.
+      - name: The intake renderer's WebAssembly files and LGPL notices are installed
+        if: steps.paths.outputs.run == 'true'
+        run: |
+          test -f node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm
+          test -f node_modules/libheif-js/libheif-wasm/libheif.wasm
+          test -f node_modules/libheif-js/LICENSE
+          test -f node_modules/libheif-js/libheif-wasm/LICENSE
 
       - name: Build the renderer bundle and image once (not published)
         id: build
@@ -361,15 +382,27 @@ jobs:
         if: steps.paths.outputs.run == 'true'
         run: node scripts/check-trivy.mjs renderer-trivy-results.json security/accepted-findings.json
 
-      - name: Install the renderer launcher (systemd units, renderer user)
+      # install.sh installs test-set-quality's socket and service and document-intake's three new
+      # units: hbc-renderer.slice (the host-wide cap), hbc-renderer-intake.socket (MaxConnections=4)
+      # and hbc-renderer-intake@.service (RuntimeMaxSec=35) (document-intake Step 15, R-02, R-03).
+      - name: Install the renderer launcher (systemd units, renderer user, intake units)
         id: launcher
         if: steps.paths.outputs.run == 'true'
         run: |
           sudo renderer/launcher/install.sh renderer-bundle.tgz "$USER" | tee renderer-launcher.log
           echo "socket=$(grep '^socket ' renderer-launcher.log | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
           echo "service=$(grep '^service ' renderer-launcher.log | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+          echo "slice=$(grep '^slice ' renderer-launcher.log | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+          echo "intakesocket=$(grep '^intake-socket ' renderer-launcher.log | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+          echo "intakeservice=$(grep '^intake-service ' renderer-launcher.log | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+          systemctl is-active --quiet hbc-renderer-intake.socket
+          systemctl cat hbc-renderer.slice >/dev/null
 
-      - name: Renderer isolation and timing tests (container and process forms)
+      # tests/renderer covers test-set-quality's modes and document-intake's intake modes
+      # (tests/renderer/document-intake: the qpdf route test first, PDFs, cleaning, passwords,
+      # photos, HEIC, limits and the uploads service) in the container form, the child-process
+      # form and the systemd launcher form; RENDERER_ISOLATION_REQUIRED makes a missing form fail.
+      - name: Renderer isolation, intake-mode and timing tests (container, child-process and launcher forms)
         if: steps.paths.outputs.run == 'true'
         env:
           RENDERER_IMAGE: hbc-renderer:ci
@@ -384,10 +417,13 @@ jobs:
           BUNDLE_SHA: ${{ steps.build.outputs.bundle }}
           SOCKET_SHA: ${{ steps.launcher.outputs.socket }}
           SERVICE_SHA: ${{ steps.launcher.outputs.service }}
+          SLICE_SHA: ${{ steps.launcher.outputs.slice }}
+          INTAKE_SOCKET_SHA: ${{ steps.launcher.outputs.intakesocket }}
+          INTAKE_SERVICE_SHA: ${{ steps.launcher.outputs.intakeservice }}
           COMMIT: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          node -e 'const e = process.env; process.stdout.write(JSON.stringify({ imageId: e.IMAGE_ID, bundleSha256: e.BUNDLE_SHA, launcherSocketSha256: e.SOCKET_SHA, launcherServiceSha256: e.SERVICE_SHA, commit: e.COMMIT, runId: e.RUN_ID, result: "isolation tests passed" }, null, 2) + "\n")' > renderer-tested.json
+          node -e 'const e = process.env; process.stdout.write(JSON.stringify({ imageId: e.IMAGE_ID, bundleSha256: e.BUNDLE_SHA, launcherSocketSha256: e.SOCKET_SHA, launcherServiceSha256: e.SERVICE_SHA, launcherSliceSha256: e.SLICE_SHA, intakeSocketSha256: e.INTAKE_SOCKET_SHA, intakeServiceSha256: e.INTAKE_SERVICE_SHA, commit: e.COMMIT, runId: e.RUN_ID, result: "isolation tests passed" }, null, 2) + "\n")' > renderer-tested.json
           docker save hbc-renderer:ci -o renderer-image.tar
 
       - name: Keep the tested image, bundle, record and timing results
@@ -519,7 +555,7 @@ jobs:
         run: |
           if [ "$EVENT" = "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"
-            echo "testset=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "testset=true" >> "$GITHUB_OUTPUT"; echo "intake=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
           changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
@@ -534,6 +570,14 @@ jobs:
             echo "testset=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "no test-set paths changed"; echo "testset=false" >> "$GITHUB_OUTPUT"
+          fi
+          # document-intake (Bolt 27; cicd-pipeline section 2): the intake database from empty,
+          # its stores and permits, and the intake bucket run when one of its paths changed, and
+          # nightly.
+          if printf '%s\n' "$changed" | grep -Eq '^(units/document-intake/|migrations/document-intake/|tests/db/document-intake/|tests/unit/document-intake/|tests/fixtures/synthetic/document-intake/|scripts/document-intake/|infra/document-intake/|contracts/server/store/)'; then
+            echo "intake=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no intake paths changed"; echo "intake=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Node from .nvmrc
@@ -552,8 +596,15 @@ jobs:
         run: npm run test:db:up
 
       - name: Start the S3-compatible test server (RustFS, pinned by digest; credentials made in this run)
-        if: steps.paths.outputs.testset == 'true'
+        if: steps.paths.outputs.testset == 'true' || steps.paths.outputs.intake == 'true'
         run: npm run test:s3:up
+
+      # The unversioned intake bucket with infra/document-intake/s3-policies/ applied; its
+      # self-check fails the job when the web credential can list, the worker can put, the
+      # lifecycle does not read back, or deleting an absent key errors.
+      - name: Set up the intake bucket (web and worker credentials made in this run)
+        if: steps.paths.outputs.intake == 'true'
+        run: npm run test:s3:intake
 
       - name: Migrations from empty, store, role permissions and launch data
         if: steps.paths.outputs.run == 'true'
@@ -568,6 +619,17 @@ jobs:
           FEEDBACK_INSIGHTS_PERF_STRICT: "0"
           FEEDBACK_INSIGHTS_PERF_RESULTS: ${{ github.workspace }}/feedback-insights-timing.jsonl
         run: npm run test:db
+
+      # The document_intake schema starts empty in each test database: migrations/document-intake/
+      # applied from empty and re-applied as a no-op, the role matrix, the store, the session lock,
+      # the renderer permits across two pools, the rate count and the intake bucket. In band,
+      # because the permit and lock tests hold permits and kill connections (cicd-pipeline
+      # section 2, test order).
+      - name: document-intake migrations from empty, roles, store, permits, rate count and bucket
+        if: steps.paths.outputs.intake == 'true'
+        env:
+          CI: "true"
+        run: npx jest --config jest.db.config.ts --runInBand tests/db/document-intake
 
       - name: Record-store timing, heavy full form (nightly only)
         if: github.event_name == 'schedule' && steps.paths.outputs.run == 'true'
@@ -590,8 +652,12 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+      - name: Remove the intake bucket's objects and connection file
+        if: always() && steps.paths.outputs.intake == 'true'
+        run: npm run test:s3:intake -- down
+
       - name: Remove the S3-compatible test server
-        if: always() && steps.paths.outputs.testset == 'true'
+        if: always() && (steps.paths.outputs.testset == 'true' || steps.paths.outputs.intake == 'true')
         run: npm run test:s3:down
 
       - name: Remove the throwaway PostgreSQL

@@ -1,0 +1,33 @@
+# One intake renderer, started by the intake launcher socket for one connection (document-intake
+# code-generation Step 15; R-02). The same isolation as hbc-renderer@.service: its own unprivileged
+# user, no network, a 1 GiB memory limit with swap off, at most 64 tasks, a read-only system, no
+# capabilities and a clean environment. It joins hbc-renderer.slice, whose MemoryMax caps both
+# services together. RuntimeMaxSec=35 ends it even if the app never closes the connection; closing
+# the connection closes its input, so it exits at once (R-02).
+[Unit]
+Description=Document-intake renderer (one file)
+
+[Service]
+Type=simple
+Slice=hbc-renderer.slice
+ExecStart=/usr/bin/node --permission --allow-fs-read=/opt/hbc-renderer --allow-addons --max-old-space-size=512 /opt/hbc-renderer/dist/renderer.mjs
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+User=hbc-render
+Group=hbc-render
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+MemoryMax=1G
+MemorySwapMax=0
+TasksMax=64
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadOnlyPaths=/opt/hbc-renderer
+RuntimeMaxSec=35

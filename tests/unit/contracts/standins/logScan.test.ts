@@ -114,6 +114,7 @@ describe("log scan", () => {
           sizeBytes: 25_000_001,
           sha256: "a".repeat(64),
           mediaType: "application/pdf",
+          groupingKey: "g1",
         }),
       );
       const bill = await readFixture("skeleton-bill.pdf");
@@ -123,6 +124,7 @@ describe("log scan", () => {
         sizeBytes: bill.byteLength,
         sha256: "0".repeat(64),
         mediaType: "application/pdf",
+        groupingKey: "g1",
       });
       const fileId = announced.ok ? announced.value.fileId : ("" as FileId);
       await keep(c.documentIntake.appendChunk({ sessionId, fileId, offset: 9, bytes: bill }));

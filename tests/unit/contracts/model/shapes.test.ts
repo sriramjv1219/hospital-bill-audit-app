@@ -72,6 +72,7 @@ describe("request bodies are strict (NFR7.2)", () => {
       sizeBytes: 25_000_001,
       sha256: "a".repeat(64),
       mediaType: "application/pdf",
+      groupingKey: "g1",
     };
     expect(code(AnnounceUploadBody, body)).toBe("OK"); // size limit is document-intake's (D-CD16)
     expect(code(AnnounceUploadBody, { ...body, sizeBytes: 0 })).toBe("VALIDATION_FAILED");

@@ -16,7 +16,7 @@ export interface ErrorCodeDefinition {
 }
 
 /**
- * The closed error code registry: 46 codes, how each reaches a browser, and the handling
+ * The closed error code registry: 53 codes, how each reaches a browser, and the handling
  * entry for those that never do (BR1.2, BR1.6, BR1.7; Contract Design error code mapping
  * plus `NOT_IMPLEMENTED`, CN-5). `satisfies` keeps it exactly in step with {@link ErrorCode}.
  */
@@ -206,6 +206,35 @@ export const ERROR_REGISTRY = {
     browserCode: "EXPORT_TOO_LARGE",
     httpStatus: { default: 422 },
   },
+  // Added by change note CN-DI2 with document-intake (U3, Bolt 27; functional-spec.md section 9).
+  // TIMED_OUT has no status in the design; it is a refusal of the file, so 422 like FILE_DAMAGED.
+  BILL_STAGE_REQUIRED: {
+    raisedBy: ["C8"],
+    browserCode: "BILL_STAGE_REQUIRED",
+    httpStatus: { default: 409 },
+  },
+  UNSUPPORTED_FORMAT: {
+    raisedBy: ["C8"],
+    browserCode: "UNSUPPORTED_FORMAT",
+    httpStatus: { default: 415 },
+  },
+  ALREADY_UPLOADED: {
+    raisedBy: ["C8"],
+    browserCode: "ALREADY_UPLOADED",
+    httpStatus: { default: 409 },
+  },
+  FILE_DAMAGED: { raisedBy: ["C8"], browserCode: "FILE_DAMAGED", httpStatus: { default: 422 } },
+  PASSWORD_ATTEMPTS_USED: {
+    raisedBy: ["C8"],
+    browserCode: "PASSWORD_ATTEMPTS_USED",
+    httpStatus: { default: 422 },
+  },
+  REPLACEMENT_NOT_ONE_PAGE: {
+    raisedBy: ["C8"],
+    browserCode: "REPLACEMENT_NOT_ONE_PAGE",
+    httpStatus: { default: 422 },
+  },
+  TIMED_OUT: { raisedBy: ["C8"], browserCode: "TIMED_OUT", httpStatus: { default: 422 } },
 } as const satisfies Record<ErrorCode, ErrorCodeDefinition>;
 
 /** Every registry code, in registry order. */

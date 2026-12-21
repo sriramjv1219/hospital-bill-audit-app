@@ -58,7 +58,15 @@ export type ErrorCode =
   | "ALREADY_IMPORTED"
   | "SERVICE_NOT_APPROVED"
   | "LIBRARY_CHANGED"
-  | "EXPORT_TOO_LARGE";
+  | "EXPORT_TOO_LARGE"
+  // document-intake (U3, Bolt 27; functional-spec.md section 9, change note CN-DI2).
+  | "BILL_STAGE_REQUIRED"
+  | "UNSUPPORTED_FORMAT"
+  | "ALREADY_UPLOADED"
+  | "FILE_DAMAGED"
+  | "PASSWORD_ATTEMPTS_USED"
+  | "REPLACEMENT_NOT_ONE_PAGE"
+  | "TIMED_OUT";
 
 /** The codes a browser may receive from C1 or C2 (entities.md, `browserCode`). */
 export type BrowserErrorCode =
@@ -99,7 +107,15 @@ export type BrowserErrorCode =
   | "ALREADY_IMPORTED"
   | "SERVICE_NOT_APPROVED"
   | "LIBRARY_CHANGED"
-  | "EXPORT_TOO_LARGE";
+  | "EXPORT_TOO_LARGE"
+  // document-intake (U3, Bolt 27; functional-spec.md section 9, change note CN-DI2).
+  | "BILL_STAGE_REQUIRED"
+  | "UNSUPPORTED_FORMAT"
+  | "ALREADY_UPLOADED"
+  | "FILE_DAMAGED"
+  | "PASSWORD_ATTEMPTS_USED"
+  | "REPLACEMENT_NOT_ONE_PAGE"
+  | "TIMED_OUT";
 
 /** A text-catalogue key for an error message: `error.<code in lower kebab case>` (BR1.6, NFR13.1). */
 export type ErrorMessageKey = `error.${string}`;
@@ -107,11 +123,15 @@ export type ErrorMessageKey = `error.${string}`;
 /**
  * A named failure. `reason` is developer-facing, at most 200 characters, never carries
  * bill content, and goes to logs only (BR1.4, BR1.6). `limit` is set only for `LIMIT_*`.
+ * `attemptsLeft` is set only for `PASSWORD_WRONG` and `fileId` only for `ALREADY_UPLOADED`
+ * (document-intake, CN-DI2).
  */
 export interface ErrorInfo {
   readonly code: ErrorCode;
   readonly reason: string;
   readonly limit?: number;
+  readonly attemptsLeft?: number;
+  readonly fileId?: string;
 }
 
 /** The success variant of a {@link Result}; `value` is `undefined` for operations returning nothing. */

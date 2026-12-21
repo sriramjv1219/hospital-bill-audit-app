@@ -14,7 +14,12 @@ import {
   ACCESS_LOG_TARGET_TYPES,
   STAFF_ROLES,
 } from "@/contracts/server/vocabulary/vocabulary";
-import { BillStage, CheckOutcome, RuleSnapshot } from "@/contracts/server/schemas/shapes";
+import {
+  BillStage,
+  CheckOutcome,
+  DocumentType,
+  RuleSnapshot,
+} from "@/contracts/server/schemas/shapes";
 import {
   Audience,
   LetterType,
@@ -107,6 +112,64 @@ export const EndSessionInput = z.strictObject({ sessionId, reason: EndReason });
 
 // ---------- C8 document-intake ----------
 
+/**
+ * The browser's opaque grouping value for a file: photos taken in one camera run or chosen in
+ * one picker choice share it (document-intake BR4.1, CN-DI2). At most 64 URL-safe characters.
+ */
+export const GroupingKey = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+/** The upload states of a file (document-intake functional-spec.md section 6). */
+export const UPLOAD_STATES = [
+  "announced",
+  "receiving",
+  "locked",
+  "splitting",
+  "complete",
+  "refused",
+  "removed",
+  "released",
+] as const;
+/** One upload state. */
+export const UploadState = z.enum(UPLOAD_STATES);
+
+/** The codes a refused file can carry (document-intake entities.md, `refusalCode`). */
+export const REFUSAL_CODES = [
+  "UNSUPPORTED_FORMAT",
+  "LIMIT_PAGES",
+  "PASSWORD_ATTEMPTS_USED",
+  "FILE_DAMAGED",
+  "REPLACEMENT_NOT_ONE_PAGE",
+  "TIMED_OUT",
+] as const;
+/** One refusal code. */
+export const RefusalCode = z.enum(REFUSAL_CODES);
+
+/** How a file's current type was set (document-intake BR6.2 to BR6.4). */
+export const TypeSource = z.enum(["none", "pdf-words", "file-name", "printed-title", "family"]);
+
+/**
+ * One file of a session as `listFiles` answers it, without any name (document-intake BR3.9,
+ * CN-DI2). `documentId` and `position` are set once the file has joined a document.
+ */
+export const ListedFile = z.strictObject({
+  fileId: ids.FileId,
+  documentId: ids.DocumentId.optional(),
+  position: z.int().min(1).optional(),
+  uploadState: UploadState,
+  refusalCode: RefusalCode.optional(),
+  receivedBytes: z.int().min(0),
+  sizeBytes: z.int().min(1),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  documentType: DocumentType,
+  typeSource: TypeSource,
+  pageCount: z.int().min(0).optional(),
+  passwordProtected: z.boolean(),
+  attemptsLeft: z.int().min(0).max(5).optional(),
+});
+
+/** The answer of `listFiles`: every file not removed, in announce order (BR3.9). */
+export const FileListing = z.strictObject({ files: z.array(ListedFile) });
+
 /** Input schema of `announceFile` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const AnnounceFileInput = z.strictObject({
   sessionId,
@@ -114,6 +177,8 @@ export const AnnounceFileInput = z.strictObject({
   sizeBytes: z.int().min(1),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   mediaType: z.string().min(3).max(100),
+  groupingKey: GroupingKey,
+  replacesPageId: ids.PageId.optional(),
 });
 /** Input schema of `fileRef` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const FileRefInput = z.strictObject({ sessionId, fileId: ids.FileId });

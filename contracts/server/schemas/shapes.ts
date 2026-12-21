@@ -153,11 +153,57 @@ export const Progress = z.strictObject({
   failedPages: wholeCount,
 });
 
-/** C1 document checklist (FR4.6, FR4.7, FR4.10). */
+/** When the family is checking: the answer to "When are you checking?" (US2.11). */
+export const BillStage = z.enum(["still-in-hospital", "at-discharge", "already-paid"]);
+
+/**
+ * The fixed list of document types (document-intake entities.md "DocumentType", change note
+ * CN-DI2). The values match bill-analysis's document roles (bill-analysis BR3.3);
+ * `unclassified-bill` is a hospital bill whose type is not yet known.
+ */
+export const DOCUMENT_TYPES = [
+  "final-bill",
+  "interim-bill",
+  "summary-bill",
+  "pharmacy-bill",
+  "consumable-bill",
+  "unclassified-bill",
+  "implant-invoice",
+  "implant-sticker",
+  "estimate",
+  "package-letter",
+  "discharge-summary",
+  "payment-receipt",
+  "investigation-report",
+  "not-a-hospital-document",
+] as const;
+
+/** One document type (CN-DI2). */
+export const DocumentType = z.enum(DOCUMENT_TYPES);
+
+/**
+ * The item codes of the document checklist: the document types plus three combined items
+ * (document-intake BR10.1, CN-DI2).
+ */
+export const CHECKLIST_ITEM_CODES = [
+  ...DOCUMENT_TYPES,
+  "itemised-bill",
+  "estimate-or-package-letter",
+  "implant-invoice-or-sticker",
+] as const;
+
+/** One checklist item code (BR10.1, CN-DI2). */
+export const ChecklistItemCode = z.enum(CHECKLIST_ITEM_CODES);
+
+/**
+ * C1 document checklist (FR4.6, FR4.7, FR4.10). Change note CN-DI2 makes `present`, `missing`
+ * and `optional` item codes and adds the bill stage the checklist was built for (BR1.4).
+ */
 export const Checklist = z.strictObject({
-  present: z.array(z.string().max(64)),
-  missing: z.array(z.string().max(64)),
-  optional: z.array(z.string().max(64)),
+  billStage: BillStage.optional(),
+  present: z.array(ChecklistItemCode),
+  missing: z.array(ChecklistItemCode),
+  optional: z.array(ChecklistItemCode),
   pagePrompts: z.array(
     z.strictObject({
       fileId: ids.FileId,
@@ -194,9 +240,6 @@ export const ConfidentValue = z.strictObject({
   confidence: fraction,
   confirmed: z.boolean(),
 });
-
-/** When the family is checking: the answer to "When are you checking?" (US2.11). */
-export const BillStage = z.enum(["still-in-hospital", "at-discharge", "already-paid"]);
 
 /** A patient's age as a 10-year band such as `30-39`; the age itself is never kept (FR2.6). */
 export const AgeBand = z.string().regex(/^\d{1,3}-\d{1,3}$/);

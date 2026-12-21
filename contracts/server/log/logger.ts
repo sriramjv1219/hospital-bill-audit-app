@@ -134,6 +134,32 @@ export interface LogFields {
   withdrawalsOpen?: number;
   /** Age in seconds of the oldest open withdrawal (`test_set_withdrawal_oldest_age_s`). */
   withdrawalOldestAgeS?: number;
+  /** Renderer permits held now (CN-DI2, `document_intake_renderer_permits_held`). */
+  permitsHeld?: number;
+  /** How long a cut waited for its renderer permit, in ms (CN-DI2). */
+  permitWaitMs?: number;
+  /** Pages a renderer answered (CN-DI2). */
+  pageCount?: number;
+  /** Parts a cut wrote (CN-DI2). */
+  partCount?: number;
+  /** A document-intake operation (CN-DI2); kept only when the registered value check accepts it. */
+  intakeOperation?: string;
+  /** A document-intake outcome (CN-DI2); kept only when the registered value check accepts it. */
+  intakeOutcome?: string;
+  /** `yes` when the call waited for a cut under way (CN-DI2); kept only when checked. */
+  intakeWaited?: string;
+  /** `yes` when a completion arrived in a burst (CN-DI2); kept only when checked. */
+  intakeBurst?: string;
+  /** An intake renderer mode (CN-DI2); kept only when the registered value check accepts it. */
+  rendererMode?: string;
+  /** An intake renderer outcome (CN-DI2); kept only when the registered value check accepts it. */
+  rendererOutcome?: string;
+  /** Why an intake call answered busy (CN-DI2); kept only when checked. */
+  busyReason?: string;
+  /** Why a started cut was put back (CN-DI2); kept only when checked. */
+  revertReason?: string;
+  /** What a deletion was for (CN-DI2); kept only when checked. */
+  deletionKind?: string;
 }
 
 /** The whole-number count fields beside `count` (CN-23, CN-38). */
@@ -157,6 +183,11 @@ const COUNT_FIELDS = [
   "renderGaveUp",
   "withdrawalsOpen",
   "withdrawalOldestAgeS",
+  // document-intake (CN-DI2): permits held, permit wait, pages and parts of a cut.
+  "permitsHeld",
+  "permitWaitMs",
+  "pageCount",
+  "partCount",
 ] as const;
 
 /**
@@ -196,6 +227,16 @@ export const VALIDATED_LABELS = [
   // test-set-quality (CN-48).
   "testSetOperation",
   "testSetOutcome",
+  // document-intake (CN-DI2; observability-design section 3).
+  "intakeOperation",
+  "intakeOutcome",
+  "intakeWaited",
+  "intakeBurst",
+  "rendererMode",
+  "rendererOutcome",
+  "busyReason",
+  "revertReason",
+  "deletionKind",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
@@ -208,6 +249,7 @@ export const LOG_VALUE_UNITS = [
   "accuracy-runner",
   "feedback-insights",
   "test-set-quality",
+  "document-intake",
 ] as const;
 /** A unit that registers value checks (CN-29). */
 export type LogValueUnit = (typeof LOG_VALUE_UNITS)[number];

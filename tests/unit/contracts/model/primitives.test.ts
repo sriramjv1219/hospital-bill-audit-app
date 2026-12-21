@@ -40,10 +40,10 @@ describe("typed IDs (BR3.1)", () => {
     expect(code(ids.CheckId, `chk_${"a".repeat(61)}`)).toBe("VALIDATION_FAILED");
   });
 
-  it("has 24 kinds with distinct prefixes (test-set-quality CN-47 added three)", () => {
+  it("has 26 kinds with distinct prefixes (test-set-quality CN-47 added three, document-intake CN-DI3 two)", () => {
     const prefixes = ID_KIND_NAMES.map((k) => ID_KINDS[k].prefix);
-    expect(ID_KIND_NAMES).toHaveLength(24);
-    expect(new Set(prefixes).size).toBe(24);
+    expect(ID_KIND_NAMES).toHaveLength(26);
+    expect(new Set(prefixes).size).toBe(26);
   });
 });
 

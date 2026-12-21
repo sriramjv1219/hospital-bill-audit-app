@@ -13,7 +13,7 @@ import {
   type GateLevel,
 } from "@/contracts/server/routes/boundary";
 import { clearSessionCookieHeader, sessionCookieHeader } from "@/contracts/server/routes/cookie";
-import { CHUNK_SIZE, LetterType } from "@/contracts/server/schemas/operations";
+import { CHUNK_SIZE, FileListing, LetterType } from "@/contracts/server/schemas/operations";
 import { ids } from "@/contracts/server/schemas/primitives";
 import {
   AnnounceUploadBody,
@@ -40,6 +40,7 @@ import {
   ReportContent,
 } from "@/contracts/server/schemas/shapes";
 import type { StandInContainer } from "@/contracts/standins/container";
+import { checkRate } from "@/units/document-intake";
 
 /*
  * The family-ui stand-in's C1 routes (functional-spec.md section 7, family-ui row; BR10.5).
@@ -429,7 +430,70 @@ const declaration: FamilyRoute = {
   ),
 };
 
-// ---------- Uploads ----------
+// ---------- Uploads (document-intake C8; Group 1, code-generation Step 21) ----------
+
+/**
+ * Counts the call against the session's upload rate count: 300 calls a minute, then
+ * `429 RATE_LIMITED` (document-intake NFR7.4; security-design section 3). Every upload,
+ * bill-stage, listing and checklist route counts.
+ */
+const intakeRateLimit = (sessionId: SessionId, container: StandInContainer) =>
+  checkRate(container.intakeRateCounter, sessionId);
+
+const billStage: FamilyRoute = {
+  doc: {
+    summary: 'Answer "When are you checking?"; asked before any file (US2.11, BR1.4).',
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "recorded" },
+    errors: ["RATE_LIMITED"],
+    body: BillStageBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      rateLimit: intakeRateLimit,
+      input: routeInput({ body: BillStageBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const set = await container.documentIntake.setBillStage({ sessionId, ...input.body });
+      return set.ok ? ok(replyEmpty(204)) : set;
+    },
+  ),
+};
+
+const listUploads: FamilyRoute = {
+  doc: {
+    summary:
+      "Every file not removed, without names, so a reloaded screen shows what arrived (BR3.9).",
+    implemented: true,
+    security: "session",
+    changesState: false,
+    gates: "all",
+    success: { status: 200, description: "OK", schema: FileListing },
+    errors: ["RATE_LIMITED"],
+  },
+  handler: boundary(
+    {
+      changesState: false,
+      session: "required",
+      gates: "all",
+      rateLimit: intakeRateLimit,
+      input: routeInput(),
+      activity: false,
+    },
+    async ({ sessionId, container }) => {
+      const listed = await container.documentIntake.listFiles(sessionId);
+      return listed.ok ? ok(replyJson(200, listed.value)) : listed;
+    },
+  ),
+};
 
 const announce: FamilyRoute = {
   doc: {
@@ -439,7 +503,13 @@ const announce: FamilyRoute = {
     changesState: true,
     gates: "all",
     success: { status: 201, description: "file announced", schema: AnnounceResponse },
-    errors: ["LIMIT_FILES", "LIMIT_FILE_SIZE"],
+    errors: [
+      "BILL_STAGE_REQUIRED",
+      "LIMIT_FILES",
+      "LIMIT_FILE_SIZE",
+      "ALREADY_UPLOADED",
+      "RATE_LIMITED",
+    ],
     body: AnnounceUploadBody,
     bodyType: "json",
   },
@@ -450,6 +520,7 @@ const announce: FamilyRoute = {
       gates: "all",
       body: "json",
       flowPoint: "announce",
+      rateLimit: intakeRateLimit,
       input: routeInput({ body: AnnounceUploadBody }),
     },
     async ({ sessionId, input, container }) => {
@@ -471,7 +542,7 @@ const uploadOffset: FamilyRoute = {
       description: "the received byte count is in the Upload-Offset header",
       headers: { "Upload-Offset": "bytes received so far" },
     },
-    errors: ["NOT_FOUND"],
+    errors: ["NOT_FOUND", "RATE_LIMITED"],
     params: fileParams,
   },
   handler: boundary(
@@ -479,6 +550,7 @@ const uploadOffset: FamilyRoute = {
       changesState: false,
       session: "required",
       gates: "all",
+      rateLimit: intakeRateLimit,
       input: routeInput({ params: fileParams }),
     },
     async ({ sessionId, input, container }) => {
@@ -500,7 +572,7 @@ const appendChunk: FamilyRoute = {
     changesState: true,
     gates: "all",
     success: { status: 204, description: "chunk stored" },
-    errors: ["UPLOAD_OFFSET_MISMATCH", "NOT_FOUND"],
+    errors: ["UPLOAD_OFFSET_MISMATCH", "UNSUPPORTED_FORMAT", "NOT_FOUND", "RATE_LIMITED"],
     params: fileParams,
     bodyType: "bytes",
     requestHeaders: { "Upload-Offset": "the byte offset of this chunk" },
@@ -511,6 +583,7 @@ const appendChunk: FamilyRoute = {
       session: "required",
       gates: "all",
       body: "bytes",
+      rateLimit: intakeRateLimit,
       input: routeInput({
         params: fileParams,
         body: z.instanceof(Uint8Array),
@@ -537,7 +610,7 @@ const removeFile: FamilyRoute = {
     changesState: true,
     gates: "all",
     success: { status: 204, description: "removed" },
-    errors: ["NOT_FOUND"],
+    errors: ["NOT_FOUND", "RATE_LIMITED"],
     params: fileParams,
   },
   handler: boundary(
@@ -545,14 +618,15 @@ const removeFile: FamilyRoute = {
       changesState: true,
       session: "required",
       gates: "all",
+      rateLimit: intakeRateLimit,
       input: routeInput({ params: fileParams }),
     },
     async ({ sessionId, input, container }) => {
-      const released = await container.documentIntake.releaseOriginal({
+      const removed = await container.documentIntake.removeFile({
         sessionId,
         fileId: input.params.fileId,
       });
-      return released.ok ? ok(replyEmpty(204)) : released;
+      return removed.ok ? ok(replyEmpty(204)) : removed;
     },
   ),
 };
@@ -569,8 +643,11 @@ const completeFile: FamilyRoute = {
       "CHECKSUM_MISMATCH",
       "LIMIT_PAGES",
       "PASSWORD_REQUIRED",
+      "FILE_DAMAGED",
+      "REPLACEMENT_NOT_ONE_PAGE",
       "UPLOAD_OFFSET_MISMATCH",
       "NOT_FOUND",
+      "RATE_LIMITED",
     ],
     params: fileParams,
   },
@@ -580,6 +657,7 @@ const completeFile: FamilyRoute = {
       session: "required",
       gates: "all",
       flowPoint: "complete",
+      rateLimit: intakeRateLimit,
       input: routeInput({ params: fileParams }),
     },
     async ({ sessionId, input, container }) => {
@@ -599,6 +677,7 @@ function sessionRead<T>(
   schema: z.ZodType,
   errors: ErrorCode[],
   read: (container: StandInContainer, sessionId: SessionId) => Promise<Result<T>>,
+  rateLimit?: (sessionId: SessionId, container: StandInContainer) => Promise<Result<void>>,
 ): FamilyRoute {
   return {
     doc: {
@@ -618,6 +697,7 @@ function sessionRead<T>(
         gates: "all",
         input: routeInput(),
         activity: false,
+        ...(rateLimit ? { rateLimit } : {}),
       },
       async ({ sessionId, container }) => {
         const value = await read(container, sessionId);
@@ -630,8 +710,9 @@ function sessionRead<T>(
 const checklist = sessionRead(
   "Present, missing and optional documents, plus page prompts (FR4.6, FR4.7, FR4.10).",
   Checklist,
-  [],
+  ["RATE_LIMITED"],
   (c, sessionId) => c.documentIntake.checklist(sessionId),
+  intakeRateLimit,
 );
 
 const progress = sessionRead(
@@ -730,13 +811,8 @@ export const FAMILY_API = {
       body: StorageConsentBody,
     }),
   },
-  "/case/bill-stage": {
-    PUT: notBuilt('Answer "When are you checking?" (US2.11).', {
-      changesState: true,
-      body: BillStageBody,
-    }),
-  },
-  "/uploads": { POST: announce },
+  "/case/bill-stage": { PUT: billStage },
+  "/uploads": { GET: listUploads, POST: announce },
   "/uploads/{fileId}": { HEAD: uploadOffset, PATCH: appendChunk, DELETE: removeFile },
   "/uploads/{fileId}/complete": { POST: completeFile },
   "/uploads/{fileId}/password": {

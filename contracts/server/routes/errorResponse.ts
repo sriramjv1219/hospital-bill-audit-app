@@ -16,6 +16,10 @@ export interface ErrorBody {
   readonly message: string;
   /** Present for `LIMIT_*` codes only: the limit that was hit. */
   readonly limit?: number;
+  /** Present for `PASSWORD_WRONG` only: wrong attempts left (CN-DI2). */
+  readonly attemptsLeft?: number;
+  /** Present for `ALREADY_UPLOADED` only: the file already received (CN-DI2). */
+  readonly fileId?: string;
 }
 
 /** An error response before it becomes an HTTP `Response`. */
@@ -62,5 +66,11 @@ export function mapFailure(error: ErrorInfo, point: FlowPoint = "default"): Mapp
   const body: ErrorBody = hasLimit
     ? { code: browserCode, message, limit: error.limit }
     : { code: browserCode, message };
+  if (code === "PASSWORD_WRONG" && typeof error.attemptsLeft === "number") {
+    return { status, body: { ...body, attemptsLeft: error.attemptsLeft } };
+  }
+  if (code === "ALREADY_UPLOADED" && typeof error.fileId === "string") {
+    return { status, body: { ...body, fileId: error.fileId } };
+  }
   return { status, body };
 }

@@ -17,9 +17,9 @@ const ERROR_TEXT = {
   "error.declaration-incomplete":
     "Please complete the declarations. One that is needed for this patient is missing.",
   "error.validation-failed": "Something in the request was not in the expected form. Try again.",
-  "error.limit-files": "You have added the most files allowed for one check.",
+  "error.limit-files": "You can add up to 20 files for one check. Remove a file to add another.",
   "error.limit-file-size": "This file is too large. Each file must be 25 MB or smaller.",
-  "error.limit-pages": "These documents have more pages than one check can take.",
+  "error.limit-pages": "One check can take up to 60 pages. Remove some pages to add more.",
   "error.upload-offset-mismatch":
     "Part of the upload was out of step. It will carry on from where it stopped.",
   "error.checksum-mismatch": "The file did not arrive intact. Please send it again.",
@@ -60,6 +60,15 @@ const ERROR_TEXT = {
   "error.library-changed":
     "The rule library changed while this was being done. Please check the run and try again.",
   "error.export-too-large": "This selection is larger than 2 GiB. Please choose fewer bills.",
+  // document-intake (U3, Bolt 27; change note CN-DI2). Limit texts name the limit (BR2.5).
+  "error.bill-stage-required": "Tell us whether this is a final bill or an interim bill first.",
+  "error.unsupported-format": "We can read PDF, JPEG, PNG, WebP and HEIC files only.",
+  "error.already-uploaded": "You have already added this file.",
+  "error.file-damaged": "We could not open this file. It may be damaged. Try another copy.",
+  "error.password-attempts-used":
+    "That password did not work five times. Remove this PDF or upload an unprotected copy.",
+  "error.replacement-not-one-page": "A replacement must be a single page. Please choose one page.",
+  "error.timed-out": "This file took too long to open. Try another copy or a smaller file.",
 } as const;
 
 /** Labels and sentences on the skeleton screens and around the report's own wording. */

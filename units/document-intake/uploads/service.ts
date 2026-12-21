@@ -1,0 +1,167 @@
+// The document-intake service (C8, C6 SessionDataOwner; code-generation Step 17): the record
+// store, the temporary file store, the renderer client (with its permits) and the arrival log,
+// composed behind the contract. Every operation checks its input against its strict schema
+// (VALIDATION_FAILED on any mismatch), answers by state, turns an unexpected fault into INTERNAL
+// (logged without its message) and writes one call line. The operations of later groups answer
+// NOT_IMPLEMENTED until their group is built.
+import "@/units/document-intake/boundary";
+import type { z } from "zod";
+import type { Result } from "@/contracts/types/errors";
+import type { FileId, SessionId } from "@/contracts/types/ids";
+import type {
+  DocumentIntake,
+  FileListing,
+  PageToProcess,
+} from "@/contracts/types/interfaces/units";
+import type { Checklist } from "@/contracts/types/shapes";
+import { internal, notImplemented } from "@/contracts/server/errors/result";
+import { logFault } from "@/contracts/server/log/logger";
+import * as Ops from "@/contracts/server/schemas/operations";
+import { parseInput } from "@/contracts/server/schemas/parse";
+import { ids } from "@/contracts/server/schemas/primitives";
+import {
+  logCall,
+  registerDocumentIntakeLabels,
+  type IntakeOperation,
+} from "@/units/document-intake/telemetry/events";
+import { announceFile, checklistOf, setBillStage } from "@/units/document-intake/uploads/announce";
+import { appendChunk, receivedOffset } from "@/units/document-intake/uploads/chunks";
+import { completeFile } from "@/units/document-intake/uploads/complete";
+import { NameMatches, type IntakeDeps } from "@/units/document-intake/uploads/context";
+import { listFiles } from "@/units/document-intake/uploads/list";
+import { deleteSessionData, removeFile } from "@/units/document-intake/uploads/remove";
+
+/** What an operation body answers: its result, and whether it waited for a cut under way. */
+interface Answered<T> {
+  readonly result: Result<T>;
+  readonly waited: boolean;
+}
+
+const answered = <T>(result: Result<T>): Answered<T> => ({ result, waited: false });
+
+/** The document-intake service. */
+export class IntakeService implements DocumentIntake {
+  /** File-name matches, from announce to completion, in this process's memory only (BR6.2). */
+  readonly names = new NameMatches();
+
+  constructor(private readonly deps: IntakeDeps) {
+    registerDocumentIntakeLabels();
+  }
+
+  private async call<S extends z.ZodType, T>(
+    operation: IntakeOperation,
+    schema: S,
+    raw: unknown,
+    body: (input: z.output<S>) => Promise<Answered<T>>,
+  ): Promise<Result<T>> {
+    const startedAt = this.deps.clock.now();
+    let answer: Answered<T>;
+    const input = parseInput(schema, raw);
+    if (!input.ok) {
+      answer = answered(input);
+    } else {
+      try {
+        answer = await body(input.value);
+      } catch (error) {
+        logFault("unit.fault", error);
+        answer = answered(internal());
+      }
+    }
+    logCall(operation, answer.result, this.deps.clock.now() - startedAt, answer.waited);
+    return answer.result;
+  }
+
+  setBillStage(input: unknown): Promise<Result<void>> {
+    return this.call("setBillStage", Ops.SetBillStageInput, input, async (i) =>
+      answered(await setBillStage(this.deps, i)),
+    );
+  }
+
+  checklist(sessionId: SessionId): Promise<Result<Checklist>> {
+    return this.call("checklist", ids.SessionId, sessionId, async (sid) =>
+      answered(await checklistOf(this.deps, sid)),
+    );
+  }
+
+  announceFile(input: unknown): Promise<Result<{ fileId: FileId; chunkSize: number }>> {
+    return this.call("announceFile", Ops.AnnounceFileInput, input, async (i) =>
+      answered(await announceFile(this.deps, this.names, i)),
+    );
+  }
+
+  listFiles(sessionId: SessionId): Promise<Result<FileListing>> {
+    return this.call("listFiles", ids.SessionId, sessionId, async (sid) =>
+      answered(await listFiles(this.deps, sid)),
+    );
+  }
+
+  receivedOffset(input: unknown): Promise<Result<{ offset: number }>> {
+    return this.call("receivedOffset", Ops.FileRefInput, input, async (i) =>
+      answered(await receivedOffset(this.deps, i)),
+    );
+  }
+
+  appendChunk(input: unknown): Promise<Result<void>> {
+    return this.call("appendChunk", Ops.AppendChunkInput, input, async (i) =>
+      answered(await appendChunk(this.deps, i)),
+    );
+  }
+
+  completeFile(input: unknown): Promise<Result<void>> {
+    return this.call("completeFile", Ops.FileRefInput, input, (i) =>
+      completeFile(this.deps, this.names, i),
+    );
+  }
+
+  removeFile(input: unknown): Promise<Result<{ removed: true }>> {
+    return this.call("removeFile", Ops.FileRefInput, input, (i) =>
+      removeFile(this.deps, this.names, i),
+    );
+  }
+
+  deleteSessionData(sessionId: SessionId): Promise<Result<{ deleted: true }>> {
+    return this.call("deleteSessionData", ids.SessionId, sessionId, async (sid) =>
+      answered(await deleteSessionData(this.deps, this.names, sid)),
+    );
+  }
+
+  listSessionKeyedEntities(): readonly string[] {
+    return ["UploadedFile", "DocumentChecklist"];
+  }
+
+  // Later groups (unlockPdf: Group 2; setDocumentType, pagesToProcess, pageImage,
+  // recordPageQuality, releaseOriginal: Groups 2 and 3).
+  unlockPdf(input: unknown): Promise<Result<void>> {
+    return this.call("unlockPdf", Ops.UnlockPdfInput, input, async () =>
+      answered(notImplemented()),
+    );
+  }
+
+  setDocumentType(input: unknown): Promise<Result<void>> {
+    return this.call("setDocumentType", Ops.SetDocumentTypeInput, input, async () =>
+      answered(notImplemented()),
+    );
+  }
+
+  pagesToProcess(sessionId: SessionId): Promise<Result<PageToProcess[]>> {
+    return this.call("pagesToProcess", ids.SessionId, sessionId, async () =>
+      answered(notImplemented()),
+    );
+  }
+
+  pageImage(input: unknown): Promise<Result<Uint8Array>> {
+    return this.call("pageImage", Ops.PageRefInput, input, async () => answered(notImplemented()));
+  }
+
+  recordPageQuality(input: unknown): Promise<Result<void>> {
+    return this.call("recordPageQuality", Ops.RecordPageQualityInput, input, async () =>
+      answered(notImplemented()),
+    );
+  }
+
+  releaseOriginal(input: unknown): Promise<Result<{ deleted: true }>> {
+    return this.call("releaseOriginal", Ops.FileRefInput, input, async () =>
+      answered(notImplemented()),
+    );
+  }
+}

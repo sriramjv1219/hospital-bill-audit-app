@@ -53,6 +53,15 @@ export function announcedName(file: UploadSource): string {
   return (name.length > 0 ? name : "document").slice(0, 255);
 }
 
+/**
+ * The grouping key announced for a file (document-intake BR4.1, CN-DI2). The skeleton screen
+ * makes each file its own document, so the key is taken from the file's own fingerprint; the
+ * family screen (family-ui) gives photos of one camera run or picker choice one shared key.
+ */
+export function groupingKeyOf(sha256: string): string {
+  return `f${sha256.slice(0, 32)}`;
+}
+
 export type UploadOutcome = { readonly ok: true; readonly fileId: string } | ApiFailure;
 
 /**
@@ -67,12 +76,14 @@ export async function uploadFile(
   subtle?: SubtleCrypto,
 ): Promise<UploadOutcome> {
   const bytes = new Uint8Array(await file.arrayBuffer());
+  const sha256 = await sha256Hex(bytes, subtle);
   const announced = await call<{ fileId: string; chunkSize: number }>("POST", "/uploads", {
     json: {
       fileName: announcedName(file),
       sizeBytes: bytes.byteLength,
-      sha256: await sha256Hex(bytes, subtle),
+      sha256,
       mediaType: mediaTypeOf(file),
+      groupingKey: groupingKeyOf(sha256),
     },
   });
   if (!announced.ok) return announced;

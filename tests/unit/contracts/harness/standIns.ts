@@ -84,6 +84,7 @@ export async function upload(
     sizeBytes: bytes.byteLength,
     sha256: sha256(bytes),
     mediaType: "application/pdf",
+    groupingKey: "g1",
   });
   if (!announced.ok) throw new Error(`announce failed: ${announced.error.code}`);
   const { fileId } = announced.value;

@@ -36,8 +36,15 @@ export const C1_ERROR_CODES: readonly BrowserErrorCode[] = [
   "JOB_RUNNING",
   "NOT_FOUND",
   "STORE_UNAVAILABLE",
-  // The feedback routes' per-session limit (feedback-insights NFR7.5; CN-37).
+  // The feedback routes' per-session limit (feedback-insights NFR7.5; CN-37), and the upload
+  // routes' (document-intake NFR7.4).
   "RATE_LIMITED",
+  // document-intake Group 1 (CN-DI2; code-generation Step 21).
+  "BILL_STAGE_REQUIRED",
+  "UNSUPPORTED_FORMAT",
+  "ALREADY_UPLOADED",
+  "FILE_DAMAGED",
+  "REPLACEMENT_NOT_ONE_PAGE",
   "INTERNAL",
 ];
 

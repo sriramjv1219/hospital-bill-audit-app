@@ -1,0 +1,13 @@
+# The host-wide slice both renderer services join (document-intake code-generation Step 15; R-03).
+# Its MemoryMax caps every renderer on the host together: with 2 web processes and 4 permits on one
+# host, (4 test-set-quality renders in flight + 4 intake renders) x 1 GiB + 4 warm test-set renderers
+# x 128 MB = 8.5 GiB. At the step-up to 6 permits it becomes 10.5 GiB and the intake socket gets
+# MaxConnections=6. Each service keeps its own 1 GiB MemoryMax inside it.
+[Unit]
+Description=Sandboxed renderers (test-set-quality and document-intake)
+Before=slices.target
+
+[Slice]
+MemoryAccounting=yes
+MemoryMax=8704M
+MemorySwapMax=0

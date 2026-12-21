@@ -10,7 +10,7 @@ export interface IdKindDefinition {
 }
 
 /**
- * The 24 ID kinds with their prefixes (BR3.1). Random kinds carry 16 secure random bytes
+ * The 26 ID kinds with their prefixes (BR3.1). Random kinds carry 16 secure random bytes
  * (22 URL-safe base64 characters) after the prefix (BR3.2); `CheckId` is a named key.
  */
 export const ID_KINDS = {
@@ -47,6 +47,10 @@ export const ID_KINDS = {
     sessionScoped: false,
   },
   ExportId: { prefix: "exp_", formation: "random", inUrlPath: true, sessionScoped: false },
+  // Added by change note CN-DI3 with document-intake (U3, Bolt 27). The design named `chk_` for
+  // ChecklistId, but `chk_` is CheckId's prefix and prefixes are unique, so it is `dcl_`.
+  DocumentId: { prefix: "doc_", formation: "random", inUrlPath: false, sessionScoped: true },
+  ChecklistId: { prefix: "dcl_", formation: "random", inUrlPath: false, sessionScoped: true },
 } as const satisfies Record<IdKind, IdKindDefinition>;
 
 /** All ID kinds, in table order. */

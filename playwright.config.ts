@@ -14,6 +14,15 @@ export const SKELETON_TMP_DIR = path.resolve(__dirname, "tests/.tmp/skeleton");
 export const FAKE_PROVIDER_PORT = 3101;
 export const FAKE_PROVIDER = `http://127.0.0.1:${FAKE_PROVIDER_PORT}`;
 
+/**
+ * The second server of the same build, with document-intake's dev and E2E profile wired as C8
+ * (DOCUMENT_INTAKE_WIRING=unit: in-memory stores, child-process renderer; code-generation
+ * Steps 18 and 23). The skeleton's own server on PORT keeps the stand-in until Step 24.
+ */
+export const INTAKE_PORT = 3102;
+export const INTAKE_BASE_URL = `http://localhost:${INTAKE_PORT}`;
+export const INTAKE_TMP_DIR = path.resolve(__dirname, "tests/.tmp/document-intake");
+
 /** The request header the tests set as the client address, so each test has its own rate-limit bucket. */
 export const CLIENT_ADDRESS_HEADER = "x-e2e-client-address";
 
@@ -66,6 +75,20 @@ export default defineConfig({
         STAFF_OIDC_ALLOW_HTTP: "1",
         STAFF_CLIENT_ADDRESS_HEADER: CLIENT_ADDRESS_HEADER,
         SKELETON_STAFF_ACCOUNTS,
+      },
+    },
+    {
+      // Starts once the build above is serving, so both servers run the same build.
+      command: `until curl -sf ${BASE_URL} >/dev/null; do sleep 2; done; npm run start -- -p ${INTAKE_PORT}`,
+      url: INTAKE_BASE_URL,
+      reuseExistingServer: !process.env.CI,
+      timeout: 300_000,
+      env: {
+        APP_BUILD_PROFILE: "skeleton",
+        SITE_ORIGIN: INTAKE_BASE_URL,
+        SKELETON_TMP_DIR: INTAKE_TMP_DIR,
+        NEXT_TELEMETRY_DISABLED: "1",
+        DOCUMENT_INTAKE_WIRING: "unit",
       },
     },
   ],
