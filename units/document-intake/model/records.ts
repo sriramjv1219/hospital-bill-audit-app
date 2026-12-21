@@ -110,6 +110,11 @@ export interface IntakeChecklist {
   lastBillModelAt?: Millis;
   /** Once set, every chunk, completion and deletion write is refused (BR1.1). */
   deletionStartedAt?: Millis;
+  /**
+   * Set when the external probe started the session through the probe route (migration 0004;
+   * infrastructure-design review R-06): its calls are labelled `probe`.
+   */
+  probeSession?: boolean;
 }
 
 /** The exact field names an IntakeFile may hold; the model test checks nothing else is kept. */

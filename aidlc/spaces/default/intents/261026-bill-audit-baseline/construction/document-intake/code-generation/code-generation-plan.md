@@ -656,38 +656,38 @@ tests/fixtures/synthetic/document-intake/
 
 #### Contracts
 
-- [ ] **Step 51: Contract additions for Group 4 (implement).**
+- [x] **Step 51: Contract additions for Group 4 (implement).**
   - The beta operations `betaReferenceCodes` and `confirmBetaReferenceCodesShown`, with their C1 routes `GET /beta/reference-codes` and `POST /beta/reference-codes/shown`.
   - `listSessionKeyedEntities` names UploadedFile, UploadedDocument, DocumentChecklist and IntakeRateCount.
   - The probe-session declaration for R-06.
 
-- [ ] **Step 52: Contract tests for Step 51.** Schemas, and the registry test that fails when an intake table holding `sessionId` is missing from `listSessionKeyedEntities`.
+- [x] **Step 52: Contract tests for Step 51.** Schemas, and the registry test that fails when an intake table holding `sessionId` is missing from `listSessionKeyedEntities`.
 
 #### Data model and database
 
-- [ ] **Step 53: Migration `0004_deletion_and_sweep.sql` (implement).** `beta_reference_code` and the sweep's indexes. `deletion_started_at` and `cleanup_pending` already exist from 0001, because Groups 1 to 3 use them. Shipped migration files are never renumbered or edited.
+- [x] **Step 53: Migration `0004_deletion_and_sweep.sql` (implement).** `beta_reference_code` and the sweep's indexes. `deletion_started_at` and `cleanup_pending` already exist from 0001, because Groups 1 to 3 use them. Shipped migration files are never renumbered or edited.
 
-- [ ] **Step 54: Checklist (implement).** (W13; BR10.1 to BR10.4)
+- [x] **Step 54: Checklist (implement).** (W13; BR10.1 to BR10.4)
   - The fixed table per stage with item codes, present from the session's files (including released ones), and the pairs.
   - `itemised-bill` added as missing after a summary-only bill.
   - Duplicate-page and summary-bill prompts from the bill-model lists (BR7.6).
 
 #### Business logic
 
-- [ ] **Step 55: Release of originals (implement).** (W10; BR8.1, BR8.5; NFR3.8)
+- [x] **Step 55: Release of originals (implement).** (W10; BR8.1, BR8.5; NFR3.8)
   - Take the write slot.
   - In the beta only, hand over as in BR8.5.
   - Delete the file's bounded key space, check that none remains, then set `released` and `originalDeletedAt`.
   - Answer STORE_UNAVAILABLE, unchanged, until every delete succeeds. A second call answers the same.
 
-- [ ] **Step 56: Session deletion and the beta hand-over (implement).** (W15; BR8.4, BR8.5, BR8.6; NFR8.3, NFR8.7; security-design section 12; LC-9, LC-10)
+- [x] **Step 56: Session deletion and the beta hand-over (implement).** (W15; BR8.4, BR8.5, BR8.6; NFR8.3, NFR8.7; security-design section 12; LC-9, LC-10)
   - Set the deletion mark, cancel a hand-over in this process through an abort signal, and wait at most 5 s for live writes.
   - Delete every key, then the records, the checklist row last. Answer STORE_UNAVAILABLE while anything remains. An empty session answers deleted.
   - `acceptBetaOriginal` gets 30 s and 3 retries, checks the mark before each try, and raises `alert.beta-handover-failed` on failure.
   - The reference codes are kept until confirmed shown.
   - The production profile refuses the beta on.
 
-- [ ] **Step 57: The clean-up job (implement).** (W16; BR9.1 to BR9.4; NFR3.9, NFR14.7; reliability-design section 9; R-04, R-12)
+- [x] **Step 57: The clean-up job (implement).** (W16; BR9.1 to BR9.4; NFR3.9, NFR14.7; reliability-design section 9; R-04, R-12)
   - `document-intake-sweep` is a `ScheduledJob` every 5 minutes. Until case-processing registers it (Bolt 31), the contracts job driver runs it in the dev and E2E profile (Q11).
   - Each run:
     - takes the 200 oldest sessions and asks `SessionLiveness` for each, deleting `ended` sessions and leaving `unavailable` ones;
@@ -697,13 +697,13 @@ tests/fixtures/synthetic/document-intake/
     - deletes keys with no record once their session is ended or the object is more than 24 hours old;
     - logs counts only.
 
-- [ ] **Step 58: Probe path, metrics and residency checks (implement).** (NFR3.1, NFR9.1, NFR18.1, NFR19.1; infra R-06)
+- [x] **Step 58: Probe path, metrics and residency checks (implement).** (NFR3.1, NFR9.1, NFR18.1, NFR19.1; infra R-06)
   - A probe-only session started with `DOCUMENT_INTAKE_PROBE_TOKEN` from the secret store. Its calls are labelled `probe` and left out of the good-call ratio, and each probe run ends with `deleteSessionData`.
   - `scripts/document-intake/probe.ts` runs announce, one chunk, complete, list and end with a tiny synthetic PDF.
   - The health metrics, set by the sweep: oldest byte age, files past the cap, time since the last sweep, bytes held, files by state, deletions, sweep duration and sessions deleted.
   - Start-up refuses a production profile without a residency decision, as test-set-quality does.
 
-- [ ] **Step 59: Business-logic and job tests for Group 4.** At least 15 tests per component:
+- [x] **Step 59: Business-logic and job tests for Group 4.** At least 15 tests per component:
   - S19 and S20;
   - S22 to S26;
   - the checklist for each stage, with a discharge summary moving from missing to present;
@@ -717,12 +717,12 @@ tests/fixtures/synthetic/document-intake/
 
 #### API
 
-- [ ] **Step 60: Group 4 routes and the alert definitions (implement).** (NFR18.2, NFR18.3; monitoring-design (a) to (l))
+- [x] **Step 60: Group 4 routes and the alert definitions (implement).** (NFR18.2, NFR18.3; monitoring-design (a) to (l))
   - The beta reference-code routes and the probe route. OpenAPI entries.
   - `monitoring/alerts/document-intake.yml`, in the JSON-compatible YAML of `monitoring/alerts/test-set-quality.yml`.
   - The local evaluator: move test-set-quality's `scripts/test-set-quality/check-alerts.ts` logic to `scripts/lib/check-alerts.ts`, shared by both units, with test-set-quality's alert tests unchanged and passing (Q6).
 
-- [ ] **Step 61: Route and alert tests for Group 4.**
+- [x] **Step 61: Route and alert tests for Group 4.**
   - Route tests (at least 10): Origin on the beta routes, `no-store`, and the probe route refused without its token.
   - Alert tests for (a) to (l):
     - a file one second past the cap raises (a);
@@ -733,14 +733,14 @@ tests/fixtures/synthetic/document-intake/
 
 #### Frontend slot
 
-- [ ] **Step 62: Playwright checks for Group 4.**
+- [x] **Step 62: Playwright checks for Group 4.**
   - A synthetic summary-only bill (through the case-processing stand-in) adds the itemised bill as missing.
   - A failed read followed by a release leaves no bytes (the Bolt 30 demo checks the store and the logs).
   - Discard deletes everything.
 
 #### Environment, the marker test and documentation
 
-- [ ] **Step 63: The marker test (implement, then run).** (BR8.7, NFR8.6, NFR20.2; S27) Script-generated synthetic files carry a marker in their bytes, their name, their page text and, for protected ones, their password. They run through S1 to S26 against the in-memory profile and the child-process renderer. Afterwards the marker is in none of:
+- [x] **Step 63: The marker test (implement, then run).** (BR8.7, NFR8.6, NFR20.2; S27) Script-generated synthetic files carry a marker in their bytes, their name, their page text and, for protected ones, their password. They run through S1 to S26 against the in-memory profile and the child-process renderer. Afterwards the marker is in none of:
   - the record store or the byte store after release and session end;
   - logs, errors, alerts or metrics;
   - renderer output beyond the parts;
@@ -749,7 +749,7 @@ tests/fixtures/synthetic/document-intake/
 
   It runs in the stage 1 Jest job on every merge.
 
-- [ ] **Step 64: Final configuration, documentation, traceability and change notes.**
+- [x] **Step 64: Final configuration, documentation, traceability and change notes.**
   - Delete `contracts/standins/documentIntake.ts` and its tests. Nothing imports it now.
   - `package.json`: `test:db` gains `tests/db/document-intake`.
   - CI:

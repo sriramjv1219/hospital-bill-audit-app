@@ -54,22 +54,28 @@ Labelled Test Set must pass before this change goes live (NFR16.1); none has bee
 ## The unit is the container's C8 since Step 50
 
 The contracts container (`contracts/standins/container.ts`) wires this unit's dev and E2E profile
-(in-memory stores, child-process renderer) as C8. The contracts stand-in it replaced
-(`contracts/standins/documentIntake.ts`) is importable only by its own tests until Step 64
-(`tests/unit/document-intake/architecture/standInImports.test.ts` checks it).
+(in-memory stores, child-process renderer) as C8. The contracts stand-in it replaced was deleted in
+Step 64. The container also registers the clean-up job `document-intake-sweep` on the job runner
+(Q11 A, until case-processing takes it in Bolt 31), and `instrumentation.ts` starts the contracts
+job driver over that runner in the dev and E2E (`skeleton`) profile only
+(`contracts/standins/devJobDriver.ts`; never in `launch`, during `next build` or under Jest), so
+the sweep runs every 5 minutes there. The container asks the `SessionLiveness` stand-in (which reads
+session-privacy's stand-in) whether a session has ended, and, with the closed beta on, hands
+originals to test-set-quality's `acceptBetaOriginal` with consent from the `BetaConsentLookup`
+stand-in.
 
 | `DOCUMENT_INTAKE_WIRING` | C8 in the container                                                       |
 | ------------------------ | ------------------------------------------------------------------------- |
 | unset or `unit`          | this unit's dev and E2E profile: in-memory stores, child-process renderer |
-| `stand-in`               | refused at start-up: the container no longer wires the stand-in           |
+| anything else            | refused at start-up, naming only the variable                             |
 
 Any other value stops start-up, naming only the variable. The unit, contract and end-to-end tests
 cut uploads with the built renderer bundle (`npm run renderer:build`). The recorded reader outputs of
 the two skeleton fixtures are also keyed by the parts the renderer cuts from them, and the Bolt 29
 demo bill has its own (`units/bill-analysis/reading/recordings.ts`;
 `tests/renderer/document-intake/recordingKeys.test.ts` checks the keys). The unit's end-to-end checks
-(`tests/e2e/document-intake/`) still run against a second server on port 3102; it no longer differs
-from the skeleton's server on port 3100 in its wiring.
+(`tests/e2e/document-intake/`) run against the skeleton's one server on port 3100; the second server
+on port 3102 was folded into it in Step 64.
 
 ## Process kinds
 
@@ -135,7 +141,7 @@ need.
 | `DOCUMENT_INTAKE_PERMITS`                                                                    | both                | 4 by default; checked against the permit rows               |
 | `DOCUMENT_INTAKE_PROBE_TOKEN`                                                                | web                 | the probe session's secret (R-06)                           |
 | `DOCUMENT_INTAKE_BETA`                                                                       | both                | `1` turns the closed beta on; refused in the launch profile |
-| `DOCUMENT_INTAKE_WIRING`                                                                     | both                | `unit` (the default; `stand-in` is refused since Step 50)   |
+| `DOCUMENT_INTAKE_WIRING`                                                                     | both                | `unit`, the default and only value since Step 64            |
 
 ## Schema and roles
 
@@ -155,4 +161,26 @@ command run `nvm use`, and keep `NEXT_TELEMETRY_DISABLED=1`.
 | unit, business logic, routes | `npx jest tests/unit/document-intake`                                                                                                     | nothing                                                                                                                      |
 | database and bucket          | `npm run test:db:up && npm run test:s3:up && npm run test:s3:intake`, then `npx jest --config jest.db.config.ts tests/db/document-intake` | Docker; stop with `npm run test:s3:intake -- down`, `npm run test:s3:down`, `npm run test:db:down`                           |
 | renderer, intake modes       | `npm run renderer:build`, then `npx jest -c jest.renderer.config.ts tests/renderer/document-intake`                                       | the container form needs Docker, the launcher form Linux with systemd; each skips with its reason when missing (fails in CI) |
-| end to end                   | `npm run renderer:build`, then `npx playwright test tests/e2e/document-intake`                                                            | the production build (Playwright starts both servers)                                                                        |
+| end to end                   | `npm run renderer:build`, then `npx playwright test tests/e2e/document-intake`                                                            | the production build (Playwright starts the one server)                                                                      |
+
+## Group 4: deletion, the clean-up job, the beta, the probe and alerts
+
+- **Release and session deletion** (`deletion/release.ts`, `deletion/session.ts`): the file's bounded
+  key space goes first and the records last; a release checks that nothing is left under the file
+  (a listing, or a read-back where the credential cannot list). A late chunk answers SESSION_INVALID
+  while a session's deletion is under way and NOT_FOUND after it.
+- **The clean-up job** (`jobs/sweep.ts`): every 5 minutes; ended sessions, the 24-hour cap, stuck
+  cuts, `cleanupPending` files, keys no record needs, expiry, and the health gauges.
+- **The closed beta** (`deletion/beta.ts`, `deletion/codes.ts`): off by default and refused in the
+  launch profile; the reference codes are kept until confirmed shown. Each try's 30 s wait is
+  cleared as soon as the try ends, so it never keeps a process alive.
+- **The probe** (`scripts/document-intake/probe.ts`, `npm run document-intake:probe`): needs
+  `PROBE_BASE_URL` and `DOCUMENT_INTAKE_PROBE_TOKEN` from the secret store, and refuses to run
+  without them. The route `POST /api/probe/session` answers NOT_FOUND without the token.
+- **Alerts** (`monitoring/alerts/document-intake.yml`): rules (a) to (l), checked by
+  `scripts/document-intake/check-alerts.ts` over the shared evaluator `scripts/lib/check-alerts.ts`.
+- **Start-up** (`startup.ts`): `intakeStartupChecks` refuses the launch profile without a residency
+  decision in force, with the test set-up decision, or with the beta on; the production wiring
+  that passes the decision in is not built yet.
+- **The marker test** (`tests/unit/document-intake/marker/`): runs in the Jest job with the built
+  renderer bundle.

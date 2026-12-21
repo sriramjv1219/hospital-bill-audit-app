@@ -5,7 +5,7 @@
 import "@/units/document-intake/boundary";
 import type { Result } from "@/contracts/types/errors";
 import type { FileId, SessionId } from "@/contracts/types/ids";
-import { fail, internal } from "@/contracts/server/errors/result";
+import { fail, internal, ok } from "@/contracts/server/errors/result";
 import { newId } from "@/contracts/server/ids/newId";
 import { realSleep, type Sleep } from "@/units/document-intake/boundary";
 import type {
@@ -13,6 +13,7 @@ import type {
   IntakeDocument,
   IntakeFile,
   IntakePage,
+  UploadState,
 } from "@/units/document-intake/model/records";
 import {
   LOCK_BUSY_REASON,
@@ -23,8 +24,10 @@ import {
   type InsertFileAnswer,
   type IntakeReader,
   type IntakeStore,
+  type IntakeSweepStore,
   type IntakeTx,
   type PagePatch,
+  type SweepFileQuery,
 } from "@/units/document-intake/store/store";
 
 interface SessionRecords {
@@ -47,6 +50,8 @@ function copy(records: SessionRecords): SessionRecords {
 }
 
 const PENDING_STATES = new Set(["announced", "receiving", "splitting", "complete"]);
+/** The states in which a file holds no stored bytes (functional-spec section 6). */
+const WITHOUT_BYTES = new Set<UploadState>(["refused", "removed", "released"]);
 
 /** What the in-memory store is built with; tests shorten the lock wait and control sleeping. */
 export interface InMemoryStoreOptions {
@@ -55,7 +60,7 @@ export interface InMemoryStoreOptions {
 }
 
 /** The in-memory store. */
-export class InMemoryIntakeStore implements IntakeStore {
+export class InMemoryIntakeStore implements IntakeStore, IntakeSweepStore {
   private readonly sessions = new Map<SessionId, SessionRecords>();
   private readonly locks = new Map<SessionId, Promise<void>>();
   private readonly lockTimeoutMs: number;
@@ -124,6 +129,48 @@ export class InMemoryIntakeStore implements IntakeStore {
   /** Sessions with any record (tests and the deletion-list check). */
   sessionCount(): number {
     return this.sessions.size;
+  }
+
+  /** The sessions with any record, oldest first: by their first file, else their checklist row. */
+  async sweepSessions(limit: number): Promise<Result<SessionId[]>> {
+    const since = (records: SessionRecords) => {
+      const firsts = [...records.files.values()].map((f) => f.announcedAt);
+      if (firsts.length > 0) return Math.min(...firsts);
+      return records.checklist?.deletionStartedAt ?? records.checklist?.billStageSetAt ?? 0;
+    };
+    const ordered = [...this.sessions.entries()]
+      .map(([sessionId, records]) => ({ sessionId, at: since(records) }))
+      .sort((a, b) => a.at - b.at || a.sessionId.localeCompare(b.sessionId));
+    return ok(ordered.slice(0, limit).map((s) => s.sessionId));
+  }
+
+  /** Files past the cap with bytes, stuck cuts and `cleanupPending` files, across sessions. */
+  async sweepFiles(query: SweepFileQuery): Promise<Result<IntakeFile[]>> {
+    const found: IntakeFile[] = [];
+    for (const records of this.sessions.values()) {
+      for (const file of records.files.values()) {
+        const pastCap =
+          !WITHOUT_BYTES.has(file.uploadState) && file.lastWriteAt < query.lastWriteBefore;
+        const stuck =
+          file.uploadState === "splitting" &&
+          file.splitStartedAt !== undefined &&
+          file.splitStartedAt < query.splitStartedBefore;
+        if (pastCap || stuck || file.cleanupPending) found.push(structuredClone(file));
+      }
+    }
+    found.sort((a, b) => a.lastWriteAt - b.lastWriteAt || a.fileId.localeCompare(b.fileId));
+    return ok(found.slice(0, query.limit));
+  }
+
+  /** Files by state across sessions. */
+  async stateCounts(): Promise<Result<Partial<Record<UploadState, number>>>> {
+    const counts: Partial<Record<UploadState, number>> = {};
+    for (const records of this.sessions.values()) {
+      for (const file of records.files.values()) {
+        counts[file.uploadState] = (counts[file.uploadState] ?? 0) + 1;
+      }
+    }
+    return ok(counts);
   }
 
   private commit(sessionId: SessionId, working: SessionRecords): void {
@@ -258,6 +305,10 @@ export class InMemoryIntakeStore implements IntakeStore {
         records.pages = [];
         records.checklist = undefined;
         records.nextAnnounceSeq = 1;
+      },
+      markProbeSession: async () => {
+        records.checklist ??= this.newChecklist(sessionId);
+        records.checklist.probeSession = true;
       },
     };
   }

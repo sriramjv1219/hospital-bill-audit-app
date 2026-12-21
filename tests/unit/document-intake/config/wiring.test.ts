@@ -1,6 +1,5 @@
 // The C8 wiring switch and the dev and E2E profile in the contracts container (code-generation
-// Steps 18 and 50; Q2, Q3): the unit is the default since Step 50, and the container no longer
-// wires the stand-in.
+// Steps 18, 50 and 64; Q2, Q3): the unit is the only wiring; the stand-in was deleted in Step 64.
 import type { RuntimeConfig } from "@/contracts/server/config/runtimeConfig";
 import { createContainer, StartupRefused } from "@/contracts/standins/container";
 import { IntakeService, readIntakeWiring } from "@/units/document-intake";
@@ -36,14 +35,22 @@ describe("the contracts container", () => {
     await env.cleanup();
   });
 
-  it("refuses to start with the stand-in, which only its own tests build now", async () => {
+  it("refuses to start with the stand-in wiring, which was deleted in Step 64", async () => {
     const config: RuntimeConfig = {
       profile: "test",
       siteOrigin: "http://localhost:3100",
       tmpRoot: "/nonexistent/hbc-wiring-test",
       betaEnabled: false,
     };
-    expect(() => createContainer(config, { intakeWiring: "stand-in" })).toThrow(StartupRefused);
+    const before = process.env.DOCUMENT_INTAKE_WIRING;
+    process.env.DOCUMENT_INTAKE_WIRING = "stand-in";
+    try {
+      expect(() => createContainer(config)).toThrow(StartupRefused);
+    } finally {
+      if (before === undefined) delete process.env.DOCUMENT_INTAKE_WIRING;
+      else process.env.DOCUMENT_INTAKE_WIRING = before;
+    }
+    expect(readIntakeWiring({ DOCUMENT_INTAKE_WIRING: "stand-in" }).ok).toBe(false);
   });
 
   it("wires the unit's dev profile behind the switch, through the family flow", async () => {

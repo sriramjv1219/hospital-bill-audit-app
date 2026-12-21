@@ -8,8 +8,9 @@
 //   8 after the commit, delete the original and the chunks;
 //   9 a platform failure after the start puts the file back (R-13, R-04);
 //   10 a renderer answer of damaged, encrypted or too-many-pages is an outcome, not a failure.
-// The beta hand-over of BR8.5 keeps the original only in a beta session; the beta is off until
-// its own group, so the original is always deleted here.
+// Step 8 keeps the original only for the closed-beta hand-over at release (BR3.8, BR8.5): the beta
+// is on, the session has beta consent and the file is not protected (BR5.5). Otherwise only the
+// parts remain.
 import "@/units/document-intake/boundary";
 import type { Failure, Result } from "@/contracts/types/errors";
 import type { FileRefInput } from "@/contracts/types/interfaces/units";
@@ -32,6 +33,7 @@ import {
   suggestType,
   type TypeChoice,
 } from "@/units/document-intake/model/types";
+import { BETA_OFF, keepsOriginal } from "@/units/document-intake/deletion/beta";
 import type { CutOutcome } from "@/units/document-intake/render/intakeClient";
 import type { IntakeTx } from "@/units/document-intake/store/store";
 import { burstLabel } from "@/units/document-intake/telemetry/burst";
@@ -472,10 +474,16 @@ async function commitOk(
     return revert(deps, file, attempt, "commit-lost", start);
   }
   switch (committed.value.kind) {
-    case "complete":
-      // Step 8: only the parts remain (BR3.8); for an unlocked PDF also in a beta session (BR5.5).
-      await deleteKeys(deps, sourceKeys(file), "release");
+    case "complete": {
+      // Step 8: only the parts remain (BR3.8), but for the original of a beta hand-over (BR8.5);
+      // an unlocked PDF is never kept, also in a beta session (BR5.5).
+      const keep = await keepsOriginal(deps.beta ?? BETA_OFF, file);
+      const keys = keep
+        ? chunkKeys(file.sessionId, file.fileId, file.chunkCount)
+        : sourceKeys(file);
+      await deleteKeys(deps, keys, "release");
       return ok(undefined);
+    }
     case "refuse":
       return refuse(deps, file, committed.value.code, {
         states: ["splitting"],

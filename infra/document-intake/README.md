@@ -42,8 +42,8 @@ shipped, a file is never edited or renumbered.
   `libheif-js` 1.23.7, and a step checks that both `.wasm` files and the LGPL notices are installed.
   The launcher install puts in all three new units and checks the intake socket is active. The
   intake-mode tests run in the container, child-process and launcher forms, and a missing form fails.
-- **`checks` job:** `npm run renderer:build` runs before the end-to-end tests, so the second server
-  (port 3102, `DOCUMENT_INTAKE_WIRING=unit`) can cut files; the skeleton's server keeps the stand-in
-  until Step 50.
+- **`checks` job:** `npm run renderer:build` runs before the unit and end-to-end tests, so the unit
+  (the default C8 since Step 50) can cut files. Since Step 64 the document-intake end-to-end specs
+  run on the skeleton's one server; the second server on port 3102 was folded in.
 
 Secrets in CI are made in the run and never stored; no credential for a real environment exists yet.

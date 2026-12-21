@@ -1,22 +1,15 @@
-// W7 `removeFile` and W15 `deleteSessionData`, first form (code-generation Step 17; BR3.10,
-// BR8.3, BR8.4; reliability-design sections 5 and 8; R-18). A removal waits at most 5 s for a cut
-// under way, sets the file `removed` (so no later chunk or commit can touch it) and then deletes
-// every key it may hold; a retry deletes again, which is harmless, and answers success. Session
-// deletion marks the session first, waits at most 5 s for writes under way, deletes every key,
-// and only then the records, so a retry always knows what is left. The beta hand-over it cancels
-// comes with the beta's own group.
+// W7 `removeFile` (code-generation Step 17; BR3.10, BR8.3; reliability-design section 5; R-18). A
+// removal waits at most 5 s for a cut under way, sets the file `removed` (so no later chunk or
+// commit can touch it) and then deletes every key it may hold; a retry deletes again, which is
+// harmless, and answers success. A delete that keeps failing leaves keys the clean-up job finds by
+// its listing and deletes (W16). Session deletion (W15) is in `deletion/session.ts`.
 import "@/units/document-intake/boundary";
 import type { Result } from "@/contracts/types/errors";
-import type { SessionId } from "@/contracts/types/ids";
 import type { FileRefInput } from "@/contracts/types/interfaces/units";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { answerByState } from "@/units/document-intake/model/answers";
-import type { IntakeFile } from "@/units/document-intake/model/records";
 import { CUT_WAIT_REASON } from "@/units/document-intake/telemetry/events";
 import {
-  CHUNK_ABANDONED_MS,
-  CUT_WAIT_MS,
-  CUT_WAIT_STEP_MS,
   deleteKeys,
   keysOfFile,
   waitWhileSplitting,
@@ -67,62 +60,4 @@ export async function removeFile(
   const deleted = await deleteKeys(deps, keysOfFile(marked.value), "removal");
   if (!deleted.ok) return { result: deleted, waited };
   return { result: ok({ removed: true }), waited };
-}
-
-/** True while a write of the session may still land: a cut, or a chunk written in the last 30 s. */
-function writeUnderWay(files: readonly IntakeFile[], now: number): boolean {
-  return files.some(
-    (f) =>
-      f.uploadState === "splitting" ||
-      (f.chunkWriteStartedAt !== undefined && now - f.chunkWriteStartedAt < CHUNK_ABANDONED_MS),
-  );
-}
-
-/** W15 `deleteSessionData` (BR8.4): idempotent; an empty session answers deleted. */
-export async function deleteSessionData(
-  deps: IntakeDeps,
-  names: NameMatches,
-  sessionId: SessionId,
-): Promise<Result<{ deleted: true }>> {
-  names.forget(sessionId);
-  // 1. The mark: every later chunk, completion and commit of the session is refused.
-  const marked = await deps.store.withSessionLock(sessionId, {}, async (tx) => {
-    const checklist = await tx.checklist();
-    if (checklist && checklist.deletionStartedAt === undefined) {
-      await tx.markDeletionStarted(deps.clock.now());
-    }
-    return ok(checklist !== undefined);
-  });
-  if (!marked.ok) return marked;
-
-  // 2. Wait at most 5 s for writes under way, then go on (reliability-design section 8).
-  const until = deps.clock.now() + CUT_WAIT_MS;
-  let files: IntakeFile[] = [];
-  for (;;) {
-    const read = await deps.store.read(sessionId, async (r) => ok(await r.files()));
-    if (!read.ok) return read;
-    files = read.value;
-    if (!writeUnderWay(files, deps.clock.now()) || deps.clock.now() >= until) break;
-    await deps.sleep(CUT_WAIT_STEP_MS);
-  }
-
-  // 3. Every key first; the records that name them stay until every delete succeeded.
-  const keys = files.flatMap((f) => keysOfFile(f));
-  if (keys.length > 0) {
-    const deleted = await deleteKeys(deps, keys, "session");
-    if (!deleted.ok) return deleted;
-  }
-
-  // 4. Then the records, the checklist row last (in one transaction), and a check that none is left.
-  const removed = await deps.store.withSessionLock(sessionId, {}, async (tx) => {
-    await tx.deleteSession();
-    return ok(undefined);
-  });
-  if (!removed.ok) return removed;
-  const left = await deps.store.read(sessionId, async (r) =>
-    ok((await r.checklist()) !== undefined || (await r.files()).length > 0),
-  );
-  if (!left.ok) return left;
-  if (left.value) return fail("STORE_UNAVAILABLE", "session records remain");
-  return ok({ deleted: true });
 }

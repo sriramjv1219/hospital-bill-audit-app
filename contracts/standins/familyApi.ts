@@ -15,14 +15,17 @@ import {
 import { clearSessionCookieHeader, sessionCookieHeader } from "@/contracts/server/routes/cookie";
 import { takePassword } from "@/contracts/server/routes/passwordBody";
 import {
+  BetaReferenceCodes,
   CHUNK_SIZE,
   FileListing,
   LetterType,
   MAX_PASSWORD_BYTES,
 } from "@/contracts/server/schemas/operations";
+import { PROBE_TOKEN_HEADER } from "@/contracts/server/routes/probe";
 import { ids } from "@/contracts/server/schemas/primitives";
 import {
   AnnounceUploadBody,
+  BetaCodesShownBody,
   BillStageBody,
   CaseConfirmationBody,
   ConsentBody,
@@ -46,7 +49,7 @@ import {
   ReportContent,
 } from "@/contracts/server/schemas/shapes";
 import type { StandInContainer } from "@/contracts/standins/container";
-import { checkRate } from "@/units/document-intake";
+import { checkRate, probeTokenMatches } from "@/units/document-intake";
 
 /*
  * The family-ui stand-in's C1 routes (functional-spec.md section 7, family-ui row; BR10.5).
@@ -835,6 +838,141 @@ const skipReupload: FamilyRoute = {
   ),
 };
 
+// ---------- The closed beta's reference codes (document-intake Step 60; BR8.5, LC-10) ----------
+
+const betaReferenceCodes: FamilyRoute = {
+  doc: {
+    summary:
+      "The reference codes of originals handed to the closed beta and not yet confirmed shown " +
+      "(BR8.5); empty when the beta is off.",
+    implemented: true,
+    security: "session",
+    changesState: false,
+    gates: "all",
+    success: { status: 200, description: "OK", schema: BetaReferenceCodes },
+    errors: ["RATE_LIMITED"],
+  },
+  handler: boundary(
+    {
+      changesState: false,
+      session: "required",
+      gates: "all",
+      input: routeInput(),
+      activity: false,
+      rateLimit: intakeRateLimit,
+    },
+    async ({ sessionId, container }) => {
+      const codes = await container.documentIntake.betaReferenceCodes(sessionId);
+      return codes.ok ? ok(replyJson(200, codes.value)) : codes;
+    },
+  ),
+};
+
+const betaReferenceCodesShown: FamilyRoute = {
+  doc: {
+    summary:
+      "Confirms the listed reference codes were shown to the family; only those are cleared " +
+      "(BR8.5). Codes the session does not hold are ignored.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "confirmed" },
+    errors: ["RATE_LIMITED"],
+    body: BetaCodesShownBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      rateLimit: intakeRateLimit,
+      input: routeInput({ body: BetaCodesShownBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const confirmed = await container.documentIntake.confirmBetaReferenceCodesShown({
+        sessionId,
+        referenceCodes: input.body.referenceCodes,
+      });
+      return confirmed.ok ? ok(replyEmpty(204)) : confirmed;
+    },
+  ),
+};
+
+// ---------- The probe session (document-intake Step 58; infrastructure-design review R-06) ----------
+
+/** The probe token header; any string is read, so a wrong one answers NOT_FOUND, never 400. */
+const probeHeaders = z.object({ [PROBE_TOKEN_HEADER]: z.string().max(256).optional() });
+
+/**
+ * Starts a probe-only session: a new session with a synthetic consent, declaration and bill stage,
+ * marked as a probe so its calls are labelled `intakeProbe: yes` and left out of the good-call ratio. Without
+ * the token, with a wrong one, or with none configured it answers NOT_FOUND, as if the route did
+ * not exist. The probe ends its session with `DELETE /api/session`, which runs deleteSessionData.
+ */
+const probeSession: FamilyRoute = {
+  doc: {
+    summary:
+      "Probe only: starts a synthetic, marked session behind the probe token (R-06); " +
+      "NOT_FOUND without the token.",
+    implemented: true,
+    security: "none",
+    changesState: true,
+    gates: "none",
+    success: {
+      status: 201,
+      description: "probe session started",
+      headers: { "Set-Cookie": "hbc_session; HttpOnly, Secure, SameSite=Lax, path /" },
+    },
+    errors: ["NOT_FOUND"],
+    requestHeaders: { [PROBE_TOKEN_HEADER]: "the probe token from the secret store" },
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "none",
+      input: routeInput({ headers: probeHeaders }),
+      activity: false,
+    },
+    async ({ input, container }) => {
+      if (!probeTokenMatches(container.intakeProbeToken, input.headers[PROBE_TOKEN_HEADER])) {
+        return fail("NOT_FOUND", "no such route");
+      }
+      const started = await container.sessionPrivacy.startSession();
+      if (!started.ok) return started;
+      const sessionId = started.value.sessionId;
+      const steps: (() => Promise<Result<void>>)[] = [
+        () =>
+          container.sessionPrivacy.recordConsent({
+            sessionId,
+            noticeShown: true,
+            processingConsent: true,
+          }),
+        () =>
+          container.sessionPrivacy.recordDeclaration({
+            sessionId,
+            relationship: "self",
+            authorisedToShare: true,
+          }),
+        () => container.documentIntake.markProbeSession(sessionId),
+        // The probe's bill stage, so its upload can be announced (W2).
+        () => container.documentIntake.setBillStage({ sessionId, billStage: "at-discharge" }),
+      ];
+      for (const step of steps) {
+        const done = await step();
+        if (!done.ok) {
+          // A half-made probe session is deleted at once, never left for the idle timeout.
+          await container.sessionPrivacy.discardEverything(sessionId);
+          return done;
+        }
+      }
+      return ok(replyEmpty(201, { "Set-Cookie": sessionCookieHeader(sessionId) }));
+    },
+  ),
+};
+
 // ---------- Checklist, processing, progress and report ----------
 
 function sessionRead<T>(
@@ -984,6 +1122,9 @@ export const FAMILY_API = {
   "/uploads/{fileId}/type": { PUT: documentType },
   "/uploads/{fileId}/keep": { POST: keepFile },
   "/pages/{pageId}/skip": { POST: skipReupload },
+  "/beta/reference-codes": { GET: betaReferenceCodes },
+  "/beta/reference-codes/shown": { POST: betaReferenceCodesShown },
+  "/probe/session": { POST: probeSession },
   "/checklist": { GET: checklist },
   "/processing": { POST: startProcessing },
   "/processing/retry": {

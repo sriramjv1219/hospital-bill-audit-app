@@ -11,6 +11,7 @@ import { readBodyLimited, readChunkBody, readJsonBody } from "@/contracts/server
 import { readSessionCookie } from "@/contracts/server/routes/cookie";
 import { mapFailure, type MappedError } from "@/contracts/server/routes/errorResponse";
 import { isOwnOrigin } from "@/contracts/server/routes/origin";
+import { PROBE_TOKEN_HEADER } from "@/contracts/server/routes/probe";
 import { parseInput } from "@/contracts/server/schemas/parse";
 import { getContainer, type StandInContainer } from "@/contracts/standins/container";
 
@@ -129,8 +130,11 @@ function gatesPassed(gates: SessionGates, level: GateLevel): boolean {
   return consent && gates.declarationsComplete;
 }
 
-/** The request headers routes may read, by lower-case name. */
-const READ_HEADERS = ["upload-offset"] as const;
+/**
+ * The request headers routes may read, by lower-case name: the chunk offset, and the probe token
+ * of the probe route (document-intake R-06), which only that route's schema names.
+ */
+const READ_HEADERS = ["upload-offset", PROBE_TOKEN_HEADER] as const;
 
 function selectedHeaders(headers: Headers): Record<string, string> {
   const out: Record<string, string> = {};

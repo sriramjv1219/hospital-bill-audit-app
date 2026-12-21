@@ -58,7 +58,8 @@ function stepOf(name: string): LogStep | undefined {
  * while the previous run of the same job is still going is skipped, and the next run
  * catches up because each job processes everything due (BR6.3). A failed run, and a run
  * that did not start on time, raise an alert (BR6.4). Which scheduler calls `runDue` is
- * chosen with hosting (OQ2); nothing is scheduled in the skeleton.
+ * chosen with hosting (OQ2); in the skeleton the dev and E2E job driver calls it
+ * (contracts/standins/devJobDriver.ts).
  */
 export class JobRunner {
   private readonly jobs = new Map<string, JobEntry>();

@@ -10,6 +10,7 @@ import type { IntakeClock, Sleep } from "@/units/document-intake/boundary";
 import type { ByteStore } from "@/units/document-intake/files/byteStore";
 import { allKeysOf } from "@/units/document-intake/files/keys";
 import type { IntakeFile } from "@/units/document-intake/model/records";
+import type { BetaWiring, HandoversUnderWay } from "@/units/document-intake/deletion/beta";
 import type { IntakeRendererClient } from "@/units/document-intake/render/intakeClient";
 import type { RendererPermits } from "@/units/document-intake/render/permits";
 import type { IntakeStore } from "@/units/document-intake/store/store";
@@ -37,6 +38,12 @@ export interface IntakeDeps {
   readonly sleep: Sleep;
   /** The permits, read for the permits-held gauge after each completion (observability-design 1). */
   readonly permits?: Pick<RendererPermits, "held">;
+  /** The closed beta as this process is wired with it (BR8.5); off when absent. */
+  readonly beta?: BetaWiring;
+  /** This process's hand-overs under way, cancelled by session deletion (BR8.4). */
+  readonly handovers?: HandoversUnderWay;
+  /** A rate count held in this process's memory, whose rows go with the session (dev profile). */
+  readonly rateCounter?: { forget(sessionId: SessionId): void };
 }
 
 /**

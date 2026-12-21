@@ -30,11 +30,17 @@ import type { RetryPolicy } from "@/contracts/server/retry/policies";
 import { InMemoryGuardedSessionStore } from "@/contracts/server/store/guardedSessionStore";
 import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
 import { TempFileStore } from "@/contracts/server/store/tempFileStore";
+import { PROBE_TOKEN_PATTERN } from "@/contracts/server/routes/probe";
 import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { bindFindingClassifier } from "@/contracts/standins/findingClassifier";
 import { STUB_RULE_SNAPSHOT } from "@/contracts/standins/stubSnapshot";
 import { SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
+import { BetaConsentLookupStandIn } from "@/contracts/standins/betaConsentLookup";
+import {
+  SessionLivenessStandIn,
+  type SessionStateReader,
+} from "@/contracts/standins/sessionLiveness";
 import {
   createBillAnalysis,
   parseLabelledBill,
@@ -51,9 +57,12 @@ import {
 } from "@/units/feedback-insights";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
 import {
+  BETA_OFF,
+  checkLaunchBeta,
   createDocumentIntake,
-  InMemoryRateCounter,
   readIntakeWiring,
+  type BetaWiring,
+  type DocumentIntakeUnit,
   type RateCounter,
   type IntakeProfileOptions,
   type IntakeWiring,
@@ -111,6 +120,10 @@ export interface StandInContainer {
    * renderer), the default since code-generation Step 50.
    */
   readonly documentIntake: DocumentIntake;
+  /** The composed document-intake unit: its clean-up job, deps and probe token (tests, routes). */
+  readonly intakeUnit: DocumentIntakeUnit;
+  /** The probe session's secret (DOCUMENT_INTAKE_PROBE_TOKEN, R-06); none answers NOT_FOUND. */
+  readonly intakeProbeToken?: string;
   /** The upload routes' per-session rate count, 300 a minute (document-intake NFR7.4, LC-2). */
   readonly intakeRateCounter: RateCounter;
   readonly billAnalysis: BillAnalysisUnit;
@@ -144,8 +157,9 @@ export interface ContainerOverrides {
   readonly readerCommand?: readonly string[];
   readonly betaEnabled?: boolean;
   /**
-   * The beta sink and consent lookup the document-intake stand-in used. Not wired since Step 50:
-   * the unit's own beta hand-over comes in Step 56.
+   * document-intake's beta hand-over (Step 56): the sink, else test-set-quality's own
+   * `acceptBetaOriginal`, and the consent source behind the `BetaConsentLookup` stand-in. Wired
+   * only when the beta is on.
    */
   readonly betaSink?: BetaHandoverSink;
   readonly betaConsentFor?: (sessionId: SessionId) => BetaConsentId | undefined;
@@ -177,10 +191,12 @@ export interface ContainerOverrides {
   /** The test-set environment (TEST_SET_*); default `process.env`. */
   readonly testSetEnv?: TestSetEnv;
   /**
-   * Which C8 is wired; default DOCUMENT_INTAKE_WIRING from `process.env` (Steps 18 and 50). Only
-   * `unit` starts since Step 50: `stand-in` is refused at start-up.
+   * Which C8 is wired; default DOCUMENT_INTAKE_WIRING from `process.env` (Steps 18, 50 and 64).
+   * Only `unit` exists since the stand-in was deleted in Step 64.
    */
   readonly intakeWiring?: IntakeWiring;
+  /** The probe token (R-06); default DOCUMENT_INTAKE_PROBE_TOKEN from `process.env`. */
+  readonly intakeProbeToken?: string;
   /** Replaces parts of document-intake's dev profile (tests): stores, permits, renderer. */
   readonly intake?: IntakeProfileOptions;
   /** Replaces the upload routes' rate count (tests). */
@@ -189,6 +205,22 @@ export interface ContainerOverrides {
 
 /** Why the container refused to start; start-up failures are fatal. */
 export class StartupRefused extends Error {}
+
+/**
+ * The probe token (R-06): the override, else DOCUMENT_INTAKE_PROBE_TOKEN, checked by
+ * document-intake's config reader. A bad value refuses start-up, naming only the variable.
+ */
+function intakeProbeTokenFor(overrides: ContainerOverrides): string | undefined {
+  if (overrides.intakeProbeToken !== undefined) return overrides.intakeProbeToken;
+  const raw = process.env.DOCUMENT_INTAKE_PROBE_TOKEN;
+  if (raw === undefined || raw === "") return undefined;
+  if (!PROBE_TOKEN_PATTERN.test(raw)) {
+    throw new StartupRefused(
+      "document-intake configuration refused: DOCUMENT_INTAKE_PROBE_TOKEN is not in the expected form",
+    );
+  }
+  return raw;
+}
 
 /** The C8 wiring: the override, else DOCUMENT_INTAKE_WIRING (read by document-intake's config). */
 function intakeWiringFor(overrides: ContainerOverrides): IntakeWiring {
@@ -352,15 +384,33 @@ export function createContainer(
       ? ratingsSource.groupedRatings()
       : Promise.resolve(fail("SERVICE_UNAVAILABLE", "ratings are not wired yet")),
   );
-  // C8 is the document-intake unit (code-generation Step 50). The contracts stand-in it replaced is
-  // importable only by its own tests until Step 64, so the container no longer wires it; the
-  // unit's beta hand-over comes with its own group (Step 56), and until then it keeps no original.
-  if (intakeWiringFor(overrides) !== "unit") {
-    throw new StartupRefused(
-      "the document-intake stand-in is no longer wired; DOCUMENT_INTAKE_WIRING must be unit",
-    );
-  }
-  const documentIntake: DocumentIntake = createDocumentIntake(overrides.intake).service;
+  // C8 is the document-intake unit (code-generation Steps 50 and 64). Its beta hand-over (Step 56)
+  // goes to test-set-quality's sink, with consent from the BetaConsentLookup stand-in (CN-DI4);
+  // its clean-up job asks the SessionLiveness stand-in, which reads session-privacy's stand-in,
+  // set once that is built below (until then every session is `unavailable`).
+  intakeWiringFor(overrides);
+  const intakeBeta: BetaWiring = betaEnabled
+    ? {
+        enabled: true,
+        sink: overrides.betaSink ?? testSetQuality,
+        consent: new BetaConsentLookupStandIn(overrides.betaConsentFor),
+      }
+    : BETA_OFF;
+  const launchBeta = checkLaunchBeta(config.profile, intakeBeta);
+  if (!launchBeta.ok)
+    throw new StartupRefused(`document-intake refused: ${launchBeta.error.reason}`);
+  const sessionStates: { reader?: SessionStateReader } = {};
+  const intakeUnit = createDocumentIntake({
+    beta: intakeBeta,
+    liveness: new SessionLivenessStandIn({
+      sessionState: (sessionId) => {
+        if (!sessionStates.reader) throw new Error("session-privacy is not wired yet");
+        return sessionStates.reader.sessionState(sessionId);
+      },
+    }),
+    ...overrides.intake,
+  });
+  const documentIntake: DocumentIntake = intakeUnit.service;
   const billAnalysis = createBillAnalysis({
     store,
     vault: new IdentifierVault(ring.value),
@@ -438,6 +488,8 @@ export function createContainer(
     owners,
     ownerDeletionPolicy: overrides.ownerDeletionPolicy,
   });
+  sessionStates.reader = sessionPrivacy;
+  const probeToken = intakeProbeTokenFor(overrides);
   for (const job of [
     sessionPrivacy.idleSweep,
     feedbackInsights.deletionJob,
@@ -446,6 +498,8 @@ export function createContainer(
     // test-set-quality's quarantine sweep, withdrawal retry, render job, promotion settle and
     // export claim (Steps 34, 48 and 50).
     ...testSetQuality.jobs,
+    // document-intake's clean-up job (Step 57, Q11) until case-processing takes it in Bolt 31.
+    intakeUnit.sweep.job(),
   ]) {
     const registered = caseProcessing.runner.register(job);
     if (!registered.ok) throw new StartupRefused("scheduled job could not be registered (BR6.1)");
@@ -456,7 +510,9 @@ export function createContainer(
     tempFiles,
     sessionPrivacy,
     documentIntake,
-    intakeRateCounter: overrides.intakeRateCounter ?? new InMemoryRateCounter(systemClock),
+    intakeUnit,
+    ...(probeToken !== undefined ? { intakeProbeToken: probeToken } : {}),
+    intakeRateCounter: overrides.intakeRateCounter ?? intakeUnit.rateCounter,
     billAnalysis,
     rulesAccess,
     caseProcessing,

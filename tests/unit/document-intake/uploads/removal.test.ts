@@ -242,6 +242,11 @@ describe("deleteSessionData, first form (W15, BR8.4)", () => {
 
   it("declares exactly its registry entries", () => {
     const h = setUp();
-    expect(h.service.listSessionKeyedEntities()).toEqual(["UploadedFile", "DocumentChecklist"]);
+    expect(h.service.listSessionKeyedEntities()).toEqual([
+      "UploadedFile",
+      "UploadedDocument",
+      "IntakeRateCount",
+      "DocumentChecklist",
+    ]);
   });
 });

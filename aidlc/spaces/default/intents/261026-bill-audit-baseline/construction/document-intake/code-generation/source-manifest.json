@@ -1,0 +1,853 @@
+{
+  "stage": "code-generation",
+  "unit": "document-intake",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".github/workflows/checks.yml"
+    },
+    {
+      "path": ".gitignore"
+    },
+    {
+      "path": "app/_skeleton/upload.ts"
+    },
+    {
+      "path": "app/api/beta/reference-codes/route.ts"
+    },
+    {
+      "path": "app/api/beta/reference-codes/shown/route.ts"
+    },
+    {
+      "path": "app/api/pages/[pageId]/skip/route.ts"
+    },
+    {
+      "path": "app/api/probe/session/route.ts"
+    },
+    {
+      "path": "app/api/uploads/[fileId]/keep/route.ts"
+    },
+    {
+      "path": "app/api/uploads/route.ts"
+    },
+    {
+      "path": "contracts/server/errors/registry.ts"
+    },
+    {
+      "path": "contracts/server/errors/result.ts"
+    },
+    {
+      "path": "contracts/server/ids/kinds.ts"
+    },
+    {
+      "path": "contracts/server/jobs/jobDriver.ts"
+    },
+    {
+      "path": "contracts/server/jobs/scheduledJobs.ts"
+    },
+    {
+      "path": "contracts/server/log/events.ts"
+    },
+    {
+      "path": "contracts/server/log/logger.ts"
+    },
+    {
+      "path": "contracts/server/registry/sessionKeyed.ts"
+    },
+    {
+      "path": "contracts/server/renderer/protocol.ts"
+    },
+    {
+      "path": "contracts/server/routes/boundary.ts"
+    },
+    {
+      "path": "contracts/server/routes/errorResponse.ts"
+    },
+    {
+      "path": "contracts/server/routes/passwordBody.ts"
+    },
+    {
+      "path": "contracts/server/routes/probe.ts"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts"
+    },
+    {
+      "path": "contracts/server/schemas/primitives.ts"
+    },
+    {
+      "path": "contracts/server/schemas/requests.ts"
+    },
+    {
+      "path": "contracts/server/schemas/shapes.ts"
+    },
+    {
+      "path": "contracts/server/store/migrate.ts"
+    },
+    {
+      "path": "contracts/standins/betaConsentLookup.ts"
+    },
+    {
+      "path": "contracts/standins/caseProcessing.ts"
+    },
+    {
+      "path": "contracts/standins/container.ts"
+    },
+    {
+      "path": "contracts/standins/devJobDriver.ts"
+    },
+    {
+      "path": "contracts/standins/documentIntake.ts"
+    },
+    {
+      "path": "contracts/standins/familyApi.ts"
+    },
+    {
+      "path": "contracts/standins/sessionLiveness.ts"
+    },
+    {
+      "path": "contracts/types/errors.ts"
+    },
+    {
+      "path": "contracts/types/ids.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/c6.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/units.ts"
+    },
+    {
+      "path": "contracts/types/shapes.ts"
+    },
+    {
+      "path": "eslint.config.mjs"
+    },
+    {
+      "path": "infra/document-intake/README.md"
+    },
+    {
+      "path": "infra/document-intake/roles.sql"
+    },
+    {
+      "path": "infra/document-intake/s3-policies/README.md"
+    },
+    {
+      "path": "infra/document-intake/s3-policies/lifecycle.json"
+    },
+    {
+      "path": "infra/document-intake/s3-policies/web.json"
+    },
+    {
+      "path": "infra/document-intake/s3-policies/worker.json"
+    },
+    {
+      "path": "instrumentation.ts"
+    },
+    {
+      "path": "migrations/document-intake/0001_schema_and_grants.sql"
+    },
+    {
+      "path": "migrations/document-intake/0002_types_and_reading.sql"
+    },
+    {
+      "path": "migrations/document-intake/0003_reupload_and_order.sql"
+    },
+    {
+      "path": "migrations/document-intake/0004_deletion_and_sweep.sql"
+    },
+    {
+      "path": "monitoring/alerts/document-intake.yml"
+    },
+    {
+      "path": "openapi/family-api.json"
+    },
+    {
+      "path": "package-lock.json"
+    },
+    {
+      "path": "package.json"
+    },
+    {
+      "path": "playwright.config.ts"
+    },
+    {
+      "path": "reader/src/layout.ts"
+    },
+    {
+      "path": "reader/src/reader.ts"
+    },
+    {
+      "path": "renderer/Dockerfile"
+    },
+    {
+      "path": "renderer/launcher/hbc-renderer-intake.socket"
+    },
+    {
+      "path": "renderer/launcher/hbc-renderer-intake@.service"
+    },
+    {
+      "path": "renderer/launcher/hbc-renderer.slice"
+    },
+    {
+      "path": "renderer/launcher/hbc-renderer@.service"
+    },
+    {
+      "path": "renderer/launcher/install.sh"
+    },
+    {
+      "path": "renderer/package-lock.json"
+    },
+    {
+      "path": "renderer/package.json"
+    },
+    {
+      "path": "renderer/renderer.lock.json"
+    },
+    {
+      "path": "renderer/src/intake/check.ts"
+    },
+    {
+      "path": "renderer/src/intake/clean.ts"
+    },
+    {
+      "path": "renderer/src/intake/cut.ts"
+    },
+    {
+      "path": "renderer/src/intake/heic.ts"
+    },
+    {
+      "path": "renderer/src/intake/inspect.ts"
+    },
+    {
+      "path": "renderer/src/intake/photos.ts"
+    },
+    {
+      "path": "renderer/src/intake/qpdfLoad.ts"
+    },
+    {
+      "path": "renderer/src/main.ts"
+    },
+    {
+      "path": "scripts/document-intake/check-alerts.ts"
+    },
+    {
+      "path": "scripts/document-intake/make-fixtures.ts"
+    },
+    {
+      "path": "scripts/document-intake/migrate.ts"
+    },
+    {
+      "path": "scripts/document-intake/probe.ts"
+    },
+    {
+      "path": "scripts/document-intake/s3-self-check.mjs"
+    },
+    {
+      "path": "scripts/document-intake/test-s3.mjs"
+    },
+    {
+      "path": "scripts/lib/check-alerts.ts"
+    },
+    {
+      "path": "scripts/openapi/build.ts"
+    },
+    {
+      "path": "scripts/test-set-quality/check-alerts.ts"
+    },
+    {
+      "path": "tests/db/document-intake/byteStore.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/deletion.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/diDbHarness.ts"
+    },
+    {
+      "path": "tests/db/document-intake/group2.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/group3.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/group4Harness.ts"
+    },
+    {
+      "path": "tests/db/document-intake/migrations.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/permits.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/rateCount.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/s3Harness.ts"
+    },
+    {
+      "path": "tests/db/document-intake/store.test.ts"
+    },
+    {
+      "path": "tests/db/document-intake/sweep.test.ts"
+    },
+    {
+      "path": "tests/e2e/document-intake/bolt27.spec.ts"
+    },
+    {
+      "path": "tests/e2e/document-intake/bolt28.spec.ts"
+    },
+    {
+      "path": "tests/e2e/document-intake/bolt29.spec.ts"
+    },
+    {
+      "path": "tests/e2e/document-intake/bolt30.spec.ts"
+    },
+    {
+      "path": "tests/e2e/skeleton/helpers.ts"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/active-content-2-pages-encrypted.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/active-content-2-pages.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/archive.zip"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/final-bill-12-pages-shuffled.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/final-bill-12-pages.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/owner-password-only.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/photo-location.jpg"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/photo-orientation-6.jpg"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/photo-synthetic.heic"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/photo.png"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/photo.webp"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/producer-browser-print.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/producer-form-fields.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/producer-report-writer.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/producer-scanned.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/producer-tagged.pdf"
+    },
+    {
+      "path": "tests/fixtures/synthetic/document-intake/renamed-document.docx"
+    },
+    {
+      "path": "tests/renderer/document-intake/clean.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/heic.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/intakeHarness.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/launcher.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/limits.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/password.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/pdf.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/pdfText.mjs"
+    },
+    {
+      "path": "tests/renderer/document-intake/photos.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/qpdfShim.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/recordingKeys.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/routeTest.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/service.test.ts"
+    },
+    {
+      "path": "tests/renderer/document-intake/unlock.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/documentsInput.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/builder/scenario.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/reading/typeHints.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/coverage.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/journey.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/routes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/uploads.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/operationTables.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/standIns.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/errors.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/primitives.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/registries.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/shapes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/openapi/openapi.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessing.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessingBillModel.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessingReadResults.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/container.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/crossSession.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/devJobDriver.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/documentIntake.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/failurePaths.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/logScan.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/alerts/alerts.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/architecture/boundaries.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/architecture/standInImports.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/checklist/checklist.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/checklist/prompts.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/config/config.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/config/wiring.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/contracts/contracts.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/contracts/group3Contracts.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/contracts/group4Contracts.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/deletion/beta.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/deletion/betaFakes.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/deletion/release.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/deletion/session.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/files/byteStore.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/files/s3ByteStore.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/jobs/sweep.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/marker/marker.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/model/group3Model.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/model/model.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/model/titleWords.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/probe/probe.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/reading/billModelInputs.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/reading/demo.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/reading/reading.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/reading/unlock.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/render/fakeRenderer.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/render/permitsAndClient.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/render/pgPermitsFake.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/render/transports.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/routes/bolt28.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/routes/bolt29.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/routes/bolt30.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/routes/routes.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/startup/startup.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/store/group2Store.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/store/group3Store.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/store/inMemoryStore.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/store/pgClients.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/store/pgStoreFake.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/store/rateCount.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/telemetry/events.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/types/rules.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/types/service.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/uploads/completion.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/uploads/harness.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/uploads/lock.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/uploads/removal.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/uploads/resume.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/uploads/uploads.test.ts"
+    },
+    {
+      "path": "text/catalogue.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/buildBillModel.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/documents.ts"
+    },
+    {
+      "path": "units/bill-analysis/builder/pages.ts"
+    },
+    {
+      "path": "units/bill-analysis/index.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/readPage.ts"
+    },
+    {
+      "path": "units/bill-analysis/reading/recordings.ts"
+    },
+    {
+      "path": "units/document-intake/README.md"
+    },
+    {
+      "path": "units/document-intake/boundary.ts"
+    },
+    {
+      "path": "units/document-intake/checklist/prompts.ts"
+    },
+    {
+      "path": "units/document-intake/config.ts"
+    },
+    {
+      "path": "units/document-intake/deletion/beta.ts"
+    },
+    {
+      "path": "units/document-intake/deletion/codes.ts"
+    },
+    {
+      "path": "units/document-intake/deletion/release.ts"
+    },
+    {
+      "path": "units/document-intake/deletion/session.ts"
+    },
+    {
+      "path": "units/document-intake/files/byteStore.ts"
+    },
+    {
+      "path": "units/document-intake/files/inMemoryByteStore.ts"
+    },
+    {
+      "path": "units/document-intake/files/keys.ts"
+    },
+    {
+      "path": "units/document-intake/files/s3/s3ByteStore.ts"
+    },
+    {
+      "path": "units/document-intake/files/s3/webClient.ts"
+    },
+    {
+      "path": "units/document-intake/files/s3/workerClient.ts"
+    },
+    {
+      "path": "units/document-intake/index.ts"
+    },
+    {
+      "path": "units/document-intake/jobs/expiry.ts"
+    },
+    {
+      "path": "units/document-intake/jobs/sweep.ts"
+    },
+    {
+      "path": "units/document-intake/model/answers.ts"
+    },
+    {
+      "path": "units/document-intake/model/checklist.ts"
+    },
+    {
+      "path": "units/document-intake/model/documentPages.ts"
+    },
+    {
+      "path": "units/document-intake/model/formats.ts"
+    },
+    {
+      "path": "units/document-intake/model/limits.ts"
+    },
+    {
+      "path": "units/document-intake/model/order.ts"
+    },
+    {
+      "path": "units/document-intake/model/passwords.ts"
+    },
+    {
+      "path": "units/document-intake/model/placement.ts"
+    },
+    {
+      "path": "units/document-intake/model/prompts.ts"
+    },
+    {
+      "path": "units/document-intake/model/records.ts"
+    },
+    {
+      "path": "units/document-intake/model/states.ts"
+    },
+    {
+      "path": "units/document-intake/model/titleWords.ts"
+    },
+    {
+      "path": "units/document-intake/model/types.ts"
+    },
+    {
+      "path": "units/document-intake/reading/billModelInputs.ts"
+    },
+    {
+      "path": "units/document-intake/reading/pages.ts"
+    },
+    {
+      "path": "units/document-intake/reading/results.ts"
+    },
+    {
+      "path": "units/document-intake/render/intakeClient.ts"
+    },
+    {
+      "path": "units/document-intake/render/permits.ts"
+    },
+    {
+      "path": "units/document-intake/render/transport.ts"
+    },
+    {
+      "path": "units/document-intake/render/transports/childProcess.ts"
+    },
+    {
+      "path": "units/document-intake/render/transports/container.ts"
+    },
+    {
+      "path": "units/document-intake/render/transports/socket.ts"
+    },
+    {
+      "path": "units/document-intake/render/transports/streams.ts"
+    },
+    {
+      "path": "units/document-intake/startup.ts"
+    },
+    {
+      "path": "units/document-intake/store/inMemoryStore.ts"
+    },
+    {
+      "path": "units/document-intake/store/migrate.ts"
+    },
+    {
+      "path": "units/document-intake/store/pg/arrivals.ts"
+    },
+    {
+      "path": "units/document-intake/store/pg/expiry.ts"
+    },
+    {
+      "path": "units/document-intake/store/pg/permits.ts"
+    },
+    {
+      "path": "units/document-intake/store/pg/pgStore.ts"
+    },
+    {
+      "path": "units/document-intake/store/pg/pool.ts"
+    },
+    {
+      "path": "units/document-intake/store/pg/rateCount.ts"
+    },
+    {
+      "path": "units/document-intake/store/pg/webClient.ts"
+    },
+    {
+      "path": "units/document-intake/store/pg/workerClient.ts"
+    },
+    {
+      "path": "units/document-intake/store/rateCount.ts"
+    },
+    {
+      "path": "units/document-intake/store/store.ts"
+    },
+    {
+      "path": "units/document-intake/telemetry/burst.ts"
+    },
+    {
+      "path": "units/document-intake/telemetry/events.ts"
+    },
+    {
+      "path": "units/document-intake/telemetry/probe.ts"
+    },
+    {
+      "path": "units/document-intake/types/setDocumentType.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/announce.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/chunks.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/complete.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/context.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/list.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/remove.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/service.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/unlock.ts"
+    },
+    {
+      "path": "units/test-set-quality/render/protocol.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/migrate.ts"
+    }
+  ]
+}

@@ -4,7 +4,6 @@
 // `attemptsLeft`. Synthetic values only.
 import type { PageId, SessionId } from "@/contracts/types/ids";
 import { fail, failPasswordWrong } from "@/contracts/server/errors/result";
-import { newId } from "@/contracts/server/ids/newId";
 import { mapFailure } from "@/contracts/server/routes/errorResponse";
 import {
   MAX_PASSWORD_BYTES,
@@ -15,12 +14,8 @@ import {
 } from "@/contracts/server/schemas/operations";
 import { parseInput } from "@/contracts/server/schemas/parse";
 import { Checklist, PAGE_PROMPT_KINDS, PagePrompt } from "@/contracts/server/schemas/shapes";
-import { DocumentIntakeStandIn } from "@/contracts/standins/documentIntake";
 import { FAMILY_API } from "@/contracts/standins/familyApi";
-import { TempFileStore } from "@/contracts/server/store/tempFileStore";
-import { mkdtempSync, rmSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import { DOCUMENT_INTAKE } from "../../contracts/harness/operationTables";
 
 const SESSION = `ses_${"A".repeat(22)}` as SessionId;
 const PAGE = `pag_${"P".repeat(22)}` as PageId;
@@ -88,9 +83,10 @@ describe("recordReadResults input (W9, BR7.1)", () => {
   });
 
   it("names recordPageQuality nowhere in the C8 operations any more", () => {
-    const stand = new DocumentIntakeStandIn({ tempFiles: {} as TempFileStore });
-    expect("recordPageQuality" in stand).toBe(false);
-    expect(typeof stand.recordReadResults).toBe("function");
+    // The compile-time-exhaustive operation table names every C8 method (Step 64: the stand-in
+    // this test once built is deleted).
+    expect("recordPageQuality" in DOCUMENT_INTAKE).toBe(false);
+    expect("recordReadResults" in DOCUMENT_INTAKE).toBe(true);
   });
 });
 
@@ -209,38 +205,5 @@ describe("page prompts (W13 step 4, BR7.5; CN-DI2)", () => {
     expect(code(Checklist, { ...checklist, pagePrompts: [{ fileId: FILE }] })).toBe(
       "VALIDATION_FAILED",
     );
-  });
-});
-
-describe("the contracts stand-in's Group 3 operations", () => {
-  let root: string;
-  let standIn: DocumentIntakeStandIn;
-
-  beforeEach(() => {
-    root = mkdtempSync(path.join(os.tmpdir(), "di-g3-"));
-    standIn = new DocumentIntakeStandIn({ tempFiles: new TempFileStore(root) });
-  });
-  afterEach(() => rmSync(root, { recursive: true, force: true }));
-
-  it("answers NOT_FOUND for a result or a skip of a page it does not hold", async () => {
-    const pageId = newId("PageId");
-    const recorded = await standIn.recordReadResults({
-      sessionId: SESSION,
-      pageId,
-      readState: "read",
-    });
-    expect(!recorded.ok && recorded.error.code).toBe("NOT_FOUND");
-    const skipped = await standIn.skipReupload({ sessionId: SESSION, pageId });
-    expect(!skipped.ok && skipped.error.code).toBe("NOT_FOUND");
-  });
-
-  it("refuses a malformed result as VALIDATION_FAILED", async () => {
-    const answer = await standIn.recordReadResults({
-      sessionId: SESSION,
-      pageId: PAGE,
-      readState: "failed",
-      legibility: 0.3,
-    });
-    expect(!answer.ok && answer.error.code).toBe("VALIDATION_FAILED");
   });
 });

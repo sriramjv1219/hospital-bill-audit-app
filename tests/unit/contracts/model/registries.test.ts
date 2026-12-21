@@ -19,7 +19,12 @@ function owner(entities: string[]): SessionDataOwner {
 
 function fullWiring(): WiredOwners {
   return {
-    "document-intake": owner(["UploadedFile", "DocumentChecklist"]),
+    "document-intake": owner([
+      "UploadedFile",
+      "UploadedDocument",
+      "IntakeRateCount",
+      "DocumentChecklist",
+    ]),
     "bill-analysis": owner(["ExtractionResult", "Case", "CheckRun"]),
     "case-processing": owner(["ProcessingJob"]),
     "findings-report": owner(["Finding", "ReportRevision", "FirstLookSummary"]),
@@ -34,10 +39,19 @@ function fullWiring(): WiredOwners {
 }
 
 describe("session-keyed entity registry", () => {
-  it("has 15 unique entities", () => {
+  it("has 17 unique entities", () => {
     const names = SESSION_KEYED_ENTITIES.map((e) => e.entity);
-    expect(names).toHaveLength(15);
-    expect(new Set(names).size).toBe(15);
+    expect(names).toHaveLength(17);
+    expect(new Set(names).size).toBe(17);
+  });
+
+  it("lists document-intake's four entities, the checklist row last (document-intake Step 51)", () => {
+    expect(entitiesOwnedBy("document-intake")).toEqual([
+      "UploadedFile",
+      "UploadedDocument",
+      "IntakeRateCount",
+      "DocumentChecklist",
+    ]);
   });
 
   it("lists exactly the five feedback-insights entities, with no children (BR4.3, CN-25)", () => {

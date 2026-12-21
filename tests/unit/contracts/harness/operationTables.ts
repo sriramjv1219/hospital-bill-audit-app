@@ -46,39 +46,9 @@ export const DOCUMENT_INTAKE = {
   recordReadResults: false,
   skipReupload: false,
   releaseOriginal: false,
-  deleteSessionData: false,
-} as const satisfies Record<
-  Exclude<MethodNames<DocumentIntake>, "listSessionKeyedEntities">,
-  boolean
->;
-
-/**
- * The document-intake stand-in's operations (its own tests only since document-intake
- * code-generation Step 50, until Step 64 removes it).
- */
-export const DOCUMENT_INTAKE_STAND_IN = {
-  announceFile: false,
-  listFiles: true,
-  removeFile: false,
-  receivedOffset: false,
-  appendChunk: false,
-  completeFile: false,
-  unlockPdf: true,
-  setDocumentType: true,
-  // CN-DI2 (document-intake Step 26): the stand-in answers the bill-model inputs and accepts the
-  // results, so the skeleton's job keeps running; it never flags a file, so Keep is not built.
-  keepFile: true,
-  billModelInputs: false,
-  recordBillModelResults: false,
-  setBillStage: true,
-  checklist: false,
-  pagesToProcess: false,
-  pageImage: false,
-  // CN-DI2 (document-intake Step 39): the stand-in accepts every read result so the skeleton's
-  // job keeps running; it never asks for a re-upload, so a skip is refused, not NOT_IMPLEMENTED.
-  recordReadResults: false,
-  skipReupload: false,
-  releaseOriginal: false,
+  betaReferenceCodes: false,
+  confirmBetaReferenceCodesShown: false,
+  markProbeSession: false,
   deleteSessionData: false,
 } as const satisfies Record<
   Exclude<MethodNames<DocumentIntake>, "listSessionKeyedEntities">,

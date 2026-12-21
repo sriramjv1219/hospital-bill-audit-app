@@ -7,7 +7,8 @@ import { logFault } from "@/contracts/server/log/logger";
  * `runner.runDue(now)` and never waits for the previous call: a long hourly job keeps running in
  * its own call while the next tick still starts the one-minute jobs on time, and the runner itself
  * skips a job whose previous run is still going (BR6.2). case-processing's worker adopts it once
- * hosting is chosen; nothing starts it in the skeleton.
+ * hosting is chosen; until then `instrumentation.ts` starts it in the dev and E2E (`skeleton`)
+ * profile only (contracts/standins/devJobDriver.ts; document-intake Q11 A).
  */
 
 /** What the driver calls: the contracts `JobRunner`, or anything with its `runDue`. */

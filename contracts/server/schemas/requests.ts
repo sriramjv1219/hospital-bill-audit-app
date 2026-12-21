@@ -1,6 +1,12 @@
 import "server-only";
 import { z } from "zod";
-import { calendarDate, ids, sha256Hex } from "@/contracts/server/schemas/primitives";
+import {
+  BetaReferenceCode,
+  calendarDate,
+  ids,
+  MAX_BETA_REFERENCE_CODES,
+  sha256Hex,
+} from "@/contracts/server/schemas/primitives";
 import { BillStage, DocumentType } from "@/contracts/server/schemas/shapes";
 import { STAFF_ROLES } from "@/contracts/server/vocabulary/vocabulary";
 import {
@@ -52,6 +58,14 @@ export const StorageConsentBody = z.strictObject({ keep: z.boolean() });
 
 /** `PUT /api/case/bill-stage` (US2.11). */
 export const BillStageBody = z.strictObject({ billStage: BillStage });
+
+/**
+ * `POST /api/beta/reference-codes/shown`: the closed-beta reference codes family-ui showed
+ * (document-intake W14, BR8.5; CN-DI2). Only these are cleared.
+ */
+export const BetaCodesShownBody = z.strictObject({
+  referenceCodes: z.array(BetaReferenceCode).min(1).max(MAX_BETA_REFERENCE_CODES),
+});
 
 /**
  * `POST /api/uploads`: announce a file. `sizeBytes` has no schema maximum; over

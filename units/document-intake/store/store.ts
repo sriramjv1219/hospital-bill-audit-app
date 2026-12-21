@@ -122,6 +122,28 @@ export interface IntakeTx extends IntakeReader {
   deletePagesOf(fileId: FileId): Promise<void>;
   /** Deletes every record of the session (W15); idempotent. */
   deleteSession(): Promise<void>;
+  /** Marks the session as the external probe's, creating the checklist row if needed (R-06). */
+  markProbeSession(): Promise<void>;
+}
+
+/** What the clean-up job asks for across sessions (W16; reliability-design section 9, step 3). */
+export interface SweepFileQuery {
+  /** Files with bytes whose last write is before this are past the 24-hour cap (BR9.3). */
+  readonly lastWriteBefore: Millis;
+  /** Files `splitting` since before this are stuck (BR9.4). */
+  readonly splitStartedBefore: Millis;
+  /** The most files answered in one run. */
+  readonly limit: number;
+}
+
+/** The clean-up job's reads across sessions (W16). Every write still goes through the session lock. */
+export interface IntakeSweepStore {
+  /** The sessions with any record, oldest first, at most `limit` (reliability-design section 9). */
+  sweepSessions(limit: number): Promise<Result<SessionId[]>>;
+  /** Files past the cap with bytes, stuck cuts, and files with `cleanupPending` (R-04). */
+  sweepFiles(query: SweepFileQuery): Promise<Result<IntakeFile[]>>;
+  /** How many files are in each state, for the files-by-state gauge (observability-design 1). */
+  stateCounts(): Promise<Result<Partial<Record<UploadState, number>>>>;
 }
 
 /** The record store. */

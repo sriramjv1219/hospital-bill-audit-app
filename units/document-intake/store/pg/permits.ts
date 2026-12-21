@@ -91,6 +91,16 @@ export class PgPermits implements RendererPermits, PermitBackend {
     return r.rows[0].n as number;
   }
 
+  /** True while a live lease is held for the file: a renderer call is under way (BR9.4). */
+  async holdsPermit(fileId: FileId): Promise<boolean> {
+    const r = await this.db.pool.query(
+      `SELECT 1 FROM document_intake.renderer_permit
+       WHERE file_id = $1 AND lease_until > clock_timestamp()`,
+      [fileId],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+
   /** The permit rows (the start-up check against DOCUMENT_INTAKE_PERMITS). */
   async rowCount(): Promise<number> {
     const r = await this.db.pool.query(

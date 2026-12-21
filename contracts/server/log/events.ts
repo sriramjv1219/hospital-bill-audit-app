@@ -142,6 +142,15 @@ export const LOG_EVENTS = {
   "document-intake.cut-reverted": "warn",
   "document-intake.deletion": "info",
   "document-intake.permits": "info",
+  // document-intake Bolt 30 (CN-DI2; observability-design sections 1 and 3): one line per sweep
+  // run (counts and duration), the health gauges the sweep sets, files by state, each beta
+  // hand-over's outcome and each external probe result. Counts, labels and durations only: never a
+  // session, file, document or page ID, a reference code, a file name, a password or page text.
+  "document-intake.sweep": "info",
+  "document-intake.gauges": "info",
+  "document-intake.files": "info",
+  "document-intake.beta-handover": "info",
+  "document-intake.probe": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */

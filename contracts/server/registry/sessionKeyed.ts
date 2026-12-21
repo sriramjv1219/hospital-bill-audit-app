@@ -24,6 +24,10 @@ export interface SessionKeyedEntity {
  */
 export const SESSION_KEYED_ENTITIES: readonly SessionKeyedEntity[] = Object.freeze([
   { entity: "UploadedFile", ownerUnit: "document-intake", children: ["Page"] },
+  // document-intake Group 4 (code-generation Step 51): a session's documents and its upload rate
+  // count, deleted with its files; the checklist row is deleted last (security-design section 12).
+  { entity: "UploadedDocument", ownerUnit: "document-intake", children: [] },
+  { entity: "IntakeRateCount", ownerUnit: "document-intake", children: [] },
   { entity: "DocumentChecklist", ownerUnit: "document-intake", children: [] },
   { entity: "ExtractionResult", ownerUnit: "bill-analysis", children: [] },
   {

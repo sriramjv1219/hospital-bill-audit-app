@@ -160,6 +160,32 @@ export interface LogFields {
   revertReason?: string;
   /** What a deletion was for (CN-DI2); kept only when checked. */
   deletionKind?: string;
+  /** Whether a document-intake call came from the external probe (R-06): `yes` or `no`; checked. */
+  intakeProbe?: string;
+  /** A document-intake upload state, for the files-by-state gauge (CN-DI2); checked. */
+  intakeState?: string;
+  /** Sessions the clean-up job deleted in one run (document-intake, CN-DI2). */
+  sessionsDeleted?: number;
+  /** Sessions the clean-up job asked about in one run (CN-DI2). */
+  sessionsExamined?: number;
+  /** Files refused TIMED_OUT at the 24-hour cap in one run (CN-DI2). */
+  filesPastCap?: number;
+  /** Stuck cuts reset in one run (CN-DI2). */
+  cutsReset?: number;
+  /** Files whose `cleanupPending` was finished in one run (R-04; CN-DI2). */
+  cleanupsDone?: number;
+  /** Keys deleted because no record needs them any more, in one run (CN-DI2). */
+  strayKeysDeleted?: number;
+  /** Rate-count rows, renderer tickets and arrival rows expired in one run (CN-DI2). */
+  rowsExpired?: number;
+  /** Age of the oldest byte held, in seconds (CN-DI2, `document_intake_oldest_byte_age_seconds`). */
+  oldestByteAgeS?: number;
+  /** Bytes held in the intake area (CN-DI2, `document_intake_bytes_held`). */
+  bytesHeld?: number;
+  /** The intake area's planned quota in bytes, for the 80% alert (CN-DI2). */
+  quotaBytes?: number;
+  /** Seconds since the previous successful sweep run of this process (CN-DI2). */
+  sinceLastSweepS?: number;
 }
 
 /** The whole-number count fields beside `count` (CN-23, CN-38). */
@@ -188,6 +214,18 @@ const COUNT_FIELDS = [
   "permitWaitMs",
   "pageCount",
   "partCount",
+  // document-intake Group 4 (CN-DI2): the clean-up job's counts and the health gauges.
+  "sessionsDeleted",
+  "sessionsExamined",
+  "filesPastCap",
+  "cutsReset",
+  "cleanupsDone",
+  "strayKeysDeleted",
+  "rowsExpired",
+  "oldestByteAgeS",
+  "bytesHeld",
+  "quotaBytes",
+  "sinceLastSweepS",
 ] as const;
 
 /**
@@ -237,6 +275,9 @@ export const VALIDATED_LABELS = [
   "busyReason",
   "revertReason",
   "deletionKind",
+  // document-intake Group 4 (CN-DI2; R-06): the probe label and the files-by-state gauge.
+  "intakeProbe",
+  "intakeState",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
