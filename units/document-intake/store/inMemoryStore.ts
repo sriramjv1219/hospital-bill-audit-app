@@ -23,6 +23,7 @@ import {
   type IntakeReader,
   type IntakeStore,
   type IntakeTx,
+  type PagePatch,
 } from "@/units/document-intake/store/store";
 
 interface SessionRecords {
@@ -217,6 +218,24 @@ export class InMemoryIntakeStore implements IntakeStore {
           if (!records.files.has(page.fileId)) throw new Error("page of an unknown file");
           records.pages.push(structuredClone(page));
         }
+      },
+      updatePage: async (pageId, patch: PagePatch) => {
+        const index = records.pages.findIndex((p) => p.pageId === pageId);
+        if (index < 0) return undefined;
+        const next: IntakePage = { ...records.pages[index] };
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === undefined) delete (next as unknown as Record<string, unknown>)[key];
+          else (next as unknown as Record<string, unknown>)[key] = value;
+        }
+        records.pages[index] = next;
+        return structuredClone(next);
+      },
+      setBillModelResults: async (results, at) => {
+        records.checklist ??= this.newChecklist(sessionId);
+        records.checklist.duplicatePages = results.duplicatePages.map((p) => ({ ...p }));
+        records.checklist.summaryBillFileIds = [...results.summaryBillFileIds];
+        records.checklist.lastBillModelAt = at;
+        return structuredClone(records.checklist);
       },
       deletePagesOf: async (fileId) => {
         records.pages = records.pages.filter((p) => p.fileId !== fileId);

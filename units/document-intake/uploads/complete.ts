@@ -24,14 +24,9 @@ import {
 } from "@/units/document-intake/files/keys";
 import { answerByState, type StateAnswer } from "@/units/document-intake/model/answers";
 import { checkPageLimit, MAX_PAGES, maxPagesFor } from "@/units/document-intake/model/limits";
-import type {
-  IntakeFile,
-  IntakePage,
-  RefusalCode,
-  TypeSource,
-} from "@/units/document-intake/model/records";
+import type { IntakeFile, IntakePage, RefusalCode } from "@/units/document-intake/model/records";
 import { RECEIVING_STATES } from "@/units/document-intake/model/states";
-import { matchTitleWords } from "@/units/document-intake/model/titleWords";
+import { suggestionSiblings, suggestType } from "@/units/document-intake/model/types";
 import type { CutOutcome } from "@/units/document-intake/render/intakeClient";
 import type { IntakeTx } from "@/units/document-intake/store/store";
 import { burstLabel } from "@/units/document-intake/telemetry/burst";
@@ -165,21 +160,6 @@ async function revert(
   return fail("STORE_UNAVAILABLE", "the file could not be cut now; try again");
 }
 
-/** The suggested type of a cut file (BR6.2): the PDF's words, else the file-name match. */
-function suggestedType(
-  file: IntakeFile,
-  text: string,
-  nameMatch: DocumentType | undefined,
-): { documentType: DocumentType; typeSource: TypeSource } | undefined {
-  if (file.typeCorrectedByUser || file.typeSource === "family") return undefined;
-  if (file.format === "pdf") {
-    const fromWords = matchTitleWords(text);
-    if (fromWords) return { documentType: fromWords, typeSource: "pdf-words" };
-  }
-  if (nameMatch) return { documentType: nameMatch, typeSource: "file-name" };
-  return undefined;
-}
-
 type Commit =
   | { readonly kind: "complete" }
   | { readonly kind: "refuse"; readonly code: RefusalCode }
@@ -221,7 +201,8 @@ async function commitCut(
   }));
   await tx.deletePagesOf(current.fileId);
   await tx.insertPages(newPages);
-  const type = suggestedType(current, outcome.text, nameMatch);
+  // BR6.2: the page-1 text is matched here and dropped with `outcome` (BR1.2).
+  const type = suggestType(current, outcome.text, nameMatch);
   const updated = await tx.updateFile(
     current.fileId,
     {
@@ -234,17 +215,9 @@ async function commitCut(
   );
   if (!updated) return ok({ kind: "moved" });
   // A photo's suggestion applies to every photo of its document the family has not typed (BR6.2).
-  if (type && current.format !== "pdf" && current.documentId) {
-    for (const sibling of await tx.files()) {
-      if (
-        sibling.fileId !== current.fileId &&
-        sibling.documentId === current.documentId &&
-        sibling.uploadState !== "removed" &&
-        !sibling.typeCorrectedByUser &&
-        (sibling.typeSource === "none" || sibling.typeSource === "file-name")
-      ) {
-        await tx.updateFile(sibling.fileId, type);
-      }
+  if (type) {
+    for (const siblingId of suggestionSiblings(current, await tx.files())) {
+      await tx.updateFile(siblingId, type);
     }
   }
   return ok({ kind: "complete" });

@@ -1,7 +1,7 @@
 {
   "stage": "code-generation",
   "unit": "document-intake",
-  "note": "Group 1 part (Bolt 27, Steps 1 to 25). Groups 2 to 4 add their parts; Step 64 writes the full file with every AC, BR and NFR ID. The contracts stand-in stays the container's default until Step 50; the unit runs with DOCUMENT_INTAKE_WIRING=unit.",
+  "note": "Groups 1 and 2 parts (Bolt 27, Steps 1 to 25; Bolt 28, Steps 26 to 38). Groups 3 and 4 add their parts; Step 64 writes the full file with every AC, BR and NFR ID. The contracts stand-in stays the container's default until Step 50; the unit runs with DOCUMENT_INTAKE_WIRING=unit.",
   "groups": {
     "1": {
       "stories": [
@@ -70,6 +70,40 @@
         "NFR20.1",
         "NFR21.1"
       ]
+    },
+    "2": {
+      "stories": [
+        "US2.4",
+        "US2.10"
+      ],
+      "steps": "26 to 38",
+      "ids": [
+        "AC2.4.1",
+        "AC2.4.2",
+        "AC2.4.3",
+        "AC2.10.1",
+        "AC2.10.2",
+        "AC2.10.3",
+        "AC2.10.4",
+        "AC2.10.5",
+        "BR3.9",
+        "BR6.1",
+        "BR6.3",
+        "BR6.4",
+        "BR6.5",
+        "BR6.6",
+        "BR6.7",
+        "BR7.6",
+        "BR11.1",
+        "BR11.2",
+        "NFR11.1",
+        "NFR16.1"
+      ],
+      "logic_digest": {
+        "before": "12162b7223e788560bac2d0cc96e7aa56cbe76806a09089c389a8df6c78e5736",
+        "after": "84463d0d0b0e9579162ef34cb1e94933edf26b6c4358bd986fee86fd293888bf",
+        "accuracy_run_required_before_go_live": true
+      }
     }
   },
   "upstream_ids": [
@@ -130,12 +164,31 @@
     "NFR18.1",
     "NFR18.4",
     "NFR20.1",
-    "NFR21.1"
+    "NFR21.1",
+    "AC2.4.1",
+    "AC2.4.2",
+    "AC2.4.3",
+    "AC2.10.1",
+    "AC2.10.2",
+    "AC2.10.3",
+    "AC2.10.4",
+    "AC2.10.5",
+    "BR3.9",
+    "BR6.1",
+    "BR6.3",
+    "BR6.4",
+    "BR6.5",
+    "BR6.6",
+    "BR6.7",
+    "BR7.6",
+    "BR11.1",
+    "BR11.2",
+    "NFR16.1"
   ],
   "counts": {
-    "acceptance_criteria": 12,
-    "nfr": 23,
-    "rules": 23
+    "acceptance_criteria": 20,
+    "nfr": 24,
+    "rules": 33
   },
   "coverage": [
     {
@@ -925,17 +978,6 @@
       ]
     },
     {
-      "id": "NFR11.1",
-      "status": "OK",
-      "target": "units/document-intake/uploads/chunks.ts",
-      "targets": [
-        "units/document-intake/uploads/chunks.ts"
-      ],
-      "tests": [
-        "tests/unit/document-intake/uploads/uploads.test.ts"
-      ]
-    },
-    {
       "id": "NFR11.2",
       "status": "OK",
       "target": "contracts/server/routes/chunkBody.ts",
@@ -998,6 +1040,287 @@
       ],
       "tests": [
         "tests/unit/document-intake/architecture/boundaries.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.4.1",
+      "status": "OK",
+      "rules": [
+        "BR6.1",
+        "BR6.2"
+      ],
+      "target": "units/document-intake/model/types.ts",
+      "targets": [
+        "units/document-intake/model/types.ts",
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/uploads/list.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/rules.test.ts",
+        "tests/unit/document-intake/types/service.test.ts",
+        "tests/e2e/document-intake/bolt28.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.4.2",
+      "status": "OK",
+      "rules": [
+        "BR6.4",
+        "BR11.1",
+        "BR11.2"
+      ],
+      "target": "units/document-intake/types/setDocumentType.ts",
+      "targets": [
+        "units/document-intake/types/setDocumentType.ts",
+        "units/document-intake/reading/billModelInputs.ts",
+        "contracts/standins/caseProcessing.ts",
+        "units/bill-analysis/builder/buildBillModel.ts",
+        "contracts/standins/familyApi.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/service.test.ts",
+        "tests/unit/document-intake/reading/billModelInputs.test.ts",
+        "tests/unit/bill-analysis/builder/documentsInput.test.ts",
+        "tests/unit/contracts/standins/caseProcessingBillModel.test.ts",
+        "tests/unit/document-intake/routes/bolt28.test.ts",
+        "tests/e2e/document-intake/bolt28.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.4.3",
+      "status": "Deferred",
+      "rules": [
+        "BR6.5"
+      ],
+      "note": "Keep (POST /uploads/{fileId}/keep), the kept flag and the BR6.5 rule are built; the flag is set from the reader's contentFound in Group 3 (Bolt 29, Steps 39 onward), when recordReadResults brings the reading results.",
+      "target": "units/document-intake/types/setDocumentType.ts",
+      "targets": [
+        "units/document-intake/types/setDocumentType.ts",
+        "units/document-intake/model/types.ts",
+        "migrations/document-intake/0002_types_and_reading.sql"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/service.test.ts",
+        "tests/unit/document-intake/types/rules.test.ts",
+        "tests/unit/document-intake/routes/bolt28.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.10.1",
+      "status": "OK",
+      "rules": [
+        "BR3.2",
+        "BR3.3"
+      ],
+      "target": "units/document-intake/uploads/chunks.ts",
+      "targets": [
+        "units/document-intake/uploads/chunks.ts",
+        "contracts/standins/familyApi.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/resume.test.ts",
+        "tests/unit/document-intake/routes/bolt28.test.ts",
+        "tests/e2e/document-intake/bolt28.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.10.2",
+      "status": "N/A",
+      "note": "family-ui (U8) loads the upload screen; no server behaviour in document-intake."
+    },
+    {
+      "id": "AC2.10.3",
+      "status": "N/A",
+      "note": "family-ui (U8) shows the paused state; document-intake answers the offset (AC2.10.1)."
+    },
+    {
+      "id": "AC2.10.4",
+      "status": "OK",
+      "rules": [
+        "BR3.9"
+      ],
+      "target": "units/document-intake/uploads/list.ts",
+      "targets": [
+        "units/document-intake/uploads/list.ts",
+        "units/document-intake/uploads/chunks.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/resume.test.ts",
+        "tests/unit/document-intake/routes/bolt28.test.ts",
+        "tests/e2e/document-intake/bolt28.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.10.5",
+      "status": "N/A",
+      "note": "family-ui (U8) writes and announces each file's status."
+    },
+    {
+      "id": "BR3.9",
+      "status": "OK",
+      "target": "units/document-intake/uploads/list.ts",
+      "targets": [
+        "units/document-intake/uploads/list.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/resume.test.ts",
+        "tests/unit/document-intake/routes/bolt28.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.1",
+      "status": "OK",
+      "target": "units/document-intake/model/types.ts",
+      "targets": [
+        "units/document-intake/model/types.ts",
+        "contracts/server/schemas/shapes.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/rules.test.ts",
+        "tests/unit/document-intake/types/service.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.3",
+      "status": "Deferred",
+      "note": "refineFromTitles is built and tested; it runs on the reading results in Group 3 (Bolt 29, Steps 39 onward), when recordReadResults brings the reading results.",
+      "target": "units/document-intake/model/types.ts",
+      "targets": [
+        "units/document-intake/model/types.ts",
+        "reader/src/layout.ts",
+        "units/bill-analysis/reading/readPage.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/rules.test.ts",
+        "tests/unit/bill-analysis/reading/typeHints.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.4",
+      "status": "OK",
+      "target": "units/document-intake/types/setDocumentType.ts",
+      "targets": [
+        "units/document-intake/types/setDocumentType.ts",
+        "units/document-intake/model/types.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/rules.test.ts",
+        "tests/unit/document-intake/types/service.test.ts",
+        "tests/unit/document-intake/store/group2Store.test.ts",
+        "tests/db/document-intake/group2.test.ts",
+        "tests/unit/document-intake/routes/bolt28.test.ts",
+        "tests/e2e/document-intake/bolt28.spec.ts"
+      ]
+    },
+    {
+      "id": "BR6.5",
+      "status": "Deferred",
+      "note": "looksNotHospital and Keep are built; the flag is set in Group 3 (Bolt 29, Steps 39 onward), when recordReadResults brings the reading results.",
+      "target": "units/document-intake/model/types.ts",
+      "targets": [
+        "units/document-intake/model/types.ts",
+        "units/document-intake/types/setDocumentType.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/rules.test.ts",
+        "tests/unit/document-intake/types/service.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.6",
+      "status": "Deferred",
+      "note": "needsConfirmType is built; the confirm-type prompt comes with the checklist prompts in Group 3 (Bolt 29, Steps 39 onward), when recordReadResults brings the reading results.",
+      "target": "units/document-intake/model/types.ts",
+      "targets": [
+        "units/document-intake/model/types.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/rules.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.7",
+      "status": "OK",
+      "target": "units/document-intake/model/titleWords.ts",
+      "targets": [
+        "units/document-intake/model/titleWords.ts",
+        "units/document-intake/model/types.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/types/rules.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.6",
+      "status": "Deferred",
+      "note": "The duplicate pairs and summary-bill files are answered by buildBillModel and stored by recordBillModelResults; their prompts come in Group 3 (Bolt 29, Steps 39 onward), when recordReadResults brings the reading results.",
+      "target": "units/document-intake/reading/billModelInputs.ts",
+      "targets": [
+        "units/document-intake/reading/billModelInputs.ts",
+        "units/bill-analysis/builder/pages.ts",
+        "units/bill-analysis/builder/buildBillModel.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/billModelInputs.test.ts",
+        "tests/unit/bill-analysis/builder/documentsInput.test.ts",
+        "tests/db/document-intake/group2.test.ts"
+      ]
+    },
+    {
+      "id": "BR11.1",
+      "status": "OK",
+      "target": "units/document-intake/reading/billModelInputs.ts",
+      "targets": [
+        "units/document-intake/reading/billModelInputs.ts",
+        "contracts/standins/caseProcessing.ts",
+        "units/bill-analysis/builder/buildBillModel.ts",
+        "units/bill-analysis/builder/documents.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/billModelInputs.test.ts",
+        "tests/unit/bill-analysis/builder/documentsInput.test.ts",
+        "tests/unit/contracts/standins/caseProcessingBillModel.test.ts"
+      ]
+    },
+    {
+      "id": "BR11.2",
+      "status": "OK",
+      "target": "contracts/standins/caseProcessing.ts",
+      "targets": [
+        "contracts/standins/caseProcessing.ts",
+        "units/document-intake/reading/billModelInputs.ts"
+      ],
+      "tests": [
+        "tests/unit/contracts/standins/caseProcessingBillModel.test.ts",
+        "tests/unit/document-intake/reading/billModelInputs.test.ts"
+      ]
+    },
+    {
+      "id": "NFR11.1",
+      "status": "OK",
+      "note": "Group 2 hardening (Step 33): a failed write or raise clears only its own write mark.",
+      "target": "units/document-intake/uploads/chunks.ts",
+      "targets": [
+        "units/document-intake/uploads/chunks.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/uploads/uploads.test.ts",
+        "tests/unit/document-intake/uploads/resume.test.ts"
+      ]
+    },
+    {
+      "id": "NFR16.1",
+      "status": "Deferred",
+      "note": "The reader's layout rule for printedTitle and contentFound changed (CN-DI1) and the check-logic digest is now 84463d0d0b0e9579162ef34cb1e94933edf26b6c4358bd986fee86fd293888bf (was 12162b7223e788560bac2d0cc96e7aa56cbe76806a09089c389a8df6c78e5736). An accuracy run on the Labelled Test Set must pass before this goes live; none was run in Bolt 28.",
+      "target": "reader/src/layout.ts",
+      "targets": [
+        "reader/src/layout.ts",
+        "reader/src/reader.ts",
+        "units/bill-analysis/builder/buildBillModel.ts"
+      ],
+      "tests": [
+        "tests/unit/bill-analysis/reading/typeHints.test.ts",
+        "tests/unit/bill-analysis/builder/documentsInput.test.ts"
       ]
     }
   ]

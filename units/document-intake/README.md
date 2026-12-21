@@ -10,23 +10,34 @@ environment.
 
 ## Build state
 
-Group 1 of the code generation plan (Bolt 27: the bill stage, real uploads and limits, the stores,
-the renderer permits and the renderer's intake modes) is built:
+Groups 1 and 2 of the code generation plan are built. Group 1 (Bolt 27): the bill stage, real
+uploads and limits, the stores, the renderer permits and the renderer's intake modes. Group 2
+(Bolt 28): document types, resumable uploads and CN-DI1.
 
 | Part                                                                                   | Folder       |
 | -------------------------------------------------------------------------------------- | ------------ |
 | Configuration, the credential refusal and the C8 wiring switch                         | `config.ts`  |
 | Pure data model: states, limits, formats, answers by state, placement, title words     | `model/`     |
+| Pure type rules (BR6.1 to BR6.7): suggestion, correction scope, titles, Keep, confirm  | `model/`     |
 | Record store port, in-memory store, PostgreSQL store, permits, arrivals and rate count | `store/`     |
 | Byte store port, keys, in-memory byte store, S3 adapter                                | `files/`     |
 | Renderer permits, the intake renderer client and its three transports                  | `render/`    |
 | Bill stage, announce, chunks, completion, removal, listing, session deletion, service  | `uploads/`   |
+| The family's type correction by scope, and Keep (W6, W7 step 3)                        | `types/`     |
+| The bill model's inputs and results for case-processing (W11; CN-DI1)                  | `reading/`   |
 | Closed-list log lines and the burst label                                              | `telemetry/` |
 | The dev and E2E profile `createDocumentIntake` (the unit's composition point)          | `index.ts`   |
 
-Answering NOT_IMPLEMENTED until their group: `unlockPdf` (Group 2), `setDocumentType` (Group 2),
-`pagesToProcess`, `pageImage`, `recordPageQuality` and `releaseOriginal` (Group 3). The beta
-hand-over, the clean-up job and the full checklist come with later groups.
+Answering NOT_IMPLEMENTED until Group 3: `unlockPdf`, `pagesToProcess`, `pageImage`,
+`recordPageQuality` and `releaseOriginal`. The not-a-hospital-document flag, the refinement from
+printed titles and the confirm-type prompt are built as rules and run on the reading results that
+Group 3 brings. The beta hand-over, the clean-up job and the full checklist come with later groups.
+
+CN-DI1 changed the reader's layout rule (`reader/src/layout.ts`: `printedTitle` on page 1 and
+`contentFound`) and bill-analysis's builder, so the check-logic digest moved from
+`12162b7223e788560bac2d0cc96e7aa56cbe76806a09089c389a8df6c78e5736` to
+`84463d0d0b0e9579162ef34cb1e94933edf26b6c4358bd986fee86fd293888bf`. An accuracy run on the
+Labelled Test Set must pass before this change goes live (NFR16.1); none has been run.
 
 ## The stand-in stays the default until Step 50
 

@@ -37,6 +37,32 @@ export interface LayoutResult {
   totals: ReadValueOut[];
   dischargeSummaryFields: ReadValueOut[];
   unreadLines: { position: { page: number; box: Box }; reason: string }[];
+  /**
+   * The heading printed at the top of the page (CN-DI1): the plain text rows above the first
+   * field, table, total or page marker, joined, at most 80 characters. Set on page 1 only.
+   */
+  printedTitle?: string;
+  /** Whether any field, table line, total or page marker of a hospital document was found. */
+  contentFound: boolean;
+}
+
+/** The longest printed title a reading carries (CN-DI1). */
+export const MAX_TITLE_CHARS = 80;
+
+/**
+ * Joins heading rows into a title of at most 80 characters: whole rows while they fit, else the
+ * first row cut at 80. Rows without a letter are left out.
+ */
+export function titleOf(rows: readonly string[]): string | undefined {
+  const lettered = rows.map((r) => r.replace(/\s+/g, " ").trim()).filter((r) => /\p{L}/u.test(r));
+  if (lettered.length === 0) return undefined;
+  let title = lettered[0].slice(0, MAX_TITLE_CHARS).trim();
+  for (const row of lettered.slice(1)) {
+    const next = `${title} ${row}`;
+    if (next.length > MAX_TITLE_CHARS) break;
+    title = next;
+  }
+  return title.length > 0 ? title : undefined;
 }
 
 const normalise = (label: string) => label.toLowerCase().replace(/\s+/g, " ").trim();
@@ -212,29 +238,40 @@ export function layoutPage(
     totals: [],
     dischargeSummaryFields: [],
     unreadLines: [],
+    contentFound: false,
   };
   let columns: { field: string; x: number }[] | undefined;
+  // The heading block: plain rows before anything structured is met (CN-DI1).
+  const heading: string[] = [];
+  let inHeading = true;
+  const structured = () => {
+    inHeading = false;
+  };
 
   for (const row of rowsOf(tokens)) {
     const cells = cellsOf(row);
     const headings = cells.map((c) => COLUMN_LABELS[normalise(c.text)]);
     if (headings.filter(Boolean).length >= 3) {
+      structured();
       columns = cells.flatMap((c, i) => (headings[i] ? [{ field: headings[i], x: c.box.x }] : []));
       continue;
     }
     const marker = cells.length === 1 ? PAGE_MARKER.exec(cells[0].text.trim()) : null;
     if (marker) {
+      structured();
       result.pageOfPage = { current: Number(marker[1]), total: Number(marker[2]) };
       continue;
     }
     const totalField = TOTAL_LABELS[normalise(cells[0].text)];
     const lastCell = cells[cells.length - 1];
     if (totalField && cells.length >= 2 && AMOUNT.test(lastCell.text)) {
+      structured();
       result.totals.push(value(totalField, lastCell.text, lastCell));
       continue;
     }
     const labelled = cells.map((c) => LABELLED.exec(c.text));
     if (labelled.some(Boolean) && labelled.every((m, i) => m || cells[i].text.trim() === "")) {
+      structured();
       labelled.forEach((match, i) => {
         if (!match) return;
         const label = normalise(match[1]);
@@ -246,6 +283,7 @@ export function layoutPage(
       continue;
     }
     if (columns && cells.length >= 2 && cells.some((c) => AMOUNT.test(c.text))) {
+      structured();
       const box = rowBox(cells);
       const meanConfidence = cells.reduce((sum, c) => sum + c.confidence, 0) / cells.length;
       if (page.unreadBelow !== undefined && meanConfidence < page.unreadBelow) {
@@ -259,7 +297,20 @@ export function layoutPage(
         return value(column.field, cell.text, cell);
       });
       result.lineItems.push({ cells: lineCells, position: toPosition(box) });
+      continue;
     }
+    if (inHeading) heading.push(cells.map((c) => c.text).join(" "));
+  }
+  result.contentFound =
+    result.headerFields.length > 0 ||
+    result.dischargeSummaryFields.length > 0 ||
+    result.lineItems.length > 0 ||
+    result.totals.length > 0 ||
+    result.unreadLines.length > 0 ||
+    result.pageOfPage !== undefined;
+  if (page.pageNumber === 1) {
+    const title = titleOf(heading);
+    if (title) result.printedTitle = title;
   }
   return result;
 }

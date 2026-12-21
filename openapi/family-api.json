@@ -1649,9 +1649,9 @@
     },
     "/uploads/{fileId}/type": {
       "put": {
-        "summary": "Correct a file's document type (FR4.5).",
+        "summary": "Correct a file's document type (FR4.5, BR6.4): scope `document` (the default for a photo) sets every photo of its document, `file` this file only; a PDF is always set alone.",
         "operationId": "putUploadsFileIdType",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "parameters": [
           {
             "name": "fileId",
@@ -1673,8 +1673,29 @@
                 "properties": {
                   "documentType": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
+                    "enum": [
+                      "final-bill",
+                      "interim-bill",
+                      "summary-bill",
+                      "pharmacy-bill",
+                      "consumable-bill",
+                      "unclassified-bill",
+                      "implant-invoice",
+                      "implant-sticker",
+                      "estimate",
+                      "package-letter",
+                      "discharge-summary",
+                      "payment-receipt",
+                      "investigation-report",
+                      "not-a-hospital-document"
+                    ]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "document",
+                      "file"
+                    ]
                   }
                 },
                 "required": [
@@ -1687,7 +1708,7 @@
         },
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "type set as the family's choice"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -1700,7 +1721,17 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -1711,6 +1742,110 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads/{fileId}/keep": {
+      "post": {
+        "summary": "Keep on the \"not a hospital document\" prompt; the file stays in the check (BR6.5).",
+        "operationId": "postUploadsFileIdKeep",
+        "x-skeleton": "implemented",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 26,
+              "pattern": "^fil_[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "kept"
+          },
+          "401": {
+            "description": "SESSION_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {

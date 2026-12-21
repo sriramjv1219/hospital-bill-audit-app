@@ -29,10 +29,11 @@ import {
  * STORE_UNAVAILABLE (outcome `busy`). Conditional updates name the state and the split attempt.
  * No raw database error leaves this module: a failed statement answers STORE_UNAVAILABLE.
  *
- * Migration 0001 holds the Group 1 columns, the suggested type and its source among them. Fields
- * of later groups (the family's type choices, reading, order, deletion results) read as their
- * defaults here; a patch that sets one is refused until the migration that adds its column (0002
- * to 0004) and its mapping are built.
+ * Migration 0001 holds the Group 1 columns, the suggested type and its source among them; 0002
+ * adds the family's type choices, a page's reading results and the bill model's results. Fields
+ * of later groups (re-uploads, order, deletion results) read as their defaults here; a patch that
+ * sets one is refused until the migration that adds its column (0003, 0004) and its mapping are
+ * built.
  */
 
 const FILE_COLUMNS: Readonly<Record<string, string>> = {
@@ -53,6 +54,16 @@ const FILE_COLUMNS: Readonly<Record<string, string>> = {
   documentType: "document_type",
   typeSource: "type_source",
   cleanupPending: "cleanup_pending",
+  typeCorrectedByUser: "type_corrected_by_user",
+  notAHospitalDocument: "not_a_hospital_document",
+  keptByFamily: "kept_by_family",
+};
+const PAGE_COLUMNS: Readonly<Record<string, string>> = {
+  readState: "read_state",
+  legibility: "legibility",
+  printedPage: "printed_page",
+  printedTotal: "printed_total",
+  contentFound: "content_found",
 };
 const INSTANT_FIELDS = new Set([
   "splitStartedAt",
@@ -85,9 +96,9 @@ function fileFrom(row: Row): IntakeFile {
     pageCount: optional(row.page_count),
     documentType: row.document_type,
     typeSource: row.type_source,
-    typeCorrectedByUser: false,
-    notAHospitalDocument: false,
-    keptByFamily: false,
+    typeCorrectedByUser: row.type_corrected_by_user,
+    notAHospitalDocument: row.not_a_hospital_document,
+    keptByFamily: row.kept_by_family,
     replacesPageId: optional(row.replaces_page_id),
     announcedAt: row.announced_at,
     lastWriteAt: row.last_write_at,
@@ -109,8 +120,9 @@ function checklistFrom(row: Row): IntakeChecklist {
     sessionId: row.session_id,
     billStage: optional(row.bill_stage),
     billStageSetAt: optional(row.bill_stage_set_at),
-    summaryBillFileIds: [],
-    duplicatePages: [],
+    summaryBillFileIds: (row.summary_bill_file_ids as FileId[] | null) ?? [],
+    duplicatePages: (row.duplicate_pages as IntakeChecklist["duplicatePages"] | null) ?? [],
+    lastBillModelAt: optional(row.last_bill_model_at),
     deletionStartedAt: optional(row.deletion_started_at),
   };
   for (const key of Object.keys(checklist)) if (checklist[key] === undefined) delete checklist[key];
@@ -128,14 +140,20 @@ function documentFrom(row: Row): IntakeDocument {
 }
 
 function pageFrom(row: Row): IntakePage {
-  return {
+  const page: Record<string, unknown> = {
     pageId: row.page_id as PageId,
     fileId: row.file_id as FileId,
     pageNumber: row.page_number as number,
-    readState: "waiting",
+    readState: row.read_state,
+    legibility: optional(row.legibility),
+    printedPage: optional(row.printed_page),
+    printedTotal: optional(row.printed_total),
+    contentFound: optional(row.content_found),
     reuploadRequested: false,
     reuploadSkipped: false,
   };
+  for (const key of Object.keys(page)) if (page[key] === undefined) delete page[key];
+  return page as unknown as IntakePage;
 }
 
 const at = (ms: number | undefined) => (ms === undefined ? null : new Date(ms));
@@ -416,6 +434,47 @@ export class PgIntakeStore implements IntakeStore {
           );
           if (r.rowCount !== 1) throw new Error("page of an unknown file");
         }
+      },
+      updatePage: async (pageId, patch) => {
+        const sets: string[] = [];
+        const values: unknown[] = [sessionId, pageId];
+        for (const [key, value] of Object.entries(patch)) {
+          const column = PAGE_COLUMNS[key];
+          if (!column) throw new Error(`the field ${key} has no column before its migration`);
+          values.push(value === undefined ? null : value);
+          sets.push(`${column} = $${values.length}`);
+        }
+        const r = await client.query(
+          sets.length > 0
+            ? `UPDATE document_intake.page SET ${sets.join(", ")}
+               WHERE session_id = $1 AND page_id = $2 RETURNING *`
+            : "SELECT * FROM document_intake.page WHERE session_id = $1 AND page_id = $2",
+          values,
+        );
+        return r.rows[0] ? pageFrom(r.rows[0]) : undefined;
+      },
+      setBillModelResults: async (results, when) => {
+        const r = await client.query(
+          `INSERT INTO document_intake.document_checklist
+             (checklist_id, session_id, duplicate_pages, summary_bill_file_ids, last_bill_model_at)
+           VALUES ($1, $2, $3::jsonb, $4::text[], $5)
+           ON CONFLICT (session_id) DO UPDATE SET duplicate_pages = $3::jsonb,
+             summary_bill_file_ids = $4::text[], last_bill_model_at = $5
+           RETURNING *`,
+          [
+            newId("ChecklistId"),
+            sessionId,
+            JSON.stringify(
+              results.duplicatePages.map((p) => ({
+                copyPageId: p.copyPageId,
+                keptPageId: p.keptPageId,
+              })),
+            ),
+            [...results.summaryBillFileIds],
+            at(when),
+          ],
+        );
+        return checklistFrom(r.rows[0]);
       },
       deletePagesOf: async (fileId) => {
         await client.query(

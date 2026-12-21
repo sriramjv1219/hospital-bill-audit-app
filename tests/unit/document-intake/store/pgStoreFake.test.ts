@@ -53,6 +53,10 @@ const fileRow = {
   document_type: "unclassified-bill",
   type_source: "none",
   cleanup_pending: false,
+  // Migration 0002 (Group 2).
+  type_corrected_by_user: false,
+  not_a_hospital_document: false,
+  kept_by_family: false,
 };
 
 type Handler = (text: string, values: unknown[]) => unknown;
@@ -177,7 +181,7 @@ describe("PgIntakeStore with a scripted client", () => {
           ],
         };
       if (t.includes("FROM document_intake.page"))
-        return { rows: [{ page_id: PAGE, file_id: F, page_number: 1 }] };
+        return { rows: [{ page_id: PAGE, file_id: F, page_number: 1, read_state: "waiting" }] };
       return undefined;
     });
     const r = await store.read(S, async (reader) => {
@@ -379,7 +383,7 @@ describe("PgIntakeStore with a scripted client", () => {
     expect(seen[1].text).toContain("SELECT * FROM document_intake.uploaded_file");
 
     const refused = await store.withSessionLock(S, {}, async (tx) =>
-      ok(await tx.updateFile(F, { typeCorrectedByUser: true } as never)),
+      ok(await tx.updateFile(F, { betaReferenceCode: "SYN123" } as never)),
     );
     expect(refused).toEqual(fail("STORE_UNAVAILABLE", "store call failed"));
   });

@@ -3,7 +3,7 @@
 // read or written: it answers as absent, and the caller answers NOT_FOUND.
 import "@/units/document-intake/boundary";
 import type { Result } from "@/contracts/types/errors";
-import type { FileId, SessionId } from "@/contracts/types/ids";
+import type { FileId, PageId, SessionId } from "@/contracts/types/ids";
 import type { BillStage } from "@/contracts/types/shapes";
 import type {
   IntakeChecklist,
@@ -39,6 +39,20 @@ export type FilePatch = Partial<
     | "chunkCount"
   >
 >;
+
+/**
+ * The reading fields of a page a write may change (migration 0002; BR7.1). The re-upload and order
+ * fields follow with their migration (0003).
+ */
+export type PagePatch = Partial<
+  Pick<IntakePage, "readState" | "legibility" | "printedPage" | "printedTotal" | "contentFound">
+>;
+
+/** What the bill-model step answered, as `recordBillModelResults` keeps it (W11 step 2). */
+export interface BillModelResults {
+  readonly duplicatePages: IntakeChecklist["duplicatePages"];
+  readonly summaryBillFileIds: IntakeChecklist["summaryBillFileIds"];
+}
 
 /** When a conditional update applies: the file must be in one of these states and at this attempt. */
 export interface FileCondition {
@@ -81,6 +95,13 @@ export interface IntakeTx extends IntakeReader {
   ): Promise<IntakeFile | undefined>;
   insertDocument(document: IntakeDocument): Promise<void>;
   insertPages(pages: readonly IntakePage[]): Promise<void>;
+  /** Changes a page's reading fields, answering the changed page, or `undefined` when absent. */
+  updatePage(pageId: PageId, patch: PagePatch): Promise<IntakePage | undefined>;
+  /**
+   * Replaces the bill model's duplicate pairs and summary-bill files and sets `lastBillModelAt`,
+   * creating the checklist row if needed (W11 step 2).
+   */
+  setBillModelResults(results: BillModelResults, at: Millis): Promise<IntakeChecklist>;
   deletePagesOf(fileId: FileId): Promise<void>;
   /** Deletes every record of the session (W15); idempotent. */
   deleteSession(): Promise<void>;

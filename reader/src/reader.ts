@@ -41,6 +41,9 @@ function reading(
       totals: layout.totals,
       dischargeSummaryFields: layout.dischargeSummaryFields,
       unreadLines: layout.unreadLines,
+      // CN-DI1: the page-1 heading and whether hospital content was found, for document-intake.
+      ...(layout.printedTitle ? { printedTitle: layout.printedTitle } : {}),
+      contentFound: layout.contentFound,
     },
   };
 }

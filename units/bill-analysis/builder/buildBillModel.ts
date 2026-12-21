@@ -1,7 +1,18 @@
 import "server-only";
 import type { Result } from "@/contracts/types/errors";
-import type { BillDocumentId, CaseId, LineId, SessionId } from "@/contracts/types/ids";
-import type { BuildBillModelInput } from "@/contracts/types/interfaces/units";
+import type {
+  BillDocumentId,
+  CaseId,
+  DocumentId,
+  FileId,
+  LineId,
+  SessionId,
+} from "@/contracts/types/ids";
+import type {
+  BuildBillModelAnswer,
+  BuildBillModelInput,
+  DuplicatePagePair,
+} from "@/contracts/types/interfaces/units";
 import type { ConsistencyIssue } from "@/contracts/types/shapes";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { newId } from "@/contracts/server/ids/newId";
@@ -153,6 +164,35 @@ function readTexts(list: readonly { readonly value?: string }[] | undefined): st
   return (list ?? []).flatMap((v) => (v.value !== undefined ? [v.value] : []));
 }
 
+/**
+ * The readings as document-intake now sees them (CN-DI1; document-intake BR11.1): with `documents`
+ * given, a removed file's readings are left out and each listed file takes its listed type in
+ * place of the one recorded at reading; the map gives each listed file's document. Without it the
+ * readings are used as recorded.
+ */
+export function currentReadings(
+  readings: readonly ExtractionRecord[],
+  documents: BuildBillModelInput["documents"],
+): { readings: ExtractionRecord[]; documentOf?: Map<FileId, DocumentId> } {
+  if (!documents) return { readings: [...readings] };
+  const listed = new Map(documents.map((d) => [d.fileId, d]));
+  const documentOf = new Map<FileId, DocumentId>();
+  for (const d of documents) if (!d.removed) documentOf.set(d.fileId, d.documentId);
+  const current = readings.flatMap((record) => {
+    const entry = listed.get(record.fileId);
+    if (!entry) return [record];
+    if (entry.removed) return [];
+    return [{ ...record, documentType: entry.documentType }];
+  });
+  return { readings: current, documentOf };
+}
+
+/** What one composition gives: the model, and the duplicate pairs it found (CN-DI1). */
+interface Composed {
+  readonly model: BillModel;
+  readonly duplicatePages: DuplicatePagePair[];
+}
+
 /** Builds the whole model in memory from the readings, the snapshot and the previous model. */
 async function compose(
   deps: BuildDeps,
@@ -162,15 +202,19 @@ async function compose(
   index: CatalogueIndex,
   settings: AnalysisSettings,
   terms: Pick<ReferenceItems, "procedureTerms" | "diagnosisTerms"> = {},
-): Promise<Result<BillModel>> {
+): Promise<Result<Composed>> {
   const sessionId = input.sessionId;
   const caseId = previous?.case.caseId ?? newId("CaseId");
   const tolerance = settings.calculationTolerancePaise;
 
-  // Steps 2 to 4: pages in order, duplicate pages, documents.
-  const pages = orderPages(readings);
+  // Steps 2 to 4: pages in order, duplicate pages, documents (by document-intake's documents
+  // when it listed them, CN-DI1).
+  const current = currentReadings(readings, input.documents);
+  const pages = orderPages(current.readings, current.documentOf);
   const duplicates = findDuplicatePages(pages, settings);
-  const { bills, supporting } = groupDocuments(duplicates.kept);
+  const { bills, supporting } = groupDocuments(duplicates.kept, {
+    byDocument: input.documents !== undefined,
+  });
 
   // Steps 5 and 6: lines and values.
   const drafts = bills.map((group) => buildDocumentLines(group, settings));
@@ -308,7 +352,7 @@ async function compose(
   ];
   const issues = [...raised, ...carryResolved(previous?.consistencyIssues ?? [], raised, lines)];
 
-  return ok({
+  const model: BillModel = {
     schemaVersion: BILL_MODEL_SCHEMA_VERSION,
     kind: "bill-model",
     case: caseRecord,
@@ -331,7 +375,13 @@ async function compose(
     ...(confirmation ? { caseConfirmation: confirmation } : {}),
     ...(input.billStage ? { inputBillStage: input.billStage } : {}),
     settings,
-  });
+  };
+  return ok({ model, duplicatePages: duplicates.pairs.map((pair) => ({ ...pair })) });
+}
+
+/** The files of the bill documents marked summary-only, in document order (CN-DI1). */
+export function summaryBillFileIdsOf(model: Pick<BillModel, "billDocuments">): FileId[] {
+  return [...new Set(model.billDocuments.filter((d) => d.isSummaryBill).flatMap((d) => d.fileIds))];
 }
 
 /**
@@ -346,7 +396,7 @@ async function compose(
 export async function buildBillModel(
   deps: BuildDeps,
   input: BuildBillModelInput,
-): Promise<Result<{ caseId: CaseId; consistencyIssues: ConsistencyIssue[] }>> {
+): Promise<Result<BuildBillModelAnswer>> {
   const startedAt = Date.now();
   const sessionId: SessionId = input.sessionId;
   const closed = await deps.store.isClosed(sessionId);
@@ -364,7 +414,7 @@ export async function buildBillModel(
 
   const result = await deps.repository.change(sessionId, async (previous) => {
     try {
-      const model = await compose(
+      const composed = await compose(
         deps,
         input,
         readings.value,
@@ -373,14 +423,14 @@ export async function buildBillModel(
         content.value.settings,
         content.value.referenceItems ?? {},
       );
-      return model.ok ? ok({ model: model.value, value: model.value }) : model;
+      return composed.ok ? ok({ model: composed.value.model, value: composed.value }) : composed;
     } catch (error) {
       logFault("unit.fault", error);
       return fail("INTERNAL", "the bill model could not be built");
     }
   });
   if (!result.ok) return result;
-  const model = result.value;
+  const { model, duplicatePages } = result.value;
   const unmatched = model.lines.filter((l) => l.matchStatus === "unmatched").length;
   log("bill_model.build", {
     durationMs: Date.now() - startedAt,
@@ -391,5 +441,7 @@ export async function buildBillModel(
   return ok({
     caseId: model.case.caseId,
     consistencyIssues: model.consistencyIssues.filter((i) => !i.resolved).map(issueOut),
+    duplicatePages,
+    summaryBillFileIds: summaryBillFileIdsOf(model),
   });
 }

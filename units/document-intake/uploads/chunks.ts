@@ -62,6 +62,36 @@ async function place(tx: IntakeTx, file: IntakeFile, format: NonNullable<IntakeF
   return documentId;
 }
 
+/**
+ * Clears a chunk's own write mark after its write or its raise failed, so the retry of the same
+ * chunk need not wait 30 s (reliability-design section 6; Step 33). Only the mark this chunk set
+ * is cleared: a later sender's mark, or a file that moved on, is left alone. The key may already
+ * hold this chunk's bytes; the retry writes the same bytes to the same key. A failure here only
+ * delays the retry until the mark counts as abandoned.
+ */
+async function clearOwnMark(
+  deps: IntakeDeps,
+  file: Pick<IntakeFile, "sessionId" | "fileId" | "chunkWriteStartedAt" | "receivedBytes">,
+): Promise<void> {
+  await deps.store
+    .withSessionLock(file.sessionId, {}, async (tx) => {
+      const current = await tx.file(file.fileId);
+      if (
+        current !== undefined &&
+        current.chunkWriteStartedAt === file.chunkWriteStartedAt &&
+        current.receivedBytes === file.receivedBytes
+      ) {
+        await tx.updateFile(
+          file.fileId,
+          { chunkWriteStartedAt: undefined },
+          { states: RECEIVING_STATES },
+        );
+      }
+      return ok(undefined);
+    })
+    .catch(() => undefined);
+}
+
 interface Started {
   readonly kind: "write" | "refused";
   readonly file: IntakeFile;
@@ -133,20 +163,7 @@ export async function appendChunk(
   // Step 2, outside the lock: the write.
   const written = await deps.bytes.putChunk(key, bytes);
   if (!written.ok) {
-    // Clear this chunk's own mark so the retry need not wait 30 s; a failure here only delays it.
-    await deps.store
-      .withSessionLock(input.sessionId, {}, async (tx) => {
-        const current = await tx.file(file.fileId);
-        if (current?.chunkWriteStartedAt === file.chunkWriteStartedAt) {
-          await tx.updateFile(
-            file.fileId,
-            { chunkWriteStartedAt: undefined },
-            { states: RECEIVING_STATES },
-          );
-        }
-        return ok(undefined);
-      })
-      .catch(() => undefined);
+    await clearOwnMark(deps, file);
     return fail("STORE_UNAVAILABLE", "chunk not stored");
   }
 
@@ -178,7 +195,12 @@ export async function appendChunk(
     );
     return ok(updated ? "raised" : "moved");
   });
-  if (!raised.ok) return raised;
+  if (!raised.ok) {
+    // The raise was lost (a busy lock or a store outage): `receivedBytes` is unchanged, so the
+    // offset still names only durably counted bytes, and the same chunk may be sent again at once.
+    await clearOwnMark(deps, file);
+    return raised;
+  }
   switch (raised.value) {
     case "raised":
       return ok(undefined);

@@ -9,6 +9,7 @@ import type { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
 import type { FileId, SessionId } from "@/contracts/types/ids";
 import type {
+  BillModelInputs,
   DocumentIntake,
   FileListing,
   PageToProcess,
@@ -30,6 +31,11 @@ import { completeFile } from "@/units/document-intake/uploads/complete";
 import { NameMatches, type IntakeDeps } from "@/units/document-intake/uploads/context";
 import { listFiles } from "@/units/document-intake/uploads/list";
 import { deleteSessionData, removeFile } from "@/units/document-intake/uploads/remove";
+import {
+  billModelInputs,
+  recordBillModelResults,
+} from "@/units/document-intake/reading/billModelInputs";
+import { keepFile, setDocumentType } from "@/units/document-intake/types/setDocumentType";
 
 /** What an operation body answers: its result, and whether it waited for a cut under way. */
 interface Answered<T> {
@@ -129,16 +135,34 @@ export class IntakeService implements DocumentIntake {
     return ["UploadedFile", "DocumentChecklist"];
   }
 
-  // Later groups (unlockPdf: Group 2; setDocumentType, pagesToProcess, pageImage,
-  // recordPageQuality, releaseOriginal: Groups 2 and 3).
-  unlockPdf(input: unknown): Promise<Result<void>> {
-    return this.call("unlockPdf", Ops.UnlockPdfInput, input, async () =>
-      answered(notImplemented()),
+  setDocumentType(input: unknown): Promise<Result<void>> {
+    return this.call("setDocumentType", Ops.SetDocumentTypeInput, input, async (i) =>
+      answered(await setDocumentType(this.deps, i)),
     );
   }
 
-  setDocumentType(input: unknown): Promise<Result<void>> {
-    return this.call("setDocumentType", Ops.SetDocumentTypeInput, input, async () =>
+  keepFile(input: unknown): Promise<Result<void>> {
+    return this.call("keepFile", Ops.FileRefInput, input, async (i) =>
+      answered(await keepFile(this.deps, i)),
+    );
+  }
+
+  billModelInputs(sessionId: SessionId): Promise<Result<BillModelInputs>> {
+    return this.call("billModelInputs", ids.SessionId, sessionId, async (sid) =>
+      answered(await billModelInputs(this.deps, sid)),
+    );
+  }
+
+  recordBillModelResults(input: unknown): Promise<Result<void>> {
+    return this.call("recordBillModelResults", Ops.RecordBillModelResultsInput, input, async (i) =>
+      answered(await recordBillModelResults(this.deps, i)),
+    );
+  }
+
+  // Later groups (unlockPdf, pagesToProcess, pageImage, recordPageQuality: Group 3;
+  // releaseOriginal: Group 4).
+  unlockPdf(input: unknown): Promise<Result<void>> {
+    return this.call("unlockPdf", Ops.UnlockPdfInput, input, async () =>
       answered(notImplemented()),
     );
   }

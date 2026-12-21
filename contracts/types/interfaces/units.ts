@@ -128,6 +128,17 @@ export type PageRefInput = In<typeof Ops.PageRefInput>;
 /** Input of `recordPageQuality` (C8 document-intake), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordPageQualityInput = In<typeof Ops.RecordPageQualityInput>;
 
+/** Input of `recordBillModelResults` (C8 document-intake, CN-DI2), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
+export type RecordBillModelResultsInput = In<typeof Ops.RecordBillModelResultsInput>;
+/** The answer of `billModelInputs` (C8 document-intake, BR11.1, CN-DI2), derived from its schema (NFR7.1). */
+export type BillModelInputs = z.output<typeof Ops.BillModelInputs>;
+/** One file of `billModelInputs` and of `buildBillModel`'s `documents` (CN-DI1, CN-DI2). */
+export type BillModelDocument = z.output<typeof Ops.BillModelDocument>;
+/** A page left out as a copy of another, and the page kept (CN-DI1). */
+export type DuplicatePagePair = z.output<typeof Ops.DuplicatePagePair>;
+/** Where a family's type choice applies: the photo document or one file (BR6.4, CN-DI2). */
+export type DocumentScope = z.output<typeof Ops.DocumentScope>;
+
 /** The answer of `listFiles` (C8 document-intake, BR3.9), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type FileListing = z.output<typeof Ops.FileListing>;
 /** One listed file (C8 document-intake, BR3.9). */
@@ -163,7 +174,18 @@ export interface DocumentIntake extends SessionDataOwner {
   completeFile(input: FileRefInput): Promise<Result<void>>;
   /** Errors: PASSWORD_WRONG. The password is used once, never stored or logged (NFR8.4). */
   unlockPdf(input: UnlockPdfInput): Promise<Result<void>>;
+  /**
+   * Sets a family's type on the file, or on every photo of its document for scope `document`
+   * (BR6.4). Errors: NOT_FOUND for a removed or refused file, VALIDATION_FAILED for scope
+   * `document` on a PDF.
+   */
   setDocumentType(input: SetDocumentTypeInput): Promise<Result<void>>;
+  /** Keep on the not-a-hospital-document prompt (BR6.5, CN-DI2). Errors: NOT_FOUND. */
+  keepFile(input: FileRefInput): Promise<Result<void>>;
+  /** For case-processing before every `buildBillModel` (BR11.1, CN-DI2). */
+  billModelInputs(sessionId: SessionId): Promise<Result<BillModelInputs>>;
+  /** For case-processing after the bill-model step; the lists replace the earlier ones (W11). */
+  recordBillModelResults(input: RecordBillModelResultsInput): Promise<Result<void>>;
   setBillStage(input: SetBillStageInput): Promise<Result<void>>;
   checklist(sessionId: SessionId): Promise<Result<Checklist>>;
   pagesToProcess(sessionId: SessionId): Promise<Result<PageToProcess[]>>;
@@ -207,14 +229,23 @@ export type RunChecksInput = In<typeof Ops.RunChecksInput>;
 /** Input of `runChecksOnLabelled` (C10 bill-analysis), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RunChecksOnLabelledInput = In<typeof Ops.RunChecksOnLabelledInput>;
 
+/**
+ * The answer of `buildBillModel` (C10). Change note CN-DI1 adds the duplicate page pairs (the page
+ * read first is kept) and the files of bill documents marked summary-only.
+ */
+export interface BuildBillModelAnswer {
+  readonly caseId: CaseId;
+  readonly consistencyIssues: ConsistencyIssue[];
+  readonly duplicatePages: DuplicatePagePair[];
+  readonly summaryBillFileIds: FileId[];
+}
+
 /** C10: reading, the bill model and the checks. */
 export interface BillAnalysis extends SessionDataOwner {
   /** Errors: READ_FAILED. */
   readPage(input: ReadPageInput): Promise<Result<ExtractionResult>>;
   /** Records the snapshot's versions (BR8.1). */
-  buildBillModel(
-    input: BuildBillModelInput,
-  ): Promise<Result<{ caseId: CaseId; consistencyIssues: ConsistencyIssue[] }>>;
+  buildBillModel(input: BuildBillModelInput): Promise<Result<BuildBillModelAnswer>>;
   applyCaseConfirmation(input: ApplyCaseConfirmationInput): Promise<Result<void>>;
   applyLineCorrection(
     input: ApplyLineCorrectionInput,

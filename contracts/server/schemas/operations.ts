@@ -197,16 +197,63 @@ export const UnlockPdfInput = z.strictObject({
   fileId: ids.FileId,
   password: z.string().min(1).max(1024),
 });
-/** Input schema of `setDocumentType` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/**
+ * Where a family's type choice applies (document-intake BR6.4, CN-DI2): `document` sets every
+ * photo of the file's document (the default for a photo), `file` sets this file only (the only
+ * value for a PDF).
+ */
+export const DocumentScope = z.enum(["document", "file"]);
+/**
+ * Input schema of `setDocumentType` (C8 document-intake); strict, an unknown field is
+ * VALIDATION_FAILED (NFR7.1, NFR7.2). The type must be on the fixed list (BR6.1); `scope` is
+ * optional and defaults by the file's kind (BR6.4, CN-DI2).
+ */
 export const SetDocumentTypeInput = z.strictObject({
   sessionId,
   fileId: ids.FileId,
-  documentType: z.string().min(1).max(64),
+  documentType: DocumentType,
+  scope: DocumentScope.optional(),
 });
 /** Input schema of `setBillStage` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const SetBillStageInput = z.strictObject({ sessionId, billStage: BillStage });
 /** Input schema of `pageRef` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const PageRefInput = z.strictObject({ sessionId, pageId: ids.PageId });
+/**
+ * One file as `billModelInputs` lists it for `buildBillModel` (document-intake BR11.1, CN-DI1,
+ * CN-DI2): its document, its current type and whether it was removed after reading.
+ */
+export const BillModelDocument = z.strictObject({
+  fileId: ids.FileId,
+  documentId: ids.DocumentId,
+  documentType: DocumentType,
+  removed: z.boolean(),
+});
+/** The most files `billModelInputs` lists: 20 counted files plus their one-page re-uploads. */
+export const MAX_BILL_MODEL_DOCUMENTS = 200;
+/**
+ * The answer of `billModelInputs` (C8, BR11.1): the session's bill stage, when answered, and every
+ * file that has pages read or was removed after reading.
+ */
+export const BillModelInputs = z.strictObject({
+  billStage: BillStage.optional(),
+  documents: z.array(BillModelDocument).max(MAX_BILL_MODEL_DOCUMENTS),
+});
+/** A page left out as a copy of another, and the page kept (bill-analysis BR1.6, CN-DI1). */
+export const DuplicatePagePair = z.strictObject({
+  copyPageId: ids.PageId,
+  keptPageId: ids.PageId,
+});
+/** The most pages a session can hold, and so the most duplicate pairs (BR2.3, BR2.4). */
+export const MAX_DUPLICATE_PAIRS = 200;
+/**
+ * Input schema of `recordBillModelResults` (C8 document-intake, CN-DI2); strict, an unknown field
+ * is VALIDATION_FAILED. The lists replace the ones recorded before (W11 step 2; BR7.6, BR10.3).
+ */
+export const RecordBillModelResultsInput = z.strictObject({
+  sessionId,
+  duplicatePages: z.array(DuplicatePagePair).max(MAX_DUPLICATE_PAIRS),
+  summaryBillFileIds: z.array(ids.FileId).max(MAX_BILL_MODEL_DOCUMENTS),
+});
 /** Input schema of `recordPageQuality` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const RecordPageQualityInput = z.strictObject({
   sessionId,
@@ -222,7 +269,8 @@ export const RecordPageQualityInput = z.strictObject({
 /** Input schema of `startJob` (C9 case-processing); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const StartJobInput = z.strictObject({
   sessionId,
-  from: z.enum(["read", "checks"]),
+  /** `bill-model` rebuilds the bill model and runs the checks without reading (BR11.2, CN-DI1). */
+  from: z.enum(["read", "bill-model", "checks"]),
   onlyFileId: ids.FileId.optional(),
 });
 
@@ -247,11 +295,17 @@ export const ReadPageInput = z.strictObject({
       typeof (value as BillReaderAdapter).readPage === "function",
   ),
 });
-/** `billStage` is optional: the skeleton never asks "When are you checking?". */
+/**
+ * `billStage` is optional: the skeleton never asks "When are you checking?". `documents` is
+ * document-intake's `billModelInputs` list (CN-DI1): when given, each listed type is used in place
+ * of the one recorded at reading, removed files are left out and the pages of one document join
+ * one bill document.
+ */
 export const BuildBillModelInput = z.strictObject({
   sessionId,
   snapshot: RuleSnapshot,
   billStage: BillStage.optional(),
+  documents: z.array(BillModelDocument).max(MAX_BILL_MODEL_DOCUMENTS).optional(),
 });
 /** Input schema of `applyCaseConfirmation` (C10 bill-analysis); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const ApplyCaseConfirmationInput = z.strictObject({
