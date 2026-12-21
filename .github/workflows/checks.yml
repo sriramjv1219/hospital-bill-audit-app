@@ -126,7 +126,7 @@ jobs:
 
       # Both end-to-end servers wire document-intake as C8 (the default since Step 50), with the
       # renderer bundle built above.
-      - name: End-to-end tests (skeleton and document-intake Bolts 27 to 29, with the unit)
+      - name: End-to-end tests (skeleton and document-intake Bolts 27 to 30, on one server with the unit)
         run: npm run test:e2e
 
       - name: Keep the Playwright report when end-to-end tests fail
@@ -618,11 +618,14 @@ jobs:
           FEEDBACK_INSIGHTS_PERF: short
           FEEDBACK_INSIGHTS_PERF_STRICT: "0"
           FEEDBACK_INSIGHTS_PERF_RESULTS: ${{ github.workspace }}/feedback-insights-timing.jsonl
-        run: npm run test:db
+        # `test:db` names tests/db/document-intake too (document-intake Step 64); those run in band
+        # in their own step below, with the intake bucket, so they are left out here.
+        run: npm run test:db -- --testPathIgnorePatterns=tests/db/document-intake
 
       # The document_intake schema starts empty in each test database: migrations/document-intake/
       # applied from empty and re-applied as a no-op, the role matrix, the store, the session lock,
-      # the renderer permits across two pools, the rate count and the intake bucket. In band,
+      # the renderer permits across two pools, the rate count, the intake bucket, and (Bolt 30)
+      # deletion order, a full session deleted within 10 s and the clean-up job. In band,
       # because the permit and lock tests hold permits and kill connections (cicd-pipeline
       # section 2, test order).
       - name: document-intake migrations from empty, roles, store, permits, rate count and bucket

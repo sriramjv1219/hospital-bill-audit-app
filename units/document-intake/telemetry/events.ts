@@ -8,10 +8,11 @@
 import "@/units/document-intake/boundary";
 import type { ErrorCode, Failure } from "@/contracts/types/errors";
 import { log, registerLogValueValidator } from "@/contracts/server/log/logger";
+import { UPLOAD_STATES } from "@/contracts/server/schemas/operations";
 import { LOCK_BUSY_REASON } from "@/units/document-intake/store/store";
 import { BUSY_QUEUE_FULL, BUSY_WAIT } from "@/units/document-intake/render/permits";
 
-/** The operations a call line names (C8, Groups 1 to 3). */
+/** The operations a call line names (C8, Groups 1 to 4). */
 export const INTAKE_OPERATIONS = [
   "setBillStage",
   "checklist",
@@ -32,6 +33,9 @@ export const INTAKE_OPERATIONS = [
   "skipReupload",
   "releaseOriginal",
   "deleteSessionData",
+  "betaReferenceCodes",
+  "confirmBetaReferenceCodesShown",
+  "markProbeSession",
 ] as const;
 /** An operation a call line names. */
 export type IntakeOperation = (typeof INTAKE_OPERATIONS)[number];
@@ -83,6 +87,10 @@ export const DELETION_KINDS = [
   "stuck-reset",
 ] as const;
 export const DELETION_OUTCOMES = ["confirmed", "retried"] as const;
+/** A beta hand-over's outcome (`document_intake_beta_handover_total`). */
+export const HANDOVER_OUTCOME_LABELS = ["handed", "failed", "abandoned"] as const;
+/** An external probe run's outcome (`document_intake_probe_total`). */
+export const PROBE_OUTCOMES = ["ok", "failed"] as const;
 /** A deletion kind. */
 export type DeletionKind = (typeof DELETION_KINDS)[number];
 
@@ -92,7 +100,12 @@ const YES_NO = ["yes", "no"] as const;
 export function registerDocumentIntakeLabels(): void {
   const lists: [Parameters<typeof registerLogValueValidator>[1], readonly string[]][] = [
     ["intakeOperation", INTAKE_OPERATIONS],
-    ["intakeOutcome", [...CALL_OUTCOMES, ...DELETION_OUTCOMES]],
+    [
+      "intakeOutcome",
+      [...CALL_OUTCOMES, ...DELETION_OUTCOMES, ...HANDOVER_OUTCOME_LABELS, ...PROBE_OUTCOMES],
+    ],
+    ["intakeProbe", YES_NO],
+    ["intakeState", UPLOAD_STATES],
     ["intakeWaited", YES_NO],
     ["intakeBurst", YES_NO],
     ["rendererMode", RENDER_MODES],
@@ -137,18 +150,23 @@ export function outcomeOf(result: {
   return "refused";
 }
 
-/** One call line, plus the refusal or busy line it implies. */
+/**
+ * One call line, plus the refusal or busy line it implies. `probe` marks a call of the external
+ * probe's session (R-06), which the good-call ratio and the error-rate alerts leave out.
+ */
 export function logCall(
   operation: IntakeOperation,
   result: { readonly ok: boolean; readonly error?: { readonly code: ErrorCode } },
   durationMs: number,
   waited: boolean,
+  probe = false,
 ): void {
   const outcome = outcomeOf(result);
   log("document-intake.call", {
     intakeOperation: operation,
     intakeOutcome: outcome,
     intakeWaited: waited ? "yes" : "no",
+    intakeProbe: probe ? "yes" : "no",
     durationMs,
     ...(result.ok ? {} : { code: (result as Failure).error.code }),
   });
@@ -156,6 +174,7 @@ export function logCall(
     log("document-intake.busy", {
       intakeOperation: operation,
       busyReason: busyReasonOf(result as Failure),
+      intakeProbe: probe ? "yes" : "no",
     });
   }
 }
@@ -214,4 +233,47 @@ export function logDeletion(kind: DeletionKind, confirmed: boolean, keys: number
 /** The permits-held gauge line. */
 export function logPermitsHeld(held: number): void {
   log("document-intake.permits", { permitsHeld: held });
+}
+
+/** What one clean-up run did (W16 step 5): counts only. */
+export interface SweepCounts {
+  readonly sessionsExamined: number;
+  readonly sessionsDeleted: number;
+  readonly filesPastCap: number;
+  readonly cutsReset: number;
+  readonly cleanupsDone: number;
+  readonly strayKeysDeleted: number;
+  readonly rowsExpired: number;
+}
+
+/** One sweep line (`document_intake_sweep_duration_seconds`, `..._sessions_deleted_total`). */
+export function logSweep(counts: SweepCounts, durationMs: number): void {
+  log("document-intake.sweep", { step: "document-intake-sweep", ...counts, durationMs });
+}
+
+/** The health gauges the sweep sets (observability-design section 1). */
+export interface IntakeGauges {
+  readonly oldestByteAgeS: number;
+  readonly filesPastCap: number;
+  readonly bytesHeld: number;
+  readonly quotaBytes?: number;
+  /** Seconds since the previous successful run of this process, when there was one. */
+  readonly sinceLastSweepS?: number;
+}
+
+/** One gauges line. */
+export function logGauges(gauges: IntakeGauges): void {
+  log("document-intake.gauges", { step: "document-intake-sweep", ...gauges });
+}
+
+/** One files-by-state line per state (`document_intake_files`). */
+export function logFilesByState(counts: Partial<Record<(typeof UPLOAD_STATES)[number], number>>) {
+  for (const state of UPLOAD_STATES) {
+    log("document-intake.files", { intakeState: state, count: counts[state] ?? 0 });
+  }
+}
+
+/** One external probe line (`document_intake_probe_total`, `..._probe_duration_seconds`). */
+export function logProbe(outcome: (typeof PROBE_OUTCOMES)[number], durationMs: number): void {
+  log("document-intake.probe", { intakeOutcome: outcome, durationMs });
 }

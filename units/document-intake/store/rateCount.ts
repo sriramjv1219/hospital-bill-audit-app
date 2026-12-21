@@ -58,6 +58,18 @@ export class InMemoryRateCounter implements RateCounter {
     this.rows.delete(sessionId);
   }
 
+  /** Deletes the rows whose window ended before `before` (the clean-up job); answers how many. */
+  expire(before: number): number {
+    let n = 0;
+    for (const [key, row] of this.rows) {
+      if (row.windowStart + RATE_WINDOW_MS < before) {
+        this.rows.delete(key);
+        n += 1;
+      }
+    }
+    return n;
+  }
+
   /** Rows held (tests). */
   get size(): number {
     return this.rows.size;

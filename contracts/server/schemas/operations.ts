@@ -2,10 +2,12 @@ import "server-only";
 import { z } from "zod";
 import type { BillReaderAdapter, ScheduledJob } from "@/contracts/types/interfaces/c6";
 import {
+  BetaReferenceCode,
   bytes,
   calendarDate,
   fraction,
   ids,
+  MAX_BETA_REFERENCE_CODES,
   sha256Hex,
   versionLabel,
 } from "@/contracts/server/schemas/primitives";
@@ -312,6 +314,29 @@ export const RecordReadResultsInput = z
  * VALIDATION_FAILED. The family goes on without a better copy of the page (BR7.7).
  */
 export const SkipReuploadInput = z.strictObject({ sessionId, pageId: ids.PageId });
+export { BetaReferenceCode, MAX_BETA_REFERENCE_CODES };
+/**
+ * What `betaReferenceCodes` answers (C8 document-intake, CN-DI2; W14): the session's codes not yet
+ * confirmed as shown, oldest file first. Empty outside the closed beta.
+ */
+export const BetaReferenceCodes = z.strictObject({
+  referenceCodes: z.array(BetaReferenceCode).max(MAX_BETA_REFERENCE_CODES),
+});
+/**
+ * Input schema of `confirmBetaReferenceCodesShown` (C8 document-intake, CN-DI2; W14, BR8.5): the
+ * codes family-ui showed. Only these are cleared, so a code that arrived after the read is kept
+ * for the next one; a code already cleared, or never held, is ignored (answers by state, NFR3.3).
+ */
+export const ConfirmBetaReferenceCodesShownInput = z.strictObject({
+  sessionId,
+  referenceCodes: z.array(BetaReferenceCode).min(1).max(MAX_BETA_REFERENCE_CODES),
+});
+/**
+ * Input schema of `markProbeSession` (C8 document-intake, CN-DI2; infrastructure-design review
+ * R-06): the session the external probe started through the probe route. Its calls are labelled
+ * `probe` and left out of the good-call ratio; it ends, like any session, with `deleteSessionData`.
+ */
+export const MarkProbeSessionInput = ids.SessionId;
 
 // ---------- C9 case-processing ----------
 

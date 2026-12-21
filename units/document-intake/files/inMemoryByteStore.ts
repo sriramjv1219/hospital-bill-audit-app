@@ -11,6 +11,7 @@ import {
   type ByteRange,
   type ByteStore,
   type ReadAnswer,
+  type StoredObject,
   type WriteAnswer,
 } from "@/units/document-intake/files/byteStore";
 
@@ -20,11 +21,18 @@ export interface InMemoryByteStoreOptions {
   readonly canPut?: boolean;
   /** Shares objects with another view, as two credentials share one bucket. */
   readonly objects?: Map<string, Uint8Array>;
+  /** Shares stored times with another view. */
+  readonly storedAt?: Map<string, number>;
+  /** The store's own clock for stored times (tests move it); default the system clock. */
+  readonly now?: () => number;
 }
 
 /** The in-memory temporary file store. */
 export class InMemoryByteStore implements ByteStore {
   readonly objects: Map<string, Uint8Array>;
+  /** When each object was written, as the store's own clock read it. */
+  readonly storedAt: Map<string, number>;
+  private readonly now: () => number;
   private readonly canList: boolean;
   private readonly canPut: boolean;
   /** Delete calls made, with their batch sizes (tests). */
@@ -32,18 +40,25 @@ export class InMemoryByteStore implements ByteStore {
 
   constructor(options: InMemoryByteStoreOptions = {}) {
     this.objects = options.objects ?? new Map();
+    this.storedAt = options.storedAt ?? new Map();
+    this.now = options.now ?? Date.now;
     this.canList = options.canList ?? true;
     this.canPut = options.canPut ?? true;
   }
 
   /** Another credential's view of the same objects. */
   view(options: Omit<InMemoryByteStoreOptions, "objects">): InMemoryByteStore {
-    return new InMemoryByteStore({ ...options, objects: this.objects });
+    return new InMemoryByteStore({
+      now: this.now,
+      ...options,
+      objects: this.objects,
+      storedAt: this.storedAt,
+    });
   }
 
   async putChunk(key: string, bytes: Uint8Array): Promise<Result<void>> {
     if (!this.canPut) return fail("STORE_UNAVAILABLE", "file area unavailable");
-    this.objects.set(key, bytes.slice());
+    this.set(key, bytes.slice());
     return okVoid();
   }
 
@@ -82,7 +97,7 @@ export class InMemoryByteStore implements ByteStore {
       out.set(p, at);
       at += p.byteLength;
     }
-    this.objects.set(key, out);
+    this.set(key, out);
     return ok({ sizeBytes: sink.size, sha256: sink.hash.digest("hex") });
   }
 
@@ -110,7 +125,10 @@ export class InMemoryByteStore implements ByteStore {
     let deleted = 0;
     for (const batch of batches(keys)) {
       this.deleteCalls.push(batch.length);
-      for (const key of batch) if (this.objects.delete(key)) deleted += 1;
+      for (const key of batch) {
+        this.storedAt.delete(key);
+        if (this.objects.delete(key)) deleted += 1;
+      }
     }
     return ok({ deleted });
   }
@@ -118,5 +136,28 @@ export class InMemoryByteStore implements ByteStore {
   async list(prefix: string): Promise<Result<string[]>> {
     if (!this.canList) return fail("STORE_UNAVAILABLE", "file area unavailable");
     return ok([...this.objects.keys()].filter((k) => k.startsWith(prefix)).sort());
+  }
+
+  async listObjects(prefix: string): Promise<Result<StoredObject[]>> {
+    if (!this.canList) return fail("STORE_UNAVAILABLE", "file area unavailable");
+    const keys = [...this.objects.keys()].filter((k) => k.startsWith(prefix)).sort();
+    return ok(
+      keys.map((key) => ({
+        key,
+        sizeBytes: this.objects.get(key)!.byteLength,
+        storedAt: this.storedAt.get(key) ?? 0,
+      })),
+    );
+  }
+
+  /** Moves an object's stored time back by `ms` (tests of the 24-hour rule). */
+  backdate(key: string, ms: number): void {
+    const at = this.storedAt.get(key);
+    if (at !== undefined) this.storedAt.set(key, at - ms);
+  }
+
+  private set(key: string, bytes: Uint8Array): void {
+    this.objects.set(key, bytes);
+    this.storedAt.set(key, this.now());
   }
 }

@@ -5,11 +5,12 @@ import { createHash } from "node:crypto";
 import type { Result } from "@/contracts/types/errors";
 import type { FileId, SessionId } from "@/contracts/types/ids";
 import type { BillStage } from "@/contracts/types/shapes";
-import { createDocumentIntake } from "@/units/document-intake";
+import { createDocumentIntake, type IntakeProfileOptions } from "@/units/document-intake";
 import type {
   ByteRange,
   ByteStore,
   ReadAnswer,
+  StoredObject,
   WriteAnswer,
 } from "@/units/document-intake/files/byteStore";
 import { InMemoryByteStore } from "@/units/document-intake/files/inMemoryByteStore";
@@ -130,6 +131,10 @@ export class FaultyBytes implements ByteStore {
     return (await this.fails("list")) ? FaultyBytes.down() : this.inner.list(prefix);
   }
 
+  async listObjects(prefix: string): Promise<Result<StoredObject[]>> {
+    return (await this.fails("listObjects")) ? FaultyBytes.down() : this.inner.listObjects(prefix);
+  }
+
   /** The keys held for one file, or for the whole session. */
   keysOf(sessionId: SessionId, fileId?: FileId): string[] {
     const prefix = fileId ? `intake/${sessionId}/${fileId}/` : `intake/${sessionId}/`;
@@ -174,12 +179,17 @@ export function outcomeRun(
 export interface SetUpOptions {
   readonly permitCount?: number;
   readonly lockTimeoutMs?: number;
+  /** The closed beta wiring (Group 4); off when absent. */
+  readonly beta?: IntakeProfileOptions["beta"];
+  /** session-privacy's liveness for the clean-up job (Group 4); none leaves every session. */
+  readonly liveness?: IntakeProfileOptions["liveness"];
+  readonly quotaBytes?: number;
 }
 
 /** The in-memory profile with a fake renderer whose answers the test sets in `script`. */
 export function setUp(options: SetUpOptions = {}) {
   const clock = new FakeClock();
-  const bytes = new FaultyBytes();
+  const bytes = new FaultyBytes(new InMemoryByteStore({ now: clock.now }));
   const state: { script: (run: number, request: SeenRequest) => FakeRun } = { script: okRun(1) };
   const transport = new FakeTransport((run, request) => state.script(run, request));
   // Real time for the lock wait, on a timer that never keeps the test run alive.
@@ -199,6 +209,9 @@ export function setUp(options: SetUpOptions = {}) {
     transport,
     clock,
     sleep: clock.sleep,
+    ...(options.beta ? { beta: options.beta } : {}),
+    ...(options.liveness ? { liveness: options.liveness } : {}),
+    ...(options.quotaBytes !== undefined ? { quotaBytes: options.quotaBytes } : {}),
   });
   const service = unit.service;
 

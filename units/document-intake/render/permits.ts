@@ -46,6 +46,8 @@ export interface RendererPermits {
   release(lease: PermitLease): Promise<void>;
   /** Permits held now (the gauge). */
   held(): Promise<number>;
+  /** Whether a live permit is held for the file now (the clean-up job's stuck-cut check, BR9.4). */
+  holdsPermit(fileId: FileId): Promise<boolean>;
 }
 
 /** One permit row. */
@@ -210,6 +212,20 @@ export class InMemoryPermits implements RendererPermits, PermitBackend {
   async deleteTicket(ticket: TicketRow): Promise<void> {
     const at = this.tickets.findIndex((t) => t.ticketId === ticket.ticketId);
     if (at >= 0) this.tickets.splice(at, 1);
+  }
+
+  /** Deletes tickets that arrived before `before` (the clean-up job); answers how many. */
+  expireTickets(before: number): number {
+    const kept = this.tickets.filter((t) => t.arrivedAt >= before);
+    const n = this.tickets.length - kept.length;
+    this.tickets.splice(0, this.tickets.length, ...kept);
+    return n;
+  }
+
+  /** True while a live lease is held for the file: a renderer call is under way (BR9.4). */
+  async holdsPermit(fileId: FileId): Promise<boolean> {
+    const now = this.clock.now();
+    return this.rows.some((r) => r.fileId === fileId && isLive(r, now));
   }
 
   async waitForNotice(ms: number): Promise<void> {

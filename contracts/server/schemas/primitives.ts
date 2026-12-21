@@ -89,3 +89,11 @@ export const bytes = z.custom<Uint8Array>((value) => value instanceof Uint8Array
 
 /** A lower-case hex SHA-256 digest. */
 export const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * A closed-beta reference code as `acceptBetaOriginal` answers it (CN-41): 10 letters and digits.
+ * document-intake keeps it on the file until family-ui confirms it showed it (BR8.5, W14).
+ */
+export const BetaReferenceCode = z.string().regex(/^[A-Za-z0-9]{10}$/);
+/** The most reference codes one session can hold: 20 files and up to 60 one-page re-uploads. */
+export const MAX_BETA_REFERENCE_CODES = 80;

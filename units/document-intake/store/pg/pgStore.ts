@@ -2,13 +2,14 @@ import "server-only";
 import type { PoolClient } from "pg";
 import type { Result } from "@/contracts/types/errors";
 import type { DocumentId, FileId, PageId, SessionId } from "@/contracts/types/ids";
-import { fail } from "@/contracts/server/errors/result";
+import { fail, ok } from "@/contracts/server/errors/result";
 import { newId } from "@/contracts/server/ids/newId";
 import type {
   IntakeChecklist,
   IntakeDocument,
   IntakeFile,
   IntakePage,
+  UploadState,
 } from "@/units/document-intake/model/records";
 import type { IntakePool } from "@/units/document-intake/store/pg/pool";
 import {
@@ -19,7 +20,9 @@ import {
   type InsertFileAnswer,
   type IntakeReader,
   type IntakeStore,
+  type IntakeSweepStore,
   type IntakeTx,
+  type SweepFileQuery,
 } from "@/units/document-intake/store/store";
 
 /*
@@ -31,9 +34,9 @@ import {
  *
  * Migration 0001 holds the Group 1 columns, the suggested type and its source among them; 0002
  * adds the family's type choices, a page's reading results and the bill model's results; 0003 a
- * page's re-upload, order and title-match fields and a document's order used. Fields of Group 4
- * (deletion results) read as their defaults here; a patch that sets one is refused until the
- * migration that adds its column (0004) and its mapping are built.
+ * page's re-upload, order and title-match fields and a document's order used; 0004 a file's beta
+ * reference code and the probe session mark. The clean-up job's reads across sessions (W16) run
+ * on the worker's pool and change nothing: every write still goes through the session lock.
  */
 
 const FILE_COLUMNS: Readonly<Record<string, string>> = {
@@ -54,6 +57,7 @@ const FILE_COLUMNS: Readonly<Record<string, string>> = {
   documentType: "document_type",
   typeSource: "type_source",
   cleanupPending: "cleanup_pending",
+  betaReferenceCode: "beta_reference_code",
   typeCorrectedByUser: "type_corrected_by_user",
   notAHospitalDocument: "not_a_hospital_document",
   keptByFamily: "kept_by_family",
@@ -112,6 +116,7 @@ function fileFrom(row: Row): IntakeFile {
     announcedAt: row.announced_at,
     lastWriteAt: row.last_write_at,
     originalDeletedAt: optional(row.original_deleted_at),
+    betaReferenceCode: optional(row.beta_reference_code),
     splitAttempt: row.split_attempt,
     chunkSize: row.chunk_size,
     chunkCount: row.chunk_count,
@@ -133,6 +138,7 @@ function checklistFrom(row: Row): IntakeChecklist {
     duplicatePages: (row.duplicate_pages as IntakeChecklist["duplicatePages"] | null) ?? [],
     lastBillModelAt: optional(row.last_bill_model_at),
     deletionStartedAt: optional(row.deletion_started_at),
+    probeSession: row.probe_session === true ? true : undefined,
   };
   for (const key of Object.keys(checklist)) if (checklist[key] === undefined) delete checklist[key];
   return checklist as unknown as IntakeChecklist;
@@ -192,8 +198,59 @@ function isLockWaitError(error: unknown): boolean {
 }
 
 /** The PostgreSQL store over one process's pool. */
-export class PgIntakeStore implements IntakeStore {
+export class PgIntakeStore implements IntakeStore, IntakeSweepStore {
   constructor(private readonly db: IntakePool) {}
+
+  /** The sessions with any record, oldest first: by their first file, else their checklist row. */
+  async sweepSessions(limit: number): Promise<Result<SessionId[]>> {
+    try {
+      const r = await this.db.pool.query(
+        `SELECT session_id FROM (
+           SELECT session_id, min(announced_at) AS since FROM document_intake.uploaded_file
+           GROUP BY session_id
+           UNION ALL
+           SELECT session_id, coalesce(deletion_started_at, bill_stage_set_at, 'epoch'::timestamptz)
+           FROM document_intake.document_checklist
+         ) s
+         GROUP BY session_id ORDER BY min(since), session_id LIMIT $1`,
+        [limit],
+      );
+      return ok(r.rows.map((row) => row.session_id as SessionId));
+    } catch {
+      return fail("STORE_UNAVAILABLE", "store call failed");
+    }
+  }
+
+  /** Files past the cap with bytes, stuck cuts and `cleanupPending` files, across sessions. */
+  async sweepFiles(query: SweepFileQuery): Promise<Result<IntakeFile[]>> {
+    try {
+      const r = await this.db.pool.query(
+        `SELECT * FROM document_intake.uploaded_file
+         WHERE (last_write_at < $1 AND state NOT IN ('refused', 'removed', 'released'))
+            OR (state = 'splitting' AND split_started_at < $2)
+            OR cleanup_pending
+         ORDER BY last_write_at, file_id LIMIT $3`,
+        [at(query.lastWriteBefore), at(query.splitStartedBefore), query.limit],
+      );
+      return ok(r.rows.map(fileFrom));
+    } catch {
+      return fail("STORE_UNAVAILABLE", "store call failed");
+    }
+  }
+
+  /** Files by state across sessions. */
+  async stateCounts(): Promise<Result<Partial<Record<UploadState, number>>>> {
+    try {
+      const r = await this.db.pool.query(
+        "SELECT state, count(*)::int AS n FROM document_intake.uploaded_file GROUP BY state",
+      );
+      const counts: Partial<Record<UploadState, number>> = {};
+      for (const row of r.rows) counts[row.state as UploadState] = row.n as number;
+      return ok(counts);
+    } catch {
+      return fail("STORE_UNAVAILABLE", "store call failed");
+    }
+  }
 
   async withSessionLock<T>(
     sessionId: SessionId,
@@ -533,6 +590,14 @@ export class PgIntakeStore implements IntakeStore {
         await client.query("DELETE FROM document_intake.document_checklist WHERE session_id = $1", [
           sessionId,
         ]);
+      },
+      markProbeSession: async () => {
+        await client.query(
+          `INSERT INTO document_intake.document_checklist (checklist_id, session_id, probe_session)
+           VALUES ($1, $2, true)
+           ON CONFLICT (session_id) DO UPDATE SET probe_session = true`,
+          [newId("ChecklistId"), sessionId],
+        );
       },
     };
   }

@@ -354,7 +354,7 @@ describe("PgIntakeStore with a scripted client", () => {
     ).toEqual(fail("STORE_UNAVAILABLE", "store call failed"));
   });
 
-  it("builds conditional updates, reads with an empty patch, and refuses later-migration fields", async () => {
+  it("builds conditional updates, reads with an empty patch, and refuses a field with no column", async () => {
     const seen: { text: string; values: unknown[] }[] = [];
     const { store } = storeWith((text, values) => {
       if (text.includes("uploaded_file")) {
@@ -383,7 +383,7 @@ describe("PgIntakeStore with a scripted client", () => {
     expect(seen[1].text).toContain("SELECT * FROM document_intake.uploaded_file");
 
     const refused = await store.withSessionLock(S, {}, async (tx) =>
-      ok(await tx.updateFile(F, { betaReferenceCode: "SYN123" } as never)),
+      ok(await tx.updateFile(F, { notAColumn: "SYN123" } as never)),
     );
     expect(refused).toEqual(fail("STORE_UNAVAILABLE", "store call failed"));
   });

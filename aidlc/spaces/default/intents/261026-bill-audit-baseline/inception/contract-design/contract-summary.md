@@ -351,6 +351,19 @@ paths:
     post:
       summary: "Go on without a better copy of an unreadable or failed page (BR7.7; document-intake CN-DI2)"
       responses: { '204': { description: skipped }, '404': { description: NOT_FOUND } }
+  /beta/reference-codes:
+    get:
+      summary: "Reference codes of originals handed to the closed beta and not yet confirmed shown; empty when the beta is off (BR8.5; document-intake CN-DI2)"
+      responses: { '200': { content: { application/json: { schema: { type: object, required: [referenceCodes], properties: { referenceCodes: { type: array, maxItems: 80, items: { type: string } } } } } } } }
+  /beta/reference-codes/shown:
+    post:
+      summary: "Confirm the listed reference codes were shown; only those are cleared (BR8.5; document-intake CN-DI2)"
+      requestBody: { content: { application/json: { schema: { type: object, required: [referenceCodes], properties: { referenceCodes: { type: array, minItems: 1, maxItems: 80, items: { type: string } } } } } } }
+      responses: { '204': { description: confirmed } }
+  /probe/session:
+    post:
+      summary: "Probe only: start a synthetic, marked session behind the X-Probe-Token header from the secret store; NOT_FOUND without it (document-intake infrastructure-design review R-06)"
+      responses: { '201': { description: probe session started }, '404': { description: NOT_FOUND } }
   /checklist:
     get:
       summary: Present, missing and optional documents, plus page prompts (FR4.6, FR4.7, FR4.10)
@@ -810,6 +823,9 @@ C8_document-intake:
   recordReadResults: { input: { sessionId, pageId, readState, "legibility?", "pageOfPage?", "contentFound?", "printedTitle?" }, output: "Result<void>" }   # replaces recordPageQuality (document-intake CN-DI2)
   skipReupload: { input: { sessionId, pageId }, output: "Result<void>" }   # document-intake CN-DI2
   releaseOriginal: { input: { sessionId, fileId }, output: "Result<{ deleted: true }>" }   # after extraction, success or failure (FR2.3); beta sessions go through BetaHandoverSink first
+  betaReferenceCodes: { input: SessionId, output: "Result<{ referenceCodes }>" }   # document-intake CN-DI2
+  confirmBetaReferenceCodesShown: { input: { sessionId, referenceCodes }, output: "Result<void>" }   # document-intake CN-DI2
+  markProbeSession: { input: SessionId, output: "Result<void>" }   # probe route only (document-intake infrastructure-design review R-06)
   implements: [SessionDataOwner]
 C9_case-processing:
   startJob: { input: { sessionId, from: { enum: [read, checks] }, "onlyFileId?" }, output: "Result<{ jobId }>", errors: [JOB_RUNNING] }

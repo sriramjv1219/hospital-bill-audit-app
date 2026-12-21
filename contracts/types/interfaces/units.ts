@@ -132,6 +132,12 @@ export type SkipReuploadInput = In<typeof Ops.SkipReuploadInput>;
 
 /** Input of `recordBillModelResults` (C8 document-intake, CN-DI2), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordBillModelResultsInput = In<typeof Ops.RecordBillModelResultsInput>;
+/** Input of `confirmBetaReferenceCodesShown` (C8 document-intake, CN-DI2; W14), derived from its schema (NFR7.1). */
+export type ConfirmBetaReferenceCodesShownInput = In<
+  typeof Ops.ConfirmBetaReferenceCodesShownInput
+>;
+/** What `betaReferenceCodes` answers (C8 document-intake, CN-DI2; W14). */
+export type BetaReferenceCodes = z.output<typeof Ops.BetaReferenceCodes>;
 /** The answer of `billModelInputs` (C8 document-intake, BR11.1, CN-DI2), derived from its schema (NFR7.1). */
 export type BillModelInputs = z.output<typeof Ops.BillModelInputs>;
 /** One file of `billModelInputs` and of `buildBillModel`'s `documents` (CN-DI1, CN-DI2). */
@@ -210,6 +216,21 @@ export interface DocumentIntake extends SessionDataOwner {
   skipReupload(input: SkipReuploadInput): Promise<Result<void>>;
   /** After reading, success or failure (FR2.3, BR7, BR10.2). */
   releaseOriginal(input: FileRefInput): Promise<Result<{ deleted: true }>>;
+  /**
+   * The closed-beta reference codes not yet confirmed as shown (W14, BR8.5; CN-DI2). Empty outside
+   * the closed beta. Errors: SESSION_INVALID once the session's deletion has started.
+   */
+  betaReferenceCodes(sessionId: SessionId): Promise<Result<BetaReferenceCodes>>;
+  /**
+   * Clears the codes family-ui showed (W14, BR8.5; CN-DI2); a code not held is ignored, so a
+   * retried call answers the same.
+   */
+  confirmBetaReferenceCodesShown(input: ConfirmBetaReferenceCodesShownInput): Promise<Result<void>>;
+  /**
+   * Marks the session the external probe started through the probe route (R-06; CN-DI2): its calls
+   * are labelled `probe` and left out of the good-call ratio. Idempotent.
+   */
+  markProbeSession(sessionId: SessionId): Promise<Result<void>>;
 }
 
 // ---------- C9 case-processing ----------

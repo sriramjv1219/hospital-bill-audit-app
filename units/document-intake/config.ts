@@ -2,6 +2,7 @@ import "@/units/document-intake/boundary";
 import type { Result } from "@/contracts/types/errors";
 import type { BuildProfile } from "@/contracts/server/config/runtimeConfig";
 import { fail, ok } from "@/contracts/server/errors/result";
+import { PROBE_TOKEN_PATTERN } from "@/contracts/server/routes/probe";
 
 /*
  * The document-intake environment (code-generation plan, ground rule "Secrets and environment
@@ -70,11 +71,11 @@ export const INTAKE_ENV_NAMES = [
 ] as const;
 
 /**
- * What the contracts container wires as C8 (code-generation Steps 18 and 50): this unit's in-memory
- * profile with the child-process renderer. `stand-in` is still read, so a setting left from before
- * Step 50 is named at start-up, where the container refuses it; Step 64 removes it.
+ * What the contracts container wires as C8 (code-generation Steps 18, 50 and 64): this unit's
+ * in-memory profile with the child-process renderer. The contracts stand-in was deleted in Step 64,
+ * so `unit` is the only value; any other, `stand-in` included, is refused at start-up.
  */
-export const INTAKE_WIRINGS = ["stand-in", "unit"] as const;
+export const INTAKE_WIRINGS = ["unit"] as const;
 /** A C8 wiring. */
 export type IntakeWiring = (typeof INTAKE_WIRINGS)[number];
 /** The wiring when DOCUMENT_INTAKE_WIRING is unset: the unit since code-generation Step 50. */
@@ -85,7 +86,7 @@ export function readIntakeWiring(env: IntakeEnv): Result<IntakeWiring> {
   const raw = env.DOCUMENT_INTAKE_WIRING ?? "";
   if (raw === "") return ok(DEFAULT_INTAKE_WIRING);
   if (!(INTAKE_WIRINGS as readonly string[]).includes(raw)) {
-    return fail("VALIDATION_FAILED", "DOCUMENT_INTAKE_WIRING must be stand-in or unit");
+    return fail("VALIDATION_FAILED", "DOCUMENT_INTAKE_WIRING must be unit");
   }
   return ok(raw as IntakeWiring);
 }
@@ -132,8 +133,6 @@ export interface IntakeConfig {
 export type IntakeEnv = Readonly<Record<string, string | undefined>>;
 
 const present = (env: IntakeEnv, name: string) => (env[name] ?? "") !== "";
-
-const PROBE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
 
 function wholeNumber(env: IntakeEnv, name: string, max: number): Result<number | undefined> {
   const raw = env[name];

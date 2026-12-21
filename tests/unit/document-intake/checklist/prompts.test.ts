@@ -1,6 +1,7 @@
 // Business-logic tests for the checklist's page prompts, first form (code-generation Steps 46 and
 // 47; W13 steps 3 and 4; BR7.5): documents in announce order, only files that hold pages, a
-// replacement standing in, and no duplicate-page or summary-bill prompt before Group 4. Pure, with
+// replacement standing in, and no duplicate-page or summary-bill prompt without the bill model's lists
+// (those come in Group 4, tested in checklist.test.ts). Pure, with
 // made-up records.
 import type { DocumentId, FileId, PageId, SessionId } from "@/contracts/types/ids";
 import { pagePromptsOf } from "@/units/document-intake/checklist/prompts";
@@ -212,7 +213,7 @@ describe("pagePromptsOf (BR7.5)", () => {
     expect(kept).toEqual([]);
   });
 
-  it("never answers a duplicate-page or summary-bill prompt (Group 4)", () => {
+  it("raises no duplicate-page or summary-bill prompt from the pages alone, only from the bill model (BR7.6)", () => {
     const prompts = pagePromptsOf(
       [doc(1)],
       [file(1, 1, { pageCount: 2, documentType: "summary-bill" })],

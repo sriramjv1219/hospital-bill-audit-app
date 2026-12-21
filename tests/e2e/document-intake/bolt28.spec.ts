@@ -1,5 +1,5 @@
 // document-intake Group 2 route checks on the production build (code-generation Step 37; Bolt 28;
-// US2.10, US2.4): the server on INTAKE_BASE_URL wires the unit's in-memory profile with the
+// US2.10, US2.4): the server on INTAKE_BASE_URL (the skeleton server since Step 64) wires the unit's in-memory profile with the
 // child-process renderer. Only synthetic fixtures and made-up bytes are sent.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

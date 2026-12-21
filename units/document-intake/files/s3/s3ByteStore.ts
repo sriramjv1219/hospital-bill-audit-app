@@ -17,6 +17,7 @@ import {
   type ByteRange,
   type ByteStore,
   type ReadAnswer,
+  type StoredObject,
   type WriteAnswer,
 } from "@/units/document-intake/files/byteStore";
 
@@ -264,5 +265,33 @@ export class S3ByteStore implements ByteStore {
       return fail("STORE_UNAVAILABLE", "file area unavailable");
     }
     return ok(keys.sort());
+  }
+
+  async listObjects(prefix: string): Promise<Result<StoredObject[]>> {
+    const objects: StoredObject[] = [];
+    let token: string | undefined;
+    try {
+      do {
+        const page = await this.client.send(
+          new ListObjectsV2Command({
+            Bucket: this.location.bucket,
+            Prefix: prefix,
+            ContinuationToken: token,
+          }),
+        );
+        for (const item of page.Contents ?? []) {
+          if (!item.Key) continue;
+          objects.push({
+            key: item.Key,
+            sizeBytes: item.Size ?? 0,
+            storedAt: item.LastModified?.getTime() ?? 0,
+          });
+        }
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (token);
+    } catch {
+      return fail("STORE_UNAVAILABLE", "file area unavailable");
+    }
+    return ok(objects.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)));
   }
 }

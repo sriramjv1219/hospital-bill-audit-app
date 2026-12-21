@@ -38,7 +38,7 @@ describe("OpenAPI generation", () => {
 
   it("documents every C1 path in contract-summary.md, and nothing else", async () => {
     const expected = await contractPaths("## C1 Family", "## C2 Internal");
-    expect(expected.length).toBe(29);
+    expect(expected.length).toBe(32);
     expect(Object.keys(buildFamilyApi().paths as Json).sort()).toEqual(expected.sort());
   });
 

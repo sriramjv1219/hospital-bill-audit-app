@@ -11,6 +11,7 @@ import type { BillStage, Checklist } from "@/contracts/types/shapes";
 import { newId } from "@/contracts/server/ids/newId";
 import { fail, failAlreadyUploaded, ok } from "@/contracts/server/errors/result";
 import { pagePromptsOf } from "@/units/document-intake/checklist/prompts";
+import { checklistItems } from "@/units/document-intake/model/checklist";
 import {
   checkFileLimit,
   checkFileSize,
@@ -36,8 +37,9 @@ export async function setBillStage(
 }
 
 /**
- * The checklist: the bill stage, read back after a change or a reload (BR1.4, AC2.11.2), and the
- * page prompts (Group 3, BR7.5). The items follow in Group 4 (BR10.1).
+ * W13: the checklist. The bill stage, read back after a change or a reload (BR1.4, AC2.11.2); the
+ * present, missing and optional items of the stage's table (BR10.1 to BR10.3), empty while the
+ * stage question is pending; and the page prompts, the bill model's among them (BR7.5, BR7.6).
  */
 export async function checklistOf(
   deps: IntakeDeps,
@@ -45,16 +47,15 @@ export async function checklistOf(
 ): Promise<Result<Checklist>> {
   return deps.store.read(sessionId, async (reader) => {
     const row = await reader.checklist();
-    const pagePrompts = pagePromptsOf(
-      await reader.documents(),
-      await reader.files(),
-      await reader.pages(),
-    );
+    const files = await reader.files();
+    const lists = {
+      duplicatePages: row?.duplicatePages ?? [],
+      summaryBillFileIds: row?.summaryBillFileIds ?? [],
+    };
+    const pagePrompts = pagePromptsOf(await reader.documents(), files, await reader.pages(), lists);
     return ok({
       ...(row?.billStage ? { billStage: row.billStage } : {}),
-      present: [],
-      missing: [],
-      optional: [],
+      ...checklistItems(row?.billStage, files, lists.summaryBillFileIds),
       pagePrompts,
     });
   });

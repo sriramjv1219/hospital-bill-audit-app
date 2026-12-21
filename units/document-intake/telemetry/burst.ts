@@ -43,4 +43,17 @@ export class InMemoryArrivalLog implements ArrivalLog {
     this.arrivals.push({ id, at });
     return earlier;
   }
+
+  /** Deletes arrivals older than `before` (the clean-up job); answers how many. */
+  expire(before: number): number {
+    const kept = this.arrivals.filter((a) => a.at >= before);
+    const n = this.arrivals.length - kept.length;
+    this.arrivals.splice(0, this.arrivals.length, ...kept);
+    return n;
+  }
+
+  /** Arrivals held (tests). */
+  get size(): number {
+    return this.arrivals.length;
+  }
 }

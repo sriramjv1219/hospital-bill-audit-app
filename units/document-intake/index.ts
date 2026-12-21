@@ -1,7 +1,7 @@
 // The document-intake unit (U3): uploads, pages and the deletion of originals (C8, C6
 // SessionDataOwner). Server only. `createDocumentIntake` builds the dev and E2E profile, which the
-// contracts container wires as C8 since code-generation Step 50; the contracts stand-in
-// (`contracts/standins/documentIntake.ts`) is importable only by its own tests until Step 64.
+// contracts container wires as C8 since code-generation Step 50, with the clean-up job, the beta
+// wiring and the probe sessions of Group 4 (Steps 56 to 58).
 import "@/units/document-intake/boundary";
 import {
   realSleep,
@@ -19,8 +19,17 @@ import {
   defaultIntakeChildOptions,
   IntakeChildProcessTransport,
 } from "@/units/document-intake/render/transports/childProcess";
+import type { SessionLiveness } from "@/contracts/types/interfaces/c6";
+import {
+  BETA_OFF,
+  HandoversUnderWay,
+  type BetaWiring,
+} from "@/units/document-intake/deletion/beta";
+import { InMemoryExpirer, type IntakeExpirer } from "@/units/document-intake/jobs/expiry";
+import { IntakeSweep } from "@/units/document-intake/jobs/sweep";
 import { InMemoryIntakeStore } from "@/units/document-intake/store/inMemoryStore";
-import type { IntakeStore } from "@/units/document-intake/store/store";
+import { InMemoryRateCounter } from "@/units/document-intake/store/rateCount";
+import type { IntakeStore, IntakeSweepStore } from "@/units/document-intake/store/store";
 import { InMemoryArrivalLog, type ArrivalLog } from "@/units/document-intake/telemetry/burst";
 import type { IntakeDeps } from "@/units/document-intake/uploads/context";
 import { IntakeService } from "@/units/document-intake/uploads/service";
@@ -46,6 +55,14 @@ export {
 } from "@/units/document-intake/config";
 export { IntakeService } from "@/units/document-intake/uploads/service";
 export {
+  intakeStartupChecks,
+  probeTokenMatches,
+  type IntakeDecisionOrigin,
+  type IntakeStartupInput,
+} from "@/units/document-intake/startup";
+export { BETA_OFF, checkLaunchBeta, type BetaWiring } from "@/units/document-intake/deletion/beta";
+export { IntakeSweep, SWEEP_JOB_NAME } from "@/units/document-intake/jobs/sweep";
+export {
   checkRate,
   InMemoryRateCounter,
   RATE_LIMIT_PER_MINUTE,
@@ -64,7 +81,7 @@ const unrefSleep: Sleep = (ms) =>
 
 /** What a profile may replace (tests). */
 export interface IntakeProfileOptions {
-  readonly store?: IntakeStore;
+  readonly store?: IntakeStore & IntakeSweepStore;
   readonly bytes?: ByteStore;
   readonly permits?: RendererPermits;
   readonly transport?: IntakeRendererTransport;
@@ -74,6 +91,15 @@ export interface IntakeProfileOptions {
   readonly permitCount?: number;
   readonly workingLimitMs?: number;
   readonly cutStopMs?: number;
+  /** The closed beta wiring (BR8.5); off when absent. */
+  readonly beta?: BetaWiring;
+  /** session-privacy's liveness for the clean-up job (CN-DI4); none leaves every session. */
+  readonly liveness?: SessionLiveness;
+  /** The upload routes' rate count; its rows go with the session and expire in the sweep. */
+  readonly rateCounter?: InMemoryRateCounter;
+  readonly expirer?: IntakeExpirer;
+  /** The area's planned quota, for the 80% gauge. */
+  readonly quotaBytes?: number;
 }
 
 /** The composed unit and the parts it was built from. */
@@ -81,6 +107,10 @@ export interface DocumentIntakeUnit {
   readonly service: IntakeService;
   readonly deps: IntakeDeps;
   readonly permits: RendererPermits;
+  /** The upload routes' per-session rate count (LC-2), shared with the route boundary. */
+  readonly rateCounter: InMemoryRateCounter;
+  /** W16 `document-intake-sweep` (Step 57), registered on the job runner by its wiring. */
+  readonly sweep: IntakeSweep;
 }
 
 /** Builds document-intake in the dev and E2E profile (in-memory stores, child-process renderer). */
@@ -103,14 +133,39 @@ export function createDocumentIntake(options: IntakeProfileOptions = {}): Docume
     ...(options.workingLimitMs !== undefined ? { workingLimitMs: options.workingLimitMs } : {}),
     ...(options.cutStopMs !== undefined ? { cutStopMs: options.cutStopMs } : {}),
   });
+  const arrivals = options.arrivals ?? new InMemoryArrivalLog(clock);
+  const rateCounter = options.rateCounter ?? new InMemoryRateCounter(clock);
   const deps: IntakeDeps = {
     store,
     bytes,
     client,
-    arrivals: options.arrivals ?? new InMemoryArrivalLog(clock),
+    arrivals,
     clock,
     sleep,
     permits,
+    beta: options.beta ?? BETA_OFF,
+    handovers: new HandoversUnderWay(),
+    rateCounter,
   };
-  return { service: new IntakeService(deps), deps, permits };
+  const service = new IntakeService(deps);
+  const expiring = (p: object): p is { expire(before: number): number } =>
+    typeof (p as { expire?: unknown }).expire === "function";
+  const ticketing = (p: object): p is { expireTickets(before: number): number } =>
+    typeof (p as { expireTickets?: unknown }).expireTickets === "function";
+  const sweep = new IntakeSweep({
+    ...deps,
+    sweepStore: store,
+    ...(options.liveness ? { liveness: options.liveness } : {}),
+    expirer:
+      options.expirer ??
+      new InMemoryExpirer({
+        rateCounter,
+        ...(ticketing(permits) ? { permits } : {}),
+        ...(expiring(arrivals) ? { arrivals } : {}),
+      }),
+    rendering: permits,
+    ...(options.quotaBytes !== undefined ? { quotaBytes: options.quotaBytes } : {}),
+    deleteSession: (sessionId) => service.deleteSessionData(sessionId),
+  });
+  return { service, deps, permits, rateCounter, sweep };
 }

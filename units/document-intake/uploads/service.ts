@@ -2,13 +2,15 @@
 // store, the temporary file store, the renderer client (with its permits) and the arrival log,
 // composed behind the contract. Every operation checks its input against its strict schema
 // (VALIDATION_FAILED on any mismatch), answers by state, turns an unexpected fault into INTERNAL
-// (logged without its message) and writes one call line. Group 3 added the unlock, the reading
-// operations, the skip and the first form of the release; the beta operations follow in Group 4.
+// (logged without its message) and writes one call line, labelled `probe` for the external probe's
+// session (R-06). Group 3 added the unlock, the reading operations and the skip; Group 4 the full
+// release with the beta hand-over, session deletion, the beta reference codes and the probe mark.
 import "@/units/document-intake/boundary";
 import type { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
 import type { FileId, SessionId } from "@/contracts/types/ids";
 import type {
+  BetaReferenceCodes,
   BillModelInputs,
   DocumentIntake,
   FileListing,
@@ -31,13 +33,20 @@ import { completeFile } from "@/units/document-intake/uploads/complete";
 import { NameMatches, type IntakeDeps } from "@/units/document-intake/uploads/context";
 import { listFiles } from "@/units/document-intake/uploads/list";
 import { unlockPdf } from "@/units/document-intake/uploads/unlock";
-import { deleteSessionData, removeFile } from "@/units/document-intake/uploads/remove";
+import { removeFile } from "@/units/document-intake/uploads/remove";
+import { deleteSessionData } from "@/units/document-intake/deletion/session";
 import {
   billModelInputs,
   recordBillModelResults,
 } from "@/units/document-intake/reading/billModelInputs";
 import { keepFile, setDocumentType } from "@/units/document-intake/types/setDocumentType";
 import { releaseOriginal } from "@/units/document-intake/deletion/release";
+import {
+  betaReferenceCodes,
+  confirmBetaReferenceCodesShown,
+  markProbeSession,
+} from "@/units/document-intake/deletion/codes";
+import { ProbeSessions } from "@/units/document-intake/telemetry/probe";
 import { pageImage, pagesToProcess } from "@/units/document-intake/reading/pages";
 import { recordReadResults, skipReupload } from "@/units/document-intake/reading/results";
 
@@ -54,8 +63,21 @@ export class IntakeService implements DocumentIntake {
   /** File-name matches, from announce to completion, in this process's memory only (BR6.2). */
   readonly names = new NameMatches();
 
+  /** Which sessions are the external probe's, as this process knows them (R-06). */
+  readonly probes: ProbeSessions;
+
   constructor(private readonly deps: IntakeDeps) {
     registerDocumentIntakeLabels();
+    this.probes = new ProbeSessions(deps.store);
+  }
+
+  /** The session a call names, when its input was valid. */
+  private static sessionOf(input: unknown): SessionId | undefined {
+    if (typeof input === "string") return input as SessionId;
+    if (typeof input === "object" && input !== null && "sessionId" in input) {
+      return (input as { sessionId: SessionId }).sessionId;
+    }
+    return undefined;
   }
 
   private async call<S extends z.ZodType, T>(
@@ -77,7 +99,12 @@ export class IntakeService implements DocumentIntake {
         answer = answered(internal());
       }
     }
-    logCall(operation, answer.result, this.deps.clock.now() - startedAt, answer.waited);
+    const sessionId = input.ok ? IntakeService.sessionOf(input.value) : undefined;
+    const probe = sessionId ? await this.probes.isProbe(sessionId) : false;
+    logCall(operation, answer.result, this.deps.clock.now() - startedAt, answer.waited, probe);
+    if (sessionId && operation === "deleteSessionData" && answer.result.ok) {
+      this.probes.forget(sessionId);
+    }
     return answer.result;
   }
 
@@ -135,8 +162,9 @@ export class IntakeService implements DocumentIntake {
     );
   }
 
+  /** The registry entries this owner deletes (BR5.3; code-generation Step 51). */
   listSessionKeyedEntities(): readonly string[] {
-    return ["UploadedFile", "DocumentChecklist"];
+    return ["UploadedFile", "UploadedDocument", "IntakeRateCount", "DocumentChecklist"];
   }
 
   setDocumentType(input: unknown): Promise<Result<void>> {
@@ -197,5 +225,28 @@ export class IntakeService implements DocumentIntake {
     return this.call("releaseOriginal", Ops.FileRefInput, input, (i) =>
       releaseOriginal(this.deps, i),
     );
+  }
+
+  betaReferenceCodes(sessionId: SessionId): Promise<Result<BetaReferenceCodes>> {
+    return this.call("betaReferenceCodes", ids.SessionId, sessionId, async (sid) =>
+      answered(await betaReferenceCodes(this.deps, sid)),
+    );
+  }
+
+  confirmBetaReferenceCodesShown(input: unknown): Promise<Result<void>> {
+    return this.call(
+      "confirmBetaReferenceCodesShown",
+      Ops.ConfirmBetaReferenceCodesShownInput,
+      input,
+      async (i) => answered(await confirmBetaReferenceCodesShown(this.deps, i)),
+    );
+  }
+
+  markProbeSession(sessionId: SessionId): Promise<Result<void>> {
+    return this.call("markProbeSession", Ops.MarkProbeSessionInput, sessionId, async (sid) => {
+      const marked = await markProbeSession(this.deps, sid);
+      if (marked.ok) this.probes.remember(sid, true);
+      return answered(marked);
+    });
   }
 }

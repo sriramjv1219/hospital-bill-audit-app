@@ -163,6 +163,7 @@ describe("case-processing stand-in", () => {
       "test-set-render",
       "test-set-promotion-settle",
       "test-set-export-build",
+      "document-intake-sweep",
     ]);
     const job = {
       name: "another-job",

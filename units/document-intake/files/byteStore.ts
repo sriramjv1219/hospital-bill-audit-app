@@ -21,6 +21,14 @@ export interface WriteAnswer {
   readonly sha256: string;
 }
 
+/** One stored object as a listing answers it: its key, size and when it was stored. */
+export interface StoredObject {
+  readonly key: string;
+  readonly sizeBytes: number;
+  /** When the object was last written, in milliseconds since the epoch (the store's own time). */
+  readonly storedAt: number;
+}
+
 /** The most keys one delete call sends (the S3 batch limit). */
 export const DELETE_BATCH = 1_000;
 
@@ -51,6 +59,11 @@ export interface ByteStore {
   deleteKeys(keys: readonly string[]): Promise<Result<{ deleted: number }>>;
   /** Lists the keys under a prefix (the worker credential only). */
   list(prefix: string): Promise<Result<string[]>>;
+  /**
+   * Lists the objects under a prefix with their size and stored time (the worker credential only):
+   * the clean-up job's keys with no record, bytes held and the oldest byte's age (W16).
+   */
+  listObjects(prefix: string): Promise<Result<StoredObject[]>>;
 }
 
 /** Splits `keys` into batches of at most {@link DELETE_BATCH}. */

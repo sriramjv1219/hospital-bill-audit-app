@@ -1,0 +1,241 @@
+{
+  "schemaVersion": 1,
+  "unit": "document-intake",
+  "notice": "Alert definitions (a) to (l) of document-intake infrastructure-design monitoring-design.md (NFR18.1 to NFR18.3; code-generation Step 60). Written in the JSON-compatible subset of YAML, so scripts/document-intake/check-alerts.ts (the shared evaluator in scripts/lib/check-alerts.ts) reads it with JSON.parse. Each rule names the event or metric it reads, its condition, its window, its severity and its route. Rules read event names, counts, ages, states, outcomes, codes and job names only, never a session, file, document or page ID, a reference code, a file name, a password, a title or page text. Where alerts are sent, and the runbook entry of each, are set with hosting and at Observability Setup.",
+  "rules": [
+    {
+      "id": "a",
+      "alerts": ["alert.document-intake.stale-original"],
+      "description": "A sweep run finds any file past the 24-hour cap (BR9.3); the run also raises alert.document-intake.stale-original with the count. Fires on the first run that finds one; clears on the first run that finds none. A possible personal-data incident.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "document-intake-sweep",
+      "windowMinutes": 15,
+      "conditions": [
+        {
+          "kind": "gauge",
+          "source": "document-intake.gauges",
+          "field": "filesPastCap",
+          "above": 0
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "alerts": ["alert.scheduled-job-failed"],
+      "description": "A document-intake-sweep run fails (raised by the contracts job runner). Clears on the job's next successful run.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "contracts job runner",
+      "windowMinutes": 1440,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.scheduled-job-failed",
+          "where": {
+            "step": ["document-intake-sweep"]
+          },
+          "groupBy": "step",
+          "clearOn": "scheduled-job.ran"
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "alerts": ["alert.document-intake.sweep-missing"],
+      "description": "No scheduled-job.ran line for document-intake-sweep for 15 minutes (three missed runs).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service (absence rule)",
+      "windowMinutes": 15,
+      "conditions": [
+        {
+          "kind": "absent",
+          "source": "scheduled-job.ran",
+          "where": {
+            "step": ["document-intake-sweep"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "alerts": ["alert.beta-handover-failed"],
+      "description": "Each failed or abandoned beta hand-over (release or session end; closed beta only).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "document-intake release and session deletion",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.beta-handover-failed",
+          "where": {
+            "step": ["beta-handover"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "e",
+      "alerts": ["alert.owner-delete-failed"],
+      "description": "Session deletion not confirmed: session-privacy leaves a session ENDING after its 5 retries. Raised by session-privacy; document-intake's deletions by kind session show the count. A possible personal-data incident.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "session-privacy",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "documented",
+          "source": "alert.owner-delete-failed"
+        }
+      ]
+    },
+    {
+      "id": "f",
+      "alerts": ["alert.document-intake.renderer-failing"],
+      "description": "Over 20% of renderer calls end other than ok or wrong-password over 15 minutes, with at least 10 calls.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 15,
+      "conditions": [
+        {
+          "kind": "ratio",
+          "source": "document-intake.render",
+          "failed": {
+            "field": "rendererOutcome",
+            "notIn": ["ok", "wrong-password"]
+          },
+          "above": 0.2,
+          "minTotal": 10
+        }
+      ]
+    },
+    {
+      "id": "g",
+      "alerts": ["alert.document-intake.area-quota"],
+      "description": "The bytes held in the temporary file area reach 80% of its planned quota (NFR14.2).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 15,
+      "conditions": [
+        {
+          "kind": "gauge",
+          "source": "document-intake.gauges",
+          "field": "bytesHeld",
+          "of": "quotaBytes",
+          "atLeast": 0.8
+        }
+      ]
+    },
+    {
+      "id": "h",
+      "alerts": ["alert.document-intake.error-slow-burn"],
+      "description": "Over 0.5% of all the unit's calls failed (busy, unavailable or internal) over 1 hour, with at least 200 calls. Probe calls are left out.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "ratio",
+          "source": "document-intake.call",
+          "where": {
+            "intakeProbe": ["no"]
+          },
+          "failed": {
+            "field": "intakeOutcome",
+            "in": ["busy", "unavailable", "internal"]
+          },
+          "above": 0.005,
+          "minTotal": 200
+        }
+      ]
+    },
+    {
+      "id": "i",
+      "alerts": ["alert.document-intake.error-fast-burn"],
+      "description": "Over 2% of all the unit's calls failed (busy, unavailable or internal) over 15 minutes, with at least 50 calls. Probe calls are left out.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 15,
+      "conditions": [
+        {
+          "kind": "ratio",
+          "source": "document-intake.call",
+          "where": {
+            "intakeProbe": ["no"]
+          },
+          "failed": {
+            "field": "intakeOutcome",
+            "in": ["busy", "unavailable", "internal"]
+          },
+          "above": 0.02,
+          "minTotal": 50
+        }
+      ]
+    },
+    {
+      "id": "j",
+      "alerts": ["alert.document-intake.error-low-volume"],
+      "description": "5 or more failed calls (busy, unavailable or internal) within 15 minutes while the unit has fewer than 50 calls in that time. Probe calls are left out.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 15,
+      "conditions": [
+        {
+          "kind": "low-volume",
+          "source": "document-intake.call",
+          "where": {
+            "intakeProbe": ["no"]
+          },
+          "failed": {
+            "field": "intakeOutcome",
+            "in": ["busy", "unavailable", "internal"]
+          },
+          "failedAtLeast": 5,
+          "totalBelow": 50
+        }
+      ]
+    },
+    {
+      "id": "k",
+      "alerts": ["alert.document-intake.probe-failing"],
+      "description": "Two probe uploads in a row fail, so within 10 minutes.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "external probe",
+      "windowMinutes": 10,
+      "conditions": [
+        {
+          "kind": "consecutive",
+          "source": "document-intake.probe",
+          "badWhen": {
+            "field": "intakeOutcome",
+            "notIn": ["ok"]
+          },
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "l",
+      "alerts": ["alert.document-intake.probe-absent"],
+      "description": "No probe result reached the logging service for 15 minutes: the probe has stopped, which (k) alone cannot see.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service (absence rule)",
+      "windowMinutes": 15,
+      "conditions": [
+        {
+          "kind": "absent",
+          "source": "document-intake.probe"
+        }
+      ]
+    }
+  ]
+}
