@@ -30,10 +30,10 @@ import {
  * No raw database error leaves this module: a failed statement answers STORE_UNAVAILABLE.
  *
  * Migration 0001 holds the Group 1 columns, the suggested type and its source among them; 0002
- * adds the family's type choices, a page's reading results and the bill model's results. Fields
- * of later groups (re-uploads, order, deletion results) read as their defaults here; a patch that
- * sets one is refused until the migration that adds its column (0003, 0004) and its mapping are
- * built.
+ * adds the family's type choices, a page's reading results and the bill model's results; 0003 a
+ * page's re-upload, order and title-match fields and a document's order used. Fields of Group 4
+ * (deletion results) read as their defaults here; a patch that sets one is refused until the
+ * migration that adds its column (0004) and its mapping are built.
  */
 
 const FILE_COLUMNS: Readonly<Record<string, string>> = {
@@ -64,6 +64,15 @@ const PAGE_COLUMNS: Readonly<Record<string, string>> = {
   printedPage: "printed_page",
   printedTotal: "printed_total",
   contentFound: "content_found",
+  detectedOrder: "detected_order",
+  reuploadRequested: "reupload_requested",
+  replacedByFileId: "replaced_by_file_id",
+  reuploadSkipped: "reupload_skipped",
+  titleType: "title_type",
+};
+const DOCUMENT_COLUMNS: Readonly<Record<string, string>> = {
+  pageOrder: "page_order",
+  orderChanged: "order_changed",
 };
 const INSTANT_FIELDS = new Set([
   "splitStartedAt",
@@ -130,11 +139,13 @@ function checklistFrom(row: Row): IntakeChecklist {
 }
 
 function documentFrom(row: Row): IntakeDocument {
+  const pageOrder = optional<PageId[]>(row.page_order);
   return {
     documentId: row.document_id as DocumentId,
     sessionId: row.session_id as SessionId,
     groupingKey: row.grouping_key as string,
     kind: row.kind as IntakeDocument["kind"],
+    ...(pageOrder ? { pageOrder } : {}),
     orderChanged: row.order_changed as boolean,
   };
 }
@@ -149,8 +160,11 @@ function pageFrom(row: Row): IntakePage {
     printedPage: optional(row.printed_page),
     printedTotal: optional(row.printed_total),
     contentFound: optional(row.content_found),
-    reuploadRequested: false,
-    reuploadSkipped: false,
+    detectedOrder: optional(row.detected_order),
+    reuploadRequested: row.reupload_requested,
+    replacedByFileId: optional(row.replaced_by_file_id),
+    reuploadSkipped: row.reupload_skipped,
+    titleType: optional(row.title_type),
   };
   for (const key of Object.keys(page)) if (page[key] === undefined) delete page[key];
   return page as unknown as IntakePage;
@@ -423,6 +437,26 @@ export class PgIntakeStore implements IntakeStore {
             document.orderChanged,
           ],
         );
+      },
+      updateDocument: async (documentId, patch) => {
+        const sets: string[] = [];
+        const values: unknown[] = [sessionId, documentId];
+        for (const [key, value] of Object.entries(patch)) {
+          const column = DOCUMENT_COLUMNS[key];
+          if (!column) throw new Error(`the field ${key} has no column before its migration`);
+          const isOrder = key === "pageOrder";
+          values.push(value === undefined ? null : isOrder ? [...(value as PageId[])] : value);
+          sets.push(`${column} = $${values.length}${isOrder ? "::text[]" : ""}`);
+        }
+        const r = await client.query(
+          sets.length > 0
+            ? `UPDATE document_intake.uploaded_document SET ${sets.join(", ")}
+               WHERE session_id = $1 AND document_id = $2 RETURNING *`
+            : `SELECT * FROM document_intake.uploaded_document
+               WHERE session_id = $1 AND document_id = $2`,
+          values,
+        );
+        return r.rows[0] ? documentFrom(r.rows[0]) : undefined;
       },
       insertPages: async (pages) => {
         for (const page of pages) {

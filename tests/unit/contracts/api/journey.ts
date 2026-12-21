@@ -1,4 +1,5 @@
 // The skeleton journey driven through the real app/api route modules.
+import * as billStageRoute from "@/app/api/case/bill-stage/route";
 import * as consentRoute from "@/app/api/consent/route";
 import * as declarationRoute from "@/app/api/declaration/route";
 import * as sessionRoute from "@/app/api/session/route";
@@ -40,6 +41,19 @@ export async function openSession(): Promise<string> {
   await giveConsent(cookie);
   await declare(cookie);
   return cookie;
+}
+
+/**
+ * Answers "When are you checking?", which document-intake asks before any file (BR1.4). The
+ * journey sets it before uploading since document-intake became the container's default
+ * (code-generation Step 50).
+ */
+export async function setBillStage(cookie: string): Promise<void> {
+  const response = await call(billStageRoute.PUT, "PUT", "/case/bill-stage", {
+    cookie,
+    json: { billStage: "at-discharge" },
+  });
+  if (response.status !== 204) throw new Error(`bill stage ${response.status}`);
 }
 
 /** Announces a file; returns the response. */
@@ -84,6 +98,7 @@ export function complete(cookie: string, fileId: string) {
 
 /** Announces, sends in 4 MiB chunks and completes one file; returns its ID. */
 export async function uploadFile(cookie: string, bytes: Uint8Array): Promise<string> {
+  await setBillStage(cookie);
   const announced = await announce(cookie, bytes.byteLength, sha256(bytes));
   if (announced.status !== 201) throw new Error(`announce ${announced.status}`);
   const fileId = String((await jsonOf(announced)).fileId);

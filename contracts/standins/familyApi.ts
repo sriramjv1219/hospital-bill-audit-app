@@ -13,7 +13,13 @@ import {
   type GateLevel,
 } from "@/contracts/server/routes/boundary";
 import { clearSessionCookieHeader, sessionCookieHeader } from "@/contracts/server/routes/cookie";
-import { CHUNK_SIZE, FileListing, LetterType } from "@/contracts/server/schemas/operations";
+import { takePassword } from "@/contracts/server/routes/passwordBody";
+import {
+  CHUNK_SIZE,
+  FileListing,
+  LetterType,
+  MAX_PASSWORD_BYTES,
+} from "@/contracts/server/schemas/operations";
 import { ids } from "@/contracts/server/schemas/primitives";
 import {
   AnnounceUploadBody,
@@ -83,6 +89,7 @@ export interface FamilyRoute {
 }
 
 const fileParams = z.strictObject({ fileId: ids.FileId });
+const pageParams = z.strictObject({ pageId: ids.PageId });
 const lineParams = z.strictObject({ lineId: ids.LineId });
 const findingParams = z.strictObject({ findingId: ids.FindingId });
 const letterParams = z.strictObject({ letterType: LetterType });
@@ -734,6 +741,100 @@ const completeFile: FamilyRoute = {
   ),
 };
 
+/** The raw password body: a password of 1,024 UTF-8 bytes may be escaped up to six bytes each. */
+const MAX_PASSWORD_BODY_BYTES = 8_192;
+
+/** The password body as the strict schema sees it once the password is taken out: its length. */
+const PasswordLengthBody = z.strictObject({ password: z.int().min(1).max(MAX_PASSWORD_BYTES) });
+
+const unlockPdf: FamilyRoute = {
+  doc: {
+    summary:
+      "Unlock a protected PDF; the password is used once, never stored or logged. A wrong one " +
+      "answers PASSWORD_WRONG with attemptsLeft; the fifth refuses the file (BR5.1 to BR5.3).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "unlocked" },
+    errors: [
+      "PASSWORD_WRONG",
+      "PASSWORD_ATTEMPTS_USED",
+      "LIMIT_PAGES",
+      "FILE_DAMAGED",
+      "NOT_FOUND",
+      "RATE_LIMITED",
+    ],
+    params: fileParams,
+    body: PasswordBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      flowPoint: "complete",
+      rateLimit: intakeRateLimit,
+      // Raw bytes, so the password is taken out before anything is decoded (security-design
+      // section 10, R-09); it never becomes a string.
+      body: "bytes",
+      maxBodyBytes: MAX_PASSWORD_BODY_BYTES,
+      input: routeInput({ params: fileParams, body: z.instanceof(Uint8Array) }),
+    },
+    async ({ sessionId, input, container }) => {
+      const taken = takePassword(input.body);
+      input.body.fill(0);
+      if (!taken.ok) return taken;
+      const password = taken.value.password;
+      try {
+        if (!PasswordLengthBody.safeParse(taken.value.rest).success) {
+          return fail("VALIDATION_FAILED", "body is not a password body");
+        }
+        const unlocked = await container.documentIntake.unlockPdf({
+          sessionId,
+          fileId: input.params.fileId,
+          password,
+        });
+        return unlocked.ok ? ok(replyEmpty(204)) : unlocked;
+      } finally {
+        password.fill(0);
+      }
+    },
+  ),
+};
+
+const skipReupload: FamilyRoute = {
+  doc: {
+    summary:
+      "Go on without a better copy of an unreadable or failed page; its prompt goes and the " +
+      "checks that needed it are listed as not run (BR7.7).",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "skipped" },
+    errors: ["NOT_FOUND", "RATE_LIMITED"],
+    params: pageParams,
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      rateLimit: intakeRateLimit,
+      input: routeInput({ params: pageParams }),
+    },
+    async ({ sessionId, input, container }) => {
+      const skipped = await container.documentIntake.skipReupload({
+        sessionId,
+        pageId: input.params.pageId,
+      });
+      return skipped.ok ? ok(replyEmpty(204)) : skipped;
+    },
+  ),
+};
+
 // ---------- Checklist, processing, progress and report ----------
 
 function sessionRead<T>(
@@ -879,16 +980,10 @@ export const FAMILY_API = {
   "/uploads": { GET: listUploads, POST: announce },
   "/uploads/{fileId}": { HEAD: uploadOffset, PATCH: appendChunk, DELETE: removeFile },
   "/uploads/{fileId}/complete": { POST: completeFile },
-  "/uploads/{fileId}/password": {
-    POST: notBuilt("Unlock a protected PDF; the password is used once, never stored or logged.", {
-      changesState: true,
-      params: fileParams,
-      body: PasswordBody,
-      errors: ["PASSWORD_WRONG"],
-    }),
-  },
+  "/uploads/{fileId}/password": { POST: unlockPdf },
   "/uploads/{fileId}/type": { PUT: documentType },
   "/uploads/{fileId}/keep": { POST: keepFile },
+  "/pages/{pageId}/skip": { POST: skipReupload },
   "/checklist": { GET: checklist },
   "/processing": { POST: startProcessing },
   "/processing/retry": {

@@ -13,9 +13,10 @@ import type {
   PageRefInput,
   PageToProcess,
   RecordBillModelResultsInput,
-  RecordPageQualityInput,
+  RecordReadResultsInput,
   SetBillStageInput,
   SetDocumentTypeInput,
+  SkipReuploadInput,
   UnlockPdfInput,
 } from "@/contracts/types/interfaces/units";
 import type { Checklist, DocumentType } from "@/contracts/types/shapes";
@@ -33,6 +34,8 @@ import {
   FileRefInput as FileRefSchema,
   PageRefInput as PageRefSchema,
   RecordBillModelResultsInput as RecordBillModelResultsSchema,
+  RecordReadResultsInput as RecordReadResultsSchema,
+  SkipReuploadInput as SkipReuploadSchema,
 } from "@/contracts/server/schemas/operations";
 import { ids } from "@/contracts/server/schemas/primitives";
 import { KeyedStore } from "@/contracts/server/store/keyedStore";
@@ -317,9 +320,23 @@ export class DocumentIntakeStandIn implements DocumentIntake {
     });
   }
 
-  async recordPageQuality(input: RecordPageQualityInput): Promise<Result<void>> {
-    void input;
-    return notImplemented();
+  /**
+   * CN-DI2 `recordReadResults`: accepted for a page of the session, so case-processing can record
+   * every read; the skeleton keeps no reading state and raises no page prompts.
+   */
+  recordReadResults(input: RecordReadResultsInput): Promise<Result<void>> {
+    return operation(RecordReadResultsSchema, input, async (i) => {
+      const page = this.pages.get(i.sessionId, i.pageId);
+      return page.ok ? okVoid() : page;
+    });
+  }
+
+  /** CN-DI2 `skipReupload`: the skeleton never asks for a re-upload, so there is none to skip. */
+  skipReupload(input: SkipReuploadInput): Promise<Result<void>> {
+    return operation(SkipReuploadSchema, input, async (i) => {
+      const page = this.pages.get(i.sessionId, i.pageId);
+      return page.ok ? fail("VALIDATION_FAILED", "no re-upload was asked for this page") : page;
+    });
   }
 
   releaseOriginal(input: FileRefInput): Promise<Result<{ deleted: true }>> {

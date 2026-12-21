@@ -44,6 +44,8 @@ export type DocumentType = z.output<typeof S.DocumentType>;
 export type ChecklistItemCode = z.output<typeof S.ChecklistItemCode>;
 /** Type of the `Checklist` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type Checklist = z.output<typeof S.Checklist>;
+/** Type of the `PagePrompt` shape (CN-DI2), derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type PagePrompt = z.output<typeof S.PagePrompt>;
 /** Type of the `FirstLook` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type FirstLook = z.output<typeof S.FirstLook>;
 /** Type of the `ConfidentValue` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */

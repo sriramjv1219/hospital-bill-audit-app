@@ -1,7 +1,7 @@
 {
   "stage": "code-generation",
   "unit": "document-intake",
-  "note": "Groups 1 and 2 parts (Bolt 27, Steps 1 to 25; Bolt 28, Steps 26 to 38). Groups 3 and 4 add their parts; Step 64 writes the full file with every AC, BR and NFR ID. The contracts stand-in stays the container's default until Step 50; the unit runs with DOCUMENT_INTAKE_WIRING=unit.",
+  "note": "Groups 1, 2 and 3 parts (Bolt 27, Steps 1 to 25; Bolt 28, Steps 26 to 38; Bolt 29, Steps 39 to 50). Group 4 adds its part; Step 64 writes the full file with every AC, BR and NFR ID. Since Step 50 the unit is the container's default C8; the contracts stand-in is importable only by its own tests until Step 64.",
   "groups": {
     "1": {
       "stories": [
@@ -104,6 +104,48 @@
         "after": "84463d0d0b0e9579162ef34cb1e94933edf26b6c4358bd986fee86fd293888bf",
         "accuracy_run_required_before_go_live": true
       }
+    },
+    "3": {
+      "stories": [
+        "US2.8",
+        "US2.5",
+        "US2.6"
+      ],
+      "steps": "39 to 50",
+      "ids": [
+        "AC2.5.1",
+        "AC2.5.4",
+        "AC2.6.1",
+        "AC2.6.2",
+        "AC2.6.3",
+        "AC2.8.1",
+        "AC2.8.2",
+        "AC2.8.3",
+        "AC2.8.4",
+        "BR4.3",
+        "BR4.4",
+        "BR4.5",
+        "BR5.1",
+        "BR5.2",
+        "BR5.3",
+        "BR5.4",
+        "BR5.5",
+        "BR7.1",
+        "BR7.2",
+        "BR7.3",
+        "BR7.4",
+        "BR7.5",
+        "BR7.7",
+        "NFR3.7",
+        "NFR4.3",
+        "NFR7.11"
+      ],
+      "logic_digest": {
+        "before": "84463d0d0b0e9579162ef34cb1e94933edf26b6c4358bd986fee86fd293888bf",
+        "after": "84463d0d0b0e9579162ef34cb1e94933edf26b6c4358bd986fee86fd293888bf",
+        "accuracy_run_required_before_go_live": false
+      },
+      "default_wiring": "unit (Step 50)"
     }
   },
   "upstream_ids": [
@@ -183,12 +225,38 @@
     "BR7.6",
     "BR11.1",
     "BR11.2",
-    "NFR16.1"
+    "NFR16.1",
+    "AC2.5.1",
+    "AC2.5.4",
+    "AC2.6.1",
+    "AC2.6.2",
+    "AC2.6.3",
+    "AC2.8.1",
+    "AC2.8.2",
+    "AC2.8.3",
+    "AC2.8.4",
+    "BR4.3",
+    "BR4.4",
+    "BR4.5",
+    "BR5.1",
+    "BR5.2",
+    "BR5.3",
+    "BR5.4",
+    "BR5.5",
+    "BR7.1",
+    "BR7.2",
+    "BR7.3",
+    "BR7.4",
+    "BR7.5",
+    "BR7.7",
+    "NFR3.7",
+    "NFR4.3",
+    "NFR7.11"
   ],
   "counts": {
-    "acceptance_criteria": 20,
-    "nfr": 24,
-    "rules": 33
+    "acceptance_criteria": 29,
+    "nfr": 27,
+    "rules": 47
   },
   "coverage": [
     {
@@ -1182,17 +1250,19 @@
     },
     {
       "id": "BR6.3",
-      "status": "Deferred",
-      "note": "refineFromTitles is built and tested; it runs on the reading results in Group 3 (Bolt 29, Steps 39 onward), when recordReadResults brings the reading results.",
+      "status": "OK",
+      "note": "Refined from the page-1 title match once every page of the document has a result (Group 3, Step 43).",
       "target": "units/document-intake/model/types.ts",
       "targets": [
         "units/document-intake/model/types.ts",
         "reader/src/layout.ts",
-        "units/bill-analysis/reading/readPage.ts"
+        "units/bill-analysis/reading/readPage.ts",
+        "units/document-intake/reading/results.ts"
       ],
       "tests": [
         "tests/unit/document-intake/types/rules.test.ts",
-        "tests/unit/bill-analysis/reading/typeHints.test.ts"
+        "tests/unit/bill-analysis/reading/typeHints.test.ts",
+        "tests/unit/document-intake/reading/reading.test.ts"
       ]
     },
     {
@@ -1214,16 +1284,19 @@
     },
     {
       "id": "BR6.5",
-      "status": "Deferred",
-      "note": "looksNotHospital and Keep are built; the flag is set in Group 3 (Bolt 29, Steps 39 onward), when recordReadResults brings the reading results.",
+      "status": "OK",
+      "note": "Set once every page of the file was read with no hospital content (Group 3, Step 43).",
       "target": "units/document-intake/model/types.ts",
       "targets": [
         "units/document-intake/model/types.ts",
-        "units/document-intake/types/setDocumentType.ts"
+        "units/document-intake/types/setDocumentType.ts",
+        "units/document-intake/reading/results.ts"
       ],
       "tests": [
         "tests/unit/document-intake/types/rules.test.ts",
-        "tests/unit/document-intake/types/service.test.ts"
+        "tests/unit/document-intake/types/service.test.ts",
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/checklist/prompts.test.ts"
       ]
     },
     {
@@ -1321,6 +1394,391 @@
       "tests": [
         "tests/unit/bill-analysis/reading/typeHints.test.ts",
         "tests/unit/bill-analysis/builder/documentsInput.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.5.1",
+      "status": "OK",
+      "rules": [
+        "BR7.2"
+      ],
+      "note": "The missing-page prompt names the printed numbers; family-ui words it in its own unit.",
+      "target": "units/document-intake/model/prompts.ts",
+      "targets": [
+        "units/document-intake/model/prompts.ts",
+        "units/document-intake/checklist/prompts.ts",
+        "units/document-intake/reading/results.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/reading/demo.test.ts",
+        "tests/unit/document-intake/checklist/prompts.test.ts",
+        "tests/e2e/document-intake/bolt29.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.5.4",
+      "status": "OK",
+      "rules": [
+        "BR4.3",
+        "BR4.4"
+      ],
+      "target": "units/document-intake/model/order.ts",
+      "targets": [
+        "units/document-intake/model/order.ts",
+        "units/document-intake/reading/results.ts",
+        "units/document-intake/model/documentPages.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/group3Model.test.ts",
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/db/document-intake/group3.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.6.1",
+      "status": "OK",
+      "rules": [
+        "BR7.2",
+        "BR7.3"
+      ],
+      "note": "The prompt names the page's place and its file's type; the preview from the device is family-ui's.",
+      "target": "units/document-intake/model/prompts.ts",
+      "targets": [
+        "units/document-intake/model/prompts.ts",
+        "units/document-intake/checklist/prompts.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/checklist/prompts.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.6.2",
+      "status": "OK",
+      "rules": [
+        "BR7.4",
+        "BR2.4"
+      ],
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/model/documentPages.ts",
+        "units/document-intake/reading/pages.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/store/group3Store.test.ts",
+        "tests/db/document-intake/group3.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.6.3",
+      "status": "Partial",
+      "rules": [
+        "BR7.7"
+      ],
+      "note": "Skip is built and clears the prompt; the report's list of checks that could not use the page is findings-report's.",
+      "target": "units/document-intake/reading/results.ts",
+      "targets": [
+        "units/document-intake/reading/results.ts",
+        "contracts/standins/familyApi.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.8.1",
+      "status": "OK",
+      "rules": [
+        "BR5.1"
+      ],
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts",
+        "tests/e2e/document-intake/bolt29.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.8.2",
+      "status": "OK",
+      "rules": [
+        "BR5.4"
+      ],
+      "target": "units/document-intake/uploads/unlock.ts",
+      "targets": [
+        "units/document-intake/uploads/unlock.ts",
+        "contracts/server/routes/passwordBody.ts",
+        "units/document-intake/render/intakeClient.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts",
+        "tests/renderer/document-intake/unlock.test.ts",
+        "tests/e2e/document-intake/bolt29.spec.ts"
+      ]
+    },
+    {
+      "id": "AC2.8.3",
+      "status": "OK",
+      "rules": [
+        "BR5.2",
+        "BR5.3"
+      ],
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/model/passwords.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts"
+      ]
+    },
+    {
+      "id": "AC2.8.4",
+      "status": "Partial",
+      "rules": [
+        "BR5.3",
+        "BR8.4"
+      ],
+      "note": "Skip (removeFile) deletes the file's bytes; deletion at session end in full comes with Step 56.",
+      "target": "units/document-intake/uploads/remove.ts",
+      "targets": [
+        "units/document-intake/uploads/remove.ts",
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.3",
+      "status": "OK",
+      "target": "units/document-intake/model/order.ts",
+      "targets": [
+        "units/document-intake/model/order.ts",
+        "units/document-intake/reading/results.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/group3Model.test.ts",
+        "tests/unit/document-intake/reading/reading.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.4",
+      "status": "OK",
+      "target": "units/document-intake/model/prompts.ts",
+      "targets": [
+        "units/document-intake/model/prompts.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/checklist/prompts.test.ts",
+        "tests/unit/document-intake/reading/reading.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.5",
+      "status": "OK",
+      "target": "units/document-intake/reading/pages.ts",
+      "targets": [
+        "units/document-intake/reading/pages.ts",
+        "units/document-intake/model/documentPages.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/model/group3Model.test.ts"
+      ]
+    },
+    {
+      "id": "BR5.1",
+      "status": "OK",
+      "target": "units/document-intake/uploads/unlock.ts",
+      "targets": [
+        "units/document-intake/uploads/unlock.ts",
+        "units/document-intake/model/answers.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts"
+      ]
+    },
+    {
+      "id": "BR5.2",
+      "status": "OK",
+      "note": "A wrong password counts only in wrongPasswordCount: the cut's split attempt is lowered back, so the first lock plus five wrong passwords stay at attempt 1.",
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/model/passwords.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts",
+        "tests/unit/document-intake/model/group3Model.test.ts"
+      ]
+    },
+    {
+      "id": "BR5.3",
+      "status": "OK",
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts"
+      ]
+    },
+    {
+      "id": "BR5.4",
+      "status": "OK",
+      "target": "units/document-intake/uploads/unlock.ts",
+      "targets": [
+        "units/document-intake/uploads/unlock.ts",
+        "contracts/server/routes/passwordBody.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts",
+        "tests/renderer/document-intake/unlock.test.ts"
+      ]
+    },
+    {
+      "id": "BR5.5",
+      "status": "Partial",
+      "note": "The original is deleted once the parts exist; the beta session case comes with the beta hand-over in Step 56.",
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.1",
+      "status": "OK",
+      "target": "units/document-intake/reading/results.ts",
+      "targets": [
+        "units/document-intake/reading/results.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/db/document-intake/group3.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.2",
+      "status": "OK",
+      "target": "units/document-intake/model/prompts.ts",
+      "targets": [
+        "units/document-intake/model/prompts.ts",
+        "units/document-intake/reading/results.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/model/group3Model.test.ts",
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/reading/demo.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.3",
+      "status": "OK",
+      "target": "units/document-intake/model/prompts.ts",
+      "targets": [
+        "units/document-intake/model/prompts.ts",
+        "units/document-intake/reading/results.ts",
+        "contracts/standins/caseProcessing.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/contracts/standins/caseProcessingReadResults.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.4",
+      "status": "OK",
+      "target": "units/document-intake/uploads/complete.ts",
+      "targets": [
+        "units/document-intake/uploads/complete.ts",
+        "units/document-intake/model/documentPages.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/store/group3Store.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.5",
+      "status": "Partial",
+      "note": "Every prompt kind but duplicate-page and summary-bill, which come from the bill-model lists in Group 4.",
+      "target": "units/document-intake/checklist/prompts.ts",
+      "targets": [
+        "units/document-intake/checklist/prompts.ts",
+        "units/document-intake/uploads/announce.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/checklist/prompts.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts"
+      ]
+    },
+    {
+      "id": "BR7.7",
+      "status": "OK",
+      "target": "units/document-intake/reading/results.ts",
+      "targets": [
+        "units/document-intake/reading/results.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts"
+      ]
+    },
+    {
+      "id": "NFR3.7",
+      "status": "OK",
+      "target": "units/document-intake/store/inMemoryStore.ts",
+      "targets": [
+        "units/document-intake/store/inMemoryStore.ts",
+        "units/document-intake/store/pg/pgStore.ts",
+        "migrations/document-intake/0003_reupload_and_order.sql"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/reading.test.ts",
+        "tests/unit/document-intake/store/group3Store.test.ts",
+        "tests/db/document-intake/group3.test.ts"
+      ]
+    },
+    {
+      "id": "NFR4.3",
+      "status": "OK",
+      "target": "units/document-intake/uploads/unlock.ts",
+      "targets": [
+        "units/document-intake/uploads/unlock.ts"
+      ],
+      "tests": [
+        "tests/renderer/document-intake/password.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.11",
+      "status": "OK",
+      "note": "The process list is read during every attempt with the real renderer in both forms.",
+      "target": "units/document-intake/uploads/unlock.ts",
+      "targets": [
+        "units/document-intake/uploads/unlock.ts",
+        "contracts/server/routes/passwordBody.ts",
+        "units/document-intake/render/intakeClient.ts"
+      ],
+      "tests": [
+        "tests/unit/document-intake/reading/unlock.test.ts",
+        "tests/unit/document-intake/routes/bolt29.test.ts",
+        "tests/renderer/document-intake/unlock.test.ts"
       ]
     }
   ]

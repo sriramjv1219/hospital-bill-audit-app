@@ -17,7 +17,9 @@ export const FAKE_PROVIDER = `http://127.0.0.1:${FAKE_PROVIDER_PORT}`;
 /**
  * The second server of the same build, with document-intake's dev and E2E profile wired as C8
  * (DOCUMENT_INTAKE_WIRING=unit: in-memory stores, child-process renderer; code-generation
- * Steps 18 and 23). The skeleton's own server on PORT keeps the stand-in until Step 24.
+ * Steps 18 and 23). Since Step 50 the unit is the default on the skeleton's own server on PORT
+ * too, so this one no longer differs in its wiring; it stays, with its own session store and rate
+ * counts, for the document-intake specs until the founder decides to fold it in (Step 64).
  */
 export const INTAKE_PORT = 3102;
 export const INTAKE_BASE_URL = `http://localhost:${INTAKE_PORT}`;

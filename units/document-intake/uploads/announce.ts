@@ -10,6 +10,7 @@ import type { AnnounceFileInput, SetBillStageInput } from "@/contracts/types/int
 import type { BillStage, Checklist } from "@/contracts/types/shapes";
 import { newId } from "@/contracts/server/ids/newId";
 import { fail, failAlreadyUploaded, ok } from "@/contracts/server/errors/result";
+import { pagePromptsOf } from "@/units/document-intake/checklist/prompts";
 import {
   checkFileLimit,
   checkFileSize,
@@ -35,8 +36,8 @@ export async function setBillStage(
 }
 
 /**
- * The checklist, first form (Group 1): the bill stage, read back after a change or a reload
- * (BR1.4, AC2.11.2). The items and page prompts follow in Groups 3 and 4 (BR10.1).
+ * The checklist: the bill stage, read back after a change or a reload (BR1.4, AC2.11.2), and the
+ * page prompts (Group 3, BR7.5). The items follow in Group 4 (BR10.1).
  */
 export async function checklistOf(
   deps: IntakeDeps,
@@ -44,12 +45,17 @@ export async function checklistOf(
 ): Promise<Result<Checklist>> {
   return deps.store.read(sessionId, async (reader) => {
     const row = await reader.checklist();
+    const pagePrompts = pagePromptsOf(
+      await reader.documents(),
+      await reader.files(),
+      await reader.pages(),
+    );
     return ok({
       ...(row?.billStage ? { billStage: row.billStage } : {}),
       present: [],
       missing: [],
       optional: [],
-      pagePrompts: [],
+      pagePrompts,
     });
   });
 }

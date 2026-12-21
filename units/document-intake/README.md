@@ -10,9 +10,10 @@ environment.
 
 ## Build state
 
-Groups 1 and 2 of the code generation plan are built. Group 1 (Bolt 27): the bill stage, real
+Groups 1 to 3 of the code generation plan are built. Group 1 (Bolt 27): the bill stage, real
 uploads and limits, the stores, the renderer permits and the renderer's intake modes. Group 2
-(Bolt 28): document types, resumable uploads and CN-DI1.
+(Bolt 28): document types, resumable uploads and CN-DI1. Group 3 (Bolt 29): protected PDFs,
+reading results, page order, re-uploads and the page prompts.
 
 | Part                                                                                   | Folder       |
 | -------------------------------------------------------------------------------------- | ------------ |
@@ -24,14 +25,25 @@ uploads and limits, the stores, the renderer permits and the renderer's intake m
 | Renderer permits, the intake renderer client and its three transports                  | `render/`    |
 | Bill stage, announce, chunks, completion, removal, listing, session deletion, service  | `uploads/`   |
 | The family's type correction by scope, and Keep (W6, W7 step 3)                        | `types/`     |
+| Protected PDFs: the password attempt by state (W5)                                     | `uploads/`   |
+| Pages for reading, page images, reading results, skip (W8, W9, W12)                    | `reading/`   |
 | The bill model's inputs and results for case-processing (W11; CN-DI1)                  | `reading/`   |
+| The page prompts of the checklist, first form (W13; BR7.5)                             | `checklist/` |
+| `releaseOriginal`, first form (no beta hand-over yet)                                  | `deletion/`  |
 | Closed-list log lines and the burst label                                              | `telemetry/` |
 | The dev and E2E profile `createDocumentIntake` (the unit's composition point)          | `index.ts`   |
 
-Answering NOT_IMPLEMENTED until Group 3: `unlockPdf`, `pagesToProcess`, `pageImage`,
-`recordPageQuality` and `releaseOriginal`. The not-a-hospital-document flag, the refinement from
-printed titles and the confirm-type prompt are built as rules and run on the reading results that
-Group 3 brings. The beta hand-over, the clean-up job and the full checklist come with later groups.
+Every C8 operation is built. The not-a-hospital-document flag, the refinement from printed titles
+and the page order run once every page of a document has a reading result (`recordReadResults`).
+The duplicate-page and summary-bill prompts, the checklist items, the beta hand-over, session
+deletion that waits for writes under way, and the clean-up job come with Group 4.
+
+The password route (`POST /api/uploads/{fileId}/password`) reads the raw request bytes and takes the
+password's bytes out of them before anything is decoded (`contracts/server/routes/passwordBody.ts`),
+so the password never becomes a string. It goes only to the renderer's standard input after the
+4-byte length, and every buffer that held it is overwritten when the call ends. A wrong password
+counts only in `wrongPasswordCount`, never as a split attempt; the fifth refuses the file with
+PASSWORD_ATTEMPTS_USED and deletes its bytes.
 
 CN-DI1 changed the reader's layout rule (`reader/src/layout.ts`: `printedTitle` on page 1 and
 `contentFound`) and bill-analysis's builder, so the check-logic digest moved from
@@ -39,22 +51,25 @@ CN-DI1 changed the reader's layout rule (`reader/src/layout.ts`: `printedTitle` 
 `84463d0d0b0e9579162ef34cb1e94933edf26b6c4358bd986fee86fd293888bf`. An accuracy run on the
 Labelled Test Set must pass before this change goes live (NFR16.1); none has been run.
 
-## The stand-in stays the default until Step 50
+## The unit is the container's C8 since Step 50
 
-The contracts container (`contracts/standins/container.ts`) wires the contracts stand-in as C8 by
-default. case-processing reads pages through `pagesToProcess`, `pageImage` and `releaseOriginal`,
-which are built in Step 43, so the swap waits for Step 50 (founder decision, 2026-12-21). Until
-then this unit runs behind the switch:
+The contracts container (`contracts/standins/container.ts`) wires this unit's dev and E2E profile
+(in-memory stores, child-process renderer) as C8. The contracts stand-in it replaced
+(`contracts/standins/documentIntake.ts`) is importable only by its own tests until Step 64
+(`tests/unit/document-intake/architecture/standInImports.test.ts` checks it).
 
 | `DOCUMENT_INTAKE_WIRING` | C8 in the container                                                       |
 | ------------------------ | ------------------------------------------------------------------------- |
-| unset or `stand-in`      | the contracts stand-in (the skeleton journey and the contract tests)      |
-| `unit`                   | this unit's dev and E2E profile: in-memory stores, child-process renderer |
+| unset or `unit`          | this unit's dev and E2E profile: in-memory stores, child-process renderer |
+| `stand-in`               | refused at start-up: the container no longer wires the stand-in           |
 
-Any other value stops start-up, naming only the variable. The unit's end-to-end checks
-(`tests/e2e/document-intake/`) run against a second server of the same build on port 3102 with
-`DOCUMENT_INTAKE_WIRING=unit` (`playwright.config.ts`); the skeleton's server on port 3100 keeps the
-stand-in.
+Any other value stops start-up, naming only the variable. The unit, contract and end-to-end tests
+cut uploads with the built renderer bundle (`npm run renderer:build`). The recorded reader outputs of
+the two skeleton fixtures are also keyed by the parts the renderer cuts from them, and the Bolt 29
+demo bill has its own (`units/bill-analysis/reading/recordings.ts`;
+`tests/renderer/document-intake/recordingKeys.test.ts` checks the keys). The unit's end-to-end checks
+(`tests/e2e/document-intake/`) still run against a second server on port 3102; it no longer differs
+from the skeleton's server on port 3100 in its wiring.
 
 ## Process kinds
 
@@ -120,7 +135,7 @@ need.
 | `DOCUMENT_INTAKE_PERMITS`                                                                    | both                | 4 by default; checked against the permit rows               |
 | `DOCUMENT_INTAKE_PROBE_TOKEN`                                                                | web                 | the probe session's secret (R-06)                           |
 | `DOCUMENT_INTAKE_BETA`                                                                       | both                | `1` turns the closed beta on; refused in the launch profile |
-| `DOCUMENT_INTAKE_WIRING`                                                                     | both                | `stand-in` (default until Step 50) or `unit`                |
+| `DOCUMENT_INTAKE_WIRING`                                                                     | both                | `unit` (the default; `stand-in` is refused since Step 50)   |
 
 ## Schema and roles
 

@@ -1,10 +1,13 @@
 // Step 10: the four Bolt 1 failure paths (functional-spec.md section 7; NFR8.2, NFR8.3;
 // BR5.3, BR5.6, BR5.9, BR5.10, BR10.2).
 import type { Result } from "@/contracts/types/errors";
+import type { SessionId } from "@/contracts/types/ids";
 import type { SessionDataOwner } from "@/contracts/types/interfaces/c6";
 import { fail, ok } from "@/contracts/server/errors/result";
 import type { DeletionOwner } from "@/contracts/server/registry/sessionKeyed";
+import { CHUNK_SIZE } from "@/contracts/server/schemas/operations";
 import { createContainer } from "@/contracts/standins/container";
+import { FaultyBytes, syntheticFile } from "../../document-intake/uploads/harness";
 import { captureLogs, type CapturedLogs } from "../harness/logCapture";
 import {
   openSession,
@@ -46,63 +49,93 @@ describe("Bolt 1 failure paths", () => {
     expect(logs.raw()).not.toContain("marked to fail reading");
   });
 
-  it("2a. a chunk that reaches the owner after deletion started gets SESSION_INVALID, and nothing remains (BR5.9)", async () => {
-    env = await testContainer();
-    const sessionId = await openSession(env.c);
-    const bytes = new TextEncoder().encode("synthetic chunk for the late-write test");
-    const announced = await env.c.documentIntake.announceFile({
+  // Since code-generation Step 50 the container's C8 is the document-intake unit: the chunks go to
+  // its byte store (in memory here, so the test can see every key), after the bill stage.
+  async function announced(env: TestContainer, sessionId: SessionId, size: number) {
+    await env.c.documentIntake.setBillStage({ sessionId, billStage: "at-discharge" });
+    const answer = await env.c.documentIntake.announceFile({
       sessionId,
       fileName: "bill.pdf",
-      sizeBytes: bytes.byteLength * 2,
+      sizeBytes: size,
       sha256: "a".repeat(64),
       mediaType: "application/pdf",
       groupingKey: "g1",
     });
-    const fileId = announced.ok ? announced.value.fileId : (undefined as never);
-    await env.c.documentIntake.appendChunk({ sessionId, fileId, offset: 0, bytes });
-    // The request resolved its session before deletion, but its chunk arrives afterwards.
+    if (!answer.ok) throw new Error(`announce failed: ${answer.error.code}`);
+    return answer.value.fileId;
+  }
+
+  it("2a. a chunk that reaches the owner after deletion started gets SESSION_INVALID, and nothing remains (BR5.9)", async () => {
+    const bytesStore = new FaultyBytes();
+    env = await testContainer({ intake: { bytes: bytesStore } });
+    const sessionId = await openSession(env.c);
+    // A first chunk of the full 4 MiB, so a second, late one is still to come.
+    const first = syntheticFile("pdf", CHUNK_SIZE, 3);
+    const bytes = syntheticFile("pdf", 40, 5).subarray(8);
+    const fileId = await announced(env, sessionId, first.byteLength + bytes.byteLength);
+    expect(
+      code(await env.c.documentIntake.appendChunk({ sessionId, fileId, offset: 0, bytes: first })),
+    ).toBe("OK");
+    expect(bytesStore.keysOf(sessionId)).not.toEqual([]);
+    // The request resolved its session before deletion, but its chunk arrives while the owner's
+    // deletion is under way (its key deletes held).
     const resolved = await env.c.sessionPrivacy.resolveSession({ cookieValue: sessionId });
     expect(resolved.ok).toBe(true);
-    await env.c.sessionPrivacy.discardEverything(sessionId);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    bytesStore.before = async (op) => {
+      if (op === "deleteKeys") await held;
+    };
+    const discarding = env.c.sessionPrivacy.discardEverything(sessionId);
+    await new Promise((r) => setTimeout(r, 20));
     const late = await env.c.documentIntake.appendChunk({
       sessionId,
       fileId,
-      offset: bytes.byteLength,
+      offset: first.byteLength,
       bytes,
     });
     expect(code(late)).toBe("SESSION_INVALID");
+    bytesStore.before = undefined;
+    release();
+    await discarding;
+    expect(bytesStore.keysOf(sessionId)).toEqual([]);
     expect(await env.leftovers()).toEqual([]);
     expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDED");
+    // Once the deletion finished the unit holds no record of the session (its W15 deletes the
+    // checklist row last), so a later chunk finds no file and nothing is written.
+    const later = await env.c.documentIntake.appendChunk({
+      sessionId,
+      fileId,
+      offset: first.byteLength,
+      bytes,
+    });
+    expect(code(later)).toBe("NOT_FOUND");
+    expect(bytesStore.keysOf(sessionId)).toEqual([]);
   });
 
-  it("2b. a chunk held mid-write when deletion starts finishes first; deletion then removes it (BR5.9)", async () => {
-    env = await testContainer();
+  // The unit's first form of W15 (Step 17) does not wait for a write under way: the held chunk
+  // finishes, finds the deletion started and is refused, and nothing is left. Waiting for writes
+  // under way (BR8.4) comes with Step 56.
+  it("2b. a chunk held mid-write when deletion starts is refused once it finishes; nothing is left (BR5.9)", async () => {
+    const bytesStore = new FaultyBytes();
+    env = await testContainer({ intake: { bytes: bytesStore } });
     const sessionId = await openSession(env.c);
-    const bytes = new TextEncoder().encode("synthetic chunk held mid-write");
-    const announced = await env.c.documentIntake.announceFile({
-      sessionId,
-      fileName: "bill.pdf",
-      sizeBytes: bytes.byteLength,
-      sha256: "a".repeat(64),
-      mediaType: "application/pdf",
-      groupingKey: "g1",
-    });
-    const fileId = announced.ok ? announced.value.fileId : (undefined as never);
-    const original = env.c.tempFiles.append.bind(env.c.tempFiles);
+    const bytes = syntheticFile("pdf", 40, 4);
+    const fileId = await announced(env, sessionId, bytes.byteLength);
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    jest.spyOn(env.c.tempFiles, "append").mockImplementation(async (...args) => {
-      await held;
-      return original(...args);
-    });
+    bytesStore.before = async (op) => {
+      if (op === "putChunk") await held;
+    };
     const chunk = env.c.documentIntake.appendChunk({ sessionId, fileId, offset: 0, bytes });
     await new Promise((r) => setTimeout(r, 10));
     const discarding = env.c.sessionPrivacy.discardEverything(sessionId);
     await new Promise((r) => setTimeout(r, 10));
     expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDING");
     release();
-    expect(code(await chunk)).toBe("OK");
+    expect(code(await chunk)).toBe("SESSION_INVALID");
     expect(await discarding).toEqual(ok({ deletionStarted: true }));
+    expect(bytesStore.keysOf(sessionId)).toEqual([]);
     expect(await env.leftovers()).toEqual([]);
     expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDED");
   });

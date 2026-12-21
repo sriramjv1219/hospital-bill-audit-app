@@ -45,6 +45,8 @@ export const C1_ERROR_CODES: readonly BrowserErrorCode[] = [
   "ALREADY_UPLOADED",
   "FILE_DAMAGED",
   "REPLACEMENT_NOT_ONE_PAGE",
+  // document-intake Group 3: the password route (CN-DI2; code-generation Step 48).
+  "PASSWORD_ATTEMPTS_USED",
   "INTERNAL",
 ];
 

@@ -77,7 +77,10 @@ describe("cross-session lookups", () => {
       ok: true,
       value: { offset: (await readFixture("skeleton-bill.pdf")).byteLength },
     });
-    expect(await env.c.tempFiles.listFiles(owner)).toEqual({ ok: true, value: [fileId] });
+    // The owner's file is still there and still its own (document-intake keeps its bytes in its
+    // own byte store, not in the stand-in's temporary folders, since code-generation Step 50).
+    const listing = await env.c.documentIntake.listFiles(owner);
+    expect(listing.ok && listing.value.files.map((f) => f.fileId)).toEqual([fileId]);
   });
 
   it("gives the other session nothing of the owner's pages, case, progress or report", async () => {

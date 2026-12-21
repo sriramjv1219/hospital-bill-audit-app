@@ -2,8 +2,8 @@
 // store, the temporary file store, the renderer client (with its permits) and the arrival log,
 // composed behind the contract. Every operation checks its input against its strict schema
 // (VALIDATION_FAILED on any mismatch), answers by state, turns an unexpected fault into INTERNAL
-// (logged without its message) and writes one call line. The operations of later groups answer
-// NOT_IMPLEMENTED until their group is built.
+// (logged without its message) and writes one call line. Group 3 added the unlock, the reading
+// operations, the skip and the first form of the release; the beta operations follow in Group 4.
 import "@/units/document-intake/boundary";
 import type { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
@@ -15,7 +15,7 @@ import type {
   PageToProcess,
 } from "@/contracts/types/interfaces/units";
 import type { Checklist } from "@/contracts/types/shapes";
-import { internal, notImplemented } from "@/contracts/server/errors/result";
+import { internal } from "@/contracts/server/errors/result";
 import { logFault } from "@/contracts/server/log/logger";
 import * as Ops from "@/contracts/server/schemas/operations";
 import { parseInput } from "@/contracts/server/schemas/parse";
@@ -30,12 +30,16 @@ import { appendChunk, receivedOffset } from "@/units/document-intake/uploads/chu
 import { completeFile } from "@/units/document-intake/uploads/complete";
 import { NameMatches, type IntakeDeps } from "@/units/document-intake/uploads/context";
 import { listFiles } from "@/units/document-intake/uploads/list";
+import { unlockPdf } from "@/units/document-intake/uploads/unlock";
 import { deleteSessionData, removeFile } from "@/units/document-intake/uploads/remove";
 import {
   billModelInputs,
   recordBillModelResults,
 } from "@/units/document-intake/reading/billModelInputs";
 import { keepFile, setDocumentType } from "@/units/document-intake/types/setDocumentType";
+import { releaseOriginal } from "@/units/document-intake/deletion/release";
+import { pageImage, pagesToProcess } from "@/units/document-intake/reading/pages";
+import { recordReadResults, skipReupload } from "@/units/document-intake/reading/results";
 
 /** What an operation body answers: its result, and whether it waited for a cut under way. */
 interface Answered<T> {
@@ -159,33 +163,39 @@ export class IntakeService implements DocumentIntake {
     );
   }
 
-  // Later groups (unlockPdf, pagesToProcess, pageImage, recordPageQuality: Group 3;
-  // releaseOriginal: Group 4).
   unlockPdf(input: unknown): Promise<Result<void>> {
-    return this.call("unlockPdf", Ops.UnlockPdfInput, input, async () =>
-      answered(notImplemented()),
+    return this.call("unlockPdf", Ops.UnlockPdfInput, input, (i) =>
+      unlockPdf(this.deps, this.names, i),
     );
   }
 
   pagesToProcess(sessionId: SessionId): Promise<Result<PageToProcess[]>> {
-    return this.call("pagesToProcess", ids.SessionId, sessionId, async () =>
-      answered(notImplemented()),
+    return this.call("pagesToProcess", ids.SessionId, sessionId, async (sid) =>
+      answered(await pagesToProcess(this.deps, sid)),
     );
   }
 
   pageImage(input: unknown): Promise<Result<Uint8Array>> {
-    return this.call("pageImage", Ops.PageRefInput, input, async () => answered(notImplemented()));
+    return this.call("pageImage", Ops.PageRefInput, input, async (i) =>
+      answered(await pageImage(this.deps, i)),
+    );
   }
 
-  recordPageQuality(input: unknown): Promise<Result<void>> {
-    return this.call("recordPageQuality", Ops.RecordPageQualityInput, input, async () =>
-      answered(notImplemented()),
+  recordReadResults(input: unknown): Promise<Result<void>> {
+    return this.call("recordReadResults", Ops.RecordReadResultsInput, input, async (i) =>
+      answered(await recordReadResults(this.deps, i)),
+    );
+  }
+
+  skipReupload(input: unknown): Promise<Result<void>> {
+    return this.call("skipReupload", Ops.SkipReuploadInput, input, async (i) =>
+      answered(await skipReupload(this.deps, i)),
     );
   }
 
   releaseOriginal(input: unknown): Promise<Result<{ deleted: true }>> {
-    return this.call("releaseOriginal", Ops.FileRefInput, input, async () =>
-      answered(notImplemented()),
+    return this.call("releaseOriginal", Ops.FileRefInput, input, (i) =>
+      releaseOriginal(this.deps, i),
     );
   }
 }

@@ -147,7 +147,33 @@ export function refineFromTitles(
   kind: DocumentKind,
   files: readonly TitledFile[],
 ): Map<FileId, TypeChoice> {
-  const matched = files.map((f) => (f.printedTitle ? matchTitleWords(f.printedTitle) : undefined));
+  return refineFromMatches(
+    kind,
+    files.map((f) => ({
+      ...f,
+      titleType: f.printedTitle ? matchTitleWords(f.printedTitle) : undefined,
+    })),
+  );
+}
+
+/** One file of a document, in position order, with the type its page-1 title matched, if any. */
+export interface MatchedFile {
+  readonly fileId: FileId;
+  readonly typeSource: TypeSource;
+  readonly typeCorrectedByUser: boolean;
+  /** The table's match for the printed title; the title itself is never kept (BR1.2). */
+  readonly titleType?: DocumentType;
+}
+
+/**
+ * {@link refineFromTitles} from title matches already made: each page-1 title is matched when its
+ * result arrives and only the match is kept until the document's refinement runs (BR6.3, BR1.2).
+ */
+export function refineFromMatches(
+  kind: DocumentKind,
+  files: readonly MatchedFile[],
+): Map<FileId, TypeChoice> {
+  const matched = files.map((f) => f.titleType);
   const changes = new Map<FileId, TypeChoice>();
   files.forEach((file, i) => {
     const own = matched[i];

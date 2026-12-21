@@ -171,23 +171,26 @@ describe("the service boundary", () => {
     "unlockPdf",
     "pagesToProcess",
     "pageImage",
-    "recordPageQuality",
+    "recordReadResults",
+    "skipReupload",
     "releaseOriginal",
-  ] as const)("answers NOT_IMPLEMENTED for %s until its group", async (name) => {
+  ] as const)("answers %s by its own rules now that Group 3 built it", async (name) => {
     const h = setUp();
     const inputs: Record<typeof name, unknown> = {
       unlockPdf: { sessionId: SESSION, fileId: `fil_${"F".repeat(22)}`, password: "x" },
       pagesToProcess: SESSION,
       pageImage: { sessionId: SESSION, pageId: `pag_${"P".repeat(22)}` },
-      recordPageQuality: { sessionId: SESSION, pageId: `pag_${"P".repeat(22)}`, legibility: 0.5 },
+      recordReadResults: { sessionId: SESSION, pageId: `pag_${"P".repeat(22)}`, readState: "read" },
+      skipReupload: { sessionId: SESSION, pageId: `pag_${"P".repeat(22)}` },
       releaseOriginal: { sessionId: SESSION, fileId: `fil_${"F".repeat(22)}` },
     };
     const call = h.service[name].bind(h.service) as (
       input: unknown,
-    ) => Promise<{ ok: boolean; error?: { code: string } }>;
+    ) => Promise<{ ok: boolean; value?: unknown; error?: { code: string } }>;
     const answer = await call(inputs[name]);
-    expect(answer.ok).toBe(false);
-    expect(answer.error?.code).toBe("NOT_IMPLEMENTED");
+    // An empty session holds no file or page: NOT_FOUND, or no pages at all.
+    if (name === "pagesToProcess") expect(answer).toEqual({ ok: true, value: [] });
+    else expect(answer.error?.code).toBe("NOT_FOUND");
   });
 
   it("turns an unexpected fault into INTERNAL, logged without its message", async () => {

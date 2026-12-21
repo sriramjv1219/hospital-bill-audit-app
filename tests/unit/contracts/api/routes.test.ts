@@ -290,10 +290,11 @@ describe("routes outside the skeleton (BR10.6)", () => {
       .map(([method, route]) => ({ routePath, method, route })),
   );
 
-  it("lists the eleven C1 paths the skeleton does not build", () => {
+  it("lists the ten C1 paths the skeleton does not build", () => {
     // feedback-insights built its three paths (rating, plan, insurance interest) in its plan Step 11;
-    // document-intake built the bill stage in its plan Step 21 and the type route in Step 35.
-    expect(new Set(notBuilt.map((r) => r.routePath)).size).toBe(11);
+    // document-intake built the bill stage in its plan Step 21, the type route in Step 35 and the
+    // password route in Step 48.
+    expect(new Set(notBuilt.map((r) => r.routePath)).size).toBe(10);
   });
 
   it.each(notBuilt.map((r) => [`${r.method} ${r.routePath}`, r] as const))(

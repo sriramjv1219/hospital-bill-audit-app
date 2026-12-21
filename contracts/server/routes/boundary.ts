@@ -7,7 +7,7 @@ import type { FlowPoint } from "@/contracts/server/errors/registry";
 import { fail, internal } from "@/contracts/server/errors/result";
 import { newCorrelationId } from "@/contracts/server/ids/newId";
 import { log, logFault } from "@/contracts/server/log/logger";
-import { readChunkBody, readJsonBody } from "@/contracts/server/routes/chunkBody";
+import { readBodyLimited, readChunkBody, readJsonBody } from "@/contracts/server/routes/chunkBody";
 import { readSessionCookie } from "@/contracts/server/routes/cookie";
 import { mapFailure, type MappedError } from "@/contracts/server/routes/errorResponse";
 import { isOwnOrigin } from "@/contracts/server/routes/origin";
@@ -17,7 +17,7 @@ import { getContainer, type StandInContainer } from "@/contracts/standins/contai
 /** Which gates a route needs (US1.4 to US1.7): consent only, or consent and declarations. */
 export type GateLevel = "none" | "consent" | "all";
 
-/** How the route's body is read: not at all, as JSON (64 KiB), or as an upload chunk (4 MiB). */
+/** How the route's body is read: not at all, as JSON (64 KiB), or as raw bytes (4 MiB unless the route names less). */
 export type BodyKind = "none" | "json" | "bytes";
 
 /** Whether the route resolves the session cookie; only `POST /api/session` does not. */
@@ -49,7 +49,10 @@ export interface BoundarySpec<S extends z.ZodType, M extends SessionMode> {
    * is read, so a call with a bad body still counts. A failure (`RATE_LIMITED`) is answered as is.
    */
   readonly rateLimit?: (sessionId: SessionId, container: StandInContainer) => Promise<Result<void>>;
-  /** The largest JSON body the route reads (CN-37); the 64 KiB default when absent. */
+  /**
+   * The largest body the route reads (CN-37): for JSON the 64 KiB default when absent, for bytes
+   * the 4 MiB chunk size when absent (the password route reads a few KiB, document-intake R-09).
+   */
   readonly maxBodyBytes?: number;
 }
 
@@ -156,7 +159,11 @@ async function readBody(
   maxBodyBytes: number | undefined,
 ): Promise<Result<unknown>> {
   if (kind === "json") return readJsonBody(request, maxBodyBytes);
-  if (kind === "bytes") return readChunkBody(request);
+  if (kind === "bytes") {
+    return maxBodyBytes === undefined
+      ? readChunkBody(request)
+      : readBodyLimited(request, maxBodyBytes);
+  }
   return { ok: true, value: undefined };
 }
 

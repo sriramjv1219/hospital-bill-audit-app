@@ -158,7 +158,9 @@ export function pageLines(page: number, pages: number, title = "FINAL BILL"): st
 
 /**
  * A text PDF of `pages` pages, page 1 titled `title`. With `bytes`, an unreferenced padding stream
- * makes the file exactly that size (qpdf drops it when splitting). `order` gives the page order.
+ * makes the file exactly that size (qpdf drops it when splitting). `order` gives the printed page
+ * numbers in file order, and `total` the printed total ("PAGE n OF total", `pages` by default), so
+ * a bill with a page missing can be made (document-intake Step 50).
  */
 export function textPdf(
   pages: number,
@@ -166,6 +168,7 @@ export function textPdf(
     readonly title?: string;
     readonly bytes?: number;
     readonly order?: readonly number[];
+    readonly total?: number;
   } = {},
 ): Uint8Array {
   const order = options.order ?? Array.from({ length: pages }, (_, i) => i + 1);
@@ -177,7 +180,7 @@ export function textPdf(
   order.forEach((page, i) => {
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
-      stream(pageText(pageLines(page, pages, options.title))),
+      stream(pageText(pageLines(page, options.total ?? pages, options.title))),
     );
   });
   if (options.bytes === undefined) return pdfFromObjects(objects);

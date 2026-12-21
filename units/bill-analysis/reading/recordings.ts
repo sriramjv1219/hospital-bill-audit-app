@@ -22,6 +22,18 @@ export const READABLE_FIXTURE_SHA256 =
 export const FAILING_FIXTURE_SHA256 =
   "83f155093e2c8dd7b04c208e043aa8f280d502519fa05c012586aed81ecd138c";
 
+/**
+ * SHA-256 of the one-page part document-intake's renderer cuts from the readable fixture: the page
+ * bill-analysis reads since the unit became the container's default (document-intake
+ * code-generation Step 50). tests/renderer/document-intake/recordingKeys.test.ts checks it.
+ */
+export const READABLE_PART_SHA256 =
+  "358c36b9c3bec352b31914d1edd5ec1ac206c05b468b34dfa7d443f57e278dcd";
+
+/** SHA-256 of the one-page part cut from the fixture marked to fail (Step 50). */
+export const FAILING_PART_SHA256 =
+  "36f79afa5f9a7a5739bfbeb2cb51cacf01ada18053a9a6e9c7a445e3f2e67a94";
+
 function at(row: number, x = 0.08, w = 0.6): Position {
   return { page: 1, box: { x, y: 0.06 + row * 0.02, w, h: 0.018 } };
 }
@@ -80,6 +92,51 @@ const READABLE_FIXTURE_READING: PageReading = PageReadingSchema.parse({
   unreadLines: [],
 });
 
+/**
+ * The printed page numbers of the synthetic 7-page bill sent without page 3, in file order: the
+ * Bolt 29 demo of document-intake (code-generation Step 50), made by
+ * `textPdf(6, { order: MISSING_PAGE_BILL_PRINTED, total: 7 })` in
+ * scripts/document-intake/make-fixtures.ts.
+ */
+export const MISSING_PAGE_BILL_PRINTED = [1, 2, 4, 5, 6, 7] as const;
+
+/**
+ * SHA-256 of each one-page part document-intake's renderer cuts from that bill, in file order;
+ * tests/renderer/document-intake/recordingKeys.test.ts checks them.
+ */
+export const MISSING_PAGE_BILL_PART_SHA256: readonly string[] = [
+  "4b1e08d9c07f5631850bbcd1d72aaac7fff546a27868d2bb31329be363016778",
+  "281256968a4131169229ae790846b867fa1954a89828b9ba3f35d0763e8baa2b",
+  "ec23ef30ff3d368b2afe9711d9d4e0e4975efb7b719b5ea525984af9bb4e35b0",
+  "3d57e5a54adb97db4658dad53a9b1fd9bf69ddaca3151a29e59867d0534d3262",
+  "f4149526483e41d61d09856d2af732f46fbe1351ac2d5bc67bd9516ef6a3a001",
+  "c5a5585219bda405e525a9ff73355475dbe701e521a6d269669e6e0b6517b8ce",
+];
+
+/** A made-up reading of one page of that bill: its printed "PAGE n OF 7" and one line. */
+function missingPageBillReading(printed: number): PageReading {
+  return PageReadingSchema.parse({
+    readerName: "recorded-output",
+    readerVersion: "1",
+    pageNumber: 1,
+    pageOfPage: { current: printed, total: 7 },
+    legibility: 0.99,
+    headerFields:
+      printed === 1 ? [value("hospitalName", "Sample Care Hospital (synthetic)", 1)] : [],
+    lineItems: [
+      line(4, [
+        ["description", `Synthetic charge, page ${printed}`],
+        ["net", "100.00"],
+      ]),
+    ],
+    totals: [],
+    dischargeSummaryFields: [],
+    unreadLines: [],
+    ...(printed === 1 ? { printedTitle: "FINAL BILL" } : {}),
+    contentFound: true,
+  });
+}
+
 /** What the recorded-output adapter answers for a page, by its SHA-256. */
 export type Recording =
   { readonly kind: "reading"; readonly reading: PageReading } | { readonly kind: "rejected" };
@@ -88,6 +145,20 @@ export type Recording =
 export const RECORDINGS: Readonly<Record<string, Recording>> = deepFreeze({
   [READABLE_FIXTURE_SHA256]: { kind: "reading", reading: READABLE_FIXTURE_READING },
   [FAILING_FIXTURE_SHA256]: { kind: "rejected" },
+  // The same two fixtures as document-intake cuts them (Step 50): the same recordings, re-keyed.
+  // The cut page's reading also says what the CN-DI1 reader says of this page, that it shows
+  // hospital content, so document-intake does not flag it as not a hospital document (BR6.5).
+  [READABLE_PART_SHA256]: {
+    kind: "reading",
+    reading: { ...READABLE_FIXTURE_READING, contentFound: true },
+  },
+  [FAILING_PART_SHA256]: { kind: "rejected" },
+  ...Object.fromEntries(
+    MISSING_PAGE_BILL_PART_SHA256.map((digest, i) => [
+      digest,
+      { kind: "reading", reading: missingPageBillReading(MISSING_PAGE_BILL_PRINTED[i]) },
+    ]),
+  ),
 });
 
 /**

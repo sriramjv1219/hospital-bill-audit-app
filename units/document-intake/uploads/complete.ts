@@ -15,7 +15,7 @@ import type { Failure, Result } from "@/contracts/types/errors";
 import type { FileRefInput } from "@/contracts/types/interfaces/units";
 import type { DocumentType } from "@/contracts/types/shapes";
 import { newCorrelationId, newId } from "@/contracts/server/ids/newId";
-import { fail, ok } from "@/contracts/server/errors/result";
+import { fail, failPasswordWrong, ok } from "@/contracts/server/errors/result";
 import {
   chunkKeys,
   MAX_SPLIT_ATTEMPTS,
@@ -26,7 +26,12 @@ import { answerByState, type StateAnswer } from "@/units/document-intake/model/a
 import { checkPageLimit, MAX_PAGES, maxPagesFor } from "@/units/document-intake/model/limits";
 import type { IntakeFile, IntakePage, RefusalCode } from "@/units/document-intake/model/records";
 import { RECEIVING_STATES } from "@/units/document-intake/model/states";
-import { suggestionSiblings, suggestType } from "@/units/document-intake/model/types";
+import { afterWrongPassword } from "@/units/document-intake/model/passwords";
+import {
+  suggestionSiblings,
+  suggestType,
+  type TypeChoice,
+} from "@/units/document-intake/model/types";
 import type { CutOutcome } from "@/units/document-intake/render/intakeClient";
 import type { IntakeTx } from "@/units/document-intake/store/store";
 import { burstLabel } from "@/units/document-intake/telemetry/burst";
@@ -115,8 +120,15 @@ async function refuse(
   return refusalFailure(code);
 }
 
+/** Refuses a file and deletes its bytes, as {@link refuse} (the unlock's sixth-cut refusal). */
+export const refuseFile = (...args: Parameters<typeof refuse>) => refuse(...args);
+
 /** When a write found the file moved on: answer by its state now. */
-async function answerAfterChange(deps: IntakeDeps, file: IntakeFile): Promise<Result<void>> {
+async function answerAfterChange(
+  deps: IntakeDeps,
+  file: IntakeFile,
+  operation: "completeFile" | "unlockPdf" = "completeFile",
+): Promise<Result<void>> {
   const now = await deps.store.read(file.sessionId, async (reader) => {
     const checklist = await reader.checklist();
     return ok({
@@ -127,29 +139,34 @@ async function answerAfterChange(deps: IntakeDeps, file: IntakeFile): Promise<Re
   if (!now.ok) return now;
   if (now.value.ending) return SESSION_ENDING();
   if (!now.value.file) return fail("NOT_FOUND", "no such file");
-  const answer = answerByState("completeFile", now.value.file);
+  const answer = answerByState(operation, now.value.file);
   return settled(answer) ?? fail("STORE_UNAVAILABLE", CUT_WAIT_REASON);
 }
+
+/** Where a cut started from, and so where a cut that did not finish puts the file back. */
+export type CutStart = "receiving" | "locked";
 
 /**
  * Step 9: a started cut that failed for a platform reason. The `a<n>/` keys are deleted first;
  * then, in one statement and only while the file is still `splitting` at attempt n, it goes back
- * to `receiving` with `splitAttempt = n - 1` (R-13). If the keys could not be deleted, the file
- * goes back with `splitAttempt` kept and `cleanupPending` set, and the clean-up job deletes them
- * and lowers the number (R-04). Either way no attempt is used up.
+ * to where it was before the cut, `receiving` for a completion or `locked` for an unlock, with
+ * `splitAttempt = n - 1` (R-13). If the keys could not be deleted, the file goes back with
+ * `splitAttempt` kept and `cleanupPending` set, and the clean-up job deletes them and lowers the
+ * number (R-04). Either way no attempt is used up.
  */
 async function revert(
   deps: IntakeDeps,
   file: IntakeFile,
   attempt: number,
   reason: RevertReason,
+  backTo: CutStart = "receiving",
 ): Promise<Result<void>> {
   const deleted = await deleteKeys(deps, attemptKeys(file, attempt), "stuck-reset");
   const cleanupPending = !deleted.ok;
   const reverted = await deps.store.withSessionLock(file.sessionId, {}, async (tx) => {
     const patch = cleanupPending
-      ? { uploadState: "receiving" as const, splitStartedAt: undefined, cleanupPending: true }
-      : { uploadState: "receiving" as const, splitStartedAt: undefined, splitAttempt: attempt - 1 };
+      ? { uploadState: backTo, splitStartedAt: undefined, cleanupPending: true }
+      : { uploadState: backTo, splitStartedAt: undefined, splitAttempt: attempt - 1 };
     const updated = await tx.updateFile(file.fileId, patch, {
       states: ["splitting"],
       splitAttempt: attempt,
@@ -164,6 +181,25 @@ type Commit =
   | { readonly kind: "complete" }
   | { readonly kind: "refuse"; readonly code: RefusalCode }
   | { readonly kind: "moved" };
+
+/**
+ * A replacement's commit (BR7.4): the old page gets `replacedByFileId` and loses its request (and
+ * any skip: the family sent a better copy after all), and the replacement takes its file's type,
+ * so it is read as part of the same document. Only one replacement of a page is ever pending
+ * (NFR3.7), so a page already replaced, or gone with its file, answers false: nothing to replace.
+ */
+async function applyReplacement(tx: IntakeTx, current: IntakeFile): Promise<TypeChoice | false> {
+  const replaced = (await tx.pages()).find((p) => p.pageId === current.replacesPageId);
+  if (!replaced || replaced.replacedByFileId) return false;
+  const owner = await tx.file(replaced.fileId);
+  if (!owner || owner.uploadState === "removed" || owner.uploadState === "refused") return false;
+  await tx.updatePage(replaced.pageId, {
+    replacedByFileId: current.fileId,
+    reuploadRequested: false,
+    reuploadSkipped: false,
+  });
+  return { documentType: owner.documentType, typeSource: owner.typeSource };
+}
 
 /** Step 7, inside the lock. */
 async function commitCut(
@@ -185,11 +221,19 @@ async function commitCut(
   if (pages < 1 || (outcome.format !== undefined && outcome.format !== current.format)) {
     return ok({ kind: "refuse", code: "FILE_DAMAGED" });
   }
+  let type: TypeChoice | undefined;
   if (current.replacesPageId) {
     if (pages !== 1) return ok({ kind: "refuse", code: "REPLACEMENT_NOT_ONE_PAGE" });
+    const replaced = await applyReplacement(tx, current);
+    // The page was skipped, or another re-upload took its place first: nothing to replace.
+    if (replaced === false) return ok({ kind: "refuse", code: "FILE_DAMAGED" });
+    type = replaced;
   } else {
+    // A protected PDF is counted only once unlocked (BR2.3).
     const others = (await tx.files()).filter((f) => f.fileId !== current.fileId);
     if (checkPageLimit(others, pages)) return ok({ kind: "refuse", code: "LIMIT_PAGES" });
+    // BR6.2: the page-1 text is matched here and dropped with `outcome` (BR1.2).
+    type = suggestType(current, outcome.text, nameMatch);
   }
   const newPages: IntakePage[] = outcome.parts.map((_, i) => ({
     pageId: newId("PageId"),
@@ -201,21 +245,21 @@ async function commitCut(
   }));
   await tx.deletePagesOf(current.fileId);
   await tx.insertPages(newPages);
-  // BR6.2: the page-1 text is matched here and dropped with `outcome` (BR1.2).
-  const type = suggestType(current, outcome.text, nameMatch);
   const updated = await tx.updateFile(
     current.fileId,
     {
       uploadState: "complete",
       pageCount: pages,
       lastWriteAt: now,
+      splitStartedAt: undefined,
+      ...(current.replacesPageId ? { replacementApplied: true } : {}),
       ...(type ?? {}),
     },
     { states: ["splitting"], splitAttempt: attempt },
   );
   if (!updated) return ok({ kind: "moved" });
   // A photo's suggestion applies to every photo of its document the family has not typed (BR6.2).
-  if (type) {
+  if (type && !current.replacesPageId) {
     for (const siblingId of suggestionSiblings(current, await tx.files())) {
       await tx.updateFile(siblingId, type);
     }
@@ -223,16 +267,29 @@ async function commitCut(
   return ok({ kind: "complete" });
 }
 
-/** Steps 4 to 10 for a file found ready to cut. */
-async function cutAndCommit(
+/** Where a cut starts from and, for an unlock, the password for this one attempt (BR5.1). */
+export interface CutFrom {
+  readonly start: CutStart;
+  /** Overwritten by the renderer client as soon as it has its own copy. */
+  readonly password?: Uint8Array;
+}
+
+/**
+ * Steps 4 to 10 for a file found ready to cut: a completion from `receiving`, or an unlock from
+ * `locked` with its password (W5 step 2). Answers "started-elsewhere" when another call started
+ * the cut first, so the caller takes the bounded wait.
+ */
+export async function cutAndCommit(
   deps: IntakeDeps,
   names: NameMatches,
   file: IntakeFile,
+  from: CutFrom = { start: "receiving" },
 ): Promise<Result<void> | "started-elsewhere"> {
   let attempt = 0;
   let elsewhere = false;
   const requestId = newCorrelationId();
   const startedAt = deps.clock.now();
+  const startStates = from.start === "locked" ? (["locked"] as const) : RECEIVING_STATES;
   const answer = await deps.client.cut({
     sessionId: file.sessionId,
     fileId: file.fileId,
@@ -241,6 +298,7 @@ async function cutAndCommit(
     maxPages: maxPagesFor(file),
     originalKey: originalKey(file.sessionId, file.fileId),
     partKey: (k) => partKey(file.sessionId, file.fileId, attempt, k),
+    ...(from.password ? { password: from.password } : {}),
     // Step 4, once the permit is held.
     start: () =>
       deps.store.withSessionLock(file.sessionId, {}, async (tx) => {
@@ -248,12 +306,7 @@ async function cutAndCommit(
         if (checklist?.deletionStartedAt !== undefined) return SESSION_ENDING();
         const current = await tx.file(file.fileId);
         if (!current) return fail("NOT_FOUND", "no such file");
-        if (current.uploadState === "splitting") {
-          elsewhere = true;
-          return fail("STORE_UNAVAILABLE", CUT_WAIT_REASON);
-        }
-        const settledAnswer = settled(answerByState("completeFile", current));
-        if (settledAnswer) {
+        if (!startStates.includes(current.uploadState as never)) {
           elsewhere = true;
           return fail("STORE_UNAVAILABLE", CUT_WAIT_REASON);
         }
@@ -261,7 +314,7 @@ async function cutAndCommit(
         const started = await tx.updateFile(
           file.fileId,
           { uploadState: "splitting", splitAttempt: n, splitStartedAt: deps.clock.now() },
-          { states: RECEIVING_STATES, splitAttempt: current.splitAttempt },
+          { states: startStates, splitAttempt: current.splitAttempt },
         );
         if (!started) {
           elsewhere = true;
@@ -287,12 +340,14 @@ async function cutAndCommit(
   const atAttempt = { states: ["splitting" as const], splitAttempt: attempt };
   switch (outcome.kind) {
     case "unreachable":
-      return revert(deps, file, attempt, "renderer-unreachable");
+      return revert(deps, file, attempt, "renderer-unreachable", from.start);
     case "store-error":
-      return revert(deps, file, attempt, "store-error");
+      return revert(deps, file, attempt, "store-error", from.start);
     case "encrypted":
     case "wrong-password":
-      return lockFile(deps, file, attempt);
+      return from.start === "locked"
+        ? wrongPassword(deps, file, attempt)
+        : lockFile(deps, file, attempt);
     case "damaged":
     case "timeout":
     case "memory":
@@ -305,11 +360,15 @@ async function cutAndCommit(
         atAttempt,
       );
     case "ok":
-      return commitOk(deps, names, file, attempt, outcome);
+      return commitOk(deps, names, file, attempt, outcome, from.start);
   }
 }
 
-/** An encrypted PDF: `locked` until the family types its password (W5). */
+/**
+ * An encrypted PDF: `locked` until the family types its password (W5). This first cut keeps its
+ * attempt number, so an unlock's own attempt numbers start after it; the original stays for the
+ * unlock and the chunks go.
+ */
 async function lockFile(
   deps: IntakeDeps,
   file: IntakeFile,
@@ -330,6 +389,70 @@ async function lockFile(
   return fail("PASSWORD_REQUIRED", "file is protected");
 }
 
+/**
+ * A wrong password (W5 step 3; BR5.2, BR5.3). The try counts only in `wrongPasswordCount`: like a
+ * platform revert (R-13), the file goes back to `locked` with `splitAttempt = n - 1`, so the first
+ * lock plus five wrong passwords never reach the 5-attempt limit. The `a<n>/` keys (a wrong
+ * password writes no part) are deleted first; if they cannot be, the number is kept with
+ * `cleanupPending` for the clean-up job (R-04). The fifth wrong password refuses the file with
+ * PASSWORD_ATTEMPTS_USED and deletes every byte before answering (BR8.2).
+ */
+async function wrongPassword(
+  deps: IntakeDeps,
+  file: IntakeFile,
+  attempt: number,
+): Promise<Result<void>> {
+  const deleted = await deleteKeys(deps, attemptKeys(file, attempt), "stuck-reset");
+  type Counted =
+    | { readonly kind: "moved" }
+    | { readonly kind: "used" }
+    | { readonly kind: "wrong"; readonly attemptsLeft: number };
+  const counted = await deps.store.withSessionLock<Counted>(file.sessionId, {}, async (tx) => {
+    const current = await tx.file(file.fileId);
+    if (!current) return ok({ kind: "moved" });
+    const next = afterWrongPassword(current.wrongPasswordCount);
+    const condition = { states: ["splitting" as const], splitAttempt: attempt };
+    if (next.used) {
+      const refused = await tx.updateFile(
+        file.fileId,
+        {
+          uploadState: "refused",
+          refusalCode: "PASSWORD_ATTEMPTS_USED",
+          wrongPasswordCount: next.wrongPasswordCount,
+          // A password try never uses a split attempt, the fifth either.
+          splitAttempt: attempt - 1,
+          splitStartedAt: undefined,
+          lastWriteAt: deps.clock.now(),
+        },
+        condition,
+      );
+      if (refused) await tx.deletePagesOf(file.fileId);
+      return ok(refused ? { kind: "used" } : { kind: "moved" });
+    }
+    const relocked = await tx.updateFile(
+      file.fileId,
+      {
+        uploadState: "locked",
+        wrongPasswordCount: next.wrongPasswordCount,
+        splitStartedAt: undefined,
+        ...(deleted.ok ? { splitAttempt: attempt - 1 } : { cleanupPending: true }),
+      },
+      condition,
+    );
+    return ok(relocked ? { kind: "wrong", attemptsLeft: next.attemptsLeft } : { kind: "moved" });
+  });
+  if (!counted.ok) return counted;
+  switch (counted.value.kind) {
+    case "moved":
+      return answerAfterChange(deps, file, "unlockPdf");
+    case "used":
+      await deleteKeys(deps, keysOfFile(file), "refusal");
+      return fail("PASSWORD_ATTEMPTS_USED", "password attempts used");
+    case "wrong":
+      return failPasswordWrong("wrong password", counted.value.attemptsLeft);
+  }
+}
+
 /** Steps 7 and 8 for parts the renderer answered. */
 async function commitOk(
   deps: IntakeDeps,
@@ -337,6 +460,7 @@ async function commitOk(
   file: IntakeFile,
   attempt: number,
   outcome: Extract<CutOutcome, { kind: "ok" }>,
+  start: CutStart,
 ): Promise<Result<void>> {
   const nameMatch = names.take(file.sessionId, file.fileId);
   const committed = await deps.store.withSessionLock(file.sessionId, {}, (tx) =>
@@ -345,11 +469,11 @@ async function commitOk(
   if (!committed.ok) {
     // The commit was lost: put the file back (step 9).
     names.set(file.sessionId, file.fileId, nameMatch);
-    return revert(deps, file, attempt, "commit-lost");
+    return revert(deps, file, attempt, "commit-lost", start);
   }
   switch (committed.value.kind) {
     case "complete":
-      // Step 8: only the parts remain (BR3.8).
+      // Step 8: only the parts remain (BR3.8); for an unlocked PDF also in a beta session (BR5.5).
       await deleteKeys(deps, sourceKeys(file), "release");
       return ok(undefined);
     case "refuse":
@@ -361,7 +485,7 @@ async function commitOk(
       // The sweep reset the file or the session is ending: only this attempt's keys go.
       names.set(file.sessionId, file.fileId, nameMatch);
       await deleteKeys(deps, attemptKeys(file, attempt), "stuck-reset");
-      return answerAfterChange(deps, file);
+      return answerAfterChange(deps, file, start === "locked" ? "unlockPdf" : "completeFile");
   }
 }
 

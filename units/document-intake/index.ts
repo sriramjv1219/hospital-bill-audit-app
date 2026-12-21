@@ -1,7 +1,7 @@
 // The document-intake unit (U3): uploads, pages and the deletion of originals (C8, C6
-// SessionDataOwner). Server only. `createDocumentIntake` builds the dev and E2E profile; the
-// contracts container wires it when DOCUMENT_INTAKE_WIRING is `unit`, and the contracts stand-in
-// (`contracts/standins/documentIntake.ts`) stays the default until Step 24.
+// SessionDataOwner). Server only. `createDocumentIntake` builds the dev and E2E profile, which the
+// contracts container wires as C8 since code-generation Step 50; the contracts stand-in
+// (`contracts/standins/documentIntake.ts`) is importable only by its own tests until Step 64.
 import "@/units/document-intake/boundary";
 import {
   realSleep,

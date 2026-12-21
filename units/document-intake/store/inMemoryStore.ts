@@ -17,6 +17,7 @@ import type {
 import {
   LOCK_BUSY_REASON,
   SESSION_LOCK_TIMEOUT_MS,
+  type DocumentPatch,
   type FileCondition,
   type FilePatch,
   type InsertFileAnswer,
@@ -212,6 +213,17 @@ export class InMemoryIntakeStore implements IntakeStore {
       insertDocument: async (document) => {
         if (document.sessionId !== sessionId) throw new Error("document of another session");
         records.documents.push(structuredClone(document));
+      },
+      updateDocument: async (documentId, patch: DocumentPatch) => {
+        const index = records.documents.findIndex((d) => d.documentId === documentId);
+        if (index < 0) return undefined;
+        const next: IntakeDocument = { ...records.documents[index] };
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === undefined) delete (next as unknown as Record<string, unknown>)[key];
+          else (next as unknown as Record<string, unknown>)[key] = value;
+        }
+        records.documents[index] = next;
+        return structuredClone(next);
       },
       insertPages: async (pages) => {
         for (const page of pages) {

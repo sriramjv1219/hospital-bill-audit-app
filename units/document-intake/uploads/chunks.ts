@@ -171,7 +171,11 @@ export async function appendChunk(
   type Raise = "raised" | "ending" | "gone" | "moved";
   const raised = await deps.store.withSessionLock<Raise>(input.sessionId, {}, async (tx) => {
     const checklist = await tx.checklist();
-    if (checklist?.deletionStartedAt !== undefined) return ok("ending");
+    if (checklist?.deletionStartedAt !== undefined) {
+      // This write is no longer under way: the session's deletion need not wait for it.
+      await tx.updateFile(file.fileId, { chunkWriteStartedAt: undefined });
+      return ok("ending");
+    }
     const current = await tx.file(file.fileId);
     // A file removed or refused meanwhile keeps no bytes: this chunk is deleted too.
     if (!current || !RECEIVING_STATES.includes(current.uploadState)) return ok("gone");

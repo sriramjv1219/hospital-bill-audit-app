@@ -191,11 +191,30 @@ export const AppendChunkInput = z.strictObject({
     message: "chunk size out of range",
   }),
 });
+/** The most UTF-8 bytes a PDF password may have (document-intake NFR7.5, NFR7.8). */
+export const MAX_PASSWORD_BYTES = 1024;
+/**
+ * A PDF password of 1 to 1,024 UTF-8 bytes (document-intake NFR7.5). The C1 route passes it as
+ * bytes taken from the raw request, so it never becomes a JavaScript string that could not be
+ * overwritten (document-intake security-design section 10); an in-process caller may pass a
+ * string. Either way it goes only to the renderer's standard input (BR5.1).
+ */
+export const PdfPassword = z.union([
+  z
+    .string()
+    .min(1)
+    .refine((s) => Buffer.byteLength(s, "utf8") <= MAX_PASSWORD_BYTES, {
+      message: "password too long",
+    }),
+  bytes.refine((b) => b.byteLength >= 1 && b.byteLength <= MAX_PASSWORD_BYTES, {
+    message: "password length out of range",
+  }),
+]);
 /** Input schema of `unlockPdf` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const UnlockPdfInput = z.strictObject({
   sessionId,
   fileId: ids.FileId,
-  password: z.string().min(1).max(1024),
+  password: PdfPassword,
 });
 /**
  * Where a family's type choice applies (document-intake BR6.4, CN-DI2): `document` sets every
@@ -254,15 +273,45 @@ export const RecordBillModelResultsInput = z.strictObject({
   duplicatePages: z.array(DuplicatePagePair).max(MAX_DUPLICATE_PAIRS),
   summaryBillFileIds: z.array(ids.FileId).max(MAX_BILL_MODEL_DOCUMENTS),
 });
-/** Input schema of `recordPageQuality` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const RecordPageQualityInput = z.strictObject({
-  sessionId,
-  pageId: ids.PageId,
-  legibility: fraction,
-  pageOfPage: z
-    .strictObject({ current: z.int().min(1).optional(), total: z.int().min(1).optional() })
-    .optional(),
-});
+/** The reading states case-processing records after the read step (document-intake BR7.1). */
+export const RECORDED_READ_STATES = ["read", "unreadable", "failed"] as const;
+/**
+ * Input schema of `recordReadResults` (C8 document-intake, CN-DI2; replaces `recordPageQuality`);
+ * strict, an unknown field is VALIDATION_FAILED. One page's result after the read step
+ * (document-intake W9, BR7.1): its reading state and, for a read or unreadable page, its
+ * legibility, the printed "Page n of m", whether hospital content was found and, for page 1 of a
+ * file, the printed title. A failed page carries nothing else. The title is used once for the
+ * type and dropped (BR1.2, BR6.3).
+ */
+export const RecordReadResultsInput = z
+  .strictObject({
+    sessionId,
+    pageId: ids.PageId,
+    readState: z.enum(RECORDED_READ_STATES),
+    legibility: fraction.optional(),
+    pageOfPage: z
+      .strictObject({
+        current: z.int().min(1).max(1000).optional(),
+        total: z.int().min(1).max(1000).optional(),
+      })
+      .optional(),
+    contentFound: z.boolean().optional(),
+    printedTitle: z.string().min(1).max(80).optional(),
+  })
+  .refine(
+    (r) =>
+      r.readState !== "failed" ||
+      (r.legibility === undefined &&
+        r.pageOfPage === undefined &&
+        r.contentFound === undefined &&
+        r.printedTitle === undefined),
+    { message: "a failed page carries no reading" },
+  );
+/**
+ * Input schema of `skipReupload` (C8 document-intake, CN-DI2); strict, an unknown field is
+ * VALIDATION_FAILED. The family goes on without a better copy of the page (BR7.7).
+ */
+export const SkipReuploadInput = z.strictObject({ sessionId, pageId: ids.PageId });
 
 // ---------- C9 case-processing ----------
 

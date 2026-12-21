@@ -51,6 +51,7 @@
               "ALREADY_UPLOADED",
               "FILE_DAMAGED",
               "REPLACEMENT_NOT_ONE_PAGE",
+              "PASSWORD_ATTEMPTS_USED",
               "INTERNAL"
             ]
           },
@@ -1554,9 +1555,9 @@
     },
     "/uploads/{fileId}/password": {
       "post": {
-        "summary": "Unlock a protected PDF; the password is used once, never stored or logged.",
+        "summary": "Unlock a protected PDF; the password is used once, never stored or logged. A wrong one answers PASSWORD_WRONG with attemptsLeft; the fifth refuses the file (BR5.1 to BR5.3).",
         "operationId": "postUploadsFileIdPassword",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "parameters": [
           {
             "name": "fileId",
@@ -1592,7 +1593,7 @@
         },
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "unlocked"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -1605,7 +1606,27 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LIMIT_PAGES",
             "content": {
               "application/json": {
                 "schema": {
@@ -1615,7 +1636,17 @@
             }
           },
           "422": {
-            "description": "PASSWORD_WRONG or VALIDATION_FAILED",
+            "description": "FILE_DAMAGED or PASSWORD_ATTEMPTS_USED or PASSWORD_WRONG or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1877,6 +1908,100 @@
         }
       }
     },
+    "/pages/{pageId}/skip": {
+      "post": {
+        "summary": "Go on without a better copy of an unreadable or failed page; its prompt goes and the checks that needed it are listed as not run (BR7.7).",
+        "operationId": "postPagesPageIdSkip",
+        "x-skeleton": "implemented",
+        "parameters": [
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 26,
+              "pattern": "^pag_[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "skipped"
+          },
+          "401": {
+            "description": "SESSION_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/checklist": {
       "get": {
         "summary": "Present, missing and optional documents, plus page prompts (FR4.6, FR4.7, FR4.10).",
@@ -1978,10 +2103,20 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "documentId": {
+                            "type": "string",
+                            "maxLength": 26,
+                            "pattern": "^doc_[A-Za-z0-9_-]{22}$"
+                          },
                           "fileId": {
                             "type": "string",
                             "maxLength": 26,
                             "pattern": "^fil_[A-Za-z0-9_-]{22}$"
+                          },
+                          "pageId": {
+                            "type": "string",
+                            "maxLength": 26,
+                            "pattern": "^pag_[A-Za-z0-9_-]{22}$"
                           },
                           "pageNumber": {
                             "type": "integer",
@@ -1995,14 +2130,35 @@
                               "duplicate-page",
                               "out-of-order",
                               "unreadable",
+                              "read-failed",
                               "not-a-hospital-document",
+                              "confirm-type",
                               "summary-bill"
                             ]
+                          },
+                          "missingPageNumbers": {
+                            "minItems": 1,
+                            "maxItems": 1000,
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000
+                            }
+                          },
+                          "orderUsed": {
+                            "minItems": 1,
+                            "maxItems": 1000,
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000
+                            }
                           }
                         },
                         "required": [
-                          "fileId",
-                          "pageNumber",
+                          "documentId",
                           "prompt"
                         ],
                         "additionalProperties": false

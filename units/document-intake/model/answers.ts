@@ -58,6 +58,8 @@ export function answerByState(
   }
   if (operation === "unlockPdf") {
     if (state === "locked") return run;
+    // An unlock under way is waited for, then answered by the state it left (reliability-design 5).
+    if (state === "splitting") return wait;
     if (state === "refused" && file.refusalCode === "PASSWORD_ATTEMPTS_USED") {
       return refuse(fail("PASSWORD_ATTEMPTS_USED", "password attempts used"));
     }

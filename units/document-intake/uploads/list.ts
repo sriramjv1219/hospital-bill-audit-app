@@ -7,10 +7,10 @@ import type { FileListing, ListedFile } from "@/contracts/types/interfaces/units
 import { ok } from "@/contracts/server/errors/result";
 import { positionInDocument } from "@/units/document-intake/model/placement";
 import type { IntakeDocument, IntakeFile, IntakePage } from "@/units/document-intake/model/records";
+import { attemptsLeft } from "@/units/document-intake/model/passwords";
 import type { IntakeDeps } from "@/units/document-intake/uploads/context";
 
-/** The most wrong passwords a protected file allows (BR5.2). */
-export const PASSWORD_ATTEMPTS = 5;
+export { PASSWORD_ATTEMPTS } from "@/units/document-intake/model/passwords";
 
 /** One listed file, from its record and its session's documents and pages. */
 export function listedFile(
@@ -42,9 +42,7 @@ export function listedFile(
     typeSource: file.typeSource,
     ...(file.pageCount !== undefined ? { pageCount: file.pageCount } : {}),
     passwordProtected: file.passwordProtected,
-    ...(file.passwordProtected
-      ? { attemptsLeft: Math.max(0, PASSWORD_ATTEMPTS - file.wrongPasswordCount) }
-      : {}),
+    ...(file.passwordProtected ? { attemptsLeft: attemptsLeft(file.wrongPasswordCount) } : {}),
   };
 }
 

@@ -70,14 +70,15 @@ export const INTAKE_ENV_NAMES = [
 ] as const;
 
 /**
- * What the contracts container wires as C8 (code-generation Steps 18 and 24): the contracts
- * stand-in, or this unit's in-memory profile with the child-process renderer.
+ * What the contracts container wires as C8 (code-generation Steps 18 and 50): this unit's in-memory
+ * profile with the child-process renderer. `stand-in` is still read, so a setting left from before
+ * Step 50 is named at start-up, where the container refuses it; Step 64 removes it.
  */
 export const INTAKE_WIRINGS = ["stand-in", "unit"] as const;
 /** A C8 wiring. */
 export type IntakeWiring = (typeof INTAKE_WIRINGS)[number];
-/** The wiring when DOCUMENT_INTAKE_WIRING is unset (the stand-in until Step 24). */
-export const DEFAULT_INTAKE_WIRING: IntakeWiring = "stand-in";
+/** The wiring when DOCUMENT_INTAKE_WIRING is unset: the unit since code-generation Step 50. */
+export const DEFAULT_INTAKE_WIRING: IntakeWiring = "unit";
 
 /** Reads DOCUMENT_INTAKE_WIRING; any other value is refused, naming the variable only. */
 export function readIntakeWiring(env: IntakeEnv): Result<IntakeWiring> {
