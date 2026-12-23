@@ -66,7 +66,10 @@ export type ErrorCode =
   | "FILE_DAMAGED"
   | "PASSWORD_ATTEMPTS_USED"
   | "REPLACEMENT_NOT_ONE_PAGE"
-  | "TIMED_OUT";
+  | "TIMED_OUT"
+  // internal-ui (U11; functional-spec section 9, change note CN-IU3): server-side label drafts.
+  | "DRAFT_STALE"
+  | "DRAFT_TOO_LARGE";
 
 /** The codes a browser may receive from C1 or C2 (entities.md, `browserCode`). */
 export type BrowserErrorCode =
@@ -115,7 +118,10 @@ export type BrowserErrorCode =
   | "FILE_DAMAGED"
   | "PASSWORD_ATTEMPTS_USED"
   | "REPLACEMENT_NOT_ONE_PAGE"
-  | "TIMED_OUT";
+  | "TIMED_OUT"
+  // internal-ui (U11; functional-spec section 9, change note CN-IU3): server-side label drafts.
+  | "DRAFT_STALE"
+  | "DRAFT_TOO_LARGE";
 
 /** A text-catalogue key for an error message: `error.<code in lower kebab case>` (BR1.6, NFR13.1). */
 export type ErrorMessageKey = `error.${string}`;

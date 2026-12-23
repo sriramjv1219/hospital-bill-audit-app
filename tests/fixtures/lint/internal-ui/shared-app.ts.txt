@@ -1,0 +1,2 @@
+import { a } from "@/app/page";
+export const c = a;

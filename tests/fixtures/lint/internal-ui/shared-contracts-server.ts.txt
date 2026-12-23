@@ -1,0 +1,2 @@
+import { ids } from "@/contracts/server/schemas/primitives";
+export const c = ids;

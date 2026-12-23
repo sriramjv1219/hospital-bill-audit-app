@@ -1,8 +1,14 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
-import { ok } from "@/contracts/server/errors/result";
+import { fail, ok } from "@/contracts/server/errors/result";
+import { logFault } from "@/contracts/server/log/logger";
 import { ids } from "@/contracts/server/schemas/primitives";
+import { REFERENCE_LISTS } from "@/contracts/server/vocabulary/vocabulary";
+import { signInFailureLocation } from "@/contracts/shared/auth/signInReasons";
+import { SECOND_STEP_REASON } from "@/units/rules-access/auth/signIn";
 import {
   AccountRefBody,
   AddAccountBody,
@@ -100,6 +106,19 @@ const signInStart = internalBoundary(
   },
 );
 
+/**
+ * Where a failed callback sends the browser (internal-ui W2 step 2; CN-IU11): the sign-in page with
+ * one reason of the closed list. `second-step` only for a known, active account that skipped its
+ * second factor; every other failure, including a refused step-up, is `failed`.
+ */
+export function callbackFailureLocation(error: { readonly code: string; readonly reason: string }) {
+  return signInFailureLocation(
+    error.code === "NOT_SIGNED_IN" && error.reason === SECOND_STEP_REASON
+      ? "second-step"
+      : "failed",
+  );
+}
+
 const callback = internalBoundary(
   {
     changesState: false,
@@ -108,6 +127,8 @@ const callback = internalBoundary(
     input: input(CallbackQuery, NO_BODY),
     // The login values are single-use: cleared whatever the outcome (security-design.md 1).
     alwaysCookies: [clearLoginCookieHeader()],
+    // A navigation, never a script call: a failure goes back to the sign-in page (CN-IU11).
+    failureRedirect: callbackFailureLocation,
   },
   async ({ access, requestUrl, loginCookie, staffCookie, clientAddress, siteOrigin }) => {
     const registered =
@@ -261,7 +282,7 @@ const ChangeParams = z.strictObject({ changeId: ids.ChangeId });
 const RULE_READERS: readonly StaffRole[] = ["ops", "domain-admin"];
 
 /** A list route of the library for ops and domain admins (NFR15; performance design 4). */
-const libraryList = (which: "listChecks" | "listItems" | "listChanges" | "listOverdue") =>
+const libraryList = (which: "listChecks" | "listChanges" | "listOverdue") =>
   internalBoundary(
     {
       changesState: false,
@@ -278,6 +299,95 @@ const libraryList = (which: "listChecks" | "listItems" | "listChanges" | "listOv
       return listed.ok ? json(200, listed.value) : listed;
     },
   );
+
+/** `GET /rules/reference-items` with the `list` filter (CN-IU8): its own query, extending the page. */
+const referenceItemList = internalBoundary(
+  {
+    changesState: false,
+    access: "session",
+    roles: RULE_READERS,
+    rateLimit: "api",
+    input: input(PageQuery.extend({ list: z.enum(REFERENCE_LISTS).optional() }), NO_BODY),
+  },
+  async ({ input: i, caller, container }) => {
+    const listed = await container.rulesAccess.listItems({
+      staffId: callerOf(caller).staffId,
+      ...page(i.query),
+      ...(i.query.list !== undefined ? { list: i.query.list } : {}),
+    });
+    return listed.ok ? json(200, listed.value) : listed;
+  },
+);
+
+/** `GET /rules/catalogue-entries` (CN-IU5): domain admin, the role of the matching write. */
+const catalogueEntryList = internalBoundary(
+  {
+    changesState: false,
+    access: "session",
+    roles: ["domain-admin"],
+    // The unit runs `authorize`, so a role refusal is logged too (CN-IU4, CN-IU5; BR11.3).
+    authorizeInCall: true,
+    rateLimit: "api",
+    input: input(PageQuery, NO_BODY),
+  },
+  async ({ input: i, caller, container }) => {
+    const listed = await container.rulesAccess.listCatalogueEntries({
+      staffId: callerOf(caller).staffId,
+      ...page(i.query),
+    });
+    return listed.ok ? json(200, listed.value) : listed;
+  },
+);
+
+/** `GET /rules/labelling-settings` (CN-IU5): domain admin. */
+const labellingSettingsRead = internalBoundary(
+  {
+    changesState: false,
+    access: "session",
+    roles: ["domain-admin"],
+    // The unit runs `authorize`, so a role refusal is logged too (CN-IU4, CN-IU5; BR11.3).
+    authorizeInCall: true,
+    rateLimit: "api",
+    input: input(NO_QUERY, NO_BODY),
+  },
+  async ({ caller, container }) => {
+    const read = await container.rulesAccess.readLabellingSettings({
+      staffId: callerOf(caller).staffId,
+    });
+    return read.ok ? json(200, read.value) : read;
+  },
+);
+
+/** The `?after=&limit=` of one change's edits (CN-IU4): `after` is an edit position. */
+const EditPageQuery = z.strictObject({
+  after: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,4})$/)
+    .optional(),
+  limit: PageQuery.shape.limit,
+});
+
+/** `GET /rules/changes/{changeId}` (CN-IU4): the change and a page of its edits with before values. */
+const changeRead = internalBoundary(
+  {
+    changesState: false,
+    access: "session",
+    roles: RULE_READERS,
+    // The unit runs `authorize`, so a role refusal is logged too (CN-IU4, CN-IU5; BR11.3).
+    authorizeInCall: true,
+    rateLimit: "api",
+    pathParams: true,
+    input: z.strictObject({ query: EditPageQuery, body: NO_BODY, params: ChangeParams }),
+  },
+  async ({ input: i, caller, container }) => {
+    const read = await container.rulesAccess.readChange({
+      staffId: callerOf(caller).staffId,
+      changeId: i.params.changeId,
+      ...page(i.query),
+    });
+    return read.ok ? json(200, read.value) : read;
+  },
+);
 
 /**
  * A change-set route (W2; FR14.2, BR2.1 to BR2.4): the change is proposed and waits for approval
@@ -403,9 +513,55 @@ const snapshotExport = internalBoundary(
 );
 
 /** Every built C2 route by OpenAPI path (under `/internal/api`) and method. */
+// ---------- Support material (internal-ui W23; internal-ui code-generation Step 12) ----------
+
+/** The support material's file: Markdown in the repository, reviewed by the founder (AC10.4.1). */
+export const SUPPORT_MATERIAL_FILE = path.join(process.cwd(), "text", "support-material.md");
+
+let supportMaterial: string | undefined;
+
+/**
+ * The support material's text, read once per process. The default path is written out in full so
+ * the build traces only that file; a test passes another file.
+ */
+export async function readSupportMaterial(file = SUPPORT_MATERIAL_FILE): Promise<Result<string>> {
+  if (supportMaterial !== undefined && file === SUPPORT_MATERIAL_FILE) return ok(supportMaterial);
+  try {
+    const text =
+      file === SUPPORT_MATERIAL_FILE
+        ? await readFile(path.join(process.cwd(), "text", "support-material.md"), "utf8")
+        : await readFile(/* turbopackIgnore: true */ file, "utf8");
+    if (file === SUPPORT_MATERIAL_FILE) supportMaterial = text;
+    return ok(text);
+  } catch (error) {
+    logFault("route.fault", error, {});
+    return fail("STORE_UNAVAILABLE", "the support material could not be read");
+  }
+}
+
+/**
+ * `GET /support-material` (C2; W23): the support material as Markdown, for support, ops and domain
+ * admin. It holds no personal data, so, like the library reads, it writes no access-log entry; the
+ * boundary checks the role (deny by default) and answers `no-store`.
+ */
+const supportMaterialRead = internalBoundary(
+  {
+    changesState: false,
+    access: "session",
+    roles: ["support", "ops", "domain-admin"],
+    rateLimit: "api",
+    input: z.strictObject({ query: z.strictObject({}), body: z.undefined() }),
+  },
+  async () => {
+    const text = await readSupportMaterial();
+    return text.ok ? ok({ status: 200, json: { format: "markdown", text: text.value } }) : text;
+  },
+);
+
 export const INTERNAL_ROUTES: Readonly<Record<string, Readonly<Record<string, InternalHandler>>>> =
   {
     "/auth/sign-in": { GET: signInStart },
+    "/support-material": { GET: supportMaterialRead },
     "/auth/callback": { GET: callback },
     "/auth/step-up": { GET: stepUpStart },
     "/auth/sign-out": { POST: signOut },
@@ -419,13 +575,15 @@ export const INTERNAL_ROUTES: Readonly<Record<string, Readonly<Record<string, In
     "/rules/checks": { GET: libraryList("listChecks") },
     "/rules/checks/{checkId}/state": { PUT: switchCheckState },
     "/rules/reference-items": {
-      GET: libraryList("listItems"),
+      GET: referenceItemList,
       POST: proposeRoute(changeSetBodyFor("reference-item"), ["domain-admin"]),
     },
     "/rules/catalogue-entries": {
+      GET: catalogueEntryList,
       POST: proposeRoute(changeSetBodyFor("catalogue-entry"), ["domain-admin"]),
     },
     "/rules/labelling-settings": {
+      GET: labellingSettingsRead,
       PUT: proposeRoute(changeSetBodyFor("labelling-settings"), ["domain-admin"]),
     },
     "/rules/overdue": { GET: libraryList("listOverdue") },
@@ -433,6 +591,7 @@ export const INTERNAL_ROUTES: Readonly<Record<string, Readonly<Record<string, In
       GET: libraryList("listChanges"),
       POST: proposeRoute(ProposeChangeBody, RULE_READERS),
     },
+    "/rules/changes/{changeId}": { GET: changeRead },
     "/rules/changes/{changeId}/approve": { POST: approveChange },
     "/rules/changes/{changeId}/withdraw": { POST: withdrawChange },
     "/rules/declaration-sync": { POST: declarationSync },

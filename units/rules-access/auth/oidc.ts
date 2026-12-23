@@ -228,6 +228,7 @@ export class OidcFlow {
         issuer: config.serverMetadata().issuer,
         subject: claims.sub,
         strongSignIn: secondFactor && fresh,
+        secondFactorUsed: secondFactor,
       },
       secondFactorAt: Number.isFinite(authTime)
         ? new Date(Math.min(authTime, now.getTime())).toISOString()

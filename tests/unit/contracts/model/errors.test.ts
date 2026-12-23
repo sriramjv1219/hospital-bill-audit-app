@@ -18,9 +18,9 @@ import {
 } from "@/contracts/server/errors/result";
 
 describe("error code registry", () => {
-  it("holds exactly 53 unique codes in upper snake case (CN-15 added RATE_LIMITED; test-set-quality twelve; document-intake seven)", () => {
-    expect(ERROR_CODES).toHaveLength(53);
-    expect(new Set(ERROR_CODES).size).toBe(53);
+  it("holds exactly 55 unique codes in upper snake case (CN-15 added RATE_LIMITED; test-set-quality twelve; document-intake seven; internal-ui two)", () => {
+    expect(ERROR_CODES).toHaveLength(55);
+    expect(new Set(ERROR_CODES).size).toBe(55);
     for (const code of ERROR_CODES) expect(code).toMatch(/^[A-Z]+(_[A-Z]+)*$/);
   });
 
@@ -33,6 +33,16 @@ describe("error code registry", () => {
       }
     }
     expect(messageKeyFor("LIMIT_FILE_SIZE")).toBe("error.limit-file-size");
+  });
+
+  it("gives the label-draft codes 409 and 413, each with its own browser code (CN-IU3)", () => {
+    expect(ERROR_REGISTRY.DRAFT_STALE).toMatchObject({ browserCode: "DRAFT_STALE" });
+    expect(httpStatusFor(ERROR_REGISTRY.DRAFT_STALE)).toBe(409);
+    expect(ERROR_REGISTRY.DRAFT_TOO_LARGE).toMatchObject({ browserCode: "DRAFT_TOO_LARGE" });
+    expect(httpStatusFor(ERROR_REGISTRY.DRAFT_TOO_LARGE)).toBe(413);
+    expect(messageKeyFor("DRAFT_STALE")).toBe("error.draft-stale");
+    expect(messageKeyFor("DRAFT_TOO_LARGE")).toBe("error.draft-too-large");
+    expect(isErrorCode("DRAFT_STALE")).toBe(true);
   });
 
   it("gives LIMIT_PAGES 409 at announce and 422 at completion", () => {

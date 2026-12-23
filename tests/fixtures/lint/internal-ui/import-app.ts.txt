@@ -1,0 +1,2 @@
+import { metadata } from "@/app/layout";
+export const c = metadata;

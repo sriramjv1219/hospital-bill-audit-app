@@ -8,6 +8,7 @@ import type { TestSetClock } from "@/units/test-set-quality/boundary";
 import { SWEPT_PREFIXES } from "@/units/test-set-quality/files/keys";
 import type { ObjectStore } from "@/units/test-set-quality/files/objectStore";
 import { JobCounts, TEST_SET_JOB_NAMES } from "@/units/test-set-quality/jobs/jobRun";
+import { LABEL_DRAFT_KEEP_MS } from "@/units/test-set-quality/model/drafts";
 import type { DeletionEventRecord } from "@/units/test-set-quality/model/entities";
 import { newRecordId } from "@/units/test-set-quality/model/recordIds";
 import {
@@ -32,7 +33,8 @@ import type { TestSetStore, TestSetTx } from "@/units/test-set-quality/store/sto
  *   4. runs the orphan sweep over `bills/`, `quarantine/`, `uploads/` and `exports/`: an object at
  *      least an hour old with no row is removed (pages a fault left behind in an upload completion,
  *      a sink crash after its temporary write, a picture drawn during a withdrawal);
- *   5. deletes BetaHandoverKey rows older than 10 minutes and closed rows past their keep time;
+ *   5. deletes BetaHandoverKey rows older than 10 minutes and closed rows past their keep time, and
+ *      label drafts 30 days after their last save (internal-ui CN-IU3; BR4.3);
  *   6. writes the gauges `test_set_quarantine_past_due` and `test_set_render_gave_up`, and alerts
  *      when an original survived past its time (alert (b)).
  * Record changes come first, each in its own transaction with its keys queued, then the files are
@@ -186,13 +188,14 @@ async function sweepOrphans(deps: SweepDeps, counts: JobCounts, now: number): Pr
   }
 }
 
-/** Step 5: old hand-over keys and closed rows past their keep time. */
+/** Step 5: old hand-over keys, closed rows past their keep time, and drafts 30 days after their last save (CN-IU3). */
 async function deleteOldRows(deps: SweepDeps, counts: JobCounts, now: number): Promise<void> {
   const done = await deps.store.transaction("job", async (tx) =>
     ok(
       (await tx.deleteHandoverKeysBefore(iso(now - HANDOVER_WINDOW_MS))) +
         (await tx.deleteClosedUploadsBefore(iso(now - UPLOAD_ROW_KEEP_MS))) +
-        (await tx.deleteClosedArchivesBefore(iso(now - ARCHIVE_ROW_KEEP_MS))),
+        (await tx.deleteClosedArchivesBefore(iso(now - ARCHIVE_ROW_KEEP_MS))) +
+        (await tx.deleteLabelDraftsSavedBefore(iso(now - LABEL_DRAFT_KEEP_MS))),
     ),
   );
   if (counts.store(done)) counts.changed += done.value;

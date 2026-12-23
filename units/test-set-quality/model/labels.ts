@@ -119,6 +119,51 @@ export function fillLineIds(input: {
   return ok({ labelledBill: checked.value as Record<string, unknown>, pageLines, issueLabels });
 }
 
+/**
+ * The stored label in the label envelope's shape (internal-ui CN-IU2, NFR8.3 (3)): the reverse of
+ * {@link fillLineIds}. Each page line drops its `lineId`; each bill line's `lineId` becomes its
+ * `at: { page, line }`; each issue label names its lines by position. So the labelling and labels
+ * reads never hand a `lineId` to the browser. A line ID that is not one of the page lines (a stored
+ * label cannot have one) is a fault, never passed on.
+ */
+export function toLabelEnvelope(label: FilledLabel): LabelEnvelopeValue {
+  const positions = new Map<string, { page: number; line: number }>();
+  const pageLines = label.pageLines.map((page) => ({
+    pageNumber: page.pageNumber,
+    lines: page.lines.map((line, i) => {
+      positions.set(line.lineId, { page: page.pageNumber, line: i + 1 });
+      return { cells: line.cells.map((c) => ({ ...c })), features: [...line.features] };
+    }),
+  }));
+  const at = (lineId: unknown) => {
+    const found = typeof lineId === "string" ? positions.get(lineId) : undefined;
+    if (!found) throw new Error("stored label names a line that is not in its page lines");
+    return { ...found };
+  };
+  const labelledBill = structuredClone(label.labelledBill);
+  const documents = labelledBill.billDocuments;
+  if (Array.isArray(documents)) {
+    for (const doc of documents) {
+      const lines = (doc as { lines?: unknown } | null)?.lines;
+      if (!Array.isArray(lines)) continue;
+      for (const line of lines as Record<string, unknown>[]) {
+        const position = at(line.lineId);
+        delete line.lineId;
+        line.at = position;
+      }
+    }
+  }
+  return {
+    schemaVersion: 1,
+    labelledBill,
+    pageLines,
+    issueLabels: label.issueLabels.map((issue) => ({
+      checkId: issue.checkId,
+      lines: issue.lineIds.map(at),
+    })),
+  };
+}
+
 // ---------- Differences (BR5.1) ----------
 
 /**

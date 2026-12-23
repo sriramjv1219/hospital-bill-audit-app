@@ -279,7 +279,7 @@ function recordClientSyntax(names) {
  *   `render/renderJob.ts` (`store/pg/` and `files/s3/` compose them);
  * - only `render/transports/**` opens a process or a socket;
  * - `setCheckLive` only in `promotion/`, `groupedRatings` only in `dashboard/`, a call of
- *   `.checkAccess(` only in `export/`;
+ *   `.checkAccess(` only in `export/` and `drafts/` (internal-ui CN-IU3);
  * - no usage-reporting package anywhere in the unit.
  */
 const tsPgRestriction = {
@@ -472,6 +472,89 @@ function documentIntakeImports({
   ];
 }
 
+/*
+ * The browser-safe contracts module (change note CN-IU6; internal-ui security-design section 16):
+ * `contracts/shared/**` is loaded in the browser, so it never imports `server-only`, server
+ * contracts, a unit or the app (NFR Design R-15). The project-wide `pino` and crypto-random
+ * restrictions are copied in, because this block replaces the global one for these files.
+ */
+const contractsSharedImports = [
+  "error",
+  {
+    paths: [
+      pinoRestriction,
+      cryptoRandomRestriction,
+      cryptoRandomRestrictionBare,
+      { name: "server-only", message: "contracts/shared is browser-safe (CN-IU6)." },
+    ],
+    patterns: [
+      {
+        regex: "^@/contracts/(?!shared/|types/)",
+        message: "contracts/shared imports only contracts/shared and contracts/types (CN-IU6).",
+      },
+      { regex: "^@/units(/|$)", message: "contracts/shared never imports a unit (CN-IU6)." },
+      { regex: "^@/app(/|$)", message: "contracts/shared never imports the app (CN-IU6)." },
+    ],
+  },
+];
+
+/*
+ * internal-ui's import boundary (security-design section 15): the unit and its pages may import
+ * the browser-safe contracts, `@/contracts/types/**`, their own files, `@/components/ui/**`, the
+ * text catalogue, `next`, `react`, `zod` and the pinned UI packages. Only the server files under
+ * `units/internal-ui/access/` may reach `@/contracts/standins/container`, for `resolveStaffSession`.
+ */
+const INTERNAL_UI_BOUNDARY =
+  "internal-ui reaches other units only through the C2 API (security-design section 15).";
+function internalUiImports({ allowContainer = false } = {}) {
+  return [
+    "error",
+    {
+      paths: [
+        pinoRestriction,
+        cryptoRandomRestriction,
+        cryptoRandomRestrictionBare,
+        { name: "pg", message: INTERNAL_UI_BOUNDARY },
+      ],
+      patterns: [
+        {
+          regex: allowContainer
+            ? "^@/contracts/(?!shared/|types/|standins/container$)"
+            : "^@/contracts/(?!shared/|types/)",
+          message: INTERNAL_UI_BOUNDARY,
+        },
+        { regex: "^@/units/(?!internal-ui(/|$))", message: INTERNAL_UI_BOUNDARY },
+        { regex: "^@/app(/|$)", message: "internal-ui never imports the app." },
+        {
+          regex: "^@/(?!contracts/|units/|app(/|$)|components/ui(/|$)|text/catalogue$)",
+          message: INTERNAL_UI_BOUNDARY,
+        },
+        { regex: "(^|/)(store|stores|pg)(/|$)", message: INTERNAL_UI_BOUNDARY },
+      ],
+    },
+  ];
+}
+const BROWSER_STORAGE = "Page data stays in page memory (internal-ui NFR8.1, security-design 6).";
+function storageGlobals(names) {
+  return [
+    [
+      "no-restricted-globals",
+      "error",
+      ...names.map((name) => ({ name, message: BROWSER_STORAGE })),
+    ],
+    [
+      "no-restricted-properties",
+      "error",
+      ...["window", "globalThis", "self"].flatMap((object) =>
+        names.map((property) => ({ object, property, message: BROWSER_STORAGE })),
+      ),
+    ],
+  ];
+}
+const ALL_STORAGE = ["localStorage", "sessionStorage", "indexedDB", "caches"];
+const INTERNAL_UI_FILES = ["units/internal-ui/**", "app/internal/**"];
+const INTERNAL_UI_IGNORES = ["app/internal/api/**"];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -531,6 +614,12 @@ const eslintConfig = defineConfig([
   {
     files: ["units/test-set-quality/promotion/**"],
     rules: { "no-restricted-syntax": testSetSyntax({ setCheckLive: true }) },
+  },
+  {
+    // internal-ui CN-IU3: a label-draft save checks the role with no entry, and writes the
+    // once-per-session entry itself (NFR8.3).
+    files: ["units/test-set-quality/drafts/**"],
+    rules: { "no-restricted-syntax": testSetSyntax({ checkAccess: true }) },
   },
   {
     files: ["units/test-set-quality/dashboard/**"],
@@ -868,6 +957,41 @@ const eslintConfig = defineConfig([
   {
     files: ["units/feedback-insights/store/migrate.ts"],
     rules: { "no-restricted-imports": feedbackInsightsImports({ allowPg: true }) },
+  },
+  {
+    files: ["contracts/shared/**"],
+    rules: { "no-restricted-imports": contractsSharedImports },
+  },
+  {
+    // internal-ui (security-design section 15): no raw HTML anywhere in the unit, its pages or the
+    // copied design-system parts (NFR7.7).
+    files: [...INTERNAL_UI_FILES, "components/ui/**"],
+    ignores: INTERNAL_UI_IGNORES,
+    rules: { "react/no-danger": "error" },
+  },
+  {
+    files: INTERNAL_UI_FILES,
+    ignores: INTERNAL_UI_IGNORES,
+    rules: {
+      "no-restricted-imports": internalUiImports(),
+      "no-console": "error",
+      ...Object.fromEntries(
+        storageGlobals(ALL_STORAGE).map(([rule, ...options]) => [rule, options]),
+      ),
+    },
+  },
+  {
+    files: ["units/internal-ui/access/**"],
+    rules: { "no-restricted-imports": internalUiImports({ allowContainer: true }) },
+  },
+  {
+    // The one module that keeps step-up fields, in this tab's session storage only (NFR7.5).
+    files: ["units/internal-ui/stepup/stepUpStore.ts"],
+    rules: Object.fromEntries(
+      storageGlobals(ALL_STORAGE.filter((name) => name !== "sessionStorage")).map(
+        ([rule, ...options]) => [rule, options],
+      ),
+    ),
   },
   // Turns off ESLint rules that conflict with Prettier; must stay last among rule sets.
   prettierConfig,

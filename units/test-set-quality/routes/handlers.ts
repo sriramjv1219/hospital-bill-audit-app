@@ -1,9 +1,11 @@
 import "@/units/test-set-quality/boundary";
 import { z } from "zod";
 import type { Result } from "@/contracts/types/errors";
-import type { StaffRole } from "@/contracts/types/interfaces/units";
+import type { StaffRole, StoredLabelView } from "@/contracts/types/interfaces/units";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { CHUNK_SIZE } from "@/contracts/server/schemas/operations";
+import { TEST_BILL_SOURCES, TEST_BILL_STATES } from "@/contracts/server/vocabulary/testSet";
+import { toLabelEnvelope, type FilledLabel } from "@/units/test-set-quality/model/labels";
 import {
   internalBoundary,
   type Caller,
@@ -44,6 +46,17 @@ const PageQuery = z.strictObject({
     .string()
     .regex(/^[1-9][0-9]{0,2}$/)
     .optional(),
+});
+
+/**
+ * The test-bill list's query (performance design 4; internal-ui CN-IU7): the page, plus the
+ * filters. An unknown value or field is VALIDATION_FAILED from the boundary.
+ */
+export const BillListQuery = PageQuery.extend({
+  state: z.enum(TEST_BILL_STATES).optional(),
+  source: z.enum(TEST_BILL_SOURCES).optional(),
+  realOnly: z.enum(["true", "false"]).optional(),
+  ownLabel: z.enum(["missing", "submitted"]).optional(),
 });
 
 const callerOf = (caller: Caller | undefined): Caller => {
@@ -172,13 +185,18 @@ const listBills = staffRoute(
   {
     changesState: false,
     roles: LABELLERS,
-    input: z.strictObject({ query: PageQuery, body: NO_BODY }),
+    input: z.strictObject({ query: BillListQuery, body: NO_BODY }),
   },
   async (unit, caller, i) => {
+    const q = i.query;
     const done = await unit.listTestBills({
       staffId: caller.staffId,
-      ...(i.query.after !== undefined ? { after: asInput(i.query.after) } : {}),
-      ...(i.query.limit !== undefined ? { limit: Number(i.query.limit) } : {}),
+      ...(q.after !== undefined ? { after: asInput(q.after) } : {}),
+      ...(q.limit !== undefined ? { limit: Number(q.limit) } : {}),
+      ...(q.state !== undefined ? { state: q.state } : {}),
+      ...(q.source !== undefined ? { source: q.source } : {}),
+      ...(q.realOnly !== undefined ? { realOnly: q.realOnly === "true" } : {}),
+      ...(q.ownLabel !== undefined ? { ownLabel: q.ownLabel } : {}),
     });
     return done.ok ? json(200, done.value) : done;
   },
@@ -453,6 +471,84 @@ const BOLT26_ROUTES = {
 };
 
 /** The test-set routes by C2 path and method; `app/internal/api/**` re-exports them. */
+// ---------- internal-ui change notes CN-IU2 and CN-IU3 (internal-ui code-generation Step 11) ----------
+
+/** A stored label as the browser gets it: the label envelope, never a `lineId` (NFR8.3 (3)). */
+function envelopeView(label: StoredLabelView) {
+  return {
+    labeller: label.labeller,
+    submittedAt: label.submittedAt,
+    frozen: label.frozen,
+    label: toLabelEnvelope(label as unknown as FilledLabel),
+  };
+}
+
+/** `GET …/labelling` (CN-IU2): the labelling data, the caller's own label as an envelope. */
+const labellingRead = billRead(async (unit, i) => {
+  const done = await unit.readLabellingData(asInput(i));
+  if (!done.ok) return done;
+  const { ownLabel, ...rest } = done.value;
+  return ok({ ...rest, ...(ownLabel ? { ownLabel: envelopeView(ownLabel) } : {}) });
+});
+
+/** `GET …/labels` (CN-IU2): the caller's own label, or both once both exist, as envelopes. */
+const labelsRead = billRead(async (unit, i) => {
+  const done = await unit.readLabels(asInput(i));
+  if (!done.ok) return done;
+  return ok({ labels: done.value.labels.map(envelopeView) });
+});
+
+/**
+ * The draft route's body limit (security-design section 9): 4 MiB like a label submission, so the
+ * unit, not the boundary, answers a draft between 2 MiB and 4 MiB with DRAFT_TOO_LARGE.
+ */
+export const LABEL_DRAFT_BODY_BYTES = 4_194_304;
+
+/** The `PUT …/label-draft` body: the revision last read and the draft. */
+const DraftBody = z.unknown();
+
+const draftRead = billRead((unit, i) => unit.readLabelDraft(asInput(i)));
+
+const draftSave = staffRoute(
+  {
+    changesState: true,
+    roles: LABELLERS,
+    input: z.strictObject({ query: NO_QUERY, body: DraftBody, params: BillParams }),
+    body: "json",
+    maxBodyBytes: LABEL_DRAFT_BODY_BYTES,
+    pathParams: true,
+  },
+  async (unit, caller, i) => {
+    const fields = bodyFields(i.body, true);
+    if (!fields.ok) return fields;
+    const done = await unit.saveLabelDraft(
+      asInput({
+        ...fields.value,
+        staffId: caller.staffId,
+        staffSessionId: caller.staffSessionId,
+        testBillId: i.params.testBillId,
+      }),
+    );
+    return done.ok ? json(200, done.value) : done;
+  },
+);
+
+const draftDiscard = staffRoute(
+  {
+    changesState: true,
+    roles: LABELLERS,
+    input: z.strictObject({ query: NO_QUERY, body: NO_BODY, params: BillParams }),
+    pathParams: true,
+  },
+  async (unit, caller, i) => {
+    const done = await unit.discardLabelDraft({
+      staffId: caller.staffId,
+      testBillId: asInput(i.params.testBillId),
+    });
+    return done.ok ? json(204) : done;
+  },
+);
+
 export const TEST_SET_ROUTES: Readonly<Record<string, Readonly<Record<string, InternalHandler>>>> =
   Object.freeze({
     "/test-bills": {
@@ -473,10 +569,18 @@ export const TEST_SET_ROUTES: Readonly<Record<string, Readonly<Record<string, In
       }),
     },
     "/test-bills/{testBillId}/labels": {
+      GET: labelsRead,
       POST: postRoute(LABELLERS, 201, (unit, i) => unit.submitLabels(asInput(i)), {
         bill: true,
         maxBodyBytes: LABEL_BODY_BYTES,
       }),
+    },
+    // internal-ui CN-IU2 and CN-IU3 (internal-ui code-generation Step 11).
+    "/test-bills/{testBillId}/labelling": { GET: labellingRead },
+    "/test-bills/{testBillId}/label-draft": {
+      GET: draftRead,
+      PUT: draftSave,
+      DELETE: draftDiscard,
     },
     "/test-bills/{testBillId}/differences": {
       GET: billRead((unit, i) => unit.readDifferences(asInput(i))),

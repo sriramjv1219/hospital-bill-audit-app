@@ -28,6 +28,7 @@ export const NO_RULE_STORE: RulesAccessDeps["store"] = {
   getChange: refuse,
   saveProposedChange: refuse,
   listLatest: refuse,
+  revisionsByNumber: refuse,
   listChanges: refuse,
   listReviewDue: refuse,
   promotionsOf: refuse,

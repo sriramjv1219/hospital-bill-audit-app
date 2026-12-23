@@ -1,0 +1,3 @@
+import "server-only";
+import { getContainer } from "@/contracts/standins/container";
+export const c = getContainer;

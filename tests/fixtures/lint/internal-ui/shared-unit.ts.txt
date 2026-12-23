@@ -1,0 +1,2 @@
+import { a } from "@/units/rules-access/model/values";
+export const c = a;

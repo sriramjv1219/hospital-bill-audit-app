@@ -1,0 +1,200 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "internal-ui",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR1.3",
+    "NFR1.4",
+    "NFR1.5",
+    "NFR1.6",
+    "NFR1.7",
+    "NFR11.1",
+    "NFR11.2",
+    "NFR11.3",
+    "NFR12.1",
+    "NFR13.1",
+    "NFR17.1",
+    "NFR20.1",
+    "NFR21.1",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR7.7",
+    "NFR7.8",
+    "NFR7.9",
+    "NFR7.10",
+    "NFR7.11",
+    "NFR8.1",
+    "NFR8.2",
+    "NFR8.3",
+    "NFR9.1",
+    "NFR15.1",
+    "NFR16.1"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "App and rules-access store in one region (hosting row H7, infrastructure-specification Deployment Region); server-time SLI and slow-page alert (monitoring-design); internal-ui-performance job and release gate reading internal-ui-perf.json (cicd-pipeline stage 5, section 2 Speed job, section 3)"
+    },
+    {
+      "id": "NFR1.2",
+      "status": "OK",
+      "target": "Same region as the C2 API stores (hosting row H7); internal-ui-performance job with 2,000-row synthetic data (cicd-pipeline section 2 Speed job)"
+    },
+    {
+      "id": "NFR1.3",
+      "status": "OK",
+      "target": "Host request-body limit of at least 4,259,840 bytes for the change set (hosting row H5); CSV reader tests with fast-check (cicd-pipeline stage 2); long-task measurement on the 4 MiB and long-row CSVs (section 2 Speed job)"
+    },
+    {
+      "id": "NFR1.4",
+      "status": "OK",
+      "target": "Label-form interaction-to-next-paint on a 60-page, 1,500-line synthetic bill in the internal-ui-performance job (cicd-pipeline section 2 Speed job)"
+    },
+    {
+      "id": "NFR1.5",
+      "status": "OK",
+      "target": "Host request-body limit of at least 4,259,840 bytes for the draft route (hosting row H5); useLabelDraft tests (cicd-pipeline stage 2); 2 MiB draft-save timing (section 2 Speed job)"
+    },
+    {
+      "id": "NFR1.6",
+      "status": "OK",
+      "target": "Export poller test on a fake clock (cicd-pipeline stage 2 and section 2 Speed job)"
+    },
+    {
+      "id": "NFR1.7",
+      "status": "OK",
+      "target": "Host request-body limit for 4 MiB chunks, counted on the streamed body (hosting row H5; post-deploy Content-Length check and manual signed-in upload, cicd-pipeline section 5); ChunkedUploader tests and 25 MB upload timing (stage 2, section 2 Speed job)"
+    },
+    {
+      "id": "NFR11.1",
+      "status": "OK",
+      "target": "Compressed scripts on the host (hosting row H4, post-deploy check); pageBudget.spec.ts on every merge, desktop project, per-page account choice (cicd-pipeline stage 4)"
+    },
+    {
+      "id": "NFR11.2",
+      "status": "OK",
+      "target": "layout.spec.ts at 320 px and 200% text in the phone project on every merge (cicd-pipeline stage 4)"
+    },
+    {
+      "id": "NFR11.3",
+      "status": "OK",
+      "target": "recharts-wrapper marker only on the two chart pages in pageBudget.spec.ts (cicd-pipeline stage 4)"
+    },
+    {
+      "id": "NFR12.1",
+      "status": "OK",
+      "target": "a11y.spec.ts with @axe-core/playwright on every page and dialog (cicd-pipeline stage 4); manual keyboard pass before launch (stage 9)"
+    },
+    {
+      "id": "NFR13.1",
+      "status": "OK",
+      "target": "Shared browser-safe formatters in contracts/shared/format (infrastructure-specification corrections R-16); formatter and catalogue tests (cicd-pipeline stage 2)"
+    },
+    {
+      "id": "NFR17.1",
+      "status": "OK",
+      "target": "Wording test over the internal catalogue entries and the support material on every merge (cicd-pipeline stage 2)"
+    },
+    {
+      "id": "NFR20.1",
+      "status": "OK",
+      "target": "Jest code tests with the 80% line floor and per-page Playwright happy-path and No-access tests, synthetic data only (cicd-pipeline stages 1, 2 and 4)"
+    },
+    {
+      "id": "NFR21.1",
+      "status": "OK",
+      "target": "NEXT_TELEMETRY_DISABLED=1 on the host (hosting row H6, post-deploy read-back); no browser telemetry, so no new monitoring source (monitoring-design)"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "guardPage through resolveStaffSession on the shared app process (infrastructure-specification Shared Infrastructure); fail-closed answers counted by rules-access metrics (monitoring-design)"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "Role-table tests (a) and (b) in Jest (cicd-pipeline stage 2); per-page account choice from INTERNAL_PAGE_ROLES with the new ops plus domain-admin synthetic account, failing on No access and Not found, with per-page records (cicd-pipeline section 2 Records; corrections R-13)"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "Hosting rows H1 and H3; policy.spec.ts through the shared policyRules module on every merge (cicd-pipeline stage 4); hourly header-check workflow internal-ui-header-check.yml with its unit test (stage 5b, section 2; monitoring-design The external header check); post-deploy checks (section 5)"
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "Same-site serving at /internal/ for the Origin check and same-site cookie (infrastructure-specification Networking and ingress); ApiClient tests (cicd-pipeline stage 2)"
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "stepUpStore tests and the storage lint exception (cicd-pipeline stages 2 and 3)"
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "Host request-body limit for the 4 MiB change set (hosting row H5); CSV importer tests with the R-10 mappings (cicd-pipeline stage 2)"
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "react/no-danger lint blocks with fixture tests (cicd-pipeline stage 3); dialog opening and violation check in policy.spec.ts (stage 4)"
+    },
+    {
+      "id": "NFR7.8",
+      "status": "OK",
+      "target": "Download formula-prefix tests (cicd-pipeline stage 2)"
+    },
+    {
+      "id": "NFR7.9",
+      "status": "OK",
+      "target": "no-console lint block (cicd-pipeline stage 3); privacy.spec.ts console canary (stage 4); no browser log source (monitoring-design Logs & Tracing)"
+    },
+    {
+      "id": "NFR7.10",
+      "status": "OK",
+      "target": "Existing audit, signature and exact-version checks plus the import boundary and the contracts/shared lint block (cicd-pipeline stages 1 and 3)"
+    },
+    {
+      "id": "NFR7.11",
+      "status": "OK",
+      "target": "Third-party security test scope with the internal-page items, including the quarantine detail page exempt from the per-page browser checks, before the first real-bill release (cicd-pipeline stage 8, section 2 Records and section 3)"
+    },
+    {
+      "id": "NFR8.1",
+      "status": "OK",
+      "target": "Hosting row H2 (no edge caching of /internal/); no use cache search (cicd-pipeline stage 3); Cache-Control no-store asserted in policy.spec.ts and privacy.spec.ts storage and prefetch checks (stage 4); post-deploy and manual signed-in cache checks (section 5); hourly header check (monitoring-design)"
+    },
+    {
+      "id": "NFR8.2",
+      "status": "OK",
+      "target": "Request log records route patterns without query strings (monitoring-design Logs & Tracing); ApiClient POST-body tests (cicd-pipeline stage 2)"
+    },
+    {
+      "id": "NFR8.3",
+      "status": "OK",
+      "target": "Host request-body limit for the draft route (hosting row H5); label-draft route state tests in test-set-quality (cicd-pipeline stage 2); rollback note for the draft table (section 6)"
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "Synthetic data in every environment before the residency decision (infrastructure-specification Environments); rules-access release-gate rule (cicd-pipeline section 3)"
+    },
+    {
+      "id": "NFR15.1",
+      "status": "OK",
+      "target": "Approval-page Playwright tests in the per-page specs (cicd-pipeline stage 4)"
+    },
+    {
+      "id": "NFR16.1",
+      "status": "OK",
+      "target": "Promotion-page Playwright tests and the live-switch refusal test (cicd-pipeline stage 4)"
+    }
+  ]
+}

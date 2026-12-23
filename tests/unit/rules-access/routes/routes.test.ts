@@ -89,23 +89,25 @@ describe("staff sign-in through the routes (security-design.md section 1)", () =
   });
 
   it.each(["bad-signature", "wrong-nonce", "expired"] as const)(
-    "refuses a %s token: 401 NOT_SIGNED_IN, no staff cookie, the login cookie cleared",
+    "refuses a %s token: 303 to sign-in (CN-IU11), no staff cookie, the login cookie cleared",
     async (fault) => {
       env.provider.next = { ...env.provider.next, fault };
       const browser = new Browser();
       const done = await browser.signIn(env.provider, STAFF.ops);
-      expect(done.status).toBe(401);
-      expect(Object.keys(await body(done)).sort()).toEqual(["code", "message"]);
+      expect(done.status).toBe(303);
+      expect(done.headers.get("location")).toBe("/internal/sign-in?reason=failed");
+      expect(await done.text()).toBe("");
       expect(browser.jar.has("hbc_staff")).toBe(false);
       expect(done.headers.getSetCookie()).toEqual([expect.stringMatching(/^hbc_staff_login=; /)]);
     },
   );
 
   it("refuses a sign-in without a second factor, an inactive account and a replayed callback", async () => {
+    // Every refusal is a 303 back to sign-in (CN-IU11); the reasons are tested in callbackFailure.test.ts.
     env.provider.next = { ...env.provider.next, amr: ["pwd"] };
-    expect((await new Browser().signIn(env.provider, STAFF.ops)).status).toBe(401);
+    expect((await new Browser().signIn(env.provider, STAFF.ops)).status).toBe(303);
     env.provider.next = { ...env.provider.next, amr: ["pwd", "mfa"] };
-    expect((await new Browser().signIn(env.provider, STAFF.retired)).status).toBe(401);
+    expect((await new Browser().signIn(env.provider, STAFF.retired)).status).toBe(303);
     // A replay: the same callback with a captured login cookie finds no state row the second time.
     const browser = new Browser();
     env.provider.next = { ...env.provider.next, subject: STAFF.ops };
@@ -118,7 +120,7 @@ describe("staff sign-in through the routes (security-design.md section 1)", () =
     const replay = new Browser();
     replay.jar.set("hbc_staff_login", login ?? "");
     expect((await replay.send("/auth/callback", "GET", { query: callback.search })).status).toBe(
-      401,
+      303,
     );
     expect(
       env.store.dumpLog().filter((e) => e.action === "sign-in-refused").length,
@@ -369,10 +371,10 @@ describe("sign-out, health and limits", () => {
     const answer = await new Browser().send("/auth/sign-in", "GET");
     expect(answer.status).toBe(429);
     expect(await body(answer)).toMatchObject({ code: "RATE_LIMITED" });
-    // The callback is sign-in limited too.
-    expect((await new Browser().send("/auth/callback", "GET", { query: "?code=x" })).status).toBe(
-      429,
-    );
+    // The callback is sign-in limited too; being a navigation, it answers 303 to sign-in (CN-IU11).
+    const callback = await new Browser().send("/auth/callback", "GET", { query: "?code=x" });
+    expect(callback.status).toBe(303);
+    expect(callback.headers.get("location")).toBe("/internal/sign-in?reason=failed");
   });
 
   it("launch profile: refuses a client-address header over 64 characters, never the shared bucket", async () => {

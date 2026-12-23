@@ -6,11 +6,18 @@ import type {
   AuthorizeInput,
   ExportSnapshotFileInput,
   GrievanceTimelinesInput,
+  ChangeDetail,
+  ChangeEdit,
   ListInput,
+  ListItemsInput,
   LogAccessInput,
+  ReadChangeInput,
+  ReadLabellingSettingsInput,
   Page,
   PinnedSnapshot,
   RequireRoleInput,
+  ResolveStaffSessionInput,
+  ResolvedStaffSession,
   RulesAccess,
   SetRolesInput,
   SignInInput,
@@ -48,7 +55,8 @@ import { decodeSnapshotFile, encodeSnapshotFile } from "@/units/rules-access/lib
 import { registerRulesAccessLabels } from "@/units/rules-access/telemetry/events";
 import type { RulesAccessStore } from "@/units/rules-access/store/store";
 import type { StoredRevision } from "@/units/rules-access/model/library";
-import { ChangeService } from "@/units/rules-access/changes/service";
+import { ChangeService, changeRow } from "@/units/rules-access/changes/service";
+import { LISTED_TARGETS, revisionRef } from "@/units/rules-access/store/store";
 import { formatLabel, istDay, parseLabel } from "@/units/rules-access/library/time";
 import type { Actor } from "@/units/rules-access/changes/actor";
 
@@ -208,30 +216,165 @@ export class RulesAccessUnit implements RulesAccess {
   }
 
   listChecks(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
-    return this.list(input, "check");
+    return operation(Ops.ListInput, input, (i) =>
+      this.listLatestOf(i, "check", ["ops", "domain-admin"]),
+    );
   }
 
-  listItems(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
-    return this.list(input, "reference-item");
+  /** Reference items; with `list`, only that list's (CN-IU8). An unknown list is VALIDATION_FAILED. */
+  listItems(input: ListItemsInput): Promise<Result<Page<Record<string, unknown>>>> {
+    return operation(Ops.ListItemsInput, input, (i) =>
+      this.listLatestOf(
+        i,
+        "reference-item",
+        ["ops", "domain-admin"],
+        i.list ? `${i.list}/` : undefined,
+      ),
+    );
   }
 
-  private list(
-    raw: ListInput,
-    itemType: "check" | "reference-item",
+  /** CN-IU5: catalogue entries for the catalogue page, with the role of the matching write. */
+  listCatalogueEntries(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
+    return operation(Ops.ListInput, input, async (i) => {
+      const authorized = await this.authorizeRead(i.staffId, ["domain-admin"], "list");
+      if (!authorized.ok) return authorized;
+      return this.listLatestOf(i, "catalogue-entry", ["domain-admin"]);
+    });
+  }
+
+  /** CN-IU5: the labelling settings in force, with their provenance and revision (domain admin). */
+  readLabellingSettings(
+    input: ReadLabellingSettingsInput,
+  ): Promise<Result<Record<string, unknown>>> {
+    return operation(Ops.ReadLabellingSettingsInput, input, async (i) => {
+      const authorized = await this.authorizeRead(i.staffId, ["domain-admin"], "read");
+      if (!authorized.ok) return authorized;
+      const latest = await this.deps.store.listLatest({ itemType: "labelling-settings", limit: 1 });
+      if (!latest.ok) return latest;
+      const current = latest.value.rows.find((r) => r.itemKey === "settings" && !r.ended);
+      if (!current) return fail("NOT_FOUND", "the labelling settings are not set yet");
+      return ok(row(current));
+    });
+  }
+
+  /**
+   * CN-IU4: one change as `listChanges` lists it, and a page of at most 200 of its edits, each with
+   * the value and provenance of the revision it replaces or ends (absent for an add).
+   */
+  readChange(input: ReadChangeInput): Promise<Result<ChangeDetail>> {
+    return operation(Ops.ReadChangeInput, input, async (i) => {
+      const authorized = await this.authorizeRead(
+        i.staffId,
+        ["ops", "domain-admin"],
+        "read",
+        i.changeId,
+      );
+      if (!authorized.ok) return authorized;
+      const found = await this.deps.store.getChange(i.changeId);
+      if (!found.ok) return found;
+      if (!found.value) return fail("NOT_FOUND", "no such change");
+      const { edits, ...change } = found.value;
+      const start = i.after === undefined ? 0 : Number(i.after) + 1;
+      const limit = i.limit ?? PAGE_SIZE;
+      const slice = edits.slice(start, start + limit);
+      const refs = slice.flatMap((e) =>
+        e.beforeRevision !== undefined
+          ? [{ itemType: e.targetType, itemKey: e.targetKey, revision: e.beforeRevision }]
+          : [],
+      );
+      const before = await this.deps.store.revisionsByNumber(refs);
+      if (!before.ok) return before;
+      const pageEdits: ChangeEdit[] = slice.map((e, index) => {
+        const prior =
+          e.beforeRevision !== undefined
+            ? before.value.get(revisionRef(e.targetType, e.targetKey, e.beforeRevision))
+            : undefined;
+        return {
+          position: start + index,
+          targetType: e.targetType,
+          targetKey: e.targetKey,
+          operation: e.operation,
+          ...(e.beforeRevision !== undefined ? { beforeRevision: e.beforeRevision } : {}),
+          ...(prior
+            ? {
+                before: {
+                  revision: prior.revision,
+                  ended: prior.ended,
+                  value: prior.value,
+                  source: prior.source,
+                  effectiveFrom: prior.effectiveFrom,
+                  owner: prior.owner,
+                  reviewDate: prior.reviewDate,
+                },
+              }
+            : {}),
+          ...(e.after !== undefined ? { after: e.after } : {}),
+          ...(e.endOn !== undefined ? { endOn: e.endOn } : {}),
+        };
+      });
+      const listed = changeRow({
+        change,
+        editCount: edits.length,
+        targets: edits.slice(0, LISTED_TARGETS).map((e) => ({
+          targetType: e.targetType,
+          targetKey: e.targetKey,
+          operation: e.operation,
+        })),
+      });
+      const next = start + limit < edits.length ? String(start + limit - 1) : undefined;
+      return ok({ change: listed, edits: pageEdits, ...(next !== undefined ? { next } : {}) });
+    });
+  }
+
+  /**
+   * `authorize` over this unit's gate for the internal pages' library reads (CN-IU4, CN-IU5;
+   * internal-ui functional-spec section 9): the role check and the access-log entry before any data
+   * is read. A role refusal is logged as `role-denied` and still refused if that entry cannot be
+   * written (BR11.3); an allowed read whose entry cannot be written is refused (BR11.2). The target
+   * type is `other`, as for library writes, and the target is a change ID or none (entries name IDs
+   * only, BR11.5); the rule library holds no personal data.
+   */
+  private async authorizeRead(
+    staffId: StaffId,
+    roles: readonly StaffRole[],
+    action: "read" | "list",
+    targetId?: string,
+  ): Promise<Result<void>> {
+    const target = targetId !== undefined ? { targetId } : {};
+    const allowed = await this.gate.requireRole(staffId, roles);
+    if (!allowed.ok) {
+      if (allowed.error.code === "ROLE_DENIED") {
+        await this.gate.log({
+          staffId,
+          action: "role-denied",
+          targetType: "other",
+          ...target,
+          outcome: "denied",
+        });
+      }
+      return allowed;
+    }
+    return this.gate.log({ staffId, action, targetType: "other", ...target, outcome: "allowed" });
+  }
+
+  private async listLatestOf(
+    i: { staffId: StaffId; after?: string; limit?: number },
+    itemType: "check" | "reference-item" | "catalogue-entry",
+    roles: readonly StaffRole[],
+    keyPrefix?: string,
   ): Promise<Result<Page<Record<string, unknown>>>> {
-    return operation(Ops.ListInput, raw, async (i) => {
-      const allowed = await this.gate.requireRole(i.staffId, ["ops", "domain-admin"]);
-      if (!allowed.ok) return allowed;
-      const page = await this.deps.store.listLatest({
-        itemType,
-        ...(i.after !== undefined ? { after: i.after } : {}),
-        limit: i.limit ?? PAGE_SIZE,
-      });
-      if (!page.ok) return page;
-      return ok({
-        rows: page.value.rows.map(row),
-        ...(page.value.next ? { next: page.value.next } : {}),
-      });
+    const allowed = await this.gate.requireRole(i.staffId, roles);
+    if (!allowed.ok) return allowed;
+    const page = await this.deps.store.listLatest({
+      itemType,
+      ...(i.after !== undefined ? { after: i.after } : {}),
+      limit: i.limit ?? PAGE_SIZE,
+      ...(keyPrefix !== undefined ? { keyPrefix } : {}),
+    });
+    if (!page.ok) return page;
+    return ok({
+      rows: page.value.rows.map(row),
+      ...(page.value.next ? { next: page.value.next } : {}),
     });
   }
 
@@ -282,6 +425,32 @@ export class RulesAccessUnit implements RulesAccess {
       if (!signedIn.ok) return signedIn;
       const { staffId, staffSessionId, roles } = signedIn.value;
       return ok({ staffId, staffSessionId, roles });
+    });
+  }
+
+  /**
+   * C13 `resolveStaffSession` (CN-IU1; internal-ui W1): the session behind the page's `hbc_staff`
+   * cookie, with the idle clock touched and no access-log entry. A cookie that does not parse is
+   * `NOT_SIGNED_IN`; any fault reaching the store, or the store itself, is `STORE_UNAVAILABLE`, so
+   * the page fails closed and never loops through sign-in (BR1.1).
+   */
+  async resolveStaffSession(
+    input: ResolveStaffSessionInput,
+  ): Promise<Result<ResolvedStaffSession>> {
+    const parsed = Ops.ResolveStaffSessionInput.safeParse(input);
+    if (!parsed.success) return fail("NOT_SIGNED_IN", "no valid staff session");
+    const resolved = await guarded(() => this.internal.session(parsed.data.staffCookie));
+    if (!resolved.ok) {
+      return resolved.error.code === "NOT_SIGNED_IN"
+        ? fail("NOT_SIGNED_IN", "no valid staff session")
+        : fail("STORE_UNAVAILABLE", "the staff session could not be checked");
+    }
+    const { session, account } = resolved.value;
+    return ok({
+      staffId: account.staffId,
+      staffSessionId: session.staffSessionId,
+      displayName: account.displayName,
+      roles: [...account.roles],
     });
   }
 

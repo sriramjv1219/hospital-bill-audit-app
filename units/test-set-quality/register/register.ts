@@ -18,7 +18,11 @@ import {
   TestBillRefInput,
   TestSetStaffInput,
 } from "@/contracts/server/schemas/operations";
-import { SYNTHETIC_NOTICE } from "@/contracts/server/vocabulary/testSet";
+import {
+  SYNTHETIC_NOTICE,
+  type TestBillSource,
+  type TestBillState,
+} from "@/contracts/server/vocabulary/testSet";
 import { startupChecks } from "@/units/test-set-quality/config";
 import { coverageReport } from "@/units/test-set-quality/model/coverage";
 import type {
@@ -38,7 +42,7 @@ import {
   runOperation,
   type OperationDeps,
 } from "@/units/test-set-quality/run";
-import type { TestSetStore } from "@/units/test-set-quality/store/store";
+import type { BillListFilter, TestSetStore } from "@/units/test-set-quality/store/store";
 
 /*
  * Registration, consents, the residency decision and the coverage report (W1, W2, W11; BR1.1 to
@@ -339,16 +343,48 @@ export function listTestBills(
     });
     if (!allowed.ok) return allowed;
     const limit = i.limit ?? 50;
+    const filter = listFilter(i);
     return deps.store.transaction("app", async (tx) => {
-      const rows = await tx.listBills(i.after, limit + 1);
+      const rows = await tx.listBills(i.after, limit + 1, filter);
       const shown = rows.slice(0, limit);
       const last = shown[shown.length - 1];
+      const status = await tx.labelStatus(
+        shown.map((b) => b.testBillId),
+        i.staffId,
+      );
       return ok({
-        rows: shown.map((b) => summaryOf(b)),
+        rows: shown.map((b) => ({
+          ...summaryOf(b),
+          labelling: status.get(b.testBillId) ?? { ownSubmitted: false, otherSubmitted: false },
+        })),
         ...(rows.length > limit && last ? { next: last.testBillId } : {}),
       });
     });
   });
+}
+
+/** The store filter of the list's CN-IU7 fields; `realOnly` with `source` keeps their overlap. */
+export function listFilter(i: {
+  readonly staffId: StaffId;
+  readonly state?: TestBillState;
+  readonly source?: TestBillSource;
+  readonly realOnly?: boolean;
+  readonly ownLabel?: "missing" | "submitted";
+}): BillListFilter {
+  const real: readonly TestBillSource[] = ["consented", "beta"];
+  const sources =
+    i.source !== undefined
+      ? i.realOnly && !real.includes(i.source)
+        ? []
+        : [i.source]
+      : i.realOnly
+        ? real
+        : undefined;
+  return {
+    ...(i.state !== undefined ? { state: i.state } : {}),
+    ...(sources !== undefined ? { sources } : {}),
+    ...(i.ownLabel !== undefined ? { ownLabel: { labeller: i.staffId, is: i.ownLabel } } : {}),
+  };
 }
 
 /** One bill with its redacted page numbers. */

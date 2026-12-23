@@ -52,7 +52,7 @@ describeDb("PostgreSQL test-set store", () => {
 
   const fresh = async () => {
     const admin = db.admin();
-    await admin.query(`TRUNCATE test_set.ts_reconciliation, test_set.ts_label, test_set.ts_upload_session,
+    await admin.query(`TRUNCATE test_set.ts_label_draft, test_set.ts_reconciliation, test_set.ts_label, test_set.ts_upload_session,
         test_set.ts_bill_file, test_set.ts_answer_key, test_set.ts_test_bill, test_set.ts_consent,
         test_set.ts_residency_decision, test_set.ts_deletion_event, test_set.ts_withdrawal,
         test_set.ts_file_deletion_pending, test_set.ts_beta_handover_key, test_set.ts_export_archive,

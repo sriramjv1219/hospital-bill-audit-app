@@ -494,6 +494,15 @@ export interface ProposalWarning {
 }
 /** Input of `signIn` (C13 rules-access), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type SignInInput = In<typeof Ops.SignInInput>;
+/** Input of `resolveStaffSession` (C13 additive, CN-IU1), derived from its schema (NFR7.1). */
+export type ResolveStaffSessionInput = In<typeof Ops.ResolveStaffSessionInput>;
+/** What `resolveStaffSession` answers for a signed-in staff member (CN-IU1). */
+export interface ResolvedStaffSession {
+  readonly staffId: StaffId;
+  readonly staffSessionId: StaffSessionId;
+  readonly displayName: string;
+  readonly roles: readonly StaffRole[];
+}
 /** Input of `signOut` (C13 rules-access), derived from its schema (NFR7.1). */
 export type SignOutInput = In<typeof Ops.SignOutInput>;
 /** A staff role (FR15.2), derived from its schema (NFR7.1). */
@@ -508,6 +517,45 @@ export type AuthorizeInput = In<typeof Ops.AuthorizeInput>;
 export type ExportSnapshotFileInput = In<typeof Ops.ExportSnapshotFileInput>;
 /** Input of a C13 list operation (C13 rules-access), derived from its schema (NFR7.1). */
 export type ListInput = In<typeof Ops.ListInput>;
+/** Input of `listItems` with the `list` filter (C13; CN-IU8), derived from its schema (NFR7.1). */
+export type ListItemsInput = In<typeof Ops.ListItemsInput>;
+/** Input of `readChange` (C13 additive, CN-IU4), derived from its schema (NFR7.1). */
+export type ReadChangeInput = In<typeof Ops.ReadChangeInput>;
+/** Input of `readLabellingSettings` (C13 additive, CN-IU5), derived from its schema (NFR7.1). */
+export type ReadLabellingSettingsInput = In<typeof Ops.ReadLabellingSettingsInput>;
+/**
+ * The revision an edit replaces or ends, as `readChange` answers it (CN-IU4): its value and
+ * provenance. Absent for an `add`.
+ */
+export interface ChangeEditBefore {
+  readonly revision: number;
+  readonly ended: boolean;
+  readonly value: Record<string, unknown>;
+  readonly source: string;
+  readonly effectiveFrom: string;
+  readonly owner: StaffId;
+  readonly reviewDate: string;
+}
+/** One edit of a change as `readChange` answers it (CN-IU4). */
+export interface ChangeEdit {
+  /** The edit's position in the change, from 0, as refusal problems name it (BR2.3). */
+  readonly position: number;
+  readonly targetType: string;
+  readonly targetKey: string;
+  readonly operation: "add" | "replace" | "end";
+  readonly beforeRevision?: number;
+  readonly before?: ChangeEditBefore;
+  /** The proposed value and provenance, as sent (absent for an `end`). */
+  readonly after?: Record<string, unknown>;
+  readonly endOn?: string;
+}
+/** What `readChange` answers (CN-IU4): the change as `listChanges` lists it, and a page of edits. */
+export interface ChangeDetail {
+  readonly change: Record<string, unknown>;
+  readonly edits: readonly ChangeEdit[];
+  /** The `after` cursor of the next page of edits, when there is one. */
+  readonly next?: string;
+}
 /** Input of the account operations that name an account (C13), derived from its schema (NFR7.1). */
 export type AccountRefInput = In<typeof Ops.AccountRefInput>;
 /** Input of `addAccount` (C13), derived from its schema (NFR7.1). */
@@ -575,13 +623,32 @@ export interface RulesAccess {
   /** Lists of the library for the internal tools (ops and domain admin). */
   listChecks(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
   listChanges(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
-  listItems(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
+  /** Reference items; with `list`, only that list's items (CN-IU8). Errors: VALIDATION_FAILED. */
+  listItems(input: ListItemsInput): Promise<Result<Page<Record<string, unknown>>>>;
   listOverdue(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
+  /** One change and a page of its edits with before values (CN-IU4). Errors: NOT_FOUND, ROLE_DENIED. */
+  readChange(input: ReadChangeInput): Promise<Result<ChangeDetail>>;
+  /** Catalogue entries, latest revision each, 200 a page (CN-IU5; domain admin). Errors: ROLE_DENIED. */
+  listCatalogueEntries(input: ListInput): Promise<Result<Page<Record<string, unknown>>>>;
+  /**
+   * The labelling settings in force, with provenance and revision (CN-IU5; domain admin). Errors:
+   * NOT_FOUND (never set), ROLE_DENIED.
+   */
+  readLabellingSettings(
+    input: ReadLabellingSettingsInput,
+  ): Promise<Result<Record<string, unknown>>>;
   /** Errors: NOT_SIGNED_IN. */
   signIn(
     input: SignInInput,
   ): Promise<Result<{ staffId: StaffId; staffSessionId: StaffSessionId; roles: StaffRole[] }>>;
   signOut(input: SignOutInput): Promise<Result<void>>;
+  /**
+   * The staff member behind an `hbc_staff` cookie, for internal-ui's page guard only (CN-IU1). It
+   * touches the 30-minute idle clock like any API request and writes no access-log entry, because no
+   * data is read. Errors: NOT_SIGNED_IN (no cookie, or the session is unknown, ended, idle, expired
+   * or its account inactive), STORE_UNAVAILABLE (the session could not be checked).
+   */
+  resolveStaffSession(input: ResolveStaffSessionInput): Promise<Result<ResolvedStaffSession>>;
   /** Errors: ROLE_DENIED. */
   requireRole(input: RequireRoleInput): Promise<Result<void>>;
   /** Errors: STORE_UNAVAILABLE (the action is then refused, BR11.2). */
@@ -790,6 +857,10 @@ export type CompleteUploadInput = In<typeof Ops.CompleteUploadInput>;
 export type IdentifierCheckInput = In<typeof Ops.IdentifierCheckInput>;
 /** Input of the C14 reads that name one bill. */
 export type TestBillRefInput = In<typeof Ops.TestBillRefInput>;
+/** Input of `saveLabelDraft` (C14 additive, CN-IU3). */
+export type SaveLabelDraftInput = In<typeof Ops.SaveLabelDraftInput>;
+/** A label draft in its loose shape (CN-IU3). */
+export type LabelDraft = z.output<typeof Ops.LabelDraft>;
 /** Input of the C14 list of test bills. */
 export type ListTestBillsInput = In<typeof Ops.ListTestBillsInput>;
 /** Input of `readPage` (C14 additive). */
@@ -829,6 +900,11 @@ export interface TestBillSummary {
   readonly registeredAt: string;
   /** Page numbers of the bill's redacted pages, in order (detail only). */
   readonly pages?: readonly number[];
+  /**
+   * The caller's labelling status (internal-ui CN-IU7): whether they and whether the other person
+   * have submitted a label. Never who the other labeller is, never a label value. List rows only.
+   */
+  readonly labelling?: { readonly ownSubmitted: boolean; readonly otherSubmitted: boolean };
 }
 
 /** The coverage report (BR9.6): in-set bills against the 300 to 500 target and by label. */
@@ -884,6 +960,16 @@ export interface LabellingData {
   readonly otherSubmitted: boolean;
 }
 
+/**
+ * The caller's own label draft (CN-IU3): only its author ever reads it (FR16.7). `revision` is `0`
+ * and `draft` absent when the caller has no draft, so the page's first save is create-only.
+ */
+export interface LabelDraftView {
+  readonly revision: number;
+  readonly savedAt?: string;
+  readonly draft?: LabelDraft;
+}
+
 /** One difference between the two labels (BR5.1), keyed as a settlement names it. */
 export interface LabelDifference {
   readonly differenceKey: string;
@@ -933,6 +1019,21 @@ export interface TestSetQuality extends BetaHandoverSink {
   readLabellingData(input: TestBillRefInput): Promise<Result<LabellingData>>;
   /** Only the caller's own label until both exist (BR4.3). */
   readLabels(input: TestBillRefInput): Promise<Result<{ labels: readonly StoredLabelView[] }>>;
+  /**
+   * The caller's own draft, or revision 0 when none (CN-IU3). Logged as test-set access. Errors:
+   * NOT_FOUND (bill not in the set), LABELS_COMPLETE, ROLE_DENIED.
+   */
+  readLabelDraft(input: TestBillRefInput): Promise<Result<LabelDraftView>>;
+  /**
+   * Saves the caller's draft over the revision last read; answers the new revision. One access-log
+   * entry per staff session and bill (NFR8.3). Errors: DRAFT_STALE, DRAFT_TOO_LARGE, NOT_FOUND,
+   * LABELS_COMPLETE, VALIDATION_FAILED, ROLE_DENIED.
+   */
+  saveLabelDraft(
+    input: SaveLabelDraftInput,
+  ): Promise<Result<{ revision: number; savedAt: string }>>;
+  /** Deletes the caller's draft; none is not an error. Logged. Errors: NOT_FOUND, ROLE_DENIED. */
+  discardLabelDraft(input: TestBillRefInput): Promise<Result<void>>;
   /** Errors: LABELS_INCOMPLETE. */
   readDifferences(
     input: TestBillRefInput,

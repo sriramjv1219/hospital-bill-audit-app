@@ -25,6 +25,10 @@ const config: Config = {
     "scripts/**/*.{ts,tsx,mjs,js}",
     "units/**/*.{ts,tsx,mjs,js}",
     "reader/src/**/*.{ts,mjs,js}",
+    // internal-ui (code generation Step 2): the copied design-system parts and the request filter.
+    // `units/internal-ui/**` and `contracts/shared/**` are already covered by the patterns above.
+    "components/ui/**/*.{ts,tsx}",
+    "proxy.ts",
     // Type-only files carry no runtime lines:
     "!contracts/types/**",
     "!**/*.d.ts",

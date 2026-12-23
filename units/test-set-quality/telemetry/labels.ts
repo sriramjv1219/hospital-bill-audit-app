@@ -45,6 +45,10 @@ export const TEST_SET_OPERATIONS = [
   "startExport",
   "readExport",
   "readExportPart",
+  // internal-ui CN-IU3: label drafts.
+  "readLabelDraft",
+  "saveLabelDraft",
+  "discardLabelDraft",
 ] as const;
 /** An operation a `test-set.request` line names. */
 export type TestSetOperation = (typeof TEST_SET_OPERATIONS)[number];
@@ -102,6 +106,9 @@ export const TEST_SET_OUTCOMES = [
   "withdrawn",
   "downloaded",
   "lost",
+  // internal-ui CN-IU3: the label-draft refusals.
+  "DRAFT_STALE",
+  "DRAFT_TOO_LARGE",
 ] as const;
 /** An outcome a test-set line carries. */
 export type TestSetOutcome = (typeof TEST_SET_OUTCOMES)[number];

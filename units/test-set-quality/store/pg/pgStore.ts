@@ -27,6 +27,8 @@ import {
 } from "@/units/test-set-quality/store/retry";
 import type { TestSetPool } from "@/units/test-set-quality/store/pg/pool";
 import { bolt26Over } from "@/units/test-set-quality/store/pg/pgBolt26";
+import { draftsOver } from "@/units/test-set-quality/store/pg/pgDrafts";
+import type { DraftTx } from "@/units/test-set-quality/store/inMemoryDrafts";
 import type { Bolt26Tx } from "@/units/test-set-quality/store/inMemoryBolt26";
 import {
   StoreRefusal,
@@ -96,6 +98,8 @@ const UNIQUE_REFUSALS: Readonly<Record<string, ConstructorParameters<typeof Stor
   ts_promotion_record_pkey: "VALIDATION_FAILED",
   ts_promotion_one_pending: "LIBRARY_BUSY",
   ts_accuracy_export_pkey: "VALIDATION_FAILED",
+  // Label drafts (migration 0005; CN-IU3): a second create-only first save.
+  ts_label_draft_bill_labeller_key: "DRAFT_STALE",
 };
 
 /** SQLSTATEs worth another try (reliability-design section 1). */
@@ -450,11 +454,24 @@ function txOver(client: PoolClient): TestSetTx {
     async deleteBill(id) {
       await q("DELETE FROM test_set.ts_test_bill WHERE test_bill_id = $1", [id]);
     },
-    async listBills(after, limit) {
+    async listBills(after, limit, filter) {
+      // The CN-IU7 filters run in the query, so a filtered page is still `limit` rows.
       const rows = await q(
-        `SELECT * FROM test_set.ts_test_bill WHERE ($1::text IS NULL OR test_bill_id > $1)
-         ORDER BY test_bill_id LIMIT $2`,
-        [after ?? null, limit],
+        `SELECT * FROM test_set.ts_test_bill b WHERE ($1::text IS NULL OR b.test_bill_id > $1)
+           AND ($3::text IS NULL OR b.state = $3)
+           AND ($4::text[] IS NULL OR b.source = ANY($4::text[]))
+           AND ($5::text IS NULL OR (($6::text = 'submitted') = EXISTS (
+             SELECT 1 FROM test_set.ts_label l
+             WHERE l.test_bill_id = b.test_bill_id AND l.labeller = $5)))
+         ORDER BY b.test_bill_id LIMIT $2`,
+        [
+          after ?? null,
+          limit,
+          filter?.state ?? null,
+          filter?.sources ? [...filter.sources] : null,
+          filter?.ownLabel?.labeller ?? null,
+          filter?.ownLabel?.is ?? null,
+        ],
       );
       return rows.map(billOf);
     },
@@ -625,13 +642,14 @@ function txOver(client: PoolClient): TestSetTx {
       billColumns: BILL_COLUMNS,
       insertArchive: bolt25.insertArchive,
     }),
+    ...draftsOver(q),
   };
 }
 
 type Query = (sql: string, values?: unknown[]) => Promise<Row[]>;
 
 /** The Bolt 25 operations; each statement stays inside the grants of the role that calls it. */
-function bolt25Over(q: Query): Omit<TestSetTx, keyof Bolt24Tx | keyof Bolt26Tx> {
+function bolt25Over(q: Query): Omit<TestSetTx, keyof Bolt24Tx | keyof Bolt26Tx | keyof DraftTx> {
   return {
     async withdrawal(testBillId) {
       const rows = await q("SELECT * FROM test_set.ts_withdrawal WHERE test_bill_id = $1", [
@@ -653,6 +671,7 @@ function bolt25Over(q: Query): Omit<TestSetTx, keyof Bolt24Tx | keyof Bolt26Tx> 
       await q("DELETE FROM test_set.ts_bill_file WHERE test_bill_id = $1", [id]);
       await q("DELETE FROM test_set.ts_reconciliation WHERE test_bill_id = $1", [id]);
       await q("DELETE FROM test_set.ts_label WHERE test_bill_id = $1", [id]);
+      await q("DELETE FROM test_set.ts_label_draft WHERE test_bill_id = $1", [id]);
     },
     async insertWithdrawal(w) {
       await q(

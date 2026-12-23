@@ -16,7 +16,7 @@ export interface ErrorCodeDefinition {
 }
 
 /**
- * The closed error code registry: 53 codes, how each reaches a browser, and the handling
+ * The closed error code registry: 55 codes, how each reaches a browser, and the handling
  * entry for those that never do (BR1.2, BR1.6, BR1.7; Contract Design error code mapping
  * plus `NOT_IMPLEMENTED`, CN-5). `satisfies` keeps it exactly in step with {@link ErrorCode}.
  */
@@ -235,6 +235,13 @@ export const ERROR_REGISTRY = {
     httpStatus: { default: 422 },
   },
   TIMED_OUT: { raisedBy: ["C8"], browserCode: "TIMED_OUT", httpStatus: { default: 422 } },
+  // internal-ui (U11; change note CN-IU3): a label draft saved over a newer one, or over 2 MiB.
+  DRAFT_STALE: { raisedBy: ["C14"], browserCode: "DRAFT_STALE", httpStatus: { default: 409 } },
+  DRAFT_TOO_LARGE: {
+    raisedBy: ["C14"],
+    browserCode: "DRAFT_TOO_LARGE",
+    httpStatus: { default: 413 },
+  },
 } as const satisfies Record<ErrorCode, ErrorCodeDefinition>;
 
 /** Every registry code, in registry order. */

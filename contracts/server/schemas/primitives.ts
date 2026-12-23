@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import type { IdKind } from "@/contracts/types/ids";
-import { ID_KINDS, NAMED_PART_MAX, idPattern } from "@/contracts/server/ids/kinds";
+import { ID_KINDS, NAMED_PART_MAX, idPattern } from "@/contracts/shared/library/ids";
+import { calendarDate } from "@/contracts/shared/library/dates";
 import { PAISE_BOUND, signOf, type MoneyField } from "@/contracts/server/money/policy";
 
 /**
@@ -56,8 +57,8 @@ export function paise(field: MoneyField) {
   return z.int().min(min).max(PAISE_BOUND);
 }
 
-/** An ISO 8601 calendar date, such as `2026-11-15` (BR2.6). */
-export const calendarDate = z.iso.date();
+/** An ISO 8601 calendar date, such as `2026-11-15` (BR2.6); defined in `contracts/shared/library/dates.ts` (CN-IU6). */
+export { calendarDate };
 
 /**
  * An ISO 8601 date-time in UTC with seconds, such as `2026-11-15T10:00:00Z`; offsets

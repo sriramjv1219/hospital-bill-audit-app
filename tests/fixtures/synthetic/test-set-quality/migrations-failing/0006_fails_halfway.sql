@@ -1,4 +1,4 @@
--- A deliberately failing test migration (test-set-quality code-generation Step 8; numbered 0005 since Step 44 added 0004): the first
+-- A deliberately failing test migration (test-set-quality code-generation Step 8; numbered 0006 since internal-ui Step 10 added 0005): the first
 -- statement succeeds, the second refers to a table that does not exist. The runner must roll the
 -- whole file back, leave the schema exactly as before and throw.
 CREATE TABLE test_set.ts_should_not_exist (id integer PRIMARY KEY);

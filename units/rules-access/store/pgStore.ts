@@ -24,6 +24,7 @@ import {
   changeCursor,
   checkStateOf,
   reviewCursor,
+  revisionRef,
   type ChangeCursor,
   type ChangePage,
   type CheckStateRow,
@@ -292,19 +293,41 @@ export class PgRulesAccessStore implements RulesAccessStore {
     itemType: ItemType;
     after?: string;
     limit: number;
+    keyPrefix?: string;
   }): Promise<Result<ItemPage>> {
     return this.read(async (db) => {
       const result = await db.query(
         `SELECT DISTINCT ON (item_key COLLATE "C") ${REVISION_COLUMNS} FROM library_revisions
           WHERE item_type = $1 AND ($2::text IS NULL OR item_key COLLATE "C" > $2 COLLATE "C")
+            AND ($4::text IS NULL OR starts_with(item_key, $4))
           ORDER BY item_key COLLATE "C", revision DESC
           LIMIT $3`,
-        [input.itemType, input.after ?? null, input.limit + 1],
+        [input.itemType, input.after ?? null, input.limit + 1, input.keyPrefix ?? null],
       );
       const rows = result.rows.map(toRevision);
       const page = rows.slice(0, input.limit);
       const next = rows.length > input.limit ? page[page.length - 1].itemKey : undefined;
       return { rows: page, ...(next ? { next } : {}) };
+    });
+  }
+
+  revisionsByNumber(
+    refs: readonly { itemType: ItemType; itemKey: string; revision: number }[],
+  ): Promise<Result<ReadonlyMap<string, StoredRevision>>> {
+    return this.read(async (db) => {
+      if (refs.length === 0) return new Map<string, StoredRevision>();
+      const result = await db.query(
+        `SELECT ${REVISION_COLUMNS} FROM library_revisions
+          WHERE (item_type, item_key, revision) IN
+                (SELECT * FROM unnest($1::text[], $2::text[], $3::int[]))`,
+        [refs.map((r) => r.itemType), refs.map((r) => r.itemKey), refs.map((r) => r.revision)],
+      );
+      return new Map(
+        result.rows.map((row) => {
+          const revision = toRevision(row);
+          return [revisionRef(revision.itemType, revision.itemKey, revision.revision), revision];
+        }),
+      ) as ReadonlyMap<string, StoredRevision>;
     });
   }
 

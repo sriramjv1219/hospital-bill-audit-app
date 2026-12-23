@@ -17,6 +17,7 @@ import {
   changeCursor,
   checkStateOf,
   reviewCursor,
+  revisionRef,
   type ChangeCursor,
   type ChangePage,
   type CheckStateRow,
@@ -104,12 +105,14 @@ export class InMemoryRulesAccessStore implements RulesAccessStore {
     itemType: ItemType;
     after?: string;
     limit: number;
+    keyPrefix?: string;
   }): Promise<Result<ItemPage>> {
     const down = this.unavailable<ItemPage>();
     if (down) return down;
     const best = new Map<string, StoredRevision>();
     for (const row of this.state.revisions) {
       if (row.itemType !== input.itemType) continue;
+      if (input.keyPrefix !== undefined && !row.itemKey.startsWith(input.keyPrefix)) continue;
       const current = best.get(row.itemKey);
       if (!current || row.revision > current.revision) best.set(row.itemKey, row);
     }
@@ -119,6 +122,20 @@ export class InMemoryRulesAccessStore implements RulesAccessStore {
     const page = keys.slice(0, input.limit).map((key) => clone(best.get(key)!));
     const next = keys.length > input.limit ? page[page.length - 1].itemKey : undefined;
     return ok({ rows: page, ...(next ? { next } : {}) });
+  }
+
+  async revisionsByNumber(
+    refs: readonly { itemType: ItemType; itemKey: string; revision: number }[],
+  ): Promise<Result<ReadonlyMap<string, StoredRevision>>> {
+    const down = this.unavailable<ReadonlyMap<string, StoredRevision>>();
+    if (down) return down;
+    const wanted = new Set(refs.map((r) => revisionRef(r.itemType, r.itemKey, r.revision)));
+    const out = new Map<string, StoredRevision>();
+    for (const r of this.state.revisions) {
+      const id = revisionRef(r.itemType, r.itemKey, r.revision);
+      if (wanted.has(id)) out.set(id, clone(r));
+    }
+    return ok(out);
   }
 
   async listChanges(input: {

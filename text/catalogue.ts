@@ -69,6 +69,9 @@ const ERROR_TEXT = {
     "That password did not work five times. Remove this PDF or upload an unprotected copy.",
   "error.replacement-not-one-page": "A replacement must be a single page. Please choose one page.",
   "error.timed-out": "This file took too long to open. Try another copy or a smaller file.",
+  // internal-ui label drafts (CN-IU3).
+  "error.draft-stale": "This draft was changed in another tab. Reload to see the latest draft.",
+  "error.draft-too-large": "This draft is too big to save. Submit the labels or remove some rows.",
 } as const;
 
 /** Labels and sentences on the skeleton screens and around the report's own wording. */
@@ -153,8 +156,89 @@ const SCREEN_TEXT = {
   "common.back-to-start": "Back to the first screen",
 } as const;
 
+/**
+ * The internal tools' screen text (internal-ui functional-spec W1 to W4, I1; code-generation Steps 14
+ * to 18). Staff-facing, plain English; no family data and no server reason ever appears in it.
+ */
+const INTERNAL_TEXT = {
+  "internal.title": "Internal tools",
+  "internal.skip-link": "Skip to main content",
+  "internal.nav-label": "Internal tools areas",
+  "internal.sign-out": "Sign out",
+  "internal.signing-out": "Signing out…",
+  "internal.signed-in-as": "Signed in as",
+  "internal.try-again": "Try again",
+  "internal.sending": "Sending…",
+  "internal.sign-in.heading": "Sign in to the internal tools",
+  "internal.sign-in.button": "Continue with passkey or code",
+  "internal.sign-in.logged": "Every access to personal data is logged.",
+  "internal.sign-in.failed": "We couldn't sign you in. Check your details and try again.",
+  "internal.sign-in.second-step": "This account needs the second step to sign in.",
+  "internal.guard-failed.heading": "Can't check your sign-in",
+  "internal.guard-failed.body": "We can't check your sign-in right now. Try again in a moment.",
+  "internal.no-access.heading": "No access",
+  "internal.no-access.body": "Your role can't open this page. Ask the ops team if you need it.",
+  "internal.not-found.heading": "Not found",
+  "internal.not-found.body": "We couldn't find this page or record.",
+  "internal.back-home": "Back to the internal tools home",
+  "internal.session-ended": "Your session has ended. Sign in again to continue.",
+  "internal.sign-in-again": "Sign in again",
+  "internal.role-denied": "Your role can't do this.",
+  "internal.rate-limited-wait": "Wait a minute, then try again.",
+  "internal.error-summary": "There is a problem",
+  "internal.reference": "Reference",
+  "internal.step-up.needed": "This needs a fresh second factor.",
+  "internal.step-up.button": "Confirm it's you",
+  "internal.step-up.confirmed": "Confirmed. Press the button again to finish.",
+  "internal.confirm.cancel": "Cancel",
+  "internal.reason.label": "Reason",
+  "internal.reason.hint": "Say why, in a sentence. It is kept with the record.",
+  "internal.table.empty": "Nothing to show.",
+  "internal.table.more": "Show more",
+  "internal.state.live": "Live",
+  "internal.state.shadow": "Shadow",
+  "internal.state.off": "Off",
+  "internal.state.proposed": "Proposed",
+  "internal.state.published": "Published",
+  "internal.state.withdrawn": "Withdrawn",
+  "internal.state.in-set": "In the set",
+  "internal.state.awaiting-redaction": "Awaiting redaction",
+  "internal.state.awaiting-check": "Awaiting the identifier check",
+  "internal.state.pending": "Pending",
+  "internal.state.applied": "Applied",
+  "internal.state.failed": "Failed",
+  "internal.area.rules": "Rule library",
+  "internal.area.test-set": "Test set",
+  "internal.area.quality": "Quality",
+  "internal.area.admin": "Admin",
+  "internal.area.support": "Support",
+  "internal.home.heading": "Internal tools",
+  "internal.home.intro": "Choose what you want to work on. You see only what your role allows.",
+  "internal.page.rules-checks": "Checks",
+  "internal.page.rules-reference-items": "Reference items",
+  "internal.page.rules-catalogue": "Catalogue entries",
+  "internal.page.rules-labelling-settings": "Labelling settings",
+  "internal.page.rules-changes": "Changes",
+  "internal.page.rules-overdue": "Overdue reviews",
+  "internal.page.rules-tools": "Library tools",
+  "internal.page.test-set-bills": "Test bills",
+  "internal.page.test-set-labelling": "Labelling queue",
+  "internal.page.test-set-new": "Register a test bill",
+  "internal.page.test-set-withdrawals": "Withdraw by reference code",
+  "internal.page.test-set-quarantine": "Beta originals awaiting redaction",
+  "internal.page.test-set-coverage": "Coverage",
+  "internal.page.quality-runs": "Accuracy runs",
+  "internal.page.quality-promotions": "Promotions",
+  "internal.page.quality-dashboard": "Dashboard",
+  "internal.page.quality-exports": "Exports",
+  "internal.page.admin-accounts": "Staff accounts",
+  "internal.page.admin-access-log": "Access log",
+  "internal.page.admin-residency": "Residency decision",
+  "internal.page.support": "Support material",
+} as const;
+
 /** The whole catalogue. */
-export const TEXT = { ...ERROR_TEXT, ...SCREEN_TEXT } as const;
+export const TEXT = { ...ERROR_TEXT, ...SCREEN_TEXT, ...INTERNAL_TEXT } as const;
 
 /** A key of the text catalogue. */
 export type TextKey = keyof typeof TEXT;

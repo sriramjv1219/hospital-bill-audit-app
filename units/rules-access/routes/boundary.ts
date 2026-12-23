@@ -58,6 +58,12 @@ export interface InternalSpec<S extends z.ZodType> {
   readonly input: S;
   /** `Set-Cookie` values sent on every answer of this route, success or failure. */
   readonly alwaysCookies?: readonly string[];
+  /**
+   * For a route the browser reaches by navigation (the sign-in callback, CN-IU11): every failure,
+   * the boundary's own included, answers `303 See Other` to this same-site path instead of a JSON
+   * error body. The address is built from the error's code only, never from request data.
+   */
+  readonly failureRedirect?: (error: { readonly code: string; readonly reason: string }) => string;
 }
 
 /** The signed-in caller of a session route. */
@@ -211,6 +217,25 @@ export function isInternalBoundaryHandler(handler: unknown): boolean {
 }
 
 /**
+ * The key of the role list every {@link internalBoundary} handler carries (change note CN-IU9;
+ * internal-ui security-design section 3): a frozen, non-enumerable, read-only property holding the
+ * spec's `roles` (empty for a public route), so a test can compare each built handler's roles with
+ * the operation's documented `x-roles` without calling it.
+ */
+export const INTERNAL_BOUNDARY_ROLES = Symbol.for("hbc.routes.internal-boundary-roles");
+
+/**
+ * The roles a handler built with {@link internalBoundary} lets through, or `undefined` for anything
+ * else (CN-IU9). The answer is the frozen list on the handler itself, never a copy that could drift.
+ */
+export function internalBoundaryRoles(handler: unknown): readonly StaffRole[] | undefined {
+  if (!isInternalBoundaryHandler(handler)) return undefined;
+  return (handler as unknown as Record<symbol, readonly StaffRole[] | undefined>)[
+    INTERNAL_BOUNDARY_ROLES
+  ];
+}
+
+/**
  * The headers on every internal answer: no caching anywhere (a staff page or list is never stored by
  * the browser or a proxy), no content sniffing, nothing loaded and no framing (security-design.md 2).
  */
@@ -339,6 +364,11 @@ export function internalBoundary<S extends z.ZodType>(
       problems?: Record<string, unknown>[],
       details?: Record<string, unknown>,
     ): Response => {
+      if (spec.failureRedirect) {
+        // A GET navigation route: no Origin check precedes the cookies, so they are always sent.
+        const kept = spec.changesState ? cookies : (spec.alwaysCookies ?? []);
+        return respond(303, undefined, { Location: spec.failureRedirect(error) }, kept);
+      }
       const mapped = mapFailure(error);
       const headers: Record<string, string> =
         error.code === "STEP_UP_REQUIRED" ? { Link: `<${STEP_UP_PATH}>; rel="step-up"` } : {};
@@ -468,5 +498,12 @@ export function internalBoundary<S extends z.ZodType>(
     }
   };
   Object.defineProperty(handler, INTERNAL_BOUNDARY_MARKER, { value: true });
+  // CN-IU9: the role list, frozen and non-enumerable; not writable and not configurable.
+  Object.defineProperty(handler, INTERNAL_BOUNDARY_ROLES, {
+    value: Object.freeze([...(spec.roles ?? [])]),
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  });
   return handler;
 }
