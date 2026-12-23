@@ -32,6 +32,12 @@ export interface CallbackOutcome {
   readonly returnTo: string;
   /** The new `hbc_staff` value after a sign-in; absent after a step-up, which keeps the session. */
   readonly cookie?: string;
+  /**
+   * True when a step-up of a live session was refused or cancelled (internal-ui W3 step 6): the
+   * browser goes back to its page, where the action asks for the step-up again. The session is
+   * unchanged and the second factor is not refreshed.
+   */
+  readonly stepUpRefused?: true;
 }
 
 /**
@@ -123,6 +129,14 @@ export class InternalAccess {
     if (!finished.ok) {
       if (finished.error.code === "NOT_SIGNED_IN")
         await this.core.recordRefusal(undefined, input.clientAddress);
+      // A refused step-up of the same live session goes back to its page (W3 step 6); anything
+      // else, a sign-in or a step-up whose session has ended, goes to the sign-in page (CN-IU11).
+      const stepUp = this.flow.stepUpOf(input.loginCookie);
+      if (stepUp) {
+        const active = await this.session(input.sessionCookie, false);
+        if (active.ok && active.value.session.staffSessionId === stepUp.staffSessionId)
+          return ok({ returnTo: stepUp.returnTo, stepUpRefused: true });
+      }
       return finished;
     }
     const result = finished.value;

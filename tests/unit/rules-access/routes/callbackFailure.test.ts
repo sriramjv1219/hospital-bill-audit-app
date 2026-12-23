@@ -170,14 +170,64 @@ describe("a failed sign-in callback goes back to the sign-in page (CN-IU11)", ()
     );
   });
 
-  it("a refused step-up", async () => {
+  it("a refused step-up of a live session goes back to its page (W3 step 6)", async () => {
+    const browser = new Browser();
+    expect((await browser.signIn(env.provider, STAFF.ops)).status).toBe(302);
+    const staffCookie = browser.jar.get("hbc_staff");
+    env.provider.next = { ...env.provider.next, fault: "wrong-nonce" };
+    const answer = await browser.signIn(env.provider, STAFF.ops, {
+      via: "/auth/step-up",
+      returnTo: "/internal/rules/checks/chk_los-01",
+    });
+    expect(answer.status).toBe(303);
+    expect(answer.headers.get("location")).toBe(`${SITE}/internal/rules/checks/chk_los-01`);
+    expect(await answer.text()).toBe("");
+    expect(answer.headers.get("cache-control")).toBe("no-store");
+    const cookies = answer.headers.getSetCookie();
+    expect(cookies).toEqual([expect.stringMatching(/^hbc_staff_login=; .*Max-Age=0/)]);
+    // The session is unchanged: same cookie, still signed in.
+    expect(browser.jar.get("hbc_staff")).toBe(staffCookie);
+    expect((await env.container.rulesAccess.access.session(staffCookie)).ok).toBe(true);
+  });
+
+  it("a refused step-up with no return path goes back to Home", async () => {
     const browser = new Browser();
     expect((await browser.signIn(env.provider, STAFF.ops)).status).toBe(302);
     env.provider.next = { ...env.provider.next, fault: "wrong-nonce" };
     const answer = await browser.signIn(env.provider, STAFF.ops, { via: "/auth/step-up" });
     expect(answer.status).toBe(303);
+    expect(answer.headers.get("location")).toBe(`${SITE}/internal`);
+  });
+
+  it("a refused step-up whose session has ended goes to the sign-in page", async () => {
+    const browser = new Browser();
+    expect((await browser.signIn(env.provider, STAFF.ops)).status).toBe(302);
+    env.provider.next = { ...env.provider.next, subject: STAFF.ops, fault: "wrong-nonce" };
+    const start = await browser.send("/auth/step-up", "GET", {
+      query: `?returnTo=${encodeURIComponent("/internal/rules/tools")}`,
+    });
+    expect(start.status).toBe(302);
+    const callback = env.provider.authorize(start.headers.get("location") ?? "");
+    browser.jar.delete("hbc_staff");
+    await expectSentBack(
+      await browser.send("/auth/callback", "GET", { query: callback.search }),
+      FAILED,
+      browser,
+    );
+  });
+
+  it("a refused step-up sent with another live session goes to the sign-in page", async () => {
+    const first = new Browser();
+    expect((await first.signIn(env.provider, STAFF.ops)).status).toBe(302);
+    const other = new Browser();
+    expect((await other.signIn(env.provider, STAFF.ops)).status).toBe(302);
+    env.provider.next = { ...env.provider.next, subject: STAFF.ops, fault: "wrong-nonce" };
+    const start = await first.send("/auth/step-up", "GET");
+    const callback = env.provider.authorize(start.headers.get("location") ?? "");
+    first.jar.set("hbc_staff", other.jar.get("hbc_staff") ?? "");
+    const answer = await first.send("/auth/callback", "GET", { query: callback.search });
+    expect(answer.status).toBe(303);
     expect(answer.headers.get("location")).toBe(FAILED);
-    expect(await answer.text()).toBe("");
   });
 
   it("a successful callback still answers 302 with the staff cookie", async () => {

@@ -27,6 +27,21 @@ describe("internal catalogue entries", () => {
     expect(named.filter((k) => !hasText(k))).toEqual([]);
   });
 
+  // Families whose key is composed from a value (`internal.class.${checkClass}`): each family's
+  // prefix must itself be named in the source, and its members are then used through it.
+  const COMPOSED = [
+    "internal.class.",
+    "internal.op.",
+    "internal.csv.reason.",
+    "internal.change.missing.",
+    "internal.overdue.",
+    "internal.promote.shortfall.",
+  ];
+
+  it("names each composed key family in the source", () => {
+    for (const prefix of COMPOSED) expect(source).toContain(prefix);
+  });
+
   it("uses every entry, directly, through the navigation or as a state word", () => {
     const navKeys = new Set(NAV_AREAS.flatMap((a) => [a.area, ...a.items.map((i) => i.text)]));
     const unused = internalKeys.filter(
@@ -34,6 +49,7 @@ describe("internal catalogue entries", () => {
         !source.includes(`"${k}"`) &&
         !navKeys.has(k as never) &&
         !k.startsWith("internal.state.") &&
+        !COMPOSED.some((prefix) => k.startsWith(prefix)) &&
         // Shown by the Group 2 step-up return (W3 step 4); kept now so the text is reviewed once.
         k !== "internal.step-up.confirmed" &&
         k !== "internal.session-ended" &&
@@ -43,10 +59,11 @@ describe("internal catalogue entries", () => {
     expect(unused).toEqual([]);
   });
 
-  it("is plain text with no markup, links or server reasons", () => {
+  it("is plain text with no markup, links or server reasons; only named {slots} are filled", () => {
     for (const key of internalKeys) {
       const value = TEXT[key as keyof typeof TEXT];
-      expect(value).not.toMatch(/[<>]|https?:|\{|\}/);
+      // `tf` fills `{name}` slots (Group 2); any other brace is refused.
+      expect(value.replace(/\{[a-zA-Z]+\}/g, "")).not.toMatch(/[<>]|https?:|\{|\}/);
       expect(value.trim()).toBe(value);
     }
   });

@@ -95,8 +95,23 @@ describe("test (b): page roles", () => {
     expect(INTERNAL_PAGE_OPERATIONS[HOME_PAGE]).toEqual([]);
   });
 
-  it("lists every page but sign-in and Home as not built in Group 1", () => {
-    expect([...PAGES_NOT_BUILT].sort()).toEqual([...guarded].sort());
+  it("lists every page but sign-in, Home and the Group 2 pages as not built", () => {
+    const group2 = [
+      "/internal/rules/checks",
+      "/internal/rules/checks/{checkId}",
+      "/internal/rules/reference-items",
+      "/internal/rules/catalogue",
+      "/internal/rules/labelling-settings",
+      "/internal/rules/changes",
+      "/internal/rules/changes/{changeId}",
+      "/internal/rules/overdue",
+      "/internal/rules/tools",
+      "/internal/quality/runs",
+      "/internal/quality/promotions",
+      "/internal/quality/promote/{checkId}",
+    ];
+    for (const page of group2) expect(INTERNAL_PAGE_ROLES[page]).toBeDefined();
+    expect([...PAGES_NOT_BUILT].sort()).toEqual(guarded.filter((p) => !group2.includes(p)).sort());
   });
 });
 

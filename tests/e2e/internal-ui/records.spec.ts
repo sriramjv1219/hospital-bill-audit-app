@@ -1,7 +1,7 @@
 // The internal-ui record makers against the production build (code-generation Step 18; R-02), so a
 // page built in a later group finds its record. Desktop only; every record is synthetic. The
-// `{checkId}` maker is not run here: the skeleton library stores no check until a declaration sync,
-// which needs a step-up; Group 2 (Step 20) adds that with the fake provider's step-up.
+// `{checkId}` maker runs the declaration sync as the admin account, stepping up through the fake
+// provider (D4 item 1).
 import { expect, test } from "@playwright/test";
 import { adminPage } from "./helpers/session";
 import { Records } from "./records";
@@ -14,7 +14,8 @@ test("each record maker makes its synthetic record once", async ({ browser, base
   });
   expect(await records.valuesFor("/internal")).toEqual({});
   expect(opened).toBe(0);
-  const values = await records.valuesFor("/x/{testBillId}/{runId}/{changeId}");
+  const values = await records.valuesFor("/x/{testBillId}/{runId}/{changeId}/{checkId}");
+  expect(values.checkId).toMatch(/^chk_/);
   expect(values.testBillId).toMatch(/^tbl_/);
   expect(values.runId).toMatch(/^arn_/);
   expect(values.changeId).toMatch(/^chg_/);

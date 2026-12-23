@@ -22,6 +22,45 @@
       "path": "app/internal/(tools)/page.tsx"
     },
     {
+      "path": "app/internal/(tools)/quality/promote/[checkId]/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/quality/promotions/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/quality/runs/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/catalogue/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/changes/[changeId]/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/changes/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/checks/[checkId]/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/checks/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/labelling-settings/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/overdue/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/reference-items/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/rules/tools/page.tsx"
+    },
+    {
+      "path": "app/internal/[...missing]/page.tsx"
+    },
+    {
       "path": "app/internal/api/rules/catalogue-entries/route.ts"
     },
     {
@@ -136,6 +175,9 @@
       "path": "eslint.config.mjs"
     },
     {
+      "path": "instrumentation-client.ts"
+    },
+    {
       "path": "jest.config.ts"
     },
     {
@@ -199,13 +241,22 @@
       "path": "tests/e2e/internal-ui/privacy.spec.ts"
     },
     {
+      "path": "tests/e2e/internal-ui/quality.spec.ts"
+    },
+    {
       "path": "tests/e2e/internal-ui/records.spec.ts"
     },
     {
       "path": "tests/e2e/internal-ui/records.ts"
     },
     {
+      "path": "tests/e2e/internal-ui/rules.spec.ts"
+    },
+    {
       "path": "tests/e2e/rules-access/staffSignIn.spec.ts"
+    },
+    {
+      "path": "tests/e2e/test-set-quality/bolt26.spec.ts"
     },
     {
       "path": "tests/fixtures/lint/internal-ui/allowed.tsx.txt"
@@ -325,10 +376,28 @@
       "path": "tests/unit/internal-ui/app/pages.test.tsx"
     },
     {
+      "path": "tests/unit/internal-ui/csv/CsvImport.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/csv/checkRows.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/csv/readCsv.test.ts"
+    },
+    {
       "path": "tests/unit/internal-ui/e2eHelpers.test.ts"
     },
     {
       "path": "tests/unit/internal-ui/eslintConfig.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/fakeClient.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/library/forms.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/library/library.test.ts"
     },
     {
       "path": "tests/unit/internal-ui/parts/parts.test.tsx"
@@ -340,10 +409,25 @@
       "path": "tests/unit/internal-ui/policy/policyRules.test.ts"
     },
     {
+      "path": "tests/unit/internal-ui/policy/zodJitless.test.ts"
+    },
+    {
       "path": "tests/unit/internal-ui/proxy/matcher.test.ts"
     },
     {
       "path": "tests/unit/internal-ui/proxy/proxy.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/quality/quality.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/rules/changes.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/rules/checks.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/rules/tools.test.tsx"
     },
     {
       "path": "tests/unit/internal-ui/shell/shell.test.tsx"
@@ -359,6 +443,9 @@
     },
     {
       "path": "tests/unit/internal-ui/ui/plainParts.test.tsx"
+    },
+    {
+      "path": "tests/unit/rules-access/auth/returnPath.test.ts"
     },
     {
       "path": "tests/unit/rules-access/facade/facade.test.ts"
@@ -439,7 +526,61 @@
       "path": "units/internal-ui/api/useApiData.ts"
     },
     {
+      "path": "units/internal-ui/api/usePagedRows.ts"
+    },
+    {
+      "path": "units/internal-ui/csv/CsvImport.tsx"
+    },
+    {
+      "path": "units/internal-ui/csv/ProblemsList.tsx"
+    },
+    {
+      "path": "units/internal-ui/csv/checkRows.ts"
+    },
+    {
+      "path": "units/internal-ui/csv/download.ts"
+    },
+    {
+      "path": "units/internal-ui/csv/readCsv.ts"
+    },
+    {
+      "path": "units/internal-ui/csv/rowToEdit.ts"
+    },
+    {
+      "path": "units/internal-ui/csv/template.ts"
+    },
+    {
       "path": "units/internal-ui/home/HomeView.tsx"
+    },
+    {
+      "path": "units/internal-ui/library/CataloguePage.tsx"
+    },
+    {
+      "path": "units/internal-ui/library/ItemField.tsx"
+    },
+    {
+      "path": "units/internal-ui/library/LabellingSettingsPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/library/OneItemForm.tsx"
+    },
+    {
+      "path": "units/internal-ui/library/ReferenceItemsPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/library/convert.ts"
+    },
+    {
+      "path": "units/internal-ui/library/edits.ts"
+    },
+    {
+      "path": "units/internal-ui/library/fields.ts"
+    },
+    {
+      "path": "units/internal-ui/library/items.ts"
+    },
+    {
+      "path": "units/internal-ui/library/problems.ts"
     },
     {
       "path": "units/internal-ui/parts/ActionPanel.tsx"
@@ -457,10 +598,16 @@
       "path": "units/internal-ui/parts/ErrorSummary.tsx"
     },
     {
+      "path": "units/internal-ui/parts/LoadState.tsx"
+    },
+    {
       "path": "units/internal-ui/parts/Money.tsx"
     },
     {
       "path": "units/internal-ui/parts/ReasonField.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/SessionEnded.tsx"
     },
     {
       "path": "units/internal-ui/parts/StateBadge.tsx"
@@ -476,6 +623,45 @@
     },
     {
       "path": "units/internal-ui/policy/policyRules.ts"
+    },
+    {
+      "path": "units/internal-ui/quality/PromotePage.tsx"
+    },
+    {
+      "path": "units/internal-ui/quality/PromotionListPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/quality/RunListPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/quality/ThresholdRow.tsx"
+    },
+    {
+      "path": "units/internal-ui/quality/quality.ts"
+    },
+    {
+      "path": "units/internal-ui/rules/ChangeListPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/rules/ChangePage.tsx"
+    },
+    {
+      "path": "units/internal-ui/rules/CheckListPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/rules/CheckPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/rules/OverduePage.tsx"
+    },
+    {
+      "path": "units/internal-ui/rules/RuleToolsPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/rules/changes.ts"
+    },
+    {
+      "path": "units/internal-ui/rules/checks.ts"
     },
     {
       "path": "units/internal-ui/shell/AreaNav.tsx"
@@ -515,6 +701,12 @@
     },
     {
       "path": "units/internal-ui/stepup/stepUpStore.ts"
+    },
+    {
+      "path": "units/internal-ui/stepup/useStepUp.ts"
+    },
+    {
+      "path": "units/rules-access/auth/internalAccess.ts"
     },
     {
       "path": "units/rules-access/auth/oidc.ts"

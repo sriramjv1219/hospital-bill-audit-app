@@ -142,7 +142,7 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       failureRedirect: {
         status: 303,
         description:
-          "not signed in (any failure, including a refused, expired or replayed answer, a rate limit and a fault): redirect to /internal/sign-in?reason=failed or ?reason=second-step; no body (CN-IU11)",
+          "not signed in (any failure, including a refused, expired or replayed answer, a rate limit and a fault): redirect to /internal/sign-in?reason=failed or ?reason=second-step; a refused step-up of the same live session redirects back to its page instead; no body (CN-IU11, CN-IU12)",
       },
     },
   },

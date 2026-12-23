@@ -65,9 +65,27 @@ export const INTERNAL_PAGE_ROLES: Readonly<Record<string, readonly StaffRole[]>>
   "/internal/support": ALL_STAFF_ROLES,
 });
 
-/** The pages under `app/internal/` not built yet (Group 1 builds sign-in and Home; Step 47 empties it). */
+/** The pages built in Group 2 (code-generation Steps 20 to 27): the rule library and quality pages. */
+const GROUP_2_PAGES: ReadonlySet<string> = new Set([
+  "/internal/rules/checks",
+  "/internal/rules/checks/{checkId}",
+  "/internal/rules/reference-items",
+  "/internal/rules/catalogue",
+  "/internal/rules/labelling-settings",
+  "/internal/rules/changes",
+  "/internal/rules/changes/{changeId}",
+  "/internal/rules/overdue",
+  "/internal/rules/tools",
+  "/internal/quality/runs",
+  "/internal/quality/promotions",
+  "/internal/quality/promote/{checkId}",
+]);
+
+/** The pages under `app/internal/` not built yet (Groups 1 and 2 built; Step 47 empties it). */
 export const PAGES_NOT_BUILT: ReadonlySet<string> = new Set(
-  Object.keys(INTERNAL_PAGE_ROLES).filter((p) => p !== SIGN_IN_PAGE && p !== HOME_PAGE),
+  Object.keys(INTERNAL_PAGE_ROLES).filter(
+    (p) => p !== SIGN_IN_PAGE && p !== HOME_PAGE && !GROUP_2_PAGES.has(p),
+  ),
 );
 
 /** The route pattern a concrete internal path is a page of, or undefined. */

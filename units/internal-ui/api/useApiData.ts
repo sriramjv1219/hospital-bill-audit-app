@@ -21,7 +21,7 @@ export type ApiData<T> =
   | { readonly status: "ready"; readonly data: T }
   | { readonly status: "error"; readonly error: CallFailure };
 
-type Settled<T> = { readonly request: string } & (
+type Settled<T> = { readonly request: string; readonly base: string } & (
   | { readonly status: "ready"; readonly data: T }
   | { readonly status: "error"; readonly error: CallFailure }
 );
@@ -36,7 +36,8 @@ export function useApiData<T>(
   const [settled, setSettled] = useState<Settled<T> | undefined>(undefined);
   // The options are compared by their JSON, so a new object with the same values loads nothing.
   const wanted = JSON.stringify(options);
-  const request = `${key} ${wanted} ${round}`;
+  const base = `${key} ${wanted}`;
+  const request = `${base} ${round}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,15 +46,20 @@ export function useApiData<T>(
       if (controller.signal.aborted) return;
       setSettled(
         answer.ok
-          ? { request, status: "ready", data: answer.data }
-          : { request, status: "error", error: answer },
+          ? { request, base, status: "ready", data: answer.data }
+          : { request, base, status: "error", error: answer },
       );
     });
     return () => controller.abort();
-  }, [client, key, wanted, request]);
+  }, [client, key, wanted, request, base]);
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
-  if (!settled || settled.request !== request) return { status: "loading", reload };
+  // A reload of the same read keeps showing the last data until the new answer arrives, so an
+  // action's result line is not lost while the page reads again (section 8: Ready -> Loading).
+  const kept = settled?.base === base && settled.status === "ready" ? settled : undefined;
+  if (!settled || settled.request !== request) {
+    return kept ? { status: "ready", data: kept.data, reload } : { status: "loading", reload };
+  }
   return settled.status === "ready"
     ? { status: "ready", data: settled.data, reload }
     : { status: "error", error: settled.error, reload };

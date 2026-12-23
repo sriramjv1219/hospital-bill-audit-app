@@ -14,6 +14,8 @@ import { INTERNAL_PAGE_ROLES, pathOf, SIGN_IN_PAGE } from "@/units/internal-ui/a
 
 /** The staff member a page draws for. */
 export interface PageStaff {
+  /** The staff member's ID, so a page can tell its own records (W7 step 3: the proposer). */
+  readonly staffId: string;
   readonly displayName: string;
   readonly roles: readonly StaffRole[];
 }
@@ -69,7 +71,11 @@ export async function decideGuard(input: {
       ? { kind: "sign-in", redirectTo: signInAddress(path) }
       : { kind: "unavailable" };
   }
-  const staff = { displayName: session.value.displayName, roles: session.value.roles };
+  const staff = {
+    staffId: session.value.staffId,
+    displayName: session.value.displayName,
+    roles: session.value.roles,
+  };
   return session.value.roles.some((r) => roles.includes(r))
     ? { kind: "allowed", staff }
     : { kind: "no-access", staff };
