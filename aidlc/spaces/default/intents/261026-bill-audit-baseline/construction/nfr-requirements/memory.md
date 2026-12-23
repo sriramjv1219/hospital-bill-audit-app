@@ -17,7 +17,7 @@
 - 2026-12-13T12:12:20Z — test-set-quality: NFR16.2 (a drift flag when a figure falls more than 5 points between runs) was added while writing and is not in the questions file's 'applied directly' list; raise it at the stage gate.
 - 2026-12-13T12:22:57Z — test-set-quality: after the design check, NFR16.2 (drift threshold) was removed instead of carried, because BR9.4 has none and the 10-run trend already shows drift; the daily founder copy of deletion IDs was dropped in favour of re-applying withdrawals from rules-access's access log after a restore.
 - 2026-12-20T12:21:31Z — document-intake: added beyond the answers and listed in security-requirements for the gate: a 2-hour recovery time for a lost intake store (from the 99.5% budget), ALREADY_UPLOADED reused for a second pending replacement, JPEG quality of at least 92, a pixel limit of at least 50 megapixels, a start-up check refusing the production profile with the beta on, three extra alerts (renderer failures, quota at 80%, error rate) and a 200-session cap per sweep run.
-
+- 2026-12-23T20:12:53Z — case-processing: after review-01, added beyond the answers and listed for the gate: two database roles held together by the worker, this unit's own rate count (30 start or retry and 60 progress calls a minute, replacing the 300-a-minute family limit in the applied list), a store-held run lock for scheduled jobs through a contracts interface, a four-step release order with a marker, a read admission rule, overlapping deploys with a 60 s fallback drain, new events and alerts, and worker-host rules.
 
 ## Tradeoffs
 <!-- example: 2026-05-29T10:14:32Z — picked TDD over BDD this run; the team is unit-first and the domain is well-understood -->
@@ -27,7 +27,7 @@
 - 2026-12-13T12:12:20Z — test-set-quality: Q4 A asks for step-up on every export part, but the step-up window is 10 minutes, so one archive is capped at 1 GiB with a resume after a fresh second factor, and the runner's real-bill mode reads several archives as one run (CN-TQ4); the alternative of a longer-lived download grant was not taken because it would weaken the confirmed answer.
 - 2026-12-13T12:22:57Z — test-set-quality: after the design check, the export cap went from 1 GiB to 2 GiB so any one bill (at most about 1.5 GB) fits; per-part checks write no access-log entry (one entry per export download instead), which needs rules-access changes CN-TQ5 and CN-TQ6; all additions beyond the answers are listed in security-requirements for the approval step.
 - 2026-12-20T12:21:31Z — document-intake: WebAssembly qpdf and libheif inside the renderer (Q4 A) keep its no-other-program isolation and host independence, at the cost of builds from smaller projects than the native programs and possibly slower cuts; NFR Design confirms the packages and measures the 60-page, 25 MB cut against the 35 s target.
-
+- 2026-12-23T20:12:53Z — case-processing: chose a store-held run lock for scheduled jobs over running them on one chosen worker, because the idle sweep must survive one worker stopping; it costs a contracts interface change and a new table.
 
 ## Open questions
 <!-- example: 2026-05-29T10:14:32Z — confirm the retention window with compliance before the next stage hardens the schema -->
@@ -35,3 +35,4 @@
 - 2026-12-06T15:50:35Z — accuracy-runner: the home for real bills (for example a separate machine) is not chosen and must be before the first real bill; test-set-quality (U10) must record the result file's fingerprint at import and show it at promotion (NFR7.5).
 - 2026-12-13T12:12:20Z — test-set-quality: Content-Security-Policy sandbox may stop the browser's PDF viewer; NFR Design falls back to server-rendered PNG pages if the end-to-end test shows it.
 - 2026-12-20T12:21:31Z — document-intake: whether the chosen store product can exclude one schema from backups is checked in Infrastructure Design; if not, the intake records get a database of their own with backups off.
+- 2026-12-23T20:12:53Z — case-processing: review-02 was terminal NOT-READY (0 Critical, 3 Major, 5 Minor). R-05 (read admission rule fails its own mixed test, measures from now, blocks the queue), R-15 (release marker never cleared, jobs can stay running), R-16 (this unit's own inserts need a store-held closed marker) and Minors R-17 to R-21 go first to NFR Design; the 33-minute idle gap without overlapping deploys goes to the founder at hosting.
