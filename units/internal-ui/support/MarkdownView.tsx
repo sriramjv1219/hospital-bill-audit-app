@@ -15,13 +15,27 @@ export type MarkdownBlock =
   | { readonly kind: "paragraph"; readonly text: string }
   | { readonly kind: "list"; readonly ordered: boolean; readonly items: readonly string[] };
 
-/** The text with raw HTML removed: script and style elements whole, comments, then every tag. */
+/**
+ * Raw HTML, in one pattern so a single replace removes it: script and style elements whole (to their
+ * end tag, or to the end of the text), comments, then every other tag. At one position the earlier
+ * alternatives are tried first.
+ */
+const RAW_HTML =
+  /<script\b[\s\S]*?(?:<\/script\s*>|$)|<style\b[\s\S]*?(?:<\/style\s*>|$)|<!--[\s\S]*?(?:-->|$)|<\/?[A-Za-z][^>]*>?/gi;
+
+/**
+ * The text with raw HTML removed. The removal repeats until nothing changes, because one pass can
+ * leave a new tag behind (`<<b>script>` loses `<b>` and becomes `<script>`). Each pass that changes
+ * the text makes it shorter, so the loop ends.
+ */
 export function dropHtml(text: string): string {
-  return text
-    .replace(/<script\b[\s\S]*?(<\/script\s*>|$)/gi, "")
-    .replace(/<style\b[\s\S]*?(<\/style\s*>|$)/gi, "")
-    .replace(/<!--[\s\S]*?(-->|$)/g, "")
-    .replace(/<\/?[A-Za-z][^>]*>?/g, "");
+  let input = text;
+  let previous: string;
+  do {
+    previous = input;
+    input = input.replace(RAW_HTML, "");
+  } while (input !== previous);
+  return input;
 }
 
 const HEADING = /^(#{1,6})\s+(.*)$/;

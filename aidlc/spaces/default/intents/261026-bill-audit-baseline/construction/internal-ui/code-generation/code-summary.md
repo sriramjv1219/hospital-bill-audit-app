@@ -119,6 +119,7 @@ All run on 2026-12-23 with Node v24.19.0 and `NEXT_TELEMETRY_DISABLED=1`.
 | Traceability sensor | Pass, 0 findings |
 | Gitleaks over the Group 4 files | No leaks |
 | Repository visibility | Public (HTTP 200), so the header check is hourly |
+| Code security scan (CodeQL, on the PR) | First run blocked on one high finding, `js/incomplete-multi-character-sanitization` in `support/MarkdownView.tsx` `dropHtml`: one pass could leave a new tag behind (`<<b>script>`). Fixed by one combined pattern removed repeatedly until nothing changes, with tests that no tag, comment or end tag is left. The output was always React text, so nothing could run |
 
 
 ## Records

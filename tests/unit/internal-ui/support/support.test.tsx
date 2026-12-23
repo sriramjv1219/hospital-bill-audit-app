@@ -52,6 +52,23 @@ describe("dropHtml", () => {
     expect(dropHtml("An open <script>never closed")).toBe("An open ");
     expect(dropHtml("1 < 2 and 3 > 2")).toBe("1 < 2 and 3 > 2");
   });
+
+  it("repeats until no tag is left, so a removal cannot leave a new tag behind", () => {
+    expect(dropHtml("<<b>script>alert(1)<</b>/script>After")).toBe("After");
+    expect(dropHtml("<<!-- x -->img src=x onerror=alert(1)>Kept")).toBe("Kept");
+    expect(dropHtml("<!<!-- a -->-- b -->Kept")).toBe("Kept");
+    // Nested or split tags: whatever words are left, no tag, comment or end tag is.
+    for (const input of [
+      "<<b>script>",
+      "<scr<script>x</script>ipt>alert(1)</script>Kept",
+      "<sty<style>le>p{}</style>",
+      "<<i>iframe src=x>",
+      "<</b>/script>",
+      "<<<b>b>script>",
+    ]) {
+      expect(dropHtml(input)).not.toMatch(/<[A-Za-z!/]/);
+    }
+  });
 });
 
 describe("MarkdownView", () => {
