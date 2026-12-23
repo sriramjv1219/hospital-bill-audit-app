@@ -4,7 +4,16 @@
   "version": 1,
   "writes": [
     {
+      "path": ".github/workflows/checks.yml"
+    },
+    {
+      "path": ".github/workflows/internal-ui-header-check.yml"
+    },
+    {
       "path": ".gitignore"
+    },
+    {
+      "path": "README.md"
     },
     {
       "path": "app/(family)/layout.tsx"
@@ -22,13 +31,31 @@
       "path": "app/(family)/upload/page.tsx"
     },
     {
+      "path": "app/internal/(tools)/admin/access-log/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/admin/accounts/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/admin/residency/page.tsx"
+    },
+    {
       "path": "app/internal/(tools)/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/quality/dashboard/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/quality/exports/page.tsx"
     },
     {
       "path": "app/internal/(tools)/quality/promote/[checkId]/page.tsx"
     },
     {
       "path": "app/internal/(tools)/quality/promotions/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/quality/runs/[runId]/page.tsx"
     },
     {
       "path": "app/internal/(tools)/quality/runs/page.tsx"
@@ -59,6 +86,9 @@
     },
     {
       "path": "app/internal/(tools)/rules/tools/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/support/page.tsx"
     },
     {
       "path": "app/internal/(tools)/test-set/bills/[testBillId]/identifier-check/page.tsx"
@@ -143,6 +173,9 @@
     },
     {
       "path": "components/ui/card.tsx"
+    },
+    {
+      "path": "components/ui/chart.tsx"
     },
     {
       "path": "components/ui/cn.ts"
@@ -238,10 +271,19 @@
       "path": "playwright.config.ts"
     },
     {
+      "path": "playwright.internal-ui-perf.config.ts"
+    },
+    {
       "path": "proxy.ts"
     },
     {
       "path": "scripts/internal-ui/check-no-use-cache.mjs"
+    },
+    {
+      "path": "scripts/internal-ui/header-check.ts"
+    },
+    {
+      "path": "scripts/internal-ui/release-gate-header.ts"
     },
     {
       "path": "scripts/lib/logic-digest.mjs"
@@ -271,10 +313,25 @@
       "path": "tests/e2e/internal-ui/a11y.spec.ts"
     },
     {
+      "path": "tests/e2e/internal-ui/admin.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/helpers/budget.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/helpers/pageCases.ts"
+    },
+    {
       "path": "tests/e2e/internal-ui/helpers/pages.ts"
     },
     {
       "path": "tests/e2e/internal-ui/helpers/session.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/layout.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/pageBudget.spec.ts"
     },
     {
       "path": "tests/e2e/internal-ui/policy.spec.ts"
@@ -293,6 +350,12 @@
     },
     {
       "path": "tests/e2e/internal-ui/rules.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/shell.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/support.spec.ts"
     },
     {
       "path": "tests/e2e/internal-ui/testset.spec.ts"
@@ -379,6 +442,30 @@
       "path": "tests/fixtures/synthetic/test-set-quality/migrations-failing/0006_fails_halfway.sql"
     },
     {
+      "path": "tests/perf/internal-ui/csv.perf.ts"
+    },
+    {
+      "path": "tests/perf/internal-ui/label.perf.ts"
+    },
+    {
+      "path": "tests/perf/internal-ui/marks.ts"
+    },
+    {
+      "path": "tests/perf/internal-ui/pages.perf.ts"
+    },
+    {
+      "path": "tests/perf/internal-ui/poll.perf.ts"
+    },
+    {
+      "path": "tests/perf/internal-ui/results.ts"
+    },
+    {
+      "path": "tests/perf/internal-ui/run.ts"
+    },
+    {
+      "path": "tests/perf/internal-ui/seed.ts"
+    },
+    {
       "path": "tests/unit/bill-analysis/build/scripts.test.ts"
     },
     {
@@ -412,6 +499,9 @@
       "path": "tests/unit/internal-ui/access/routeRoles.test.ts"
     },
     {
+      "path": "tests/unit/internal-ui/admin/admin.test.tsx"
+    },
+    {
       "path": "tests/unit/internal-ui/api/ApiClient.test.ts"
     },
     {
@@ -442,6 +532,9 @@
       "path": "tests/unit/internal-ui/fakeClient.ts"
     },
     {
+      "path": "tests/unit/internal-ui/headerCheck.test.ts"
+    },
+    {
       "path": "tests/unit/internal-ui/labelling/draftSaver.test.ts"
     },
     {
@@ -457,7 +550,13 @@
       "path": "tests/unit/internal-ui/library/library.test.ts"
     },
     {
+      "path": "tests/unit/internal-ui/linksAndDownloads.test.tsx"
+    },
+    {
       "path": "tests/unit/internal-ui/parts/parts.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/perf/results.test.ts"
     },
     {
       "path": "tests/unit/internal-ui/policy/buildInternalPolicy.test.ts"
@@ -475,7 +574,22 @@
       "path": "tests/unit/internal-ui/proxy/proxy.test.ts"
     },
     {
+      "path": "tests/unit/internal-ui/quality/chartPanel.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/quality/exports.test.tsx"
+    },
+    {
       "path": "tests/unit/internal-ui/quality/quality.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/quality/runDashboard.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/releaseGateHeader.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/routeInventory.test.ts"
     },
     {
       "path": "tests/unit/internal-ui/rules/changes.test.tsx"
@@ -491,6 +605,9 @@
     },
     {
       "path": "tests/unit/internal-ui/stepup/stepUpStore.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/support/support.test.tsx"
     },
     {
       "path": "tests/unit/internal-ui/testset/actions.test.tsx"
@@ -509,6 +626,9 @@
     },
     {
       "path": "tests/unit/internal-ui/text/internalCatalogue.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/text/internalWording.test.ts"
     },
     {
       "path": "tests/unit/internal-ui/ui/dialogs.test.tsx"
@@ -593,6 +713,18 @@
     },
     {
       "path": "units/internal-ui/access/pageRoles.ts"
+    },
+    {
+      "path": "units/internal-ui/admin/AccessLogPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/admin/AccountsPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/admin/ResidencyPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/admin/accounts.ts"
     },
     {
       "path": "units/internal-ui/api/ApiClient.ts"
@@ -724,6 +856,18 @@
       "path": "units/internal-ui/policy/policyRules.ts"
     },
     {
+      "path": "units/internal-ui/quality/ChartPanel.tsx"
+    },
+    {
+      "path": "units/internal-ui/quality/DashboardPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/quality/ExportPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/quality/FigureChart.tsx"
+    },
+    {
       "path": "units/internal-ui/quality/PromotePage.tsx"
     },
     {
@@ -733,10 +877,28 @@
       "path": "units/internal-ui/quality/RunListPage.tsx"
     },
     {
+      "path": "units/internal-ui/quality/RunPage.tsx"
+    },
+    {
       "path": "units/internal-ui/quality/ThresholdRow.tsx"
     },
     {
+      "path": "units/internal-ui/quality/exports.ts"
+    },
+    {
+      "path": "units/internal-ui/quality/figures.ts"
+    },
+    {
+      "path": "units/internal-ui/quality/panels.ts"
+    },
+    {
       "path": "units/internal-ui/quality/quality.ts"
+    },
+    {
+      "path": "units/internal-ui/quality/useExportState.ts"
+    },
+    {
+      "path": "units/internal-ui/quality/useReducedMotion.ts"
     },
     {
       "path": "units/internal-ui/rules/ChangeListPage.tsx"
@@ -803,6 +965,12 @@
     },
     {
       "path": "units/internal-ui/stepup/useStepUp.ts"
+    },
+    {
+      "path": "units/internal-ui/support/MarkdownView.tsx"
+    },
+    {
+      "path": "units/internal-ui/support/SupportPage.tsx"
     },
     {
       "path": "units/internal-ui/testset/AddTestBillPage.tsx"

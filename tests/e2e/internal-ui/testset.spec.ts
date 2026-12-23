@@ -10,6 +10,7 @@
 // withdrawing) goes to the real API. Listed for code-summary.md.
 import { expect, test, type BrowserContext, type Page, type Route } from "@playwright/test";
 import { E2E_STAFF_ACCOUNTS } from "./helpers/pages";
+import { pageCases } from "./helpers/pageCases";
 import { ownAddress, signIn, violations, watchViolations } from "./helpers/session";
 import { syntheticId, testBillRecord } from "./records";
 
@@ -38,6 +39,8 @@ test.beforeEach(async ({ page }) => {
   await ownAddress(page);
   await watchViolations(page);
 });
+
+pageCases("testset");
 
 const json = (route: Route, status: number, body?: unknown) =>
   route.fulfill({

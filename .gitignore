@@ -152,3 +152,6 @@ renderer-bundle.tgz
 !app/internal/api/test-bills/coverage/
 !app/internal/(tools)/test-set/coverage/
 !tests/unit/test-set-quality/logs/
+
+# The internal-ui header check result (written by scripts/internal-ui/header-check.ts)
+/header-check.json

@@ -296,7 +296,10 @@ function Facts({ change }: { readonly change: ChangeView }) {
     [t("internal.field.edits"), String(change.editCount)],
   ];
   return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2" data-testid="change-facts">
+    <dl
+      className="grid grid-cols-1 sm:grid-cols-[max-content_1fr] gap-x-6 gap-y-2"
+      data-testid="change-facts"
+    >
       {facts.map(([term, value]) => (
         <div key={term} className="contents">
           <dt className="font-medium">{term}</dt>

@@ -6,6 +6,10 @@ import type { ReactNode } from "react";
  * Step 17). `prefetch` is required, so every link chooses: a link to a page with test-set data passes
  * `false`, and Next.js never fetches that page before it is opened.
  */
+/** A link standing alone in a list (navigation, Home): a 44 px tall target (NFR11.2, BR6.7). */
+export const LIST_LINK =
+  "inline-flex min-h-11 items-center text-primary underline underline-offset-4";
+
 export function InternalLink({
   href,
   prefetch,

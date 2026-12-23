@@ -12,6 +12,12 @@ const redirect = jest.fn((to: string) => {
 });
 jest.mock("next/headers", () => ({ cookies: async () => jar }));
 jest.mock("next/navigation", () => ({ redirect: (to: string) => redirect(to) }));
+const order: string[] = [];
+jest.mock("next/server", () => ({
+  connection: async () => {
+    order.push("connection");
+  },
+}));
 jest.mock("@/contracts/standins/container", () => ({
   getContainer: () => ({ rulesAccess: { resolveStaffSession } }),
 }));
@@ -134,6 +140,18 @@ describe("guardPage", () => {
     expect(jar.get).toHaveBeenCalledWith(STAFF_COOKIE_NAME);
     expect(STAFF_COOKIE_NAME).toBe("hbc_staff");
     expect(resolveStaffSession).toHaveBeenCalledWith({ staffCookie: "signed" });
+  });
+
+  it("waits for the request before the session check reads the clock (Group 4 prerender log)", async () => {
+    const { guardPage } = await import("@/units/internal-ui/access/guardPage");
+    order.length = 0;
+    jar.get.mockReturnValue({ value: "signed" });
+    resolveStaffSession.mockImplementation(async () => {
+      order.push("resolve");
+      return session(["ops"]);
+    });
+    await guardPage(HOME_PAGE);
+    expect(order).toEqual(["connection", "resolve"]);
   });
 
   it("passes path values through", async () => {

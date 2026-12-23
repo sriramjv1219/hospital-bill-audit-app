@@ -90,3 +90,82 @@ export function classifyPage(
   if (facts.notFound) throw new Error(`${pattern} answered "Not found"`);
   if (facts.guardFailed) throw new Error(`${pattern} answered the fail-closed page`);
 }
+
+/** The area spec that covers each page (code-generation Step 49; NFR20.1). */
+export type PageArea = "shell" | "rules" | "testset" | "quality" | "admin" | "support";
+
+/** The area of a page: its spec is `tests/e2e/internal-ui/<area>.spec.ts`. */
+export function areaOf(pattern: string): PageArea {
+  if (pattern === SIGN_IN_PAGE || pattern === HOME_PAGE) return "shell";
+  if (pattern.startsWith("/internal/rules/")) return "rules";
+  if (pattern.startsWith("/internal/test-set/")) return "testset";
+  if (pattern.startsWith("/internal/quality/")) return "quality";
+  if (pattern.startsWith("/internal/admin/")) return "admin";
+  if (pattern === "/internal/support") return "support";
+  throw new Error(`${pattern} has no area spec`);
+}
+
+/** The pages of one area, in table order. */
+export function areaPages(area: PageArea): string[] {
+  return Object.keys(INTERNAL_PAGE_ROLES).filter((p) => areaOf(p) === area);
+}
+
+/**
+ * The element each page draws once its own content has loaded (its happy path, Step 49). The
+ * quarantine detail page is the named exemption: no quarantined bill exists end to end.
+ */
+export const PAGE_CONTENT: Readonly<Record<string, string>> = Object.freeze({
+  [SIGN_IN_PAGE]: "sign-in",
+  [HOME_PAGE]: "home",
+  "/internal/rules/checks": "check-list",
+  "/internal/rules/checks/{checkId}": "check-page",
+  "/internal/rules/reference-items": "reference-items",
+  "/internal/rules/catalogue": "catalogue",
+  "/internal/rules/labelling-settings": "labelling-settings",
+  "/internal/rules/changes": "change-list",
+  "/internal/rules/changes/{changeId}": "change-page",
+  "/internal/rules/overdue": "overdue",
+  "/internal/rules/tools": "rule-tools",
+  "/internal/test-set/bills": "test-bill-list",
+  "/internal/test-set/labelling": "labelling-queue",
+  "/internal/test-set/bills/new": "add-bill-page",
+  "/internal/test-set/bills/{testBillId}": "test-bill-page",
+  "/internal/test-set/bills/{testBillId}/identifier-check": "identifier-check-page",
+  "/internal/test-set/bills/{testBillId}/label": "label-page",
+  "/internal/test-set/bills/{testBillId}/reconcile": "reconcile-page",
+  "/internal/test-set/bills/{testBillId}/withdraw": "withdraw-page",
+  "/internal/test-set/withdrawals": "withdraw-by-code",
+  "/internal/test-set/quarantine": "quarantine-list",
+  "/internal/test-set/quarantine/{testBillId}": "redaction-page",
+  "/internal/test-set/coverage": "coverage-page",
+  "/internal/quality/runs": "run-list",
+  "/internal/quality/runs/{runId}": "run-page",
+  "/internal/quality/promotions": "promotion-list",
+  "/internal/quality/promote/{checkId}": "promote-page",
+  "/internal/quality/dashboard": "dashboard-page",
+  "/internal/quality/exports": "export-page",
+  "/internal/admin/accounts": "accounts-page",
+  "/internal/admin/access-log": "access-log-page",
+  "/internal/admin/residency": "residency-page",
+  "/internal/support": "support-page",
+});
+
+/**
+ * A synthetic account the page must refuse ("No access"), or null when every staff role may open it
+ * (Home, support) or it runs no guard (sign-in). Throws when no account is refused but some role
+ * is, so a new role never leaves a page without its No access case.
+ */
+export function refusedAccountFor(
+  pattern: string,
+  roles: Readonly<Record<string, readonly StaffRole[]>> = INTERNAL_PAGE_ROLES,
+  accounts: readonly E2eAccount[] = E2E_STAFF_ACCOUNTS,
+): E2eAccount | null {
+  const row = roles[pattern];
+  if (row === undefined) throw new Error(`${pattern} has no row in INTERNAL_PAGE_ROLES`);
+  if (pattern === SIGN_IN_PAGE) return null;
+  const refused = accounts.find((a) => !a.roles.some((r) => row.includes(r)));
+  if (refused) return refused;
+  const allRoles = new Set(accounts.flatMap((a) => a.roles));
+  if ([...allRoles].every((r) => row.includes(r))) return null;
+  throw new Error(`no synthetic account is refused by ${pattern}`);
+}

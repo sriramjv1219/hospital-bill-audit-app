@@ -16,7 +16,7 @@ import { t, type TextKey } from "@/text/catalogue";
  * type and discharge summary, from the shared lists. Each field shows its own problem next to it.
  */
 const SELECT =
-  "min-h-11 max-w-sm rounded-lg border border-border-input bg-background px-3 text-foreground aria-invalid:border-destructive";
+  "min-h-11 w-full max-w-sm rounded-lg border border-border-input bg-background px-3 text-foreground aria-invalid:border-destructive";
 
 function FieldProblem({ id, problem }: { readonly id: string; readonly problem?: TextKey }) {
   return problem ? (

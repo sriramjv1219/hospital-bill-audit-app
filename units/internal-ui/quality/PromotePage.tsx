@@ -80,7 +80,7 @@ function Gate({
               {t("internal.promote.measured-of")} <DateTime value={run.ranAt} dateOnly />
             </h2>
             <dl
-              className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2"
+              className="grid grid-cols-1 sm:grid-cols-[max-content_1fr] gap-x-6 gap-y-2"
               data-testid="gate-rows"
             >
               <ThresholdRow
@@ -184,7 +184,7 @@ function RunPicker({
           id={id}
           value={run.accuracyRunId}
           onChange={(e) => setChosen(e.target.value)}
-          className="min-h-11 max-w-md rounded-lg border border-border-input bg-background px-3"
+          className="min-h-11 w-full max-w-md rounded-lg border border-border-input bg-background px-3"
         >
           {runs.map((r) => (
             <option key={r.accuracyRunId} value={r.accuracyRunId}>

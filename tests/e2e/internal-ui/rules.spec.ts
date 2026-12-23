@@ -3,6 +3,7 @@
 // and every change names "SYNTHETIC - NOT REAL DATA" as its source.
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF_ACCOUNTS } from "./helpers/pages";
+import { pageCases } from "./helpers/pageCases";
 import { adminPage, ownAddress, signIn, violations, watchViolations } from "./helpers/session";
 import { checkRecord, syntheticId } from "./records";
 
@@ -16,6 +17,8 @@ test.beforeEach(async ({ page }) => {
   await ownAddress(page);
   await watchViolations(page);
 });
+
+pageCases("rules");
 
 /** The staff ID of the signed-in admin account, read from the accounts list. */
 async function adminId(page: Page): Promise<string> {

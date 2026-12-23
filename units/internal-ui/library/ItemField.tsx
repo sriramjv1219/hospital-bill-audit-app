@@ -52,7 +52,7 @@ export function ItemField({
         {...common}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-11 rounded-lg border border-border-input bg-background px-3"
+        className="min-h-11 max-w-full rounded-lg border border-border-input bg-background px-3"
       >
         <option value="">{spec.optional ? t("internal.form.none") : ""}</option>
         {(spec.options ?? []).map((o) => (

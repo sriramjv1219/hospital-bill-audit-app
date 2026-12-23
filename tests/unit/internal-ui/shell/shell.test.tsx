@@ -77,16 +77,19 @@ describe("navItems", () => {
     expect(ops).toContain("/internal/admin/accounts");
   });
 
-  it("hides pages not built yet", () => {
+  it("shows every built page and hides one passed as not built", () => {
     const shown = visibleAreas(["ops", "domain-admin", "support"]).flatMap((a) =>
       a.items.map((i) => i.path),
     );
     expect(shown).toContain("/internal/rules/checks");
-    expect(shown).toContain("/internal/quality/promotions");
-    expect(shown).toContain("/internal/test-set/bills");
     expect(shown).toContain("/internal/test-set/coverage");
-    expect(shown).not.toContain("/internal/quality/dashboard");
-    expect(shown).not.toContain("/internal/admin/accounts");
+    expect(shown).toContain("/internal/quality/dashboard");
+    expect(shown).toContain("/internal/admin/accounts");
+    expect(shown).toContain("/internal/support");
+    const hidden = visibleAreas(["ops"], new Set(["/internal/admin/accounts"])).flatMap((a) =>
+      a.items.map((i) => i.path),
+    );
+    expect(hidden).not.toContain("/internal/admin/accounts");
   });
 });
 
@@ -133,8 +136,20 @@ describe("AreaNav", () => {
   });
 
   it("draws nothing when no page is open to the role", () => {
-    const { container } = render(<AreaNav roles={["support"]} />);
+    const { container } = render(
+      <AreaNav roles={["support"]} notBuilt={new Set(["/internal/support"])} />,
+    );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("draws only the support page for support (S3)", () => {
+    render(<AreaNav roles={["support"]} />);
+    const nav = screen.getByRole("navigation", { name: t("internal.nav-label") });
+    expect(within(nav).getAllByRole("link")).toHaveLength(1);
+    expect(within(nav).getByRole("link", { name: t("internal.page.support") })).toHaveAttribute(
+      "href",
+      "/internal/support",
+    );
   });
 
   it("draws the built rule pages for ops", () => {
@@ -356,7 +371,7 @@ describe("HomeView", () => {
   });
 
   it("shows only the intro while no page is built", () => {
-    render(<HomeView roles={["support"]} />);
+    render(<HomeView roles={["support"]} notBuilt={new Set(["/internal/support"])} />);
     expect(screen.getByText(t("internal.home.intro"))).toBeInTheDocument();
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });

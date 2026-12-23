@@ -134,6 +134,40 @@ describe("ApiClient", () => {
     expect("keepalive" in h.sent[1]!.init).toBe(false);
   });
 
+  it("reads a success as bytes when asked (export parts, Group 4), and a refusal as JSON", async () => {
+    const tar = new Response(new Uint8Array([1, 2, 3]), {
+      status: 200,
+      headers: { "Content-Type": "application/x-tar" },
+    });
+    const h = harness([tar, json(401, { code: "STEP_UP_REQUIRED" })]);
+    const params = { exportId: "exp_UUUUUUUUUUUUUUUUUUUUUU", n: 2 };
+    const answer = await h.client.call<Blob>("GET /exports/{exportId}/parts/{n}", {
+      params,
+      binary: true,
+    });
+    expect(answer.ok).toBe(true);
+    if (answer.ok) expect((answer.data as Blob).size).toBe(3);
+    expect((h.sent[0]!.init.headers as Record<string, string>).Accept).toBe(
+      "application/x-tar, application/json",
+    );
+    const refused = await h.client.call("GET /exports/{exportId}/parts/{n}", {
+      params: { ...params, n: 1 },
+      binary: true,
+    });
+    expect(refused).toMatchObject({ ok: false, code: "STEP_UP_REQUIRED", kind: "step-up" });
+  });
+
+  it("answers NETWORK when the bytes of a success cannot be read", async () => {
+    const broken = new Response("x", { status: 200 });
+    Object.defineProperty(broken, "blob", { value: () => Promise.reject(new Error("cut")) });
+    const h = harness([broken]);
+    const answer = await h.client.call("GET /exports/{exportId}/parts/{n}", {
+      params: { exportId: "exp_UUUUUUUUUUUUUUUUUUUUUU", n: 1 },
+      binary: true,
+    });
+    expect(answer).toMatchObject({ ok: false, code: "NETWORK" });
+  });
+
   it("sends an upload chunk as bytes with the chunk timeout", async () => {
     const h = harness([json(204)]);
     const key = OPERATION_CHUNK;
