@@ -11,6 +11,12 @@
       "reason": "OpenSSL 3.5 QUIC server memory growth (stream state kept after a peer resets a rejected stream) in the distroless Debian 13 reader image. Debian has postponed the fix for Debian 13, so no fixed image exists. Not reachable: the reader runs with network mode none, is never a QUIC server, and Node uses its own built-in OpenSSL, not the system libssl3t64. Remove this entry and update the image digest once Debian ships the fix. Accepted by the founder, 2026-11-30.",
       "acceptedOn": "2026-11-30",
       "expiresOn": "2027-02-28"
+    },
+    {
+      "id": "trivy:CVE-2026-146838:libc6",
+      "reason": "glibc gives the CP1255 character set a maximum character length of 1, so wcrtomb or wcsrtombs on CP1255 input can overflow a buffer; it affects the shared distroless Debian 13 base of the reader, renderer and accuracy-runner images. Debian marks it no-DSA (minor issue) for Debian 13 and has no fixed package; only forky and sid are fixed, so no fixed image exists. Not reachable: only the yi_US locale uses CP1255, the distroless images ship no locales, our code never converts text in CP1255, and the reader and accuracy runner run with network mode none. Remove this entry and update the image digests once Debian ships the fix. Accepted by the founder, 2026-12-23.",
+      "acceptedOn": "2026-12-23",
+      "expiresOn": "2027-03-23"
     }
   ]
 }
