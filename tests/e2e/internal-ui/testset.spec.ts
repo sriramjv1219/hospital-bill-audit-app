@@ -297,11 +297,14 @@ test("a save over a newer draft from another tab is refused and stops saving (S1
   const address = `/internal/test-set/bills/${testBillId}/label`;
   await page.goto(address);
   await second.goto(address);
-  for (const tab of [page, second]) {
-    await tab.getByRole("button", { name: "Start from the empty template" }).click();
-  }
+  // Both tabs read revision 0. The tabs of one context share one fake clock, and a tab saves
+  // only when its form changed, so the second tab is changed only after the first tab's save:
+  // otherwise both save in the same minute and which one wins is a race.
+  await page.getByRole("button", { name: "Start from the empty template" }).click();
   await page.clock.runFor(60_000);
   await expect(page.getByTestId("draft-status")).toHaveAttribute("data-state", "saved");
+  await expect.poll(() => server.puts).toBe(1);
+  await second.getByRole("button", { name: "Start from the empty template" }).click();
   await second.clock.runFor(60_000);
   await expect(second.getByTestId("draft-status")).toContainText(
     "This draft was changed in another tab. Reload to see the latest draft.",
