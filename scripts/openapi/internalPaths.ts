@@ -6,6 +6,8 @@
 import { z } from "zod";
 import type { ErrorCode } from "@/contracts/types/errors";
 import { ids } from "@/contracts/server/schemas/primitives";
+import { REFERENCE_LISTS } from "@/contracts/server/vocabulary/vocabulary";
+import { TEST_BILL_SOURCES, TEST_BILL_STATES } from "@/contracts/server/vocabulary/testSet";
 import {
   AccountRefBody,
   AddAccountBody,
@@ -30,11 +32,18 @@ export interface InternalRoute {
   readonly changesState: boolean;
   readonly roles?: readonly StaffRoleName[];
   readonly params?: z.ZodObject;
+  /** Documented query fields (internal-ui CN-IU7, CN-IU8: list filters); every field optional. */
+  readonly query?: z.ZodObject;
   readonly body?: z.ZodType;
   /** A binary body (an upload chunk), sent as `application/octet-stream` (test-set-quality CN-TQ1). */
   readonly bytesBody?: true;
   readonly success: { readonly status: number; readonly description: string };
   readonly errors: readonly ErrorCode[];
+  /**
+   * A navigation route whose every failure is a `303` to a page, never a JSON error (CN-IU11: the
+   * sign-in callback). Its `errors` list is then empty.
+   */
+  readonly failureRedirect?: { readonly status: 303; readonly description: string };
 }
 
 const checkParams = z.strictObject({ checkId: ids.CheckId });
@@ -55,6 +64,11 @@ const CreateUploadBody = withoutRouteFields(Ops.CreateUploadInput.shape, ["staff
 const IdentifierCheckBody = withoutRouteFields(Ops.IdentifierCheckInput.shape, ["staffId", "testBillId"]);
 const LabelsBody = withoutRouteFields(Ops.SubmitLabelsInput.shape, ["staffId", "testBillId"]);
 const ReconcileBody = withoutRouteFields(Ops.ReconcileInput.shape, ["staffId", "testBillId"]);
+const LabelDraftBody = withoutRouteFields(Ops.SaveLabelDraftInput.shape, [
+  "staffId",
+  "staffSessionId",
+  "testBillId",
+]);
 const ResidencyDecisionBody = withoutRouteFields(Ops.RecordResidencyDecisionInput.shape, [
   "staffId",
   "staffSessionId",
@@ -124,7 +138,12 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       public: true,
       changesState: false,
       success: { status: 302, description: "signed in, redirect to the tools" },
-      errors: ["NOT_SIGNED_IN", "RATE_LIMITED"],
+      errors: [],
+      failureRedirect: {
+        status: 303,
+        description:
+          "not signed in (any failure, including a refused, expired or replayed answer, a rate limit and a fault): redirect to /internal/sign-in?reason=failed or ?reason=second-step; no body (CN-IU11)",
+      },
     },
   },
   "/auth/step-up": {
@@ -236,7 +255,13 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
     },
   },
   "/rules/reference-items": {
-    GET: libraryList("Reference items, latest revision of each, a page at a time."),
+    GET: {
+      ...libraryList(
+        "Reference items, latest revision of each, a page at a time; `list` shows one list only (CN-IU8).",
+      ),
+      query: z.strictObject({ list: z.enum(REFERENCE_LISTS).optional() }),
+      errors: ["VALIDATION_FAILED", "RATE_LIMITED"],
+    },
     POST: propose(
       "Propose new or changed reference items; refused without provenance (FR14.2; BR2.1, BR2.2).",
       ["domain-admin"],
@@ -244,6 +269,13 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
     ),
   },
   "/rules/catalogue-entries": {
+    GET: {
+      ...read(
+        "Catalogue entries, latest revision of each with provenance, a page of 200 at a time (CN-IU5).",
+        ["domain-admin"],
+      ),
+      errors: ["RATE_LIMITED"],
+    },
     POST: propose(
       "Propose new or changed catalogue entries (CN-16; BR2.1, BR2.2).",
       ["domain-admin"],
@@ -251,6 +283,12 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
     ),
   },
   "/rules/labelling-settings": {
+    GET: {
+      ...read("The labelling settings in force, with provenance and revision (CN-IU5).", [
+        "domain-admin",
+      ]),
+      errors: ["NOT_FOUND", "RATE_LIMITED"],
+    },
     PUT: propose(
       "Propose a change to the labelling settings (CN-16; BR2.1, BR5.6).",
       ["domain-admin"],
@@ -269,6 +307,16 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       ["ops", "domain-admin"],
       ProposeChangeBody,
     ),
+  },
+  "/rules/changes/{changeId}": {
+    GET: {
+      ...read(
+        "One change with who, what, why and source, and a page of up to 200 of its edits, each with the value and provenance it replaces (CN-IU4).",
+        ["ops", "domain-admin"],
+      ),
+      params: changeParams,
+      errors: ["NOT_FOUND", "RATE_LIMITED"],
+    },
   },
   "/rules/changes/{changeId}/approve": {
     POST: {
@@ -317,8 +365,17 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
   },
   "/test-bills": {
     GET: {
-      ...read("List test bills with source and coverage fields, never content.", LABELLER_ROLES),
-      errors: STRICT_ERRORS,
+      ...read(
+        "List test bills with source, coverage and the caller's labelling status, never content; filters by state, source, realOnly and ownLabel (CN-IU7).",
+        LABELLER_ROLES,
+      ),
+      query: z.strictObject({
+        state: z.enum(TEST_BILL_STATES).optional(),
+        source: z.enum(TEST_BILL_SOURCES).optional(),
+        realOnly: z.boolean().optional(),
+        ownLabel: z.enum(["missing", "submitted"]).optional(),
+      }),
+      errors: ["VALIDATION_FAILED", ...STRICT_ERRORS],
     },
     POST: {
       summary: "Register a consented or synthetic test bill (FR16.2; BR1.1 to BR1.6, BR3.1, BR3.2).",
@@ -396,7 +453,60 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
       errors: ["SAME_PERSON", "NOT_FOUND", ...STRICT_ERRORS],
     },
   },
+  "/test-bills/{testBillId}/labelling": {
+    GET: {
+      ...read(
+        "The labelling data: pages, coverage, whether the other person submitted, and the caller's own label as a label envelope, never a lineId (CN-IU2).",
+        LABELLER_ROLES,
+      ),
+      params: testBillParams,
+      errors: ["NOT_FOUND", "VALIDATION_FAILED", ...STRICT_ERRORS],
+    },
+  },
+  "/test-bills/{testBillId}/label-draft": {
+    GET: {
+      ...read(
+        "The caller's own label draft, or revision 0 when none; logged as test-set access (CN-IU3).",
+        LABELLER_ROLES,
+      ),
+      params: testBillParams,
+      errors: ["NOT_FOUND", "LABELS_COMPLETE", "VALIDATION_FAILED", ...STRICT_ERRORS],
+    },
+    PUT: {
+      summary:
+        "Save the caller's label draft over the revision last read (0 creates only); at most 2 MiB; one access-log entry per staff session (CN-IU3).",
+      changesState: true,
+      roles: LABELLER_ROLES,
+      params: testBillParams,
+      body: LabelDraftBody,
+      success: { status: 200, description: "saved, with the new revision" },
+      errors: [
+        "DRAFT_STALE",
+        "DRAFT_TOO_LARGE",
+        "NOT_FOUND",
+        "LABELS_COMPLETE",
+        "VALIDATION_FAILED",
+        ...STRICT_ERRORS,
+      ],
+    },
+    DELETE: {
+      summary: "Discard the caller's label draft; none is not an error (CN-IU3).",
+      changesState: true,
+      roles: LABELLER_ROLES,
+      params: testBillParams,
+      success: { status: 204, description: "discarded" },
+      errors: ["NOT_FOUND", "LABELS_COMPLETE", "VALIDATION_FAILED", "RATE_LIMITED"],
+    },
+  },
   "/test-bills/{testBillId}/labels": {
+    GET: {
+      ...read(
+        "The caller's own label, or both once both exist, as label envelopes, never a lineId (CN-IU2).",
+        LABELLER_ROLES,
+      ),
+      params: testBillParams,
+      errors: ["NOT_FOUND", "VALIDATION_FAILED", ...STRICT_ERRORS],
+    },
     POST: {
       summary: "Submit one labeller's labels; the other's are never returned (FR16.7).",
       changesState: true,
@@ -603,11 +713,10 @@ export const INTERNAL_PATHS: Readonly<Record<string, Readonly<Record<string, Int
     },
   },
   "/support-material": {
-    GET: read("Support material explaining data practices; no case lookup (FR15.3).", [
-      "support",
-      "ops",
-      "domain-admin",
-    ]),
+    GET: read(
+      "Support material explaining data practices, as Markdown ({ format, text }); no case lookup, no access-log entry (FR15.3; internal-ui W23).",
+      ["support", "ops", "domain-admin"],
+    ),
   },
   "/access-log": {
     GET: {

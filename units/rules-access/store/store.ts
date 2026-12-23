@@ -169,12 +169,23 @@ export interface RulesAccessStore {
   getChange(changeId: ChangeId): Promise<Result<RuleChange | undefined>>;
   /** Stores a `proposed` change; reports nothing to any snapshot (BR2.1). */
   saveProposedChange(change: RuleChange): Promise<Result<void>>;
-  /** The latest revision of each item of one kind, by key, 200 at most a page (performance design 4). */
+  /**
+   * The latest revision of each item of one kind, by key, 200 at most a page (performance design 4).
+   * With `keyPrefix`, only keys starting with it (the reference-item `list` filter, CN-IU8).
+   */
   listLatest(input: {
     itemType: ItemType;
     after?: string;
     limit: number;
+    keyPrefix?: string;
   }): Promise<Result<ItemPage>>;
+  /**
+   * The revisions with exactly these numbers, keyed by {@link revisionRef}; a revision that does not
+   * exist is absent (the before values of one change's edits, CN-IU4).
+   */
+  revisionsByNumber(
+    refs: readonly { itemType: ItemType; itemKey: string; revision: number }[],
+  ): Promise<Result<ReadonlyMap<string, StoredRevision>>>;
   /** Changes, newest proposal first, optionally of one status (performance design 4: keyset pages). */
   listChanges(input: {
     status?: ChangeStatus;
@@ -227,3 +238,8 @@ export const DEFAULT_LOCK_LIMITS: LockLimits = Object.freeze({
 
 /** Rows written in one statement (performance design 3). */
 export const WRITE_BATCH = 1_000;
+
+/** `type|key|revision`, the map key of {@link RulesAccessStore.revisionsByNumber}. */
+export function revisionRef(itemType: ItemType, itemKey: string, revision: number): string {
+  return `${itemType}|${itemKey}|${revision}`;
+}

@@ -16,6 +16,8 @@ import type {
   LabelDifference,
   LabelledBillValidator,
   LabellingData,
+  LabelDraftView,
+  SaveLabelDraftInput,
   Page,
   ResidencyDecisionView,
   StoredLabelView,
@@ -53,6 +55,7 @@ import type { ObjectStore, UsageSource } from "@/units/test-set-quality/files/ob
 import type { Renderer } from "@/units/test-set-quality/render/pool";
 import { HealthCheck, type HealthStatus } from "@/units/test-set-quality/health/health";
 import * as labels from "@/units/test-set-quality/labels/labels";
+import * as drafts from "@/units/test-set-quality/drafts/drafts";
 import * as register from "@/units/test-set-quality/register/register";
 import type { TestSetStore } from "@/units/test-set-quality/store/store";
 import * as uploads from "@/units/test-set-quality/uploads/uploads";
@@ -194,6 +197,17 @@ export class TestSetQualityUnit implements TestSetQuality {
   }
   reconcile(input: ReconcileInput): Promise<Result<void>> {
     return labels.reconcile(this.ops, input);
+  }
+  readLabelDraft(input: TestBillRefInput): Promise<Result<LabelDraftView>> {
+    return drafts.readLabelDraft(this.ops, input);
+  }
+  saveLabelDraft(
+    input: SaveLabelDraftInput,
+  ): Promise<Result<{ revision: number; savedAt: string }>> {
+    return drafts.saveLabelDraft(this.ops, input);
+  }
+  discardLabelDraft(input: TestBillRefInput): Promise<Result<void>> {
+    return drafts.discardLabelDraft(this.ops, input);
   }
 
   /**

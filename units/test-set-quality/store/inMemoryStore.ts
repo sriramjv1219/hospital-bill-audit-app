@@ -26,6 +26,8 @@ import {
   type RetryTiming,
 } from "@/units/test-set-quality/store/retry";
 import { bolt26Ops, type Bolt26State } from "@/units/test-set-quality/store/inMemoryBolt26";
+import { draftOps, dropDraftsOf } from "@/units/test-set-quality/store/inMemoryDrafts";
+import type { LabelDraftRecord } from "@/units/test-set-quality/model/drafts";
 import {
   StoreRefusal,
   type RenderClaim,
@@ -63,6 +65,8 @@ interface State {
   runs: Bolt26State["runs"];
   promotions: Bolt26State["promotions"];
   accuracyExports: Bolt26State["accuracyExports"];
+  /** Label drafts by `testBillId|labeller` (CN-IU3). */
+  labelDrafts: Map<string, LabelDraftRecord>;
 }
 
 function emptyState(): State {
@@ -84,6 +88,7 @@ function emptyState(): State {
     runs: new Map(),
     promotions: new Map(),
     accuracyExports: new Map(),
+    labelDrafts: new Map(),
   };
 }
 
@@ -235,12 +240,24 @@ export class InMemoryTestSetStore implements TestSetStore {
         for (const [k, l] of s().labels) if (l.testBillId === id) s().labels.delete(k);
         s().reconciliations.delete(id);
         for (const k of s().archiveBills) if (k.endsWith(`|${id}`)) s().archiveBills.delete(k);
+        dropDraftsOf(s(), id);
       },
-      listBills: async (after, limit) => {
+      listBills: async (after, limit, filter) => {
         await op("listBills");
+        const labelled = (b: TestBillRecord, labeller: string) =>
+          [...s().labels.values()].some(
+            (l) => l.testBillId === b.testBillId && l.labeller === labeller,
+          );
         return copy(
           [...s().bills.values()]
             .filter((b) => after === undefined || b.testBillId > after)
+            .filter((b) => filter?.state === undefined || b.state === filter.state)
+            .filter((b) => filter?.sources === undefined || filter.sources.includes(b.source))
+            .filter(
+              (b) =>
+                filter?.ownLabel === undefined ||
+                labelled(b, filter.ownLabel.labeller) === (filter.ownLabel.is === "submitted"),
+            )
             .sort((a, b) => (a.testBillId < b.testBillId ? -1 : 1))
             .slice(0, limit),
         );
@@ -369,6 +386,7 @@ export class InMemoryTestSetStore implements TestSetStore {
         for (const [k, f] of s().files) if (f.testBillId === id) s().files.delete(k);
         for (const [k, l] of s().labels) if (l.testBillId === id) s().labels.delete(k);
         s().reconciliations.delete(id);
+        dropDraftsOf(s(), id);
       },
       insertWithdrawal: async (w) => {
         await op("insertWithdrawal");
@@ -615,6 +633,7 @@ export class InMemoryTestSetStore implements TestSetStore {
         return true;
       },
       ...bolt26Ops(s, op),
+      ...draftOps(s, op),
     };
   }
 

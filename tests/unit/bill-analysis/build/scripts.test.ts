@@ -185,8 +185,11 @@ describe("check-logic digest", () => {
     expect(LOGIC_PATHS.some((p) => p.includes("wording"))).toBe(false);
     const listed = (await logicFiles(process.cwd())).map((f) => f.path);
     expect(listed).toContain("contracts/server/vocabulary/vocabulary.ts");
+    // internal-ui NFR Design R-12: CATEGORIES moved to the browser-safe shared vocabulary (CN-IU6),
+    // which joins the digest; the server file re-exports it and stays listed.
     expect(listed.filter((p) => p.startsWith("contracts/"))).toEqual([
       "contracts/server/vocabulary/vocabulary.ts",
+      "contracts/shared/library/vocabulary.ts",
     ]);
     const findingsReport = listed.filter((p) => p.startsWith("units/findings-report/"));
     expect(findingsReport).toEqual(

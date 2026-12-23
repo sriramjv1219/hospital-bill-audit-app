@@ -1,0 +1,4 @@
+export function keep(key: string, value: string) {
+  sessionStorage.setItem(key, value);
+  window.sessionStorage.removeItem(key);
+}

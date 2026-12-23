@@ -1,0 +1,2 @@
+import { CHECK_DECLARATIONS } from "@/contracts/server/declarations/checkDeclarations";
+export const c = CHECK_DECLARATIONS;

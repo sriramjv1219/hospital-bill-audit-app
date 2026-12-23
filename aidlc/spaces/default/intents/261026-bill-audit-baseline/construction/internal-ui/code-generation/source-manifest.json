@@ -1,0 +1,595 @@
+{
+  "stage": "code-generation",
+  "unit": "internal-ui",
+  "version": 1,
+  "writes": [
+    {
+      "path": "app/(family)/layout.tsx"
+    },
+    {
+      "path": "app/(family)/page.tsx"
+    },
+    {
+      "path": "app/(family)/progress/page.tsx"
+    },
+    {
+      "path": "app/(family)/report/page.tsx"
+    },
+    {
+      "path": "app/(family)/upload/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/page.tsx"
+    },
+    {
+      "path": "app/internal/api/rules/catalogue-entries/route.ts"
+    },
+    {
+      "path": "app/internal/api/rules/changes/[changeId]/route.ts"
+    },
+    {
+      "path": "app/internal/api/rules/labelling-settings/route.ts"
+    },
+    {
+      "path": "app/internal/api/support-material/route.ts"
+    },
+    {
+      "path": "app/internal/api/test-bills/[testBillId]/label-draft/route.ts"
+    },
+    {
+      "path": "app/internal/api/test-bills/[testBillId]/labelling/route.ts"
+    },
+    {
+      "path": "app/internal/api/test-bills/[testBillId]/labels/route.ts"
+    },
+    {
+      "path": "app/internal/layout.tsx"
+    },
+    {
+      "path": "app/internal/not-found.tsx"
+    },
+    {
+      "path": "app/internal/sign-in/page.tsx"
+    },
+    {
+      "path": "app/layout.tsx"
+    },
+    {
+      "path": "components/ui/alert-dialog.tsx"
+    },
+    {
+      "path": "components/ui/badge.tsx"
+    },
+    {
+      "path": "components/ui/button.tsx"
+    },
+    {
+      "path": "components/ui/card.tsx"
+    },
+    {
+      "path": "components/ui/cn.ts"
+    },
+    {
+      "path": "components/ui/dialog.tsx"
+    },
+    {
+      "path": "components/ui/input.tsx"
+    },
+    {
+      "path": "components/ui/label.tsx"
+    },
+    {
+      "path": "components/ui/table.tsx"
+    },
+    {
+      "path": "components/ui/textarea.tsx"
+    },
+    {
+      "path": "contracts/server/declarations/checkDeclarations.ts"
+    },
+    {
+      "path": "contracts/server/errors/registry.ts"
+    },
+    {
+      "path": "contracts/server/ids/kinds.ts"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts"
+    },
+    {
+      "path": "contracts/server/schemas/primitives.ts"
+    },
+    {
+      "path": "contracts/server/vocabulary/vocabulary.ts"
+    },
+    {
+      "path": "contracts/shared/auth/signInReasons.ts"
+    },
+    {
+      "path": "contracts/shared/format/dateTime.ts"
+    },
+    {
+      "path": "contracts/shared/format/money.ts"
+    },
+    {
+      "path": "contracts/shared/library/analysisSettings.ts"
+    },
+    {
+      "path": "contracts/shared/library/dates.ts"
+    },
+    {
+      "path": "contracts/shared/library/ids.ts"
+    },
+    {
+      "path": "contracts/shared/library/values.ts"
+    },
+    {
+      "path": "contracts/shared/library/vocabulary.ts"
+    },
+    {
+      "path": "contracts/types/errors.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/units.ts"
+    },
+    {
+      "path": "eslint.config.mjs"
+    },
+    {
+      "path": "jest.config.ts"
+    },
+    {
+      "path": "migrations/test-set/0005_label_drafts.sql"
+    },
+    {
+      "path": "openapi/internal-api.json"
+    },
+    {
+      "path": "package-lock.json"
+    },
+    {
+      "path": "package.json"
+    },
+    {
+      "path": "playwright.config.ts"
+    },
+    {
+      "path": "proxy.ts"
+    },
+    {
+      "path": "scripts/internal-ui/check-no-use-cache.mjs"
+    },
+    {
+      "path": "scripts/lib/logic-digest.mjs"
+    },
+    {
+      "path": "scripts/lib/no-use-cache.mjs"
+    },
+    {
+      "path": "scripts/openapi/build.ts"
+    },
+    {
+      "path": "scripts/openapi/internalPaths.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/bolt25Db.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/labelDrafts.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/migrations.test.ts"
+    },
+    {
+      "path": "tests/db/test-set-quality/store.test.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/a11y.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/helpers/pages.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/helpers/session.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/policy.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/privacy.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/records.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/records.ts"
+    },
+    {
+      "path": "tests/e2e/rules-access/staffSignIn.spec.ts"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/allowed.tsx.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/console-call.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/container-from-access.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/danger.tsx.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/global-caches.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/global-indexed-db.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/global-local-storage.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/global-session-storage.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/import-app.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/import-container.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/import-contracts-server.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/import-crypto-random.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/import-other-unit.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/import-pg.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/import-pino.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/import-scripts.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/property-globalthis-local-storage.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/property-window-session-storage.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/shared-app.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/shared-contracts-server.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/shared-server-only.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/shared-unit.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/internal-ui/step-up-store.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/migrations-failing/0005_label_drafts.sql"
+    },
+    {
+      "path": "tests/fixtures/synthetic/test-set-quality/migrations-failing/0006_fails_halfway.sql"
+    },
+    {
+      "path": "tests/unit/bill-analysis/build/scripts.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/errors.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/openapi/openapi.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/shared/format.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/shared/library.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/shared/logicDigestPaths.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/shared/signInReasons.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/access/guardPage.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/access/pageRoles.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/access/routeRoles.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/api/ApiClient.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/api/operationKeys.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/api/useApiData.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/app/pages.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/e2eHelpers.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/eslintConfig.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/parts/parts.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/policy/buildInternalPolicy.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/policy/policyRules.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/proxy/matcher.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/proxy/proxy.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/shell/shell.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/stepup/stepUpStore.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/text/internalCatalogue.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/ui/dialogs.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/ui/plainParts.test.tsx"
+    },
+    {
+      "path": "tests/unit/rules-access/facade/facade.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/boundaryRoles.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/callbackFailure.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/readRoutes.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/routes.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/routes/supportMaterial.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/session/resolveStaffSession.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/store/storeContract.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/drafts/draftStore.memory.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/drafts/drafts.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/model/toLabelEnvelope.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/routes/internalUi.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/store/migrate.mock.test.ts"
+    },
+    {
+      "path": "tests/unit/test-set-quality/store/storeContractDrafts.ts"
+    },
+    {
+      "path": "text/catalogue.ts"
+    },
+    {
+      "path": "text/support-material.md"
+    },
+    {
+      "path": "units/accuracy-runner/runner/testset/snapshot.ts"
+    },
+    {
+      "path": "units/findings-report/format/dateTime.ts"
+    },
+    {
+      "path": "units/findings-report/format/money.ts"
+    },
+    {
+      "path": "units/internal-ui/access/guardDecision.ts"
+    },
+    {
+      "path": "units/internal-ui/access/guardPage.ts"
+    },
+    {
+      "path": "units/internal-ui/access/pageOperations.ts"
+    },
+    {
+      "path": "units/internal-ui/access/pageRoles.ts"
+    },
+    {
+      "path": "units/internal-ui/api/ApiClient.ts"
+    },
+    {
+      "path": "units/internal-ui/api/operationKeys.ts"
+    },
+    {
+      "path": "units/internal-ui/api/useApiData.ts"
+    },
+    {
+      "path": "units/internal-ui/home/HomeView.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/ActionPanel.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/ConfirmDialog.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/DataTable.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/DateTime.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/ErrorSummary.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/Money.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/ReasonField.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/StateBadge.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/StepUpPrompt.tsx"
+    },
+    {
+      "path": "units/internal-ui/parts/Text.tsx"
+    },
+    {
+      "path": "units/internal-ui/policy/buildInternalPolicy.ts"
+    },
+    {
+      "path": "units/internal-ui/policy/policyRules.ts"
+    },
+    {
+      "path": "units/internal-ui/shell/AreaNav.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/GuardFailedPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/GuardedPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/InternalLink.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/InternalShell.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/NoAccessPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/NonceProvider.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/NotFoundView.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/SignInView.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/SignOutButton.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/SkipLink.tsx"
+    },
+    {
+      "path": "units/internal-ui/shell/navItems.ts"
+    },
+    {
+      "path": "units/internal-ui/stepup/stepUpStore.ts"
+    },
+    {
+      "path": "units/rules-access/auth/oidc.ts"
+    },
+    {
+      "path": "units/rules-access/auth/signIn.ts"
+    },
+    {
+      "path": "units/rules-access/index.ts"
+    },
+    {
+      "path": "units/rules-access/model/common.ts"
+    },
+    {
+      "path": "units/rules-access/model/library.ts"
+    },
+    {
+      "path": "units/rules-access/model/values.ts"
+    },
+    {
+      "path": "units/rules-access/routes/boundary.ts"
+    },
+    {
+      "path": "units/rules-access/routes/handlers.ts"
+    },
+    {
+      "path": "units/rules-access/store/memoryStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/pgStore.ts"
+    },
+    {
+      "path": "units/rules-access/store/store.ts"
+    },
+    {
+      "path": "units/test-set-quality/drafts/drafts.ts"
+    },
+    {
+      "path": "units/test-set-quality/index.ts"
+    },
+    {
+      "path": "units/test-set-quality/jobs/quarantineSweep.ts"
+    },
+    {
+      "path": "units/test-set-quality/labels/labels.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/drafts.ts"
+    },
+    {
+      "path": "units/test-set-quality/model/labels.ts"
+    },
+    {
+      "path": "units/test-set-quality/register/register.ts"
+    },
+    {
+      "path": "units/test-set-quality/routes/handlers.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/inMemoryDrafts.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/inMemoryStore.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/pgDrafts.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/pg/pgStore.ts"
+    },
+    {
+      "path": "units/test-set-quality/store/store.ts"
+    },
+    {
+      "path": "units/test-set-quality/telemetry/labels.ts"
+    }
+  ]
+}

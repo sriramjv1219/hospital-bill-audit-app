@@ -1,5 +1,6 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_STAFF_ACCOUNTS } from "./tests/e2e/internal-ui/helpers/pages";
 
 const PORT = 3100;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -26,11 +27,19 @@ export const INTAKE_BASE_URL = BASE_URL;
 /** The request header the tests set as the client address, so each test has its own rate-limit bucket. */
 export const CLIENT_ADDRESS_HEADER = "x-e2e-client-address";
 
-/** The synthetic staff accounts of the skeleton app (invented names and subjects only). */
-const SKELETON_STAFF_ACCOUNTS = JSON.stringify([
-  { displayName: "Synthetic E2E Ops", subject: "synthetic-e2e-ops", roles: ["ops"] },
-  { displayName: "Synthetic E2E Support", subject: "synthetic-e2e-support", roles: ["support"] },
-]);
+/**
+ * The synthetic staff accounts of the skeleton app (invented names and subjects only): ops, support
+ * and, since internal-ui code-generation Step 18 (R-13), Synthetic E2E Admin with ops and
+ * domain-admin. Kept beside the internal-ui page picker that chooses among them.
+ */
+const SKELETON_STAFF_ACCOUNTS = JSON.stringify(E2E_STAFF_ACCOUNTS);
+
+/**
+ * The internal-ui specs that run on one project only (cicd-pipeline section 2), so none runs twice:
+ * the policy, budget, axe, privacy and record checks on desktop, the layout check on phone.
+ */
+const DESKTOP_ONLY = /internal-ui[\\/](policy|pageBudget|a11y|privacy|records)\.spec\.ts$/;
+const PHONE_ONLY = /internal-ui[\\/]layout\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -47,8 +56,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "phone", use: { ...devices["Pixel 7"] } },
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: DESKTOP_ONLY },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: PHONE_ONLY },
   ],
   webServer: [
     {

@@ -15,7 +15,15 @@ export interface VerifiedIdentity {
   readonly subject: string;
   /** True only when the signature, issuer, audience, nonce, `amr` and `auth_time` checks all passed. */
   readonly strongSignIn: boolean;
+  /**
+   * False when the token's `amr` named no second factor (internal-ui W2 step 2; CN-IU11), so the
+   * sign-in page can say the second step is needed. Absent is treated as unknown.
+   */
+  readonly secondFactorUsed?: boolean;
 }
+
+/** The refusal reason of a known, active account that skipped its second factor (CN-IU11). */
+export const SECOND_STEP_REASON = "the second factor was not used";
 
 /** What a successful sign-in answers; `cookie` is the sealed `hbc_staff` value and never leaves the route. */
 export interface SignedIn {
@@ -55,7 +63,8 @@ export class SignInCore {
     const account = found.value;
     if (!identity.strongSignIn || !account || !account.active) {
       await this.recordRefusal(account?.staffId, options.clientAddress);
-      return fail("NOT_SIGNED_IN", "the sign-in was refused");
+      const secondStep = account?.active === true && identity.secondFactorUsed === false;
+      return fail("NOT_SIGNED_IN", secondStep ? SECOND_STEP_REASON : "the sign-in was refused");
     }
     const staffSessionId = this.sessions.newSessionId();
     const logged = await this.writer.write({

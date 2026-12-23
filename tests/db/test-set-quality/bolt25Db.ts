@@ -81,7 +81,8 @@ export async function dbHarness(
 
 /** Empties every test-set table (admin), between tests. */
 export async function truncateAll(db: TsTestDatabase): Promise<void> {
-  await db.admin().query(`TRUNCATE test_set.ts_reconciliation, test_set.ts_label,
+  await db.admin()
+    .query(`TRUNCATE test_set.ts_label_draft, test_set.ts_reconciliation, test_set.ts_label,
     test_set.ts_upload_session, test_set.ts_bill_file, test_set.ts_answer_key,
     test_set.ts_test_bill, test_set.ts_consent, test_set.ts_residency_decision,
     test_set.ts_deletion_event, test_set.ts_withdrawal, test_set.ts_file_deletion_pending,

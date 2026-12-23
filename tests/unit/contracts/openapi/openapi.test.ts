@@ -54,7 +54,8 @@ describe("OpenAPI generation", () => {
       for (const item of Object.values(doc.paths as Json)) {
         for (const operation of Object.values(item as Json) as Json[]) {
           const statuses = Object.keys(operation.responses);
-          expect(statuses).toContain("500");
+          // A navigation route that redirects every failure (CN-IU11) documents a 303 instead.
+          expect(statuses.includes("500") || statuses.includes("303")).toBe(true);
           for (const status of statuses.filter((s) => Number(s) >= 400)) {
             expect(operation.responses[status].content["application/json"].schema).toEqual({
               $ref: "#/components/schemas/Error",

@@ -3,4 +3,5 @@ import { TEST_SET_ROUTES } from "@/units/test-set-quality/routes/handlers";
 
 const route = TEST_SET_ROUTES["/test-bills/{testBillId}/labels"];
 
+export const GET = route.GET;
 export const POST = route.POST;

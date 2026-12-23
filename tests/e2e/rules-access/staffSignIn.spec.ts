@@ -62,9 +62,38 @@ test("a sign-in with a second factor is allowed and the access is logged", async
   );
 });
 
-test("a sign-in without a second factor is refused", async ({ page }) => {
+test("a sign-in without a second factor is refused and lands on sign-in with second-step", async ({
+  page,
+}) => {
   const answer = await signIn(page, OPS, ["pwd"]);
-  expect(answer?.status()).toBe(401);
+  // The callback answers 303 to the sign-in page (CN-IU11); the browser follows it.
+  expect(answer?.status()).toBe(200);
+  const landed = new URL(page.url());
+  expect(landed.pathname).toBe("/internal/sign-in");
+  expect(landed.search).toBe("?reason=second-step");
+  await expect(page.getByTestId("sign-in").getByRole("alert")).toHaveText(
+    "This account needs the second step to sign in.",
+  );
+  expect((await page.context().cookies()).some((c) => c.name === "hbc_staff")).toBe(false);
+});
+
+test("a failed callback answers 303 to sign-in with no body and no session (CN-IU11)", async ({
+  page,
+}) => {
+  const query = `?error=access_denied&error_description=${encodeURIComponent(
+    "synthetic-person@example.test",
+  )}&state=synthetic-state`;
+  const raw = await page.request.get(`/internal/api/auth/callback${query}`, { maxRedirects: 0 });
+  expect(raw.status()).toBe(303);
+  expect(raw.headers()["location"]).toBe("/internal/sign-in?reason=failed");
+  expect(raw.headers()["cache-control"]).toBe("no-store");
+  expect(await raw.text()).toBe("");
+  await page.goto(`/internal/api/auth/callback${query}`);
+  expect(new URL(page.url()).search).toBe("?reason=failed");
+  await expect(page.getByTestId("sign-in").getByRole("alert")).toHaveText(
+    "We couldn't sign you in. Check your details and try again.",
+  );
+  expect(await page.content()).not.toContain("synthetic-person");
   expect((await page.context().cookies()).some((c) => c.name === "hbc_staff")).toBe(false);
 });
 

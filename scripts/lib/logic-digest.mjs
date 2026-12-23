@@ -32,6 +32,9 @@ export const LOGIC_PATHS = [
   "units/findings-report/build/lineIndex.ts",
   "units/findings-report/classifier",
   "contracts/server/vocabulary/vocabulary.ts",
+  // CATEGORIES moved here with change note CN-IU6 (internal-ui NFR Design R-12); the server file
+  // above re-exports it and stays listed.
+  "contracts/shared/library/vocabulary.ts",
 ];
 
 const SOURCE = /\.(ts|tsx|mjs|js|json)$/;

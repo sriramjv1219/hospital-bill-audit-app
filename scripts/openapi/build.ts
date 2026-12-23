@@ -244,6 +244,7 @@ export function buildFamilyApi(): Json {
 }
 
 function internalOperation(route: InternalRoute): Json {
+  if (route.failureRedirect) return redirectingOperation(route, route.failureRedirect);
   const codes: ErrorCode[] = ["VALIDATION_FAILED", "STORE_UNAVAILABLE", "INTERNAL"];
   if (route.changesState) codes.push("ORIGIN_REJECTED");
   if (!route.public) codes.push("NOT_SIGNED_IN", "ROLE_DENIED");
@@ -251,7 +252,7 @@ function internalOperation(route: InternalRoute): Json {
   const operation: Json = { summary: route.summary };
   if (route.public) operation.security = [];
   if (route.roles) operation["x-roles"] = [...route.roles];
-  const parameters = pathParameters(route.params);
+  const parameters = [...pathParameters(route.params), ...queryParameters(route.query)];
   if (parameters.length > 0) operation.parameters = parameters;
   if (route.body) {
     operation.requestBody = {
@@ -268,6 +269,27 @@ function internalOperation(route: InternalRoute): Json {
   operation.responses = {
     [String(route.success.status)]: { description: route.success.description },
     ...errorResponses(codes),
+  };
+  return operation;
+}
+
+/**
+ * A navigation route that answers every failure with a redirect (CN-IU11): its success and the
+ * failure redirect, no JSON error responses.
+ */
+function redirectingOperation(
+  route: InternalRoute,
+  redirect: NonNullable<InternalRoute["failureRedirect"]>,
+): Json {
+  const operation: Json = { summary: route.summary };
+  if (route.public) operation.security = [];
+  if (route.roles) operation["x-roles"] = [...route.roles];
+  operation.responses = {
+    [String(route.success.status)]: { description: route.success.description },
+    [String(redirect.status)]: {
+      description: redirect.description,
+      headers: { Location: { schema: { type: "string" } } },
+    },
   };
   return operation;
 }

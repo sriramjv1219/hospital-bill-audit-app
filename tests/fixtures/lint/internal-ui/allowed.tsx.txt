@@ -1,0 +1,21 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { z } from "zod";
+import { formatRupees } from "@/contracts/shared/format/money";
+import { calendarDate } from "@/contracts/shared/library/dates";
+import type { ErrorCode } from "@/contracts/types/errors";
+import { lookupText } from "@/text/catalogue";
+import { cn } from "@/components/ui/cn";
+import { ApiClient } from "@/units/internal-ui/api/apiClient";
+
+export function Allowed({ code }: { code: ErrorCode }) {
+  const [value] = useState(formatRupees(100));
+  const ok = z.string().safeParse(value).success && calendarDate.safeParse("2026-01-01").success;
+  return (
+    <Link href="/internal" prefetch={false} className={cn("a", ok && "b")} data-code={code}>
+      {String(lookupText)}
+      {String(ApiClient)}
+    </Link>
+  );
+}

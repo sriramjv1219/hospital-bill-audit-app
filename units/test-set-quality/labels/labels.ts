@@ -87,7 +87,7 @@ function filled(label: LabelRecord): FilledLabel {
 }
 
 /** A real bill in the set, or the refusal BR4.1 and BR2.4 give. */
-function usableBill(bill: TestBillRecord | undefined): Result<TestBillRecord> {
+export function usableBill(bill: TestBillRecord | undefined): Result<TestBillRecord> {
   if (!bill) return fail("NOT_FOUND", "no such test bill");
   if (bill.source === "synthetic")
     return fail("VALIDATION_FAILED", "a synthetic bill uses its answer key");
@@ -239,7 +239,13 @@ export function submitLabels(deps: LabelDeps, raw: unknown): Promise<Result<void
         submittedAt: instantOf(deps.clock),
         frozen: false,
       });
-      if (existing.some((l) => l.labeller !== i.staffId)) await tx.freezeLabels(i.testBillId);
+      // CN-IU3 (BR4.3): the submission deletes the labeller's draft, and the freeze every draft of
+      // the bill, in this same transaction.
+      await tx.deleteLabelDrafts(i.testBillId, i.staffId);
+      if (existing.some((l) => l.labeller !== i.staffId)) {
+        await tx.freezeLabels(i.testBillId);
+        await tx.deleteLabelDrafts(i.testBillId);
+      }
       return okVoid();
     });
     if (answer.ok) log("test-set.labels-submitted", { count: 1, testBillId: i.testBillId });

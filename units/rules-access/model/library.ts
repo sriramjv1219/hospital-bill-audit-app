@@ -13,20 +13,8 @@ import { ItemTypeSchema } from "@/units/rules-access/model/common";
 /** The label of a pinned snapshot: `<number>.<yyyy-mm-dd>` (BR5.2), for example `14.2026-04-01`. */
 export const LibraryLabel = z.string().regex(/^[1-9][0-9]{0,8}\.\d{4}-\d{2}-\d{2}$/);
 
-/** The five provenance fields every revision carries (BR1.1); `version` is the revision itself. */
-export const Provenance = z
-  .strictObject({
-    source: z.string().min(1).max(500),
-    effectiveFrom: calendarDate,
-    owner: ids.StaffId,
-    reviewDate: calendarDate,
-  })
-  .refine((p) => p.reviewDate >= p.effectiveFrom, {
-    message: "reviewDate is before effectiveFrom (BR1.3)",
-    path: ["reviewDate"],
-  });
-/** Provenance fields. */
-export type Provenance = z.output<typeof Provenance>;
+/** The five provenance fields every revision carries (BR1.1); defined in `contracts/shared/library/values.ts` (CN-IU6). */
+export { Provenance } from "@/contracts/shared/library/values";
 
 /** One stored, immutable revision of one library item (BR1.4). */
 export const StoredRevision = z.strictObject({

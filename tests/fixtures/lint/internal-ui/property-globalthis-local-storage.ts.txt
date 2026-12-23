@@ -1,0 +1,1 @@
+export const c = () => globalThis.localStorage.getItem("k");

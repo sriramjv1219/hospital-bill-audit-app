@@ -6,7 +6,7 @@ import { publishChange } from "@/units/rules-access/library/publish";
 import { ORDINARY_EDIT_RULES } from "@/units/rules-access/model/editValidation";
 import { RuleChange } from "@/units/rules-access/model/library";
 import type { LockLimits, RulesAccessStore } from "@/units/rules-access/store/store";
-import { BUILDER, NOW, applyEdits, labellingAdd, refAdd } from "../helpers";
+import { BUILDER, NOW, applyEdits, labellingAdd, refAdd, refReplace } from "../helpers";
 
 /** What a contract run needs from its host: a fresh store with these lock limits, and its clean-up. */
 export interface StoreHarness {
@@ -274,6 +274,70 @@ export function describeStoreContract(name: string, factory: StoreFactory): void
       const second = await store.listLatest({ itemType: "reference-item", limit: 3, after: next });
       expect(second.ok && second.value.rows.map((r) => r.itemKey)).toEqual(["gst-rate/d"]);
       expect(second.ok && second.value.next).toBeUndefined();
+    });
+
+    it("filters the latest revisions by key prefix inside the query, with paging (CN-IU8)", async () => {
+      await open();
+      const made = await applyEdits(store, [
+        refAdd("irdai-list-ii", "a", { name: "Synthetic a" }),
+        refAdd("irdai-list-ii", "b", { name: "Synthetic b" }),
+        refAdd("irdai-list-ii", "c", { name: "Synthetic c" }),
+        refAdd("irdai-list-iii", "a", { name: "Synthetic iii" }),
+      ]);
+      expect(made.published.ok).toBe(true);
+      const first = await store.listLatest({
+        itemType: "reference-item",
+        limit: 2,
+        keyPrefix: "irdai-list-ii/",
+      });
+      expect(first.ok && first.value.rows.map((r) => r.itemKey)).toEqual([
+        "irdai-list-ii/a",
+        "irdai-list-ii/b",
+      ]);
+      const next = first.ok ? first.value.next : undefined;
+      const second = await store.listLatest({
+        itemType: "reference-item",
+        limit: 2,
+        after: next,
+        keyPrefix: "irdai-list-ii/",
+      });
+      expect(second.ok && second.value.rows.map((r) => r.itemKey)).toEqual(["irdai-list-ii/c"]);
+      expect(second.ok && second.value.next).toBeUndefined();
+      // A prefix is matched literally: `%` and `_` are not patterns.
+      for (const keyPrefix of ["irdai%", "irdai_list"]) {
+        const literal = await store.listLatest({
+          itemType: "reference-item",
+          limit: 10,
+          keyPrefix,
+        });
+        expect(literal.ok && literal.value.rows).toEqual([]);
+      }
+    });
+
+    it("reads revisions by exact number; a missing one is absent (CN-IU4)", async () => {
+      await open();
+      await applyEdits(store, [refAdd("gst-rate", "a", { rate: 0.1 })]);
+      await applyEdits(store, [refReplace("gst-rate", "a", 1, { rate: 0.2 })]);
+      const found = await store.revisionsByNumber([
+        { itemType: "reference-item", itemKey: "gst-rate/a", revision: 1 },
+        { itemType: "reference-item", itemKey: "gst-rate/a", revision: 2 },
+        { itemType: "reference-item", itemKey: "gst-rate/a", revision: 3 },
+        { itemType: "reference-item", itemKey: "gst-rate/none", revision: 1 },
+      ]);
+      expect(found.ok).toBe(true);
+      if (!found.ok) return;
+      expect([...found.value.keys()].sort()).toEqual([
+        "reference-item|gst-rate/a|1",
+        "reference-item|gst-rate/a|2",
+      ]);
+      expect(found.value.get("reference-item|gst-rate/a|1")?.value).toEqual({
+        value: { rate: 0.1 },
+      });
+      expect(found.value.get("reference-item|gst-rate/a|2")?.value).toEqual({
+        value: { rate: 0.2 },
+      });
+      const none = await store.revisionsByNumber([]);
+      expect(none.ok && none.value.size).toBe(0);
     });
 
     it("lets one writer at a time: a second writer waits, then answers LIBRARY_BUSY (NFR3.4)", async () => {

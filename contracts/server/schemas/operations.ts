@@ -14,6 +14,7 @@ import {
 import {
   ACCESS_LOG_ACTIONS,
   ACCESS_LOG_TARGET_TYPES,
+  REFERENCE_LISTS,
   STAFF_ROLES,
 } from "@/contracts/server/vocabulary/vocabulary";
 import {
@@ -47,6 +48,8 @@ import {
   CELL_TEXT_MAX,
   COVERAGE_LABEL_PATTERN,
   TEST_BILL_FORMATS,
+  TEST_BILL_SOURCES,
+  TEST_BILL_STATES,
   qualityFitsFormat,
 } from "@/contracts/server/vocabulary/testSet";
 
@@ -624,6 +627,13 @@ export const SignInInput = z.strictObject({
     strongSignIn: z.boolean(),
   }),
 });
+/**
+ * Input schema of `resolveStaffSession` (C13 additive, change note CN-IU1): the `hbc_staff` cookie
+ * value, absent when the browser sent none. Used only by internal-ui's page guard (W1).
+ */
+export const ResolveStaffSessionInput = z.strictObject({
+  staffCookie: z.string().min(1).max(1024).optional(),
+});
 /** Input schema of `signOut` (C13; BR9.2). */
 export const SignOutInput = z.strictObject({ staffSessionId: ids.StaffSessionId });
 /** Input schema of `requireRole` (C13 rules-access); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
@@ -681,6 +691,26 @@ export const ListInput = z.strictObject({
   after: z.string().min(1).max(200).optional(),
   limit: z.int().min(1).max(200).optional(),
 });
+/**
+ * Input of `listItems` (C13; change note CN-IU8): the list input, plus an optional reference list
+ * to show; an unknown list is `VALIDATION_FAILED`.
+ */
+export const ListItemsInput = ListInput.extend({ list: z.enum(REFERENCE_LISTS).optional() });
+/**
+ * Input of `readChange` (C13 additive, change note CN-IU4): one change and a page of at most 200 of
+ * its edits; `after` is the position of the last edit of the previous page.
+ */
+export const ReadChangeInput = z.strictObject({
+  staffId: ids.StaffId,
+  changeId: ids.ChangeId,
+  after: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,4})$/)
+    .optional(),
+  limit: z.int().min(1).max(200).optional(),
+});
+/** Input of `readLabellingSettings` (C13 additive, change note CN-IU5). */
+export const ReadLabellingSettingsInput = z.strictObject({ staffId: ids.StaffId });
 /** Input of the account operations that name an account (BR9.4). */
 export const AccountRefInput = z.strictObject({
   staffId: ids.StaffId,
@@ -934,11 +964,47 @@ export const TestBillRefInput = z.strictObject({
   testBillId: ids.TestBillId,
 });
 
-/** Input of the C14 list of test bills: a page of at most 200 rows, by keyset. */
+/** The largest label draft: 2 MiB of JSON, measured as UTF-8 bytes (CN-IU3; BR4.2). */
+export const LABEL_DRAFT_MAX_BYTES = 2_097_152;
+
+/**
+ * A label draft (CN-IU3; BR4.2): a work in progress, so a loose shape. The label envelope's three
+ * parts are each optional and their contents are not checked; the strict envelope applies only at
+ * `submitLabels`. The JSON is at most LABEL_DRAFT_MAX_BYTES, checked by the unit (DRAFT_TOO_LARGE).
+ */
+export const LabelDraft = z.strictObject({
+  schemaVersion: z.literal(1).optional(),
+  labelledBill: z.record(z.string(), z.unknown()).optional(),
+  pageLines: z.array(z.unknown()).max(1000).optional(),
+  issueLabels: z.array(z.unknown()).max(64).optional(),
+});
+
+/**
+ * Input of `saveLabelDraft` (C14 additive; CN-IU3). `revision` is the one the page last read: `0`
+ * creates only, `n` replaces revision `n` only (DRAFT_STALE otherwise). `staffSessionId` keeps the
+ * once-per-session access-log marker (NFR8.3 (4)); the route sets it, a body may not.
+ */
+export const SaveLabelDraftInput = z.strictObject({
+  staffId: ids.StaffId,
+  staffSessionId: ids.StaffSessionId,
+  testBillId: ids.TestBillId,
+  revision: z.int().min(0).max(1_000_000_000),
+  draft: LabelDraft,
+});
+
+/**
+ * Input of the C14 list of test bills: a page of at most 200 rows, by keyset. The filters (internal-ui
+ * CN-IU7, additive) are applied in the store's query: `state`, `source`, `realOnly` (consented and
+ * beta bills only) and `ownLabel` (whether the caller has submitted a label of the bill).
+ */
 export const ListTestBillsInput = z.strictObject({
   staffId: ids.StaffId,
   after: ids.TestBillId.optional(),
   limit: z.int().min(1).max(200).optional(),
+  state: z.enum(TEST_BILL_STATES).optional(),
+  source: z.enum(TEST_BILL_SOURCES).optional(),
+  realOnly: z.boolean().optional(),
+  ownLabel: z.enum(["missing", "submitted"]).optional(),
 });
 
 /** Input of `readPage` (C14 additive): one redacted page's picture, by page number. */

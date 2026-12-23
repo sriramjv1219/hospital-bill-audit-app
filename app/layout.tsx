@@ -8,20 +8,15 @@ export const metadata: Metadata = {
   description: t("app.skeleton-note"),
 };
 
+/*
+ * The root layout: the document, the stylesheet and the metadata only (internal-ui code-generation
+ * Step 12; R-14). The family header and main column are in `app/(family)/layout.tsx`; the internal
+ * tools have their own shell under `app/internal/`.
+ */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="flex min-h-full flex-col">
-        <header className="bg-background px-4 py-3 shadow-sm">
-          <p className="mx-auto max-w-2xl text-lg font-semibold">{t("app.title")}</p>
-          <p className="mx-auto max-w-2xl text-sm text-muted-foreground">
-            {t("app.skeleton-note")}
-          </p>
-        </header>
-        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 py-6">
-          {children}
-        </main>
-      </body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

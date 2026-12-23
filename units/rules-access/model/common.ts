@@ -28,12 +28,8 @@ export function listNameOf(itemType: ItemType, itemKey: string): string {
   return "labelling";
 }
 
-/** Splits a reference-item target key `list/key`; `undefined` when it has no list part. */
-export function splitReferenceKey(targetKey: string): { list: string; key: string } | undefined {
-  const index = targetKey.indexOf("/");
-  if (index <= 0 || index === targetKey.length - 1) return undefined;
-  return { list: targetKey.slice(0, index), key: targetKey.slice(index + 1) };
-}
+/** Splits a reference-item target key `list/key`; defined in `contracts/shared/library/values.ts` (CN-IU6). */
+export { splitReferenceKey } from "@/contracts/shared/library/values";
 
 /** `type|key`, the map key used for per-item lookups. */
 export function itemRef(itemType: ItemType, itemKey: string): string {

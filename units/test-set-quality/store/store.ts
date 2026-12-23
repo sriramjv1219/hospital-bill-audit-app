@@ -5,10 +5,11 @@ import type {
   ContributorConsentId,
   ExportId,
   PromotionId,
+  StaffId,
   TestBillId,
   UploadId,
 } from "@/contracts/types/ids";
-import type { TestBillState } from "@/contracts/server/vocabulary/testSet";
+import type { TestBillSource, TestBillState } from "@/contracts/server/vocabulary/testSet";
 import type { TestSetRole } from "@/units/test-set-quality/config";
 import type {
   AnswerKeyRecord,
@@ -26,6 +27,7 @@ import type {
   UploadSessionRecord,
   WithdrawalRecord,
 } from "@/units/test-set-quality/model/entities";
+import type { LabelDraftRecord } from "@/units/test-set-quality/model/drafts";
 import type { SweepFacts } from "@/units/test-set-quality/model/sweep";
 import type {
   AccuracyExportRecord,
@@ -86,6 +88,15 @@ export interface NamedIds {
   readonly exportIds: readonly string[];
 }
 
+/** The test-bill list filters, applied in the store's query (internal-ui CN-IU7). */
+export interface BillListFilter {
+  readonly state?: TestBillState;
+  /** Only bills of these sources; an empty list matches none. */
+  readonly sources?: readonly TestBillSource[];
+  /** Whether `labeller` has (`submitted`) or has not (`missing`) submitted a label of the bill. */
+  readonly ownLabel?: { readonly labeller: StaffId; readonly is: "missing" | "submitted" };
+}
+
 /** The reads and writes of one transaction (Bolt 24 and Bolt 25 operations). */
 export interface TestSetTx {
   // Residency decision (BR10)
@@ -107,8 +118,12 @@ export interface TestSetTx {
   updateBill(bill: TestBillRecord): Promise<void>;
   /** Deletes the bill and, with it, its files, answer key, uploads, labels and reconciliation rows. */
   deleteBill(id: TestBillId): Promise<void>;
-  /** A page of bills by ID, after `after`. */
-  listBills(after: TestBillId | undefined, limit: number): Promise<TestBillRecord[]>;
+  /** A page of bills by ID, after `after`; with `filter`, only the bills it names (CN-IU7). */
+  listBills(
+    after: TestBillId | undefined,
+    limit: number,
+    filter?: BillListFilter,
+  ): Promise<TestBillRecord[]>;
   /** Every in-set bill, for the coverage report (BR9.6). */
   inSetBills(): Promise<TestBillRecord[]>;
   insertAnswerKey(key: AnswerKeyRecord): Promise<void>;
@@ -137,6 +152,32 @@ export interface TestSetTx {
   reconciliation(id: TestBillId): Promise<ReconciliationRecord | undefined>;
   /** Refused `ALREADY_RECONCILED` when the bill already has one (BR5.3). */
   insertReconciliation(reconciliation: ReconciliationRecord): Promise<void>;
+
+  // Label drafts (internal-ui CN-IU3; BR4.2, BR4.3). Deleted with the bill (`deleteBill`) and with
+  // its content (`deleteBillContent`); the unit deletes them on submission and on the freeze.
+  /** The labeller's draft of the bill, if any. */
+  labelDraft(testBillId: TestBillId, labeller: StaffId): Promise<LabelDraftRecord | undefined>;
+  /** A create-only save: refused `DRAFT_STALE` when the labeller already has a draft of the bill. */
+  insertLabelDraft(draft: LabelDraftRecord): Promise<void>;
+  /**
+   * Replaces the draft only while it is at `expectedRevision`; answers false (nothing changed) when
+   * it is not, or is gone.
+   */
+  updateLabelDraft(draft: LabelDraftRecord, expectedRevision: number): Promise<boolean>;
+  /** Deletes the labeller's draft of the bill, or every draft of the bill; answers how many. */
+  deleteLabelDrafts(testBillId: TestBillId, labeller?: StaffId): Promise<number>;
+  /** The sweep (job role): deletes every draft last saved at or before `instant`; answers how many. */
+  deleteLabelDraftsSavedBefore(instant: string): Promise<number>;
+  /**
+   * Per bill, whether `labeller` and whether anyone else has submitted a label (CN-IU7); a bill with
+   * no label is absent.
+   */
+  labelStatus(
+    testBillIds: readonly TestBillId[],
+    labeller: StaffId,
+  ): Promise<
+    ReadonlyMap<string, { readonly ownSubmitted: boolean; readonly otherSubmitted: boolean }>
+  >;
 
   // Deletion events: insert-only, never deleted (BR2.3, BR11.6)
   insertDeletionEvent(event: DeletionEventRecord): Promise<void>;

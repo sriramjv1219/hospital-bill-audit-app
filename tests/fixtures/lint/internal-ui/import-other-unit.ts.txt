@@ -1,0 +1,2 @@
+import { createStore } from "@/units/rules-access/store/memory";
+export const c = createStore;

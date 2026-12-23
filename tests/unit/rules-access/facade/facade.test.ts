@@ -50,6 +50,8 @@ const implemented = [
   // test-set-quality Bolt 26 (CN-43, CN-44):
   "promotionBasis",
   "checkAccess",
+  // internal-ui (CN-IU1):
+  "resolveStaffSession",
 ];
 /** Every operation is built: none answers NOT_IMPLEMENTED any more (plan Step 26). */
 const later: string[] = [];
