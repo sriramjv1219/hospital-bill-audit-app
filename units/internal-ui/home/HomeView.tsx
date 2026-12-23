@@ -1,5 +1,5 @@
 import type { StaffRole } from "@/contracts/types/interfaces/units";
-import { InternalLink } from "@/units/internal-ui/shell/InternalLink";
+import { InternalLink, LIST_LINK } from "@/units/internal-ui/shell/InternalLink";
 import { visibleAreas } from "@/units/internal-ui/shell/navItems";
 import { t } from "@/text/catalogue";
 
@@ -28,7 +28,7 @@ export function HomeView({
           <ul className="flex flex-col gap-1">
             {a.items.map((item) => (
               <li key={item.path}>
-                <InternalLink href={item.path} prefetch={item.prefetch}>
+                <InternalLink href={item.path} prefetch={item.prefetch} className={LIST_LINK}>
                   {t(item.text)}
                 </InternalLink>
               </li>

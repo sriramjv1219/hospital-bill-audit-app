@@ -33,6 +33,7 @@ export function ActionPanel({
   testId = "action-panel",
   beforeSend,
   onRefused,
+  refusalText,
   children,
 }: {
   readonly label: string;
@@ -52,6 +53,8 @@ export function ActionPanel({
   readonly beforeSend?: () => boolean;
   /** Told of every refusal, so a page can mark the fields its problems name. */
   readonly onRefused?: (error: CallFailure) => void;
+  /** The page's own words for a refusal whose catalogue text would mislead here. */
+  readonly refusalText?: (error: CallFailure) => string | undefined;
   readonly children?: ReactNode;
 }) {
   const [doneLine, setDoneLine] = useState<string | undefined>(undefined);
@@ -85,7 +88,7 @@ export function ActionPanel({
       {refused && refused.kind === "step-up" ? (
         <StepUpPrompt onConfirm={() => onStepUp(refused.stepUpAddress)} />
       ) : (
-        <ErrorSummary error={refused} />
+        <ErrorSummary error={refused} {...(refusalText ? { text: refusalText } : {})} />
       )}
       {notice && state.kind !== "done" ? (
         <p role="status" data-testid="action-notice">

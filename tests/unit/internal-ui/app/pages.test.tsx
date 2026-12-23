@@ -407,6 +407,94 @@ describe("Group 3 test-set pages", () => {
   });
 });
 
+describe("Group 4 quality, admin and support pages", () => {
+  const staff = {
+    displayName: "Synthetic Admin",
+    roles: ["ops", "domain-admin"],
+    staffId: "stf_SyntheticFounderOwn002",
+  };
+  const RUN = { runId: "arn_EEEEEEEEEEEEEEEEEEEEEE" };
+  const cases: [
+    string,
+    () => Promise<{ default: (props: never) => Promise<ReactNode> }>,
+    string,
+    Record<string, string> | undefined,
+    string,
+  ][] = [
+    [
+      "run",
+      () => import("@/app/internal/(tools)/quality/runs/[runId]/page"),
+      "/internal/quality/runs/{runId}",
+      RUN,
+      "run-page",
+    ],
+    [
+      "dashboard",
+      () => import("@/app/internal/(tools)/quality/dashboard/page"),
+      "/internal/quality/dashboard",
+      undefined,
+      "dashboard-page",
+    ],
+    [
+      "exports",
+      () => import("@/app/internal/(tools)/quality/exports/page"),
+      "/internal/quality/exports",
+      undefined,
+      "export-page",
+    ],
+    [
+      "accounts",
+      () => import("@/app/internal/(tools)/admin/accounts/page"),
+      "/internal/admin/accounts",
+      undefined,
+      "accounts-page",
+    ],
+    [
+      "access log",
+      () => import("@/app/internal/(tools)/admin/access-log/page"),
+      "/internal/admin/access-log",
+      undefined,
+      "access-log-page",
+    ],
+    [
+      "residency",
+      () => import("@/app/internal/(tools)/admin/residency/page"),
+      "/internal/admin/residency",
+      undefined,
+      "residency-page",
+    ],
+    [
+      "support",
+      () => import("@/app/internal/(tools)/support/page"),
+      "/internal/support",
+      undefined,
+      "support-page",
+    ],
+  ];
+
+  it.each(cases)(
+    "guards the %s page and draws it",
+    async (_name, load, pattern, params, testId) => {
+      guardPage.mockReset();
+      guardPage.mockResolvedValue({ kind: "allowed", staff });
+      const { default: Page } = await load();
+      const props = (params ? { params: Promise.resolve(params) } : {}) as never;
+      render(await Page(props));
+      if (params) expect(guardPage).toHaveBeenCalledWith(pattern, params);
+      else expect(guardPage).toHaveBeenCalledWith(pattern);
+      expect(screen.getByTestId(testId)).toBeInTheDocument();
+    },
+  );
+
+  it("draws No access instead of an admin page for support", async () => {
+    guardPage.mockResolvedValue({ kind: "no-access", staff: { ...staff, roles: ["support"] } });
+    const { default: Page } = await import("@/app/internal/(tools)/admin/accounts/page");
+    render(await Page());
+    expect(screen.queryByTestId("accounts-page")).not.toBeInTheDocument();
+    expect(screen.getByTestId("no-access")).toBeInTheDocument();
+  });
+});
+
 describe("family layout", () => {
   it("keeps the family header and main column", async () => {
     const { default: FamilyLayout } = await import("@/app/(family)/layout");

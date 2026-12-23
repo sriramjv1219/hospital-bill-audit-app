@@ -42,7 +42,10 @@ function Facts({ row }: { readonly row: BillRow }) {
     ],
   ];
   return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2" data-testid="bill-facts">
+    <dl
+      className="grid grid-cols-1 sm:grid-cols-[max-content_1fr] gap-x-6 gap-y-2"
+      data-testid="bill-facts"
+    >
       {facts.map(([term, value]) => (
         <div key={term} className="contents">
           <dt className="font-medium">{term}</dt>

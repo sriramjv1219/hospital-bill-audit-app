@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
  */
 export function Table({ className, ...rest }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div data-slot="table-container" className="w-full overflow-x-auto" tabIndex={0}>
+    <div data-slot="table-container" className="w-full overflow-x-auto wrap-normal" tabIndex={0}>
       <table data-slot="table" className={cn("w-full text-left text-sm", className)} {...rest} />
     </div>
   );

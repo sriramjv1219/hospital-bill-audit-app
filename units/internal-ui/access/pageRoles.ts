@@ -65,33 +65,11 @@ export const INTERNAL_PAGE_ROLES: Readonly<Record<string, readonly StaffRole[]>>
   "/internal/support": ALL_STAFF_ROLES,
 });
 
-/** The pages built in Group 2 (code-generation Steps 20 to 27): the rule library and quality pages. */
-const GROUP_2_PAGES: ReadonlySet<string> = new Set([
-  "/internal/rules/checks",
-  "/internal/rules/checks/{checkId}",
-  "/internal/rules/reference-items",
-  "/internal/rules/catalogue",
-  "/internal/rules/labelling-settings",
-  "/internal/rules/changes",
-  "/internal/rules/changes/{changeId}",
-  "/internal/rules/overdue",
-  "/internal/rules/tools",
-  "/internal/quality/runs",
-  "/internal/quality/promotions",
-  "/internal/quality/promote/{checkId}",
-]);
-
-/** The pages built in Group 3 (code-generation Steps 31 to 39): the test-set pages. */
-const GROUP_3_PAGES: ReadonlySet<string> = new Set(
-  Object.keys(INTERNAL_PAGE_ROLES).filter((p) => p.startsWith("/internal/test-set/")),
-);
-
-/** The pages under `app/internal/` not built yet (Groups 1 to 3 built; Step 47 empties it). */
-export const PAGES_NOT_BUILT: ReadonlySet<string> = new Set(
-  Object.keys(INTERNAL_PAGE_ROLES).filter(
-    (p) => p !== SIGN_IN_PAGE && p !== HOME_PAGE && !GROUP_2_PAGES.has(p) && !GROUP_3_PAGES.has(p),
-  ),
-);
+/**
+ * The pages under `app/internal/` not built yet: none since Group 4 (code-generation Step 47). A
+ * test fails if it is not empty, so the per-page checks cover every page in the table.
+ */
+export const PAGES_NOT_BUILT: ReadonlySet<string> = new Set<string>();
 
 /** The route pattern a concrete internal path is a page of, or undefined. */
 export function pagePatternOf(path: string): string | undefined {

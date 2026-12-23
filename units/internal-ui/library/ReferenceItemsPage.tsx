@@ -94,7 +94,7 @@ export function ReferenceItemsPage({
             setList(e.target.value);
             setEditing({ kind: "none" });
           }}
-          className="min-h-11 max-w-sm rounded-lg border border-border-input bg-background px-3"
+          className="min-h-11 w-full max-w-sm rounded-lg border border-border-input bg-background px-3"
         >
           {REFERENCE_LISTS.map((name) => (
             <option key={name} value={name}>

@@ -33,7 +33,7 @@ import { hasText, t } from "@/text/catalogue";
  * the filtered rows. Links to a bill are never prefetched (BR1.6).
  */
 const SELECT =
-  "min-h-11 max-w-sm rounded-lg border border-border-input bg-background px-3 text-foreground";
+  "min-h-11 w-full max-w-sm rounded-lg border border-border-input bg-background px-3 text-foreground";
 
 /** The words of a state, for the filter. */
 export function stateText(state: string): string {
@@ -72,7 +72,7 @@ export function TestBillListPage({
     <section className="flex flex-col gap-4" data-testid="test-bill-list">
       <h1 className="text-2xl font-semibold">{t("internal.bills.heading")}</h1>
       <div className="flex flex-wrap gap-4" role="group" aria-label={t("internal.bills.filters")}>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 max-w-full flex-col gap-1">
           <label htmlFor={stateId} className="font-medium">
             {t("internal.field.state")}
           </label>
@@ -90,7 +90,7 @@ export function TestBillListPage({
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 max-w-full flex-col gap-1">
           <label htmlFor={sourceId} className="font-medium">
             {t("internal.bills.source")}
           </label>

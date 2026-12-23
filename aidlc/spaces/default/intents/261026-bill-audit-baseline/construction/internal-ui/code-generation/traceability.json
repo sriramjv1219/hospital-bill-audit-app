@@ -1,0 +1,854 @@
+{
+  "stage": "code-generation",
+  "unit": "internal-ui",
+  "note": "Full file for the unit, written at Step 53 after Groups 1 to 4 (Bolt 40, Steps 1 to 26 and 27 to 33; Bolt 41, Steps 34 to 40 and 41 to 54). Every AC of US8.5 and US10.4 and this unit's part of US5.10, US7.6 and US7.8, every BR of rules.md and every NFR the NFR and Infrastructure designs map, each to one existing implementation or test file.",
+  "upstream_ids": [
+    "AC8.5.1",
+    "AC8.5.2",
+    "AC10.4.1",
+    "AC10.4.2",
+    "AC5.10.1",
+    "AC5.10.2",
+    "AC5.10.3",
+    "AC5.10.4",
+    "AC5.10.5",
+    "AC7.6.1",
+    "AC7.6.2",
+    "AC7.6.3",
+    "AC7.6.4",
+    "AC7.6.5",
+    "AC7.8.1",
+    "AC7.8.2",
+    "AC7.8.3",
+    "AC7.8.4",
+    "AC7.8.5",
+    "AC7.8.6",
+    "AC7.8.7",
+    "AC7.8.8",
+    "AC7.8.9",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR1.6",
+    "BR1.7",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR3.4",
+    "BR3.5",
+    "BR3.6",
+    "BR4.1",
+    "BR4.2",
+    "BR4.3",
+    "BR4.4",
+    "BR4.5",
+    "BR5.1",
+    "BR5.2",
+    "BR5.3",
+    "BR6.1",
+    "BR6.2",
+    "BR6.3",
+    "BR6.4",
+    "BR6.5",
+    "BR6.6",
+    "BR6.7",
+    "BR7.1",
+    "BR7.2",
+    "NFR1.1",
+    "NFR1.2",
+    "NFR1.3",
+    "NFR1.4",
+    "NFR1.5",
+    "NFR1.6",
+    "NFR1.7",
+    "NFR11.1",
+    "NFR11.2",
+    "NFR12.1",
+    "NFR13.1",
+    "NFR17.1",
+    "NFR11.3",
+    "NFR20.1",
+    "NFR21.1",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR7.7",
+    "NFR7.8",
+    "NFR7.9",
+    "NFR7.10",
+    "NFR7.11",
+    "NFR8.1",
+    "NFR8.2",
+    "NFR8.3",
+    "NFR9.1",
+    "NFR15.1",
+    "NFR16.1"
+  ],
+  "counts": {
+    "OK": 83,
+    "N/A": 5
+  },
+  "coverage": [
+    {
+      "id": "AC8.5.1",
+      "status": "OK",
+      "target": "units/internal-ui/rules/CheckPage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/rules/checks.test.tsx",
+        "tests/e2e/internal-ui/rules.spec.ts"
+      ],
+      "note": "Shadow or off with a 1 to 300 character reason (BR3.1); the switch is offered to ops, as the built state route allows (OQ-IU2)."
+    },
+    {
+      "id": "AC8.5.2",
+      "status": "OK",
+      "target": "units/internal-ui/rules/CheckPage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/rules/checks.test.tsx",
+        "tests/unit/internal-ui/quality/quality.test.tsx"
+      ],
+      "note": "Live is reached only through the promotion page (BR3.2)."
+    },
+    {
+      "id": "AC10.4.1",
+      "status": "OK",
+      "target": "units/internal-ui/support/SupportPage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/support/support.test.tsx",
+        "tests/e2e/internal-ui/support.spec.ts",
+        "tests/unit/rules-access/routes/supportMaterial.test.ts"
+      ],
+      "note": "The reviewed text/support-material.md, read by the support route and drawn by MarkdownView."
+    },
+    {
+      "id": "AC10.4.2",
+      "status": "OK",
+      "target": "tests/unit/internal-ui/routeInventory.test.ts",
+      "tests": [
+        "tests/unit/internal-ui/routeInventory.test.ts"
+      ],
+      "note": "Fails on any page or route that takes a family session, file or case ID or a free-text search (BR1.5, BR7.2, S13)."
+    },
+    {
+      "id": "AC5.10.1",
+      "status": "OK",
+      "target": "tests/unit/internal-ui/text/internalWording.test.ts",
+      "tests": [
+        "tests/unit/internal-ui/text/internalWording.test.ts"
+      ],
+      "note": "findings-report's checkWording over every internal catalogue entry and the support material."
+    },
+    {
+      "id": "AC5.10.2",
+      "status": "N/A",
+      "target": "Finding wording belongs to findings-report (U6); internal screens show no findings",
+      "note": "Finding wording belongs to findings-report (U6); internal screens show no findings."
+    },
+    {
+      "id": "AC5.10.3",
+      "status": "N/A",
+      "target": "Payment guidance appears only in family templates (U6, U8)",
+      "note": "Payment guidance appears only in family templates (U6, U8)."
+    },
+    {
+      "id": "AC5.10.4",
+      "status": "OK",
+      "target": "tests/unit/internal-ui/text/internalWording.test.ts",
+      "tests": [
+        "tests/unit/internal-ui/text/internalWording.test.ts",
+        "tests/unit/internal-ui/text/internalCatalogue.test.ts"
+      ],
+      "note": "No advertisement, sponsor or referral wording and no link in the internal text or the support material."
+    },
+    {
+      "id": "AC5.10.5",
+      "status": "OK",
+      "target": "tests/unit/internal-ui/text/internalWording.test.ts",
+      "tests": [
+        "tests/unit/internal-ui/text/internalWording.test.ts"
+      ],
+      "note": "Phrase check over the internal catalogue and the support material."
+    },
+    {
+      "id": "AC7.6.1",
+      "status": "OK",
+      "target": "units/internal-ui/access/guardPage.ts",
+      "tests": [
+        "tests/unit/internal-ui/access/guardPage.test.ts",
+        "tests/e2e/internal-ui/policy.spec.ts"
+      ],
+      "note": "Every page renders per request (connection()), no-store; data loaded per session through C2."
+    },
+    {
+      "id": "AC7.6.2",
+      "status": "OK",
+      "target": "scripts/internal-ui/check-no-use-cache.mjs",
+      "tests": [
+        "tests/e2e/internal-ui/policy.spec.ts"
+      ],
+      "note": "No internal page is prerendered or uses use cache; answers are private and no-store."
+    },
+    {
+      "id": "AC7.6.3",
+      "status": "N/A",
+      "target": "internal-ui holds no store (U11); the data inventory covers the stores of other units",
+      "note": "internal-ui holds no store (U11); the data inventory covers the stores of other units."
+    },
+    {
+      "id": "AC7.6.4",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/policy.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/policy.spec.ts"
+      ],
+      "note": "Build-output and header test for every internal page."
+    },
+    {
+      "id": "AC7.6.5",
+      "status": "OK",
+      "target": "units/internal-ui/shell/InternalLink.tsx",
+      "tests": [
+        "tests/e2e/internal-ui/privacy.spec.ts",
+        "tests/unit/internal-ui/shell/shell.test.tsx"
+      ],
+      "note": "Links to pages with test-set data have prefetch off."
+    },
+    {
+      "id": "AC7.8.1",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/a11y.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/a11y.spec.ts",
+        "tests/unit/internal-ui/quality/chartPanel.test.tsx"
+      ],
+      "note": "axe-core WCAG 2.2 AA on every page; charts with their figures in a text table."
+    },
+    {
+      "id": "AC7.8.2",
+      "status": "N/A",
+      "target": "The manual screen-reader pass is of the family journey (U8); internal pages are covered by the automated checks",
+      "note": "The manual screen-reader pass is of the family journey (U8); internal pages are covered by the automated checks."
+    },
+    {
+      "id": "AC7.8.3",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/layout.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/layout.spec.ts"
+      ],
+      "note": "Text at 200% on every page at 320 CSS px, not cut off."
+    },
+    {
+      "id": "AC7.8.4",
+      "status": "OK",
+      "target": "units/internal-ui/shell/SkipLink.tsx",
+      "tests": [
+        "tests/e2e/internal-ui/a11y.spec.ts",
+        "tests/e2e/internal-ui/shell.spec.ts",
+        "tests/unit/internal-ui/shell/shell.test.tsx"
+      ],
+      "note": "Keyboard only, visible focus, Skip to content first."
+    },
+    {
+      "id": "AC7.8.5",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/layout.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/layout.spec.ts"
+      ],
+      "note": "No sideways scroll at 320 CSS px except tables in their own area (shell stacks below md)."
+    },
+    {
+      "id": "AC7.8.6",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/layout.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/layout.spec.ts"
+      ],
+      "note": "Every control at least 44 x 44 CSS px; list links use LIST_LINK."
+    },
+    {
+      "id": "AC7.8.7",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/a11y.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/a11y.spec.ts"
+      ],
+      "note": "Contrast 4.5:1 for text and 3:1 for borders and focus rings (axe-core)."
+    },
+    {
+      "id": "AC7.8.8",
+      "status": "OK",
+      "target": "units/internal-ui/quality/useReducedMotion.ts",
+      "tests": [
+        "tests/e2e/internal-ui/quality.spec.ts",
+        "tests/unit/internal-ui/quality/chartPanel.test.tsx"
+      ],
+      "note": "Under reduce motion the charts are drawn without animation."
+    },
+    {
+      "id": "AC7.8.9",
+      "status": "N/A",
+      "target": "Opening a finding is a family-report interaction (U8); internal screens show no findings",
+      "note": "Opening a finding is a family-report interaction (U8); internal screens show no findings."
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "units/internal-ui/access/guardPage.ts",
+      "tests": [
+        "tests/unit/internal-ui/access/guardPage.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "units/internal-ui/access/pageRoles.ts",
+      "tests": [
+        "tests/unit/internal-ui/access/pageRoles.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "units/internal-ui/shell/navItems.ts",
+      "tests": [
+        "tests/unit/internal-ui/shell/shell.test.tsx"
+      ]
+    },
+    {
+      "id": "BR1.4",
+      "status": "OK",
+      "target": "units/internal-ui/access/guardDecision.ts",
+      "tests": [
+        "tests/unit/internal-ui/access/guardPage.test.ts",
+        "tests/e2e/internal-ui/shell.spec.ts"
+      ]
+    },
+    {
+      "id": "BR1.5",
+      "status": "OK",
+      "target": "tests/unit/internal-ui/routeInventory.test.ts",
+      "tests": [
+        "tests/unit/internal-ui/routeInventory.test.ts"
+      ]
+    },
+    {
+      "id": "BR1.6",
+      "status": "OK",
+      "target": "units/internal-ui/shell/InternalLink.tsx",
+      "tests": [
+        "tests/e2e/internal-ui/policy.spec.ts",
+        "tests/e2e/internal-ui/privacy.spec.ts"
+      ]
+    },
+    {
+      "id": "BR1.7",
+      "status": "OK",
+      "target": "units/internal-ui/access/pageRoles.ts",
+      "tests": [
+        "tests/unit/internal-ui/access/routeRoles.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "units/internal-ui/stepup/useStepUp.ts",
+      "tests": [
+        "tests/unit/internal-ui/stepup/stepUpStore.test.ts",
+        "tests/e2e/internal-ui/admin.spec.ts"
+      ]
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "units/internal-ui/stepup/stepUpStore.ts",
+      "tests": [
+        "tests/unit/internal-ui/stepup/stepUpStore.test.ts"
+      ]
+    },
+    {
+      "id": "BR2.3",
+      "status": "OK",
+      "target": "eslint.config.mjs",
+      "tests": [
+        "tests/unit/internal-ui/eslintConfig.test.ts",
+        "tests/e2e/internal-ui/privacy.spec.ts"
+      ]
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "units/internal-ui/rules/CheckPage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/rules/checks.test.tsx"
+      ]
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "units/internal-ui/quality/PromotePage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/quality/quality.test.tsx"
+      ]
+    },
+    {
+      "id": "BR3.3",
+      "status": "OK",
+      "target": "units/internal-ui/rules/ChangePage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/rules/changes.test.tsx"
+      ]
+    },
+    {
+      "id": "BR3.4",
+      "status": "OK",
+      "target": "units/internal-ui/rules/ChangePage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/rules/changes.test.tsx"
+      ]
+    },
+    {
+      "id": "BR3.5",
+      "status": "OK",
+      "target": "units/internal-ui/csv/CsvImport.tsx",
+      "tests": [
+        "tests/unit/internal-ui/csv/CsvImport.test.tsx",
+        "tests/unit/internal-ui/csv/checkRows.test.ts",
+        "tests/unit/internal-ui/csv/readCsv.test.ts"
+      ]
+    },
+    {
+      "id": "BR3.6",
+      "status": "OK",
+      "target": "units/internal-ui/rules/ChangePage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/rules/changes.test.tsx"
+      ],
+      "note": "The re-run panel waits for OI-IU1."
+    },
+    {
+      "id": "BR4.1",
+      "status": "OK",
+      "target": "units/internal-ui/labelling/LabelForm.tsx",
+      "tests": [
+        "tests/unit/internal-ui/labelling/labelPage.test.tsx"
+      ]
+    },
+    {
+      "id": "BR4.2",
+      "status": "OK",
+      "target": "units/internal-ui/labelling/draftSaver.ts",
+      "tests": [
+        "tests/unit/internal-ui/labelling/draftSaver.test.ts"
+      ]
+    },
+    {
+      "id": "BR4.3",
+      "status": "OK",
+      "target": "units/internal-ui/labelling/useLabelDraft.ts",
+      "tests": [
+        "tests/unit/internal-ui/labelling/labelPage.test.tsx"
+      ]
+    },
+    {
+      "id": "BR4.4",
+      "status": "OK",
+      "target": "units/internal-ui/testset/IdentifierCheckPage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/testset/billPages.test.tsx"
+      ]
+    },
+    {
+      "id": "BR4.5",
+      "status": "OK",
+      "target": "units/internal-ui/testset/WithdrawPage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/testset/actions.test.tsx"
+      ]
+    },
+    {
+      "id": "BR5.1",
+      "status": "OK",
+      "target": "units/internal-ui/quality/PromotePage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/quality/quality.test.tsx"
+      ]
+    },
+    {
+      "id": "BR5.2",
+      "status": "OK",
+      "target": "units/internal-ui/quality/panels.ts",
+      "tests": [
+        "tests/unit/internal-ui/quality/runDashboard.test.tsx",
+        "tests/e2e/internal-ui/quality.spec.ts"
+      ]
+    },
+    {
+      "id": "BR5.3",
+      "status": "OK",
+      "target": "units/internal-ui/quality/ChartPanel.tsx",
+      "tests": [
+        "tests/unit/internal-ui/quality/chartPanel.test.tsx"
+      ]
+    },
+    {
+      "id": "BR6.1",
+      "status": "OK",
+      "target": "text/catalogue.ts",
+      "tests": [
+        "tests/unit/internal-ui/text/internalCatalogue.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.2",
+      "status": "OK",
+      "target": "units/internal-ui/parts/ErrorSummary.tsx",
+      "tests": [
+        "tests/unit/internal-ui/parts/parts.test.tsx"
+      ]
+    },
+    {
+      "id": "BR6.3",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/a11y.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/a11y.spec.ts",
+        "tests/e2e/internal-ui/layout.spec.ts"
+      ]
+    },
+    {
+      "id": "BR6.4",
+      "status": "OK",
+      "target": "tests/unit/internal-ui/text/internalWording.test.ts",
+      "tests": [
+        "tests/unit/internal-ui/text/internalWording.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.5",
+      "status": "OK",
+      "target": "units/internal-ui/parts/Money.tsx",
+      "tests": [
+        "tests/unit/internal-ui/parts/parts.test.tsx"
+      ],
+      "note": "DateTime.tsx shows IST."
+    },
+    {
+      "id": "BR6.6",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/pageBudget.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/pageBudget.spec.ts",
+        "tests/unit/internal-ui/e2eHelpers.test.ts"
+      ]
+    },
+    {
+      "id": "BR6.7",
+      "status": "OK",
+      "target": "units/internal-ui/shell/InternalLink.tsx",
+      "tests": [
+        "tests/e2e/internal-ui/layout.spec.ts"
+      ]
+    },
+    {
+      "id": "BR7.1",
+      "status": "OK",
+      "target": "text/support-material.md",
+      "tests": [
+        "tests/unit/internal-ui/support/support.test.tsx",
+        "tests/unit/rules-access/routes/supportMaterial.test.ts"
+      ],
+      "note": "Founder review of the wording at the gate."
+    },
+    {
+      "id": "BR7.2",
+      "status": "OK",
+      "target": "tests/unit/internal-ui/routeInventory.test.ts",
+      "tests": [
+        "tests/unit/internal-ui/routeInventory.test.ts"
+      ]
+    },
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "tests/perf/internal-ui/pages.perf.ts",
+      "tests": [
+        "tests/perf/internal-ui/pages.perf.ts"
+      ],
+      "note": "Measured by the internal-ui-performance job; short form locally p95 45.7 ms."
+    },
+    {
+      "id": "NFR1.2",
+      "status": "OK",
+      "target": "tests/perf/internal-ui/pages.perf.ts",
+      "tests": [
+        "tests/perf/internal-ui/pages.perf.ts"
+      ]
+    },
+    {
+      "id": "NFR1.3",
+      "status": "OK",
+      "target": "units/internal-ui/csv/readCsv.ts",
+      "tests": [
+        "tests/perf/internal-ui/csv.perf.ts",
+        "tests/unit/internal-ui/csv/readCsv.test.ts"
+      ]
+    },
+    {
+      "id": "NFR1.4",
+      "status": "OK",
+      "target": "units/internal-ui/labelling/LabelForm.tsx",
+      "tests": [
+        "tests/perf/internal-ui/label.perf.ts",
+        "tests/unit/internal-ui/labelling/labelPage.test.tsx"
+      ],
+      "note": "Measured with the bill's reads answered by page.route (no consented bill without a residency decision)."
+    },
+    {
+      "id": "NFR1.5",
+      "status": "OK",
+      "target": "units/internal-ui/labelling/draftSaver.ts",
+      "tests": [
+        "tests/unit/internal-ui/labelling/draftSaver.test.ts"
+      ],
+      "note": "Not measured end to end (a draft needs a consented bill); the result file marks it not-measured."
+    },
+    {
+      "id": "NFR1.6",
+      "status": "OK",
+      "target": "units/internal-ui/quality/useExportState.ts",
+      "tests": [
+        "tests/perf/internal-ui/poll.perf.ts",
+        "tests/unit/internal-ui/quality/exports.test.tsx"
+      ]
+    },
+    {
+      "id": "NFR1.7",
+      "status": "OK",
+      "target": "units/internal-ui/uploads/uploadFile.ts",
+      "tests": [
+        "tests/unit/internal-ui/uploads/uploadFile.test.ts",
+        "tests/unit/internal-ui/uploads/uploader.test.tsx"
+      ],
+      "note": "Not measured end to end (uploads answer REAL_BILLS_NOT_ALLOWED); marked not-measured."
+    },
+    {
+      "id": "NFR11.1",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/pageBudget.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/pageBudget.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR11.2",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/layout.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/layout.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR12.1",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/a11y.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/a11y.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR13.1",
+      "status": "OK",
+      "target": "text/catalogue.ts",
+      "tests": [
+        "tests/unit/internal-ui/text/internalCatalogue.test.ts"
+      ]
+    },
+    {
+      "id": "NFR17.1",
+      "status": "OK",
+      "target": "tests/unit/internal-ui/text/internalWording.test.ts",
+      "tests": [
+        "tests/unit/internal-ui/text/internalWording.test.ts"
+      ]
+    },
+    {
+      "id": "NFR11.3",
+      "status": "OK",
+      "target": "units/internal-ui/quality/ChartPanel.tsx",
+      "tests": [
+        "tests/e2e/internal-ui/pageBudget.spec.ts",
+        "tests/unit/internal-ui/quality/runDashboard.test.tsx"
+      ]
+    },
+    {
+      "id": "NFR20.1",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/helpers/pageCases.ts",
+      "tests": [
+        "tests/e2e/internal-ui/helpers/pageCases.ts",
+        "tests/unit/internal-ui/e2eHelpers.test.ts"
+      ]
+    },
+    {
+      "id": "NFR21.1",
+      "status": "OK",
+      "target": ".github/workflows/checks.yml",
+      "tests": [
+        "tests/unit/internal-ui/eslintConfig.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "units/internal-ui/access/guardPage.ts",
+      "tests": [
+        "tests/unit/internal-ui/access/guardPage.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "units/internal-ui/access/pageOperations.ts",
+      "tests": [
+        "tests/unit/internal-ui/access/routeRoles.test.ts",
+        "tests/unit/internal-ui/api/operationKeys.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "proxy.ts",
+      "tests": [
+        "tests/unit/internal-ui/proxy/proxy.test.ts",
+        "tests/e2e/internal-ui/policy.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "units/internal-ui/api/ApiClient.ts",
+      "tests": [
+        "tests/unit/internal-ui/api/ApiClient.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "units/internal-ui/stepup/stepUpStore.ts",
+      "tests": [
+        "tests/unit/internal-ui/stepup/stepUpStore.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "units/internal-ui/csv/checkRows.ts",
+      "tests": [
+        "tests/unit/internal-ui/csv/checkRows.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "units/internal-ui/support/MarkdownView.tsx",
+      "tests": [
+        "tests/unit/internal-ui/linksAndDownloads.test.tsx",
+        "tests/unit/internal-ui/support/support.test.tsx"
+      ]
+    },
+    {
+      "id": "NFR7.8",
+      "status": "OK",
+      "target": "units/internal-ui/csv/download.ts",
+      "tests": [
+        "tests/unit/internal-ui/linksAndDownloads.test.tsx"
+      ]
+    },
+    {
+      "id": "NFR7.9",
+      "status": "OK",
+      "target": "eslint.config.mjs",
+      "tests": [
+        "tests/unit/internal-ui/eslintConfig.test.ts"
+      ]
+    },
+    {
+      "id": "NFR7.10",
+      "status": "OK",
+      "target": "package.json",
+      "tests": [
+        "tests/unit/internal-ui/eslintConfig.test.ts"
+      ],
+      "note": "recharts 3.11.3 pinned exactly; npm audit and audit signatures in checks.yml."
+    },
+    {
+      "id": "NFR7.11",
+      "status": "OK",
+      "target": "tests/e2e/internal-ui/policy.spec.ts",
+      "tests": [
+        "tests/e2e/internal-ui/policy.spec.ts"
+      ],
+      "note": "Third-party test scope listed for the founder (security design section 14)."
+    },
+    {
+      "id": "NFR8.1",
+      "status": "OK",
+      "target": "units/internal-ui/shell/InternalLink.tsx",
+      "tests": [
+        "tests/e2e/internal-ui/privacy.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR8.2",
+      "status": "OK",
+      "target": "units/internal-ui/api/ApiClient.ts",
+      "tests": [
+        "tests/unit/internal-ui/api/ApiClient.test.ts",
+        "tests/unit/internal-ui/routeInventory.test.ts"
+      ]
+    },
+    {
+      "id": "NFR8.3",
+      "status": "OK",
+      "target": "units/internal-ui/labelling/useLabelDraft.ts",
+      "tests": [
+        "tests/unit/internal-ui/labelling/labelPage.test.tsx"
+      ]
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "units/internal-ui/parts/ErrorSummary.tsx",
+      "tests": [
+        "tests/e2e/internal-ui/testset.spec.ts",
+        "tests/e2e/internal-ui/quality.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR15.1",
+      "status": "OK",
+      "target": "units/internal-ui/rules/ChangePage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/rules/changes.test.tsx"
+      ]
+    },
+    {
+      "id": "NFR16.1",
+      "status": "OK",
+      "target": "units/internal-ui/quality/PromotePage.tsx",
+      "tests": [
+        "tests/unit/internal-ui/quality/quality.test.tsx"
+      ]
+    }
+  ]
+}

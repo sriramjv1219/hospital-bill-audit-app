@@ -69,7 +69,7 @@ export function LabellingSettingsPage({
       <h1 className="text-2xl font-semibold">{t("internal.labelling.heading")}</h1>
       {row ? (
         <dl
-          className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2"
+          className="grid grid-cols-1 sm:grid-cols-[max-content_1fr] gap-x-6 gap-y-2"
           data-testid="labelling-facts"
         >
           {LABELLING_FIELDS.map((f) => (

@@ -18,7 +18,11 @@ export function downloadText(
   type: string,
   deps: DownloadDeps = {},
 ): void {
-  const blob = new Blob([text], { type });
+  downloadBlob(new Blob([text], { type }), filename, deps);
+}
+
+/** Offers bytes already in memory (an export part, Step 43) as a file named `filename`. */
+export function downloadBlob(blob: Blob, filename: string, deps: DownloadDeps = {}): void {
   const createUrl = deps.createUrl ?? ((b: Blob) => URL.createObjectURL(b));
   const revokeUrl = deps.revokeUrl ?? ((u: string) => URL.revokeObjectURL(u));
   const click =

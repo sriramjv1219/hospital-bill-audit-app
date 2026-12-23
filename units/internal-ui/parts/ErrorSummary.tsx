@@ -21,9 +21,12 @@ export function messageFor(error: Pick<CallFailure, "code">): string {
 export function ErrorSummary({
   error,
   focus = true,
+  text,
 }: {
   readonly error: CallFailure | undefined;
   readonly focus?: boolean;
+  /** The page's own words for this refusal, in place of the code's catalogue text. */
+  readonly text?: (error: CallFailure) => string | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -44,7 +47,7 @@ export function ErrorSummary({
       className="rounded-lg border-2 border-destructive bg-destructive-tint p-4"
     >
       <h2 className="font-semibold">{t("internal.error-summary")}</h2>
-      <p>{messageFor(error)}</p>
+      <p>{text?.(error) ?? messageFor(error)}</p>
       {limited ? <p>{t("internal.rate-limited-wait")}</p> : null}
       {problems.length > 0 ? (
         <ul className="mt-2 list-disc pl-5">

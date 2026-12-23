@@ -26,6 +26,11 @@ export interface CallOptions {
    * caller keeps the body under the browser's 64 KiB keepalive limit, performance-design section 4).
    */
   readonly keepalive?: boolean;
+  /**
+   * The answer of a success is read as bytes (a `Blob`), not JSON: the export parts only (W19 step
+   * 2; code-generation Step 43). A refusal is still read as JSON, so its code is known.
+   */
+  readonly binary?: boolean;
 }
 
 /** A refusal or failure, with the catalogue code and anything the API listed. */
@@ -156,7 +161,9 @@ export class ApiClient {
         : TIMEOUTS_MS.write;
     const timer = this.timeout(limit);
     const signal = options.signal ? AbortSignal.any([options.signal, timer]) : timer;
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = {
+      Accept: options.binary ? "application/x-tar, application/json" : "application/json",
+    };
     let body: BodyInit | undefined;
     if (options.body !== undefined) {
       if (options.body instanceof Uint8Array) {
@@ -184,6 +191,15 @@ export class ApiClient {
         return { ok: false, status: 0, code: "ABORTED", kind: "refused" };
       if (timer.aborted) return { ok: false, status: 0, code: "TIMEOUT", kind: "unavailable" };
       return { ok: false, status: 0, code: "NETWORK", kind: "unavailable" };
+    }
+    if (response.ok && options.binary) {
+      try {
+        const bytes = await response.blob();
+        return { ok: true, status: response.status, data: bytes as T, headers: response.headers };
+      } catch {
+        if (timer.aborted) return { ok: false, status: 0, code: "TIMEOUT", kind: "unavailable" };
+        return { ok: false, status: 0, code: "NETWORK", kind: "unavailable" };
+      }
     }
     const json = await response
       .text()
