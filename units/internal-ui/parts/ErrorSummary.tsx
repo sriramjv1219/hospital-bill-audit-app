@@ -2,12 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import type { CallFailure } from "@/units/internal-ui/api/ApiClient";
+import { problemReasonText } from "@/units/internal-ui/library/problems";
 import { errorText, t } from "@/text/catalogue";
 
 /*
  * The error summary of a refused or failed call (internal-ui W4; BR6.2; WCAG 3.3.1; code-generation
  * Step 17). It shows the catalogue text for the answer's code, never the server's reason; the
- * problems the API listed, by field; "Wait a minute, then try again." on a 429; and "Your role
+ * problems the API listed, by field, with a fixed word for their reason; "Wait a minute, then try again." on a 429; and "Your role
  * can't do this." on ROLE_DENIED. It is an alert, and takes focus when it appears.
  */
 export function messageFor(error: Pick<CallFailure, "code">): string {
@@ -50,7 +51,7 @@ export function ErrorSummary({
           {problems.slice(0, 50).map((p, i) => (
             <li key={i}>
               {[p.key, p.field].filter(Boolean).join(" · ")}
-              {p.reason ? `: ${p.reason}` : ""}
+              {p.reason ? `: ${problemReasonText(p.reason)}` : ""}
             </li>
           ))}
         </ul>

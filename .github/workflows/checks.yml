@@ -595,8 +595,11 @@ jobs:
         if: steps.paths.outputs.run == 'true'
         run: npm run test:db:up
 
+      # Started whenever the database tests run, not only when test-set or intake paths changed:
+      # `test:db` always includes tests/db/test-set-quality, whose file suites fail in CI without
+      # this server (a rules-access-only change ran them without it).
       - name: Start the S3-compatible test server (RustFS, pinned by digest; credentials made in this run)
-        if: steps.paths.outputs.testset == 'true' || steps.paths.outputs.intake == 'true'
+        if: steps.paths.outputs.run == 'true'
         run: npm run test:s3:up
 
       # The unversioned intake bucket with infra/document-intake/s3-policies/ applied; its
@@ -660,7 +663,7 @@ jobs:
         run: npm run test:s3:intake -- down
 
       - name: Remove the S3-compatible test server
-        if: always() && (steps.paths.outputs.testset == 'true' || steps.paths.outputs.intake == 'true')
+        if: always() && steps.paths.outputs.run == 'true'
         run: npm run test:s3:down
 
       - name: Remove the throwaway PostgreSQL

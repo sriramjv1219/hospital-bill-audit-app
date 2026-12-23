@@ -39,6 +39,8 @@ test("no storage area or console line holds the canary after each built page", a
   const records = new Records(() => adminPage(browser, baseURL));
   for (const pattern of builtPages()) {
     await page.context().clearCookies();
+    // A fresh client address per page, so the per-address sign-in limit is never reached.
+    await ownAddress(page);
     const account = accountFor(pattern);
     if (account) await signIn(page, account);
     await page.goto(pathOf(pattern, await records.valuesFor(pattern)));

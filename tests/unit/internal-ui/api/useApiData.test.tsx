@@ -59,7 +59,8 @@ describe("useApiData", () => {
     const { result } = renderHook(() => useApiData("GET /rules/checks", {}, client));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.reload());
-    expect(result.current.status).toBe("loading");
+    // The last data stays on screen while the same read runs again.
+    expect(result.current).toMatchObject({ status: "ready", data: { n: 1 } });
     await waitFor(() => expect(result.current).toMatchObject({ data: { n: 2 } }));
     expect(calls).toHaveLength(2);
   });

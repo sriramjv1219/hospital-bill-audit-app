@@ -87,6 +87,7 @@ export const INTERNAL_PAGE_OPERATIONS: Readonly<Record<string, PageOperations>> 
     "GET /promotions/{promotionId}",
   ]),
   "/internal/quality/promote/{checkId}": Object.freeze([
+    "GET /rules/checks",
     "GET /accuracy-runs",
     "GET /accuracy-runs/{runId}",
     "POST /promotions",

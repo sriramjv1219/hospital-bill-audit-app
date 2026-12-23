@@ -143,6 +143,9 @@ const callback = internalBoundary(
       clientAddress,
     });
     if (!done.ok) return done;
+    // A refused step-up of a live session: back to its page, 303 like every failure (W3 step 6).
+    if (done.value.stepUpRefused)
+      return ok({ status: 303, headers: { Location: `${siteOrigin}${done.value.returnTo}` } });
     const cookies = done.value.cookie ? [staffCookieHeader(done.value.cookie)] : [];
     return ok(found(`${siteOrigin}${done.value.returnTo}`, cookies));
   },

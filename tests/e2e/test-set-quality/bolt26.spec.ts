@@ -164,10 +164,13 @@ test("a promotion of a synthetic-only run is refused and writes no record", asyn
     headers: { Origin: origin },
     data: { checkId: CAL_01, accuracyRunId },
   });
-  // The skeleton library holds no launch load, so the check has no stored row (NOT_FOUND).
-  expect(refused.status()).toBe(404);
+  // The skeleton library holds no launch load, so the check has no stored row (NOT_FOUND) until
+  // an internal-ui spec has started the library and run the declaration sync (internal-ui Group 2
+  // record maker); then the gate refuses the synthetic-only run (PROMOTION_GATE_FAILED).
+  expect([404, 422]).toContain(refused.status());
   expect(refused.headers()["cache-control"]).toBe("no-store");
-  expect(await refused.json()).toMatchObject({ code: "NOT_FOUND" });
+  const { code } = (await refused.json()) as { code: string };
+  expect(code).toBe(refused.status() === 404 ? "NOT_FOUND" : "PROMOTION_GATE_FAILED");
   const list = await page.request.get("/internal/api/promotions");
   expect(list.status()).toBe(200);
   const { promotions } = (await list.json()) as { promotions: { accuracyRunId: string }[] };

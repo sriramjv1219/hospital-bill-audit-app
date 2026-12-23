@@ -19,6 +19,17 @@ jest.mock("@/units/internal-ui/access/guardPage", () => ({
   guardPage: (...args: unknown[]) => guardPage(...args),
 }));
 jest.mock("get-nonce", () => ({ setNonce: (n: string) => setNonce(n) }));
+const notFound = jest.fn(() => {
+  throw new Error("NEXT_NOT_FOUND");
+});
+jest.mock("next/navigation", () => ({ notFound: () => notFound() }));
+// The Group 2 pages read through the tab's client; here every read waits, so only the page frame
+// is drawn. Each page's own reads are tested in its unit test.
+jest.mock("@/units/internal-ui/api/ApiClient", () => {
+  const actual = jest.requireActual("@/units/internal-ui/api/ApiClient");
+  const waiting = { call: () => new Promise(() => undefined) };
+  return { ...actual, tabClient: () => waiting };
+});
 jest.mock("next/link", () => ({
   __esModule: true,
   default: ({ href, children }: { href: string; children: ReactNode }) => (
@@ -128,6 +139,141 @@ describe("Home page", () => {
     render(await HomePage());
     expect(screen.getByTestId("guard-failed")).toBeInTheDocument();
     expect(screen.queryByTestId("home")).not.toBeInTheDocument();
+  });
+});
+
+describe("catch-all internal page", () => {
+  it("answers the internal Not found for /internal/x/y", async () => {
+    const { default: MissingInternalPage } = await import("@/app/internal/[...missing]/page");
+    expect(() => MissingInternalPage()).toThrow("NEXT_NOT_FOUND");
+    expect(notFound).toHaveBeenCalledTimes(1);
+    expect(guardPage).not.toHaveBeenCalledWith(expect.stringContaining("/internal/x"));
+  });
+});
+
+describe("Group 2 pages", () => {
+  const staff = {
+    displayName: "Synthetic Admin",
+    roles: ["ops", "domain-admin"],
+    staffId: "stf_SyntheticFounderOwn002",
+  };
+  const CHANGE = "chg_DDDDDDDDDDDDDDDDDDDDDD";
+  const cases: [
+    string,
+    () => Promise<{ default: (props: never) => Promise<ReactNode> }>,
+    string,
+    Record<string, string> | undefined,
+    string,
+  ][] = [
+    [
+      "checks",
+      () => import("@/app/internal/(tools)/rules/checks/page"),
+      "/internal/rules/checks",
+      undefined,
+      "check-list",
+    ],
+    [
+      "check",
+      () => import("@/app/internal/(tools)/rules/checks/[checkId]/page"),
+      "/internal/rules/checks/{checkId}",
+      { checkId: "chk_los-01" },
+      "check-page",
+    ],
+    [
+      "catalogue",
+      () => import("@/app/internal/(tools)/rules/catalogue/page"),
+      "/internal/rules/catalogue",
+      undefined,
+      "catalogue",
+    ],
+    [
+      "labelling",
+      () => import("@/app/internal/(tools)/rules/labelling-settings/page"),
+      "/internal/rules/labelling-settings",
+      undefined,
+      "load-state-loading",
+    ],
+    [
+      "changes",
+      () => import("@/app/internal/(tools)/rules/changes/page"),
+      "/internal/rules/changes",
+      undefined,
+      "change-list",
+    ],
+    [
+      "change",
+      () => import("@/app/internal/(tools)/rules/changes/[changeId]/page"),
+      "/internal/rules/changes/{changeId}",
+      { changeId: CHANGE },
+      "change-page",
+    ],
+    [
+      "overdue",
+      () => import("@/app/internal/(tools)/rules/overdue/page"),
+      "/internal/rules/overdue",
+      undefined,
+      "overdue",
+    ],
+    [
+      "tools",
+      () => import("@/app/internal/(tools)/rules/tools/page"),
+      "/internal/rules/tools",
+      undefined,
+      "rule-tools",
+    ],
+    [
+      "runs",
+      () => import("@/app/internal/(tools)/quality/runs/page"),
+      "/internal/quality/runs",
+      undefined,
+      "run-list",
+    ],
+    [
+      "promotions",
+      () => import("@/app/internal/(tools)/quality/promotions/page"),
+      "/internal/quality/promotions",
+      undefined,
+      "promotion-list",
+    ],
+    [
+      "promote",
+      () => import("@/app/internal/(tools)/quality/promote/[checkId]/page"),
+      "/internal/quality/promote/{checkId}",
+      { checkId: "chk_los-01" },
+      "promote-page",
+    ],
+  ];
+
+  it.each(cases)(
+    "guards the %s page and draws it",
+    async (_name, load, pattern, params, testId) => {
+      guardPage.mockReset();
+      guardPage.mockResolvedValue({ kind: "allowed", staff });
+      const { default: Page } = await load();
+      const props = (params ? { params: Promise.resolve(params) } : {}) as never;
+      render(await Page(props));
+      if (params) expect(guardPage).toHaveBeenCalledWith(pattern, params);
+      else expect(guardPage).toHaveBeenCalledWith(pattern);
+      expect(screen.getByTestId(testId)).toBeInTheDocument();
+    },
+  );
+
+  it("opens the reference list named in the address, or the first", async () => {
+    guardPage.mockResolvedValue({ kind: "allowed", staff });
+    const { default: Page } = await import("@/app/internal/(tools)/rules/reference-items/page");
+    const { unmount } = render(await Page({ searchParams: Promise.resolve({ list: "gst-rate" }) }));
+    expect(guardPage).toHaveBeenCalledWith("/internal/rules/reference-items");
+    expect(screen.getByLabelText("Reference list")).toHaveValue("gst-rate");
+    unmount();
+    render(await Page({ searchParams: Promise.resolve({ list: "../../etc" }) }));
+    expect(screen.getByLabelText("Reference list")).toHaveValue("nppa-ceiling");
+  });
+
+  it("draws No access instead of the page", async () => {
+    guardPage.mockResolvedValue({ kind: "no-access", staff: { ...staff, roles: ["support"] } });
+    const { default: Page } = await import("@/app/internal/(tools)/rules/tools/page");
+    render(await Page());
+    expect(screen.queryByTestId("rule-tools")).not.toBeInTheDocument();
   });
 });
 

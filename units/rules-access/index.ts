@@ -38,6 +38,7 @@ import type {
 import type { ChangeId, StaffId, StaffSessionId } from "@/contracts/types/ids";
 import type { RuleSnapshot } from "@/contracts/types/shapes";
 import { fail, ok } from "@/contracts/server/errors/result";
+import { CHECK_DECLARATIONS } from "@/contracts/server/declarations/checkDeclarations";
 import * as Ops from "@/contracts/server/schemas/operations";
 import { guarded, operation } from "@/units/rules-access/boundary";
 import type { AccessGate } from "@/units/rules-access/accessGate";
@@ -85,6 +86,11 @@ function web(input: { staffId: StaffId; staffSessionId?: StaffSessionId }): Acto
     ...(input.staffSessionId ? { staffSessionId: input.staffSessionId } : {}),
   };
 }
+
+/** Each declared check's class by check ID (CN-IU12). */
+const CHECK_CLASS_BY_ID: ReadonlyMap<string, string> = new Map(
+  CHECK_DECLARATIONS.map((d) => [d.checkId, d.checkClass]),
+);
 
 function row(revision: StoredRevision): Record<string, unknown> {
   return {
@@ -215,10 +221,22 @@ export class RulesAccessUnit implements RulesAccess {
     );
   }
 
+  /**
+   * The stored checks; each row also names its declared class (CN-IU12), which sets the promotion
+   * gate's precision target, so the promote page can mirror the gate (internal-ui W17).
+   */
   listChecks(input: ListInput): Promise<Result<Page<Record<string, unknown>>>> {
-    return operation(Ops.ListInput, input, (i) =>
-      this.listLatestOf(i, "check", ["ops", "domain-admin"]),
-    );
+    return operation(Ops.ListInput, input, async (i) => {
+      const listed = await this.listLatestOf(i, "check", ["ops", "domain-admin"]);
+      if (!listed.ok) return listed;
+      return ok({
+        ...listed.value,
+        rows: listed.value.rows.map((r) => {
+          const declared = CHECK_CLASS_BY_ID.get(String(r.itemKey));
+          return declared ? { ...r, checkClass: declared } : r;
+        }),
+      });
+    });
   }
 
   /** Reference items; with `list`, only that list's (CN-IU8). An unknown list is VALIDATION_FAILED. */

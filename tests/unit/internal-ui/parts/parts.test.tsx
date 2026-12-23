@@ -54,7 +54,8 @@ describe("messageFor and ErrorSummary", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveFocus();
     expect(alert).toHaveTextContent(t("internal.error-summary"));
-    expect(screen.getByText("reason: too long")).toBeInTheDocument();
+    expect(screen.getByText("reason: is not accepted")).toBeInTheDocument();
+    expect(screen.queryByText(/too long/)).toBeNull();
     expect(screen.getByText("LOS-01")).toBeInTheDocument();
   });
 

@@ -3,6 +3,7 @@
 // the built pages that need them, never in a global set-up, so no other spec sees them. None is a
 // quarantined bill or a beta reference code. Every value is invented.
 import { expect, type Page } from "@playwright/test";
+import { FAKE_PROVIDER } from "../../../playwright.config";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -27,21 +28,62 @@ const COVERAGE = {
 
 const origin = (page: Page) => ({ Origin: new URL(page.url()).origin });
 
-/**
- * The first check `GET rules/checks` lists; fails if the list is empty. The skeleton library stores
- * no check until a declaration sync has run (a step-up action), so the first check page (Group 2,
- * Step 20) runs that sync first; until then this maker is not called.
- */
-export async function checkRecord(page: Page): Promise<string> {
+/** The first check `GET rules/checks` lists, if any (rows name the check by `itemKey`). */
+async function firstCheck(page: Page): Promise<string | undefined> {
   const answer = await page.request.get("/internal/api/rules/checks");
   expect(answer.status()).toBe(200);
-  const body = (await answer.json()) as {
-    rows?: { checkId: string }[];
-    checks?: { checkId: string }[];
+  const body = (await answer.json()) as { rows?: { itemKey?: string; ended?: boolean }[] };
+  return (body.rows ?? []).find((r) => r.ended !== true && /^chk_/.test(r.itemKey ?? ""))?.itemKey;
+}
+
+/** A fresh second factor for the maker page, through the fake provider's step-up (D4 item 1). */
+export async function stepUp(page: Page, subject = "synthetic-e2e-admin"): Promise<void> {
+  const set = await page.request.post(`${FAKE_PROVIDER}/_control`, {
+    data: { subject, amr: ["pwd", "mfa"], authAgeSeconds: 5 },
+  });
+  expect(set.ok()).toBe(true);
+  await page.goto("/internal/api/auth/step-up?returnTo=/internal");
+  expect(new URL(page.url()).pathname).toBe("/internal");
+}
+
+/**
+ * A declared check (D4 item 1). The skeleton library stores no check until a declaration sync has
+ * run, so the maker runs `POST rules/declaration-sync` as the admin account, stepping up through the
+ * fake provider when the API asks for it, then lists the checks.
+ */
+export async function checkRecord(page: Page): Promise<string> {
+  const listed = await firstCheck(page);
+  if (listed) return listed;
+  const sync = () =>
+    page.request.post("/internal/api/rules/declaration-sync", { headers: origin(page) });
+  const stepped = async (send: () => ReturnType<typeof sync>) => {
+    let answer = await send();
+    if (answer.status() === 401) {
+      await stepUp(page);
+      answer = await send();
+    }
+    return answer;
   };
-  const first = (body.rows ?? body.checks ?? [])[0];
-  expect(first, "GET rules/checks listed no check").toBeDefined();
-  return first!.checkId;
+  // Step up through the fake provider first (D4 item 1), so the sync runs with a fresh factor.
+  await stepUp(page);
+  let synced = await stepped(sync);
+  if (synced.status() === 422) {
+    // An empty library (no launch load on the end-to-end server): publish its first version with
+    // one synthetic change, approved by its proposer with a self-approval reason, then sync again.
+    const changeId = await changeRecord(page);
+    const approved = await stepped(() =>
+      page.request.post(`/internal/api/rules/changes/${changeId}/approve`, {
+        headers: origin(page),
+        data: { selfApprovalReason: "Synthetic end-to-end run: starts the empty library." },
+      }),
+    );
+    expect(approved.status(), await approved.text()).toBe(200);
+    synced = await stepped(sync);
+  }
+  expect(synced.status(), await synced.text()).toBe(200);
+  const first = await firstCheck(page);
+  expect(first, "GET rules/checks listed no check after the declaration sync").toBeDefined();
+  return first!;
 }
 
 /**

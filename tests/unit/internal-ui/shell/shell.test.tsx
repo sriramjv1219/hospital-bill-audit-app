@@ -44,7 +44,11 @@ const setNonce = jest.fn();
 jest.mock("get-nonce", () => ({ setNonce: (n: string) => setNonce(n) }));
 
 const NONE_BUILT = new Set<string>();
-const staff = { displayName: "Synthetic Ops", roles: ["ops"] as const };
+const staff = {
+  staffId: "stf_AAAAAAAAAAAAAAAAAAAAAA",
+  displayName: "Synthetic Ops",
+  roles: ["ops"] as const,
+};
 
 describe("navItems", () => {
   it("lists only pages of INTERNAL_PAGE_ROLES without path values", () => {
@@ -74,7 +78,14 @@ describe("navItems", () => {
   });
 
   it("hides pages not built yet", () => {
-    expect(visibleAreas(["ops", "domain-admin", "support"])).toEqual([]);
+    const shown = visibleAreas(["ops", "domain-admin", "support"]).flatMap((a) =>
+      a.items.map((i) => i.path),
+    );
+    expect(shown).toContain("/internal/rules/checks");
+    expect(shown).toContain("/internal/quality/promotions");
+    expect(shown).not.toContain("/internal/test-set/bills");
+    expect(shown).not.toContain("/internal/quality/dashboard");
+    expect(shown).not.toContain("/internal/admin/accounts");
   });
 });
 
@@ -121,8 +132,19 @@ describe("AreaNav", () => {
   });
 
   it("draws nothing when no page is open to the role", () => {
-    const { container } = render(<AreaNav roles={["ops"]} />);
+    const { container } = render(<AreaNav roles={["support"]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("draws the built rule pages for ops", () => {
+    render(<AreaNav roles={["ops"]} />);
+    const nav = screen.getByRole("navigation", { name: t("internal.nav-label") });
+    expect(
+      within(nav).getByRole("link", { name: t("internal.page.rules-checks") }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).queryByRole("link", { name: t("internal.page.rules-catalogue") }),
+    ).toBeNull();
   });
 });
 

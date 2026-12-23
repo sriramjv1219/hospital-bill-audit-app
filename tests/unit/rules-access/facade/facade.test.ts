@@ -2,6 +2,7 @@
 // refuses staff operations when no account can sign in, the snapshot file (W7; BR5.9), and the log scan (NFR18.4).
 import type { StaffRole } from "@/contracts/types/interfaces/units";
 import { fail, okVoid } from "@/contracts/server/errors/result";
+import { CHECK_DECLARATIONS } from "@/contracts/server/declarations/checkDeclarations";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
 import type { AccessEntry, AccessGate } from "@/units/rules-access/accessGate";
 import { encodeSnapshotFile } from "@/units/rules-access/library/snapshotFile";
@@ -136,6 +137,21 @@ describe("the snapshot file for the offline runner (W7; BR5.9)", () => {
     await u.exportSnapshotFile({ staffId: BUILDER });
     await u.listChecks({ staffId: BUILDER });
     expect(seen).toEqual([["ops"], ["ops", "domain-admin"]]);
+  });
+
+  it("CN-IU12: names each listed check's declared class, which sets its precision target", async () => {
+    const { gate } = fakeGate();
+    const u = await gatedUnit(gate);
+    const listed = await u.listChecks({ staffId: BUILDER });
+    if (!listed.ok) throw new Error("list");
+    expect(listed.value.rows.length).toBeGreaterThan(0);
+    const declared = new Map(CHECK_DECLARATIONS.map((d) => [d.checkId as string, d.checkClass]));
+    for (const row of listed.value.rows) {
+      const want = declared.get(String(row.itemKey));
+      if (want) expect(row.checkClass).toBe(want);
+      else expect(row).not.toHaveProperty("checkClass");
+    }
+    expect(listed.value.rows.some((r) => r.checkClass !== undefined)).toBe(true);
   });
 
   it("round-trips: load gives back the snapshot that was exported, byte for byte", async () => {

@@ -40,7 +40,11 @@ describe("decideGuard", () => {
     });
     expect(answer).toEqual({
       kind: "allowed",
-      staff: { displayName: "Synthetic Ops", roles: ["ops"] },
+      staff: {
+        staffId: "stf_AAAAAAAAAAAAAAAAAAAAAA",
+        displayName: "Synthetic Ops",
+        roles: ["ops"],
+      },
     });
     expect(resolve).toHaveBeenCalledWith({ staffCookie: "cookie" });
   });

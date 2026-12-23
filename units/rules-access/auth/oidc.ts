@@ -21,12 +21,17 @@ export const OIDC_LIMITS = {
   providerTimeoutSeconds: 10,
 } as const;
 
-/** The internal screens a sign-in may return to; never an API route and never another site. */
-const RETURN_PATH = /^\/internal(\/[a-z0-9-]+){0,3}$/;
+/**
+ * The internal screens a sign-in may return to; never an API route and never another site. Up to
+ * four segments of letters, digits, `_` and `-`, so a page with an ID in its path (a check, a change,
+ * a test bill's label page) is a return target (CN-IU12); at most 80 characters, the login cookie's
+ * limit.
+ */
+const RETURN_PATH = /^\/internal(\/[A-Za-z0-9_-]{1,64}){0,4}$/;
 
 /** The return path to use: `candidate` when it is one of the internal screens, otherwise the start page. */
 export function safeReturnPath(candidate: string | null | undefined): string {
-  if (typeof candidate === "string" && RETURN_PATH.test(candidate)) {
+  if (typeof candidate === "string" && candidate.length <= 80 && RETURN_PATH.test(candidate)) {
     if (candidate !== "/internal/api" && !candidate.startsWith("/internal/api/")) return candidate;
   }
   return "/internal";
@@ -156,6 +161,27 @@ export class OidcFlow {
       redirect: client.buildAuthorizationUrl(config, parameters),
       loginCookie: seal(this.key, LOGIN_PURPOSE, payload),
     });
+  }
+
+  /**
+   * The return page and session of a step-up's sealed login cookie, without using its state, so a
+   * refused step-up can send the browser back to its page (internal-ui W3 step 6; CN-IU11). Only a
+   * cookie this service sealed answers; the path is checked again as an internal page path.
+   */
+  stepUpOf(
+    loginCookie: string | undefined,
+  ): { returnTo: string; staffSessionId: string } | undefined {
+    const payload = unseal(this.key, LOGIN_PURPOSE, loginCookie);
+    if (!payload) return undefined;
+    try {
+      const parsed = LoginCookie.safeParse(
+        JSON.parse(Buffer.from(payload, "base64url").toString("utf8")),
+      );
+      if (!parsed.success || parsed.data.p !== "step-up" || !parsed.data.sid) return undefined;
+      return { returnTo: safeReturnPath(parsed.data.r), staffSessionId: parsed.data.sid };
+    } catch {
+      return undefined;
+    }
   }
 
   /**

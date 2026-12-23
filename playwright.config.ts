@@ -38,7 +38,8 @@ const SKELETON_STAFF_ACCOUNTS = JSON.stringify(E2E_STAFF_ACCOUNTS);
  * The internal-ui specs that run on one project only (cicd-pipeline section 2), so none runs twice:
  * the policy, budget, axe, privacy and record checks on desktop, the layout check on phone.
  */
-const DESKTOP_ONLY = /internal-ui[\\/](policy|pageBudget|a11y|privacy|records)\.spec\.ts$/;
+const DESKTOP_ONLY =
+  /internal-ui[\\/](policy|pageBudget|a11y|privacy|records|rules|quality)\.spec\.ts$/;
 const PHONE_ONLY = /internal-ui[\\/]layout\.spec\.ts$/;
 
 export default defineConfig({

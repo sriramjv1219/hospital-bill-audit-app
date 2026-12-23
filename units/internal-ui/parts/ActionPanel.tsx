@@ -26,7 +26,13 @@ export function ActionPanel({
   onStepUp,
   onSessionEnded,
   disabled = false,
+  disabledReason,
   doneText,
+  notice,
+  variant = "primary",
+  testId = "action-panel",
+  beforeSend,
+  onRefused,
   children,
 }: {
   readonly label: string;
@@ -35,18 +41,31 @@ export function ActionPanel({
   readonly onStepUp: (address: string | undefined) => void;
   readonly onSessionEnded: () => void;
   readonly disabled?: boolean;
-  readonly doneText?: string;
+  /** Said next to a disabled button, in text (frontend-components section 7). */
+  readonly disabledReason?: string;
+  readonly doneText?: string | ((answer: CallResult & { ok: true }) => string);
+  /** A line above the button, such as "Confirmed. Press the button again to finish." */
+  readonly notice?: string;
+  readonly variant?: "primary" | "destructive" | "secondary";
+  readonly testId?: string;
+  /** Checks the inputs first; `false` sends nothing (the page shows its own field errors). */
+  readonly beforeSend?: () => boolean;
+  /** Told of every refusal, so a page can mark the fields its problems name. */
+  readonly onRefused?: (error: CallFailure) => void;
   readonly children?: ReactNode;
 }) {
+  const [doneLine, setDoneLine] = useState<string | undefined>(undefined);
   const [state, setState] = useState<ActionState>({ kind: "idle" });
   const sending = state.kind === "sending";
 
   const press = async () => {
     if (sending) return;
+    if (beforeSend && !beforeSend()) return;
     setState({ kind: "sending" });
     const answer = await run();
     if (answer.ok) {
       setState({ kind: "done" });
+      setDoneLine(typeof doneText === "function" ? doneText(answer) : doneText);
       onDone?.(answer);
       return;
     }
@@ -55,26 +74,37 @@ export function ActionPanel({
       onSessionEnded();
       return;
     }
+    onRefused?.(answer);
     setState({ kind: "refused", error: answer });
   };
 
   const refused = state.kind === "refused" ? state.error : undefined;
   return (
-    <section className="flex flex-col gap-3" data-testid="action-panel" aria-busy={sending}>
+    <section className="flex flex-col gap-3" data-testid={testId} aria-busy={sending}>
       {children}
       {refused && refused.kind === "step-up" ? (
         <StepUpPrompt onConfirm={() => onStepUp(refused.stepUpAddress)} />
       ) : (
         <ErrorSummary error={refused} />
       )}
-      <div>
-        <Button onClick={() => void press()} disabled={disabled || sending}>
+      {notice && state.kind !== "done" ? (
+        <p role="status" data-testid="action-notice">
+          {notice}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant={variant} onClick={() => void press()} disabled={disabled || sending}>
           {sending ? t("internal.sending") : label}
         </Button>
+        {disabled && disabledReason ? (
+          <p className="text-sm" data-testid="action-disabled-reason">
+            {disabledReason}
+          </p>
+        ) : null}
       </div>
-      {state.kind === "done" && doneText ? (
+      {state.kind === "done" && doneLine ? (
         <p role="status" data-testid="action-done">
-          {doneText}
+          {doneLine}
         </p>
       ) : null}
     </section>
