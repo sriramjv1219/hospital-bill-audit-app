@@ -147,6 +147,8 @@ renderer/dist/
 renderer-bundle.tgz
 
 # Source folders whose names collide with the broad "coverage/" and "logs" rules above: the
-# test-set coverage API route and the unit's log-scan tests are code, not output.
+# test-set coverage API route, the internal coverage page and the unit's log-scan tests are code,
+# not output.
 !app/internal/api/test-bills/coverage/
+!app/internal/(tools)/test-set/coverage/
 !tests/unit/test-set-quality/logs/

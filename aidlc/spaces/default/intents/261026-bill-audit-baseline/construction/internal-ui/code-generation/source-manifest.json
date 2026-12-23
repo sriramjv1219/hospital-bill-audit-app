@@ -4,6 +4,9 @@
   "version": 1,
   "writes": [
     {
+      "path": ".gitignore"
+    },
+    {
       "path": "app/(family)/layout.tsx"
     },
     {
@@ -56,6 +59,42 @@
     },
     {
       "path": "app/internal/(tools)/rules/tools/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/bills/[testBillId]/identifier-check/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/bills/[testBillId]/label/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/bills/[testBillId]/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/bills/[testBillId]/reconcile/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/bills/[testBillId]/withdraw/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/bills/new/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/bills/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/coverage/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/labelling/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/quarantine/[testBillId]/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/quarantine/page.tsx"
+    },
+    {
+      "path": "app/internal/(tools)/test-set/withdrawals/page.tsx"
     },
     {
       "path": "app/internal/[...missing]/page.tsx"
@@ -166,6 +205,9 @@
       "path": "contracts/shared/library/vocabulary.ts"
     },
     {
+      "path": "contracts/shared/testSet/testSet.ts"
+    },
+    {
       "path": "contracts/types/errors.ts"
     },
     {
@@ -251,6 +293,9 @@
     },
     {
       "path": "tests/e2e/internal-ui/rules.spec.ts"
+    },
+    {
+      "path": "tests/e2e/internal-ui/testset.spec.ts"
     },
     {
       "path": "tests/e2e/rules-access/staffSignIn.spec.ts"
@@ -355,6 +400,9 @@
       "path": "tests/unit/contracts/shared/signInReasons.test.ts"
     },
     {
+      "path": "tests/unit/contracts/shared/testSet.test.ts"
+    },
+    {
       "path": "tests/unit/internal-ui/access/guardPage.test.ts"
     },
     {
@@ -392,6 +440,15 @@
     },
     {
       "path": "tests/unit/internal-ui/fakeClient.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/labelling/draftSaver.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/labelling/labelPage.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/labelling/labelState.test.ts"
     },
     {
       "path": "tests/unit/internal-ui/library/forms.test.tsx"
@@ -436,6 +493,21 @@
       "path": "tests/unit/internal-ui/stepup/stepUpStore.test.ts"
     },
     {
+      "path": "tests/unit/internal-ui/testset/actions.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/testset/addBill.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/testset/billPages.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/testset/lists.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/testset/samples.ts"
+    },
+    {
       "path": "tests/unit/internal-ui/text/internalCatalogue.test.ts"
     },
     {
@@ -443,6 +515,12 @@
     },
     {
       "path": "tests/unit/internal-ui/ui/plainParts.test.tsx"
+    },
+    {
+      "path": "tests/unit/internal-ui/uploads/uploadFile.test.ts"
+    },
+    {
+      "path": "tests/unit/internal-ui/uploads/uploader.test.tsx"
     },
     {
       "path": "tests/unit/rules-access/auth/returnPath.test.ts"
@@ -520,6 +598,9 @@
       "path": "units/internal-ui/api/ApiClient.ts"
     },
     {
+      "path": "units/internal-ui/api/callPacer.ts"
+    },
+    {
       "path": "units/internal-ui/api/operationKeys.ts"
     },
     {
@@ -551,6 +632,24 @@
     },
     {
       "path": "units/internal-ui/home/HomeView.tsx"
+    },
+    {
+      "path": "units/internal-ui/labelling/DraftStatus.tsx"
+    },
+    {
+      "path": "units/internal-ui/labelling/LabelForm.tsx"
+    },
+    {
+      "path": "units/internal-ui/labelling/LabelPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/labelling/draftSaver.ts"
+    },
+    {
+      "path": "units/internal-ui/labelling/labelState.ts"
+    },
+    {
+      "path": "units/internal-ui/labelling/useLabelDraft.ts"
     },
     {
       "path": "units/internal-ui/library/CataloguePage.tsx"
@@ -704,6 +803,51 @@
     },
     {
       "path": "units/internal-ui/stepup/useStepUp.ts"
+    },
+    {
+      "path": "units/internal-ui/testset/AddTestBillPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/CoverageFields.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/CoveragePage.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/IdentifierCheckPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/LabellingQueuePage.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/QuarantinePages.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/ReconcilePage.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/TestBillListPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/TestBillPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/WithdrawPage.tsx"
+    },
+    {
+      "path": "units/internal-ui/testset/addBill.ts"
+    },
+    {
+      "path": "units/internal-ui/testset/bills.ts"
+    },
+    {
+      "path": "units/internal-ui/uploads/ChunkedUploader.tsx"
+    },
+    {
+      "path": "units/internal-ui/uploads/PagePicture.tsx"
+    },
+    {
+      "path": "units/internal-ui/uploads/uploadFile.ts"
     },
     {
       "path": "units/rules-access/auth/internalAccess.ts"

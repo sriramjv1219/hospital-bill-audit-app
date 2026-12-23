@@ -58,18 +58,20 @@ describe("accountFor", () => {
 });
 
 describe("builtPages", () => {
-  it("checks sign-in, Home and the Group 2 rule and quality pages", () => {
+  it("checks sign-in, Home, the Group 2 rule and quality pages and the Group 3 test-set pages", () => {
     const built = builtPages();
     expect(built).toEqual(expect.arrayContaining([HOME_PAGE, SIGN_IN_PAGE]));
     expect(built).toContain("/internal/rules/changes/{changeId}");
     expect(built).toContain("/internal/quality/promote/{checkId}");
-    expect(built).not.toContain("/internal/test-set/bills");
-    expect(built).toHaveLength(2 + 12);
+    expect(built).toContain("/internal/test-set/bills");
+    expect(built).toContain("/internal/test-set/bills/{testBillId}/label");
+    expect(built).not.toContain("/internal/quality/dashboard");
+    expect(built).toHaveLength(2 + 12 + 12);
   });
 
   it("checks every page once nothing is left unbuilt", () => {
     expect(builtPages(new Set())).toHaveLength(Object.keys(INTERNAL_PAGE_ROLES).length);
-    expect(PAGES_NOT_BUILT.size).toBe(Object.keys(INTERNAL_PAGE_ROLES).length - 2 - 12);
+    expect(PAGES_NOT_BUILT.size).toBe(Object.keys(INTERNAL_PAGE_ROLES).length - 2 - 12 - 12);
   });
 });
 

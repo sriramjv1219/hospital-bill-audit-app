@@ -21,6 +21,11 @@ export interface CallOptions {
   /** A JSON body, or the bytes of an upload chunk. */
   readonly body?: unknown;
   readonly signal?: AbortSignal;
+  /**
+   * Sent with `keepalive: true`, so it outlives the page (the label draft's leaving save only; the
+   * caller keeps the body under the browser's 64 KiB keepalive limit, performance-design section 4).
+   */
+  readonly keepalive?: boolean;
 }
 
 /** A refusal or failure, with the catalogue code and anything the API listed. */
@@ -172,6 +177,7 @@ export class ApiClient {
         cache: "no-store",
         redirect: "error",
         signal,
+        ...(options.keepalive ? { keepalive: true } : {}),
       });
     } catch {
       if (options.signal?.aborted)

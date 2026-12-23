@@ -39,7 +39,7 @@ const SKELETON_STAFF_ACCOUNTS = JSON.stringify(E2E_STAFF_ACCOUNTS);
  * the policy, budget, axe, privacy and record checks on desktop, the layout check on phone.
  */
 const DESKTOP_ONLY =
-  /internal-ui[\\/](policy|pageBudget|a11y|privacy|records|rules|quality)\.spec\.ts$/;
+  /internal-ui[\\/](policy|pageBudget|a11y|privacy|records|rules|quality|testset)\.spec\.ts$/;
 const PHONE_ONLY = /internal-ui[\\/]layout\.spec\.ts$/;
 
 export default defineConfig({

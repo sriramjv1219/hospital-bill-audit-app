@@ -83,7 +83,8 @@ describe("navItems", () => {
     );
     expect(shown).toContain("/internal/rules/checks");
     expect(shown).toContain("/internal/quality/promotions");
-    expect(shown).not.toContain("/internal/test-set/bills");
+    expect(shown).toContain("/internal/test-set/bills");
+    expect(shown).toContain("/internal/test-set/coverage");
     expect(shown).not.toContain("/internal/quality/dashboard");
     expect(shown).not.toContain("/internal/admin/accounts");
   });
