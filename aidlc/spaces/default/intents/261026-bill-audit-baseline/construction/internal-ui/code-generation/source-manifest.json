@@ -49,31 +49,22 @@
       "path": "app/internal/(tools)/quality/exports/page.tsx"
     },
     {
-      "path": "app/internal/(tools)/quality/promote/[checkId]/page.tsx"
+      "path": "app/internal/(tools)/quality/promote/"
     },
     {
       "path": "app/internal/(tools)/quality/promotions/page.tsx"
     },
     {
-      "path": "app/internal/(tools)/quality/runs/[runId]/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/quality/runs/page.tsx"
+      "path": "app/internal/(tools)/quality/runs/"
     },
     {
       "path": "app/internal/(tools)/rules/catalogue/page.tsx"
     },
     {
-      "path": "app/internal/(tools)/rules/changes/[changeId]/page.tsx"
+      "path": "app/internal/(tools)/rules/changes/"
     },
     {
-      "path": "app/internal/(tools)/rules/changes/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/rules/checks/[checkId]/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/rules/checks/page.tsx"
+      "path": "app/internal/(tools)/rules/checks/"
     },
     {
       "path": "app/internal/(tools)/rules/labelling-settings/page.tsx"
@@ -91,25 +82,7 @@
       "path": "app/internal/(tools)/support/page.tsx"
     },
     {
-      "path": "app/internal/(tools)/test-set/bills/[testBillId]/identifier-check/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/test-set/bills/[testBillId]/label/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/test-set/bills/[testBillId]/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/test-set/bills/[testBillId]/reconcile/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/test-set/bills/[testBillId]/withdraw/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/test-set/bills/new/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/test-set/bills/page.tsx"
+      "path": "app/internal/(tools)/test-set/bills/"
     },
     {
       "path": "app/internal/(tools)/test-set/coverage/page.tsx"
@@ -118,37 +91,19 @@
       "path": "app/internal/(tools)/test-set/labelling/page.tsx"
     },
     {
-      "path": "app/internal/(tools)/test-set/quarantine/[testBillId]/page.tsx"
-    },
-    {
-      "path": "app/internal/(tools)/test-set/quarantine/page.tsx"
+      "path": "app/internal/(tools)/test-set/quarantine/"
     },
     {
       "path": "app/internal/(tools)/test-set/withdrawals/page.tsx"
     },
     {
-      "path": "app/internal/[...missing]/page.tsx"
-    },
-    {
       "path": "app/internal/api/rules/catalogue-entries/route.ts"
-    },
-    {
-      "path": "app/internal/api/rules/changes/[changeId]/route.ts"
     },
     {
       "path": "app/internal/api/rules/labelling-settings/route.ts"
     },
     {
       "path": "app/internal/api/support-material/route.ts"
-    },
-    {
-      "path": "app/internal/api/test-bills/[testBillId]/label-draft/route.ts"
-    },
-    {
-      "path": "app/internal/api/test-bills/[testBillId]/labelling/route.ts"
-    },
-    {
-      "path": "app/internal/api/test-bills/[testBillId]/labels/route.ts"
     },
     {
       "path": "app/internal/layout.tsx"
