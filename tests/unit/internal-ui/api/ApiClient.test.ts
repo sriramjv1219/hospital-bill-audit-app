@@ -121,6 +121,19 @@ describe("ApiClient", () => {
     expect(h.timers[0]!.ms).toBe(TIMEOUTS_MS.write);
   });
 
+  it("sends keepalive only when asked (the label draft's leaving save, Group 3)", async () => {
+    const h = harness([json(200, { revision: 1 }), json(200, { revision: 2 })]);
+    const params = { testBillId: "tbl_UUUUUUUUUUUUUUUUUUUUUU" };
+    await h.client.call("PUT /test-bills/{testBillId}/label-draft", {
+      params,
+      body: {},
+      keepalive: true,
+    });
+    await h.client.call("PUT /test-bills/{testBillId}/label-draft", { params, body: {} });
+    expect(h.sent[0]!.init.keepalive).toBe(true);
+    expect("keepalive" in h.sent[1]!.init).toBe(false);
+  });
+
   it("sends an upload chunk as bytes with the chunk timeout", async () => {
     const h = harness([json(204)]);
     const key = OPERATION_CHUNK;

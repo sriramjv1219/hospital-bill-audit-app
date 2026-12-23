@@ -81,10 +81,15 @@ const GROUP_2_PAGES: ReadonlySet<string> = new Set([
   "/internal/quality/promote/{checkId}",
 ]);
 
-/** The pages under `app/internal/` not built yet (Groups 1 and 2 built; Step 47 empties it). */
+/** The pages built in Group 3 (code-generation Steps 31 to 39): the test-set pages. */
+const GROUP_3_PAGES: ReadonlySet<string> = new Set(
+  Object.keys(INTERNAL_PAGE_ROLES).filter((p) => p.startsWith("/internal/test-set/")),
+);
+
+/** The pages under `app/internal/` not built yet (Groups 1 to 3 built; Step 47 empties it). */
 export const PAGES_NOT_BUILT: ReadonlySet<string> = new Set(
   Object.keys(INTERNAL_PAGE_ROLES).filter(
-    (p) => p !== SIGN_IN_PAGE && p !== HOME_PAGE && !GROUP_2_PAGES.has(p),
+    (p) => p !== SIGN_IN_PAGE && p !== HOME_PAGE && !GROUP_2_PAGES.has(p) && !GROUP_3_PAGES.has(p),
   ),
 );
 

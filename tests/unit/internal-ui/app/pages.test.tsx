@@ -277,6 +277,136 @@ describe("Group 2 pages", () => {
   });
 });
 
+describe("Group 3 test-set pages", () => {
+  const staff = {
+    displayName: "Synthetic Admin",
+    roles: ["ops", "domain-admin"],
+    staffId: "stf_SyntheticFounderOwn002",
+  };
+  const BILL = { testBillId: "tbl_EEEEEEEEEEEEEEEEEEEEEE" };
+  const cases: [
+    string,
+    () => Promise<{ default: (props: never) => Promise<ReactNode> }>,
+    string,
+    Record<string, string> | undefined,
+    string,
+  ][] = [
+    [
+      "bills",
+      () => import("@/app/internal/(tools)/test-set/bills/page"),
+      "/internal/test-set/bills",
+      undefined,
+      "test-bill-list",
+    ],
+    [
+      "labelling",
+      () => import("@/app/internal/(tools)/test-set/labelling/page"),
+      "/internal/test-set/labelling",
+      undefined,
+      "labelling-queue",
+    ],
+    [
+      "new bill",
+      () => import("@/app/internal/(tools)/test-set/bills/new/page"),
+      "/internal/test-set/bills/new",
+      undefined,
+      "add-bill-page",
+    ],
+    [
+      "bill",
+      () => import("@/app/internal/(tools)/test-set/bills/[testBillId]/page"),
+      "/internal/test-set/bills/{testBillId}",
+      BILL,
+      "test-bill-page",
+    ],
+    [
+      "identifier check",
+      () => import("@/app/internal/(tools)/test-set/bills/[testBillId]/identifier-check/page"),
+      "/internal/test-set/bills/{testBillId}/identifier-check",
+      BILL,
+      "identifier-check-page",
+    ],
+    [
+      "label",
+      () => import("@/app/internal/(tools)/test-set/bills/[testBillId]/label/page"),
+      "/internal/test-set/bills/{testBillId}/label",
+      BILL,
+      "label-page",
+    ],
+    [
+      "reconcile",
+      () => import("@/app/internal/(tools)/test-set/bills/[testBillId]/reconcile/page"),
+      "/internal/test-set/bills/{testBillId}/reconcile",
+      BILL,
+      "reconcile-page",
+    ],
+    [
+      "withdraw",
+      () => import("@/app/internal/(tools)/test-set/bills/[testBillId]/withdraw/page"),
+      "/internal/test-set/bills/{testBillId}/withdraw",
+      BILL,
+      "withdraw-page",
+    ],
+    [
+      "withdrawals",
+      () => import("@/app/internal/(tools)/test-set/withdrawals/page"),
+      "/internal/test-set/withdrawals",
+      undefined,
+      "withdraw-by-code",
+    ],
+    [
+      "quarantine",
+      () => import("@/app/internal/(tools)/test-set/quarantine/page"),
+      "/internal/test-set/quarantine",
+      undefined,
+      "quarantine-list",
+    ],
+    // The named exemption of the per-page browser checks (no quarantined bill exists end to end).
+    [
+      "redaction",
+      () => import("@/app/internal/(tools)/test-set/quarantine/[testBillId]/page"),
+      "/internal/test-set/quarantine/{testBillId}",
+      BILL,
+      "redaction-page",
+    ],
+    [
+      "coverage",
+      () => import("@/app/internal/(tools)/test-set/coverage/page"),
+      "/internal/test-set/coverage",
+      undefined,
+      "coverage-page",
+    ],
+  ];
+
+  it.each(cases)(
+    "guards the %s page and draws it",
+    async (_name, load, pattern, params, testId) => {
+      guardPage.mockReset();
+      guardPage.mockResolvedValue({ kind: "allowed", staff });
+      const { default: Page } = await load();
+      const props = (params ? { params: Promise.resolve(params) } : {}) as never;
+      render(await Page(props));
+      if (params) expect(guardPage).toHaveBeenCalledWith(pattern, params);
+      else expect(guardPage).toHaveBeenCalledWith(pattern);
+      expect(screen.getByTestId(testId)).toBeInTheDocument();
+    },
+  );
+
+  it("shows Add a bill on the list to ops only", async () => {
+    guardPage.mockResolvedValue({ kind: "allowed", staff: { ...staff, roles: ["domain-admin"] } });
+    const { default: Page } = await import("@/app/internal/(tools)/test-set/bills/page");
+    render(await Page());
+    expect(screen.queryByRole("link", { name: t("internal.bills.add") })).not.toBeInTheDocument();
+  });
+
+  it("draws No access instead of a test-set page for support (S3)", async () => {
+    guardPage.mockResolvedValue({ kind: "no-access", staff: { ...staff, roles: ["support"] } });
+    const { default: Page } = await import("@/app/internal/(tools)/test-set/bills/page");
+    render(await Page());
+    expect(screen.queryByTestId("test-bill-list")).not.toBeInTheDocument();
+  });
+});
+
 describe("family layout", () => {
   it("keeps the family header and main column", async () => {
     const { default: FamilyLayout } = await import("@/app/(family)/layout");

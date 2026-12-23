@@ -50,7 +50,9 @@ export const INTERNAL_PAGE_OPERATIONS: Readonly<Record<string, PageOperations>> 
     "PUT /test-bills/{testBillId}/uploads/{uploadId}/chunks/{n}",
     "POST /test-bills/{testBillId}/uploads/{uploadId}/complete",
   ]),
+  // `GET test-bills/{id}` added in Group 3 for the page list (Step 34; same roles, listed for the founder).
   "/internal/test-set/bills/{testBillId}/identifier-check": Object.freeze([
+    "GET /test-bills/{testBillId}",
     "GET /test-bills/{testBillId}/pages/{page}",
     "POST /test-bills/{testBillId}/identifier-check",
   ]),
@@ -72,7 +74,9 @@ export const INTERNAL_PAGE_OPERATIONS: Readonly<Record<string, PageOperations>> 
   ]),
   "/internal/test-set/withdrawals": Object.freeze(["POST /withdrawals"]),
   "/internal/test-set/quarantine": Object.freeze(["GET /quarantine"]),
+  // `GET quarantine` added in Group 3 for the page count (Step 38; same role, listed for the founder).
   "/internal/test-set/quarantine/{testBillId}": Object.freeze([
+    "GET /quarantine",
     "GET /quarantine/{testBillId}/pages/{page}",
     "POST /test-bills/{testBillId}/uploads",
     "PUT /test-bills/{testBillId}/uploads/{uploadId}/chunks/{n}",
