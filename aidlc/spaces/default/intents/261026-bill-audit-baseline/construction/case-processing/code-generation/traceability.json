@@ -1,7 +1,7 @@
 {
   "stage": "code-generation",
   "unit": "case-processing",
-  "note": "Group 1 part only (Bolt 31, Steps 1 to 18): contracts, the pure model, the store port with the in-memory and PostgreSQL stores, the bootstrap, the first migration and roles, the cross-unit field changes (CN-CP1, CN-CP3, NFR8.4) and the database job step. IDs under 'partial' are started here and finished by later groups (operations, executor, worker, telemetry). Groups 2 to 4 add their parts at Steps 32, 44 and 55; Step 55 writes the full file.",
+  "note": "Group 1 part only (Bolt 31, Steps 1 to 18): contracts, the pure model, the store port with the in-memory and PostgreSQL stores, the bootstrap, the first migration and roles, the cross-unit field changes (CN-CP1, CN-CP3, NFR8.4) and the database job step. IDs under 'partial' are started here and finished by later groups (operations, executor, worker, telemetry). Groups 2 to 4 add their parts at Steps 32, 44 and 55; Step 55 writes the full file. Group 3 (Steps 33 to 44) adds the worker process, leases, run lock, heartbeat and the multi-process tests; NFR1.5's row is written at Step 55.",
   "groups": {
     "1": {
       "stories": ["US3.9"],
@@ -820,6 +820,407 @@
             "tests/unit/case-processing/routes/processingRoutes.test.ts"
           ],
           "note": "The change routes queue the follow-up on the server."
+        }
+      ]
+    },
+    "3": {
+      "stories": [
+        "US3.9"
+      ],
+      "steps": "33 to 44",
+      "ids": [
+        "BR2.4",
+        "BR2.5",
+        "BR5.1",
+        "BR5.2",
+        "BR7.1",
+        "BR7.2",
+        "BR7.3",
+        "NFR1.2",
+        "NFR1.3",
+        "NFR3.2",
+        "NFR3.3",
+        "NFR3.4",
+        "NFR3.5",
+        "NFR3.7",
+        "NFR3.9",
+        "NFR3.11",
+        "NFR7.2",
+        "NFR7.7",
+        "NFR7.9",
+        "NFR8.3",
+        "NFR8.4",
+        "NFR14.2",
+        "NFR14.3",
+        "NFR14.4",
+        "NFR18.3",
+        "NFR21.1",
+        "TS-3",
+        "TS-4"
+      ],
+      "partial": [
+        "NFR18.1",
+        "NFR7.8",
+        "NFR1.5"
+      ],
+      "known_gaps": {
+        "NFR7.8": "Step 42 (Q9): see the coverage row; tests marked KNOWN GAP in tests/db/case-processing/lateWrites.test.ts"
+      },
+      "scenarios": [
+        "S4",
+        "S12",
+        "S13",
+        "S14",
+        "S21",
+        "S23",
+        "S24"
+      ],
+      "by_step": {
+        "33": [
+          "BR2.4",
+          "BR2.5",
+          "BR5.1",
+          "NFR1.2",
+          "NFR1.3",
+          "NFR3.3",
+          "NFR14.2",
+          "NFR14.3"
+        ],
+        "35": [
+          "NFR3.11",
+          "NFR18.3",
+          "TS-4"
+        ],
+        "36": [
+          "BR5.2",
+          "NFR3.3",
+          "NFR3.4",
+          "NFR8.3"
+        ],
+        "37": [
+          "BR7.1",
+          "NFR3.5",
+          "NFR3.11",
+          "NFR18.1"
+        ],
+        "38": [
+          "BR7.1",
+          "BR7.2",
+          "BR7.3",
+          "NFR3.2",
+          "NFR7.7",
+          "NFR7.9",
+          "NFR21.1",
+          "TS-3"
+        ],
+        "41": [
+          "NFR3.3",
+          "NFR3.7",
+          "NFR3.9",
+          "NFR8.3",
+          "NFR8.4",
+          "NFR14.4"
+        ],
+        "42": [
+          "NFR7.8"
+        ],
+        "43": [
+          "NFR7.2",
+          "NFR7.7",
+          "NFR21.1",
+          "TS-3"
+        ]
+      },
+      "coverage": [
+        {
+          "id": "BR2.4",
+          "status": "OK",
+          "target": "units/case-processing/worker/claimer.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/claimer.test.ts",
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "Claims in queue order; three workers and 30 jobs each run once, in order (S4)."
+        },
+        {
+          "id": "BR2.5",
+          "status": "OK",
+          "target": "units/case-processing/worker/claimer.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/claimer.test.ts",
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "Never more than maxConcurrentJobs per worker; a freed slot claims at once."
+        },
+        {
+          "id": "BR5.1",
+          "status": "OK",
+          "target": "units/case-processing/worker/leaseKeeper.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/leaseKeeper.test.ts"
+          ],
+          "note": "Renewal every 15 s; a lost renewal or 40 s without one stops the job without writing (S14)."
+        },
+        {
+          "id": "BR5.2",
+          "status": "OK",
+          "target": "units/case-processing/worker/leaseChecker.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/leaseChecker.test.ts",
+            "tests/db/case-processing/multiProcess.test.ts",
+            "tests/db/case-processing/leaseChecker.test.ts"
+          ],
+          "note": "Resumed once from the first step not done; INTERRUPTED on a second loss (S12, S13)."
+        },
+        {
+          "id": "BR7.1",
+          "status": "OK",
+          "target": "units/case-processing/worker/registrations.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/startup.test.ts",
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "A failed registration stops the start with alert.case-processing.registration-failed and exit 1."
+        },
+        {
+          "id": "BR7.2",
+          "status": "OK",
+          "target": "units/case-processing/worker/processingWorker.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/startup.test.ts",
+            "tests/unit/case-processing/worker/scheduledJobScheduler.test.ts"
+          ],
+          "note": "The worker registers and runs every unit's scheduled jobs through its scheduler."
+        },
+        {
+          "id": "BR7.3",
+          "status": "OK",
+          "target": "units/case-processing/worker/startup.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/startup.test.ts"
+          ],
+          "note": "The separate worker runs in every profile; the in-app worker stays refused in launch."
+        },
+        {
+          "id": "NFR1.2",
+          "status": "OK",
+          "target": "units/case-processing/worker/claimer.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/claimer.test.ts"
+          ],
+          "note": "A queued job is claimed within the 5 s look (scaled), at once when a slot frees."
+        },
+        {
+          "id": "NFR1.3",
+          "status": "OK",
+          "target": "units/case-processing/worker/claimer.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/claimer.test.ts",
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "Two jobs per worker at most; 20 jobs on two workers all end (NFR14.4)."
+        },
+        {
+          "id": "NFR3.2",
+          "status": "OK",
+          "target": "units/case-processing/worker/main.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/startup.test.ts"
+          ],
+          "note": "A refused start exits non-zero, logging the code only."
+        },
+        {
+          "id": "NFR3.3",
+          "status": "OK",
+          "target": "units/case-processing/worker/leaseChecker.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/leaseChecker.test.ts",
+            "tests/db/case-processing/multiProcess.test.ts",
+            "tests/db/case-processing/leaseChecker.test.ts"
+          ],
+          "note": "A killed worker's job resumes within 75 s (7.5 s at the 1/10 scale) on another worker."
+        },
+        {
+          "id": "NFR3.4",
+          "status": "OK",
+          "target": "units/case-processing/release/releaseTask.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/releaseTask.test.ts",
+            "tests/db/case-processing/leaseChecker.test.ts"
+          ],
+          "note": "A hung release ends at the 60 s task limit; a later check starts a new task (R-15)."
+        },
+        {
+          "id": "NFR3.5",
+          "status": "OK",
+          "target": "units/case-processing/worker/drain.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/drain.test.ts",
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "SIGTERM drains: no new claims or runs, leases and gauges kept, heartbeat row deleted (S24)."
+        },
+        {
+          "id": "NFR3.7",
+          "status": "OK",
+          "target": "units/case-processing/worker/recovery.ts",
+          "tests": [
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "Kills at each step and around the release keep every completed step; no page read twice."
+        },
+        {
+          "id": "NFR3.9",
+          "status": "OK",
+          "target": "units/case-processing/executor/jobRun.ts",
+          "tests": [
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "A 30 s store outage (scaled) stops the job without writing; it resumes once and completes."
+        },
+        {
+          "id": "NFR3.11",
+          "status": "OK",
+          "target": "units/case-processing/store/pg/runLock.ts",
+          "tests": [
+            "tests/db/case-processing/runLock.test.ts",
+            "tests/unit/case-processing/worker/scheduledJobScheduler.test.ts"
+          ],
+          "note": "Each job once per interval on one worker; a killed holder's run happens again within 2 minutes (S21)."
+        },
+        {
+          "id": "NFR7.2",
+          "status": "OK",
+          "target": "eslint.config.mjs",
+          "tests": [
+            "tests/unit/case-processing/architecture/eslintBoundaries.test.ts"
+          ],
+          "note": "The cp_job client only in worker/**; the app block now refuses it too (found open by Step 43)."
+        },
+        {
+          "id": "NFR7.7",
+          "status": "OK",
+          "target": "units/case-processing/worker/main.ts",
+          "tests": [
+            "tests/unit/case-processing/architecture/eslintBoundaries.test.ts",
+            "tests/unit/case-processing/worker/startup.test.ts"
+          ],
+          "note": "The app and the stand-ins never import the worker entry point."
+        },
+        {
+          "id": "NFR7.9",
+          "status": "OK",
+          "target": "units/case-processing/worker/startup.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/startup.test.ts"
+          ],
+          "note": "The worker holds cp_operations and cp_job, never the migration credential; verified TLS pools."
+        },
+        {
+          "id": "NFR8.3",
+          "status": "OK",
+          "target": "units/case-processing/release/releaseTask.ts",
+          "tests": [
+            "tests/db/case-processing/multiProcess.test.ts",
+            "tests/db/case-processing/leaseChecker.test.ts",
+            "tests/unit/case-processing/worker/releaseTask.test.ts"
+          ],
+          "note": "Every original released after kills at each release step; R-14 cancels without a release call (S23)."
+        },
+        {
+          "id": "NFR8.4",
+          "status": "OK",
+          "target": "units/case-processing/release/releaseCoordinator.ts",
+          "tests": [
+            "tests/db/case-processing/multiProcess.test.ts",
+            "tests/unit/case-processing/worker/releaseTask.test.ts"
+          ],
+          "note": "A page whose result cannot be recorded is counted failed, retried once and its file released."
+        },
+        {
+          "id": "NFR14.2",
+          "status": "OK",
+          "target": "units/case-processing/worker/leaseKeeper.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/leaseKeeper.test.ts"
+          ],
+          "note": "One missed renewal is tolerated."
+        },
+        {
+          "id": "NFR14.3",
+          "status": "OK",
+          "target": "units/case-processing/worker/leaseChecker.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/leaseChecker.test.ts",
+            "tests/db/case-processing/leaseChecker.test.ts"
+          ],
+          "note": "One check at a time per worker; two checkers never take a job twice."
+        },
+        {
+          "id": "NFR14.4",
+          "status": "OK",
+          "target": "units/case-processing/worker/workerCore.ts",
+          "tests": [
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "20 jobs on two workers, half of them held follow-ups: all final, none held left."
+        },
+        {
+          "id": "NFR18.3",
+          "status": "OK",
+          "target": "units/case-processing/store/pg/heartbeat.ts",
+          "tests": [
+            "tests/db/case-processing/runLock.test.ts",
+            "tests/unit/case-processing/worker/gaugesAndHeartbeat.test.ts"
+          ],
+          "note": "Heartbeat upsert every 30 s, live count under 90 s, own row deleted at exit, stale rows after a day."
+        },
+        {
+          "id": "NFR21.1",
+          "status": "OK",
+          "target": "units/case-processing/worker/startup.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/startup.test.ts",
+            "tests/unit/case-processing/architecture/eslintBoundaries.test.ts"
+          ],
+          "note": "NEXT_TELEMETRY_DISABLED=1 required; no usage-reporting package."
+        },
+        {
+          "id": "TS-3",
+          "status": "OK",
+          "target": "units/case-processing/worker/registrations.ts",
+          "tests": [
+            "tests/unit/case-processing/architecture/eslintBoundaries.test.ts"
+          ],
+          "note": "The worker is handed a WorkerComposition; the unit imports only contracts."
+        },
+        {
+          "id": "TS-4",
+          "status": "OK",
+          "target": "units/case-processing/store/pg/runLock.ts",
+          "tests": [
+            "tests/db/case-processing/runLock.test.ts"
+          ],
+          "note": "ScheduledRunLock on PostgreSQL behind JobRunner."
+        },
+        {
+          "id": "NFR18.1",
+          "status": "PARTIAL",
+          "target": "units/case-processing/worker/gauges.ts",
+          "tests": [
+            "tests/unit/case-processing/worker/gaugesAndHeartbeat.test.ts",
+            "tests/db/case-processing/multiProcess.test.ts"
+          ],
+          "note": "Queue and running gauges every 60 s and the queue-age alert; call counts come in Step 45."
+        },
+        {
+          "id": "NFR7.8",
+          "status": "GAP",
+          "target": "tests/db/case-processing/lateWrites.test.ts",
+          "tests": [
+            "tests/db/case-processing/lateWrites.test.ts"
+          ],
+          "note": "Known gap (Q9): document-intake refuses during its deletion but answers NOT_FOUND after it and accepts a late recordBillModelResults; bill-analysis and findings-report have in-memory stores per process. For Build and Test."
         }
       ]
     }

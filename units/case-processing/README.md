@@ -11,14 +11,17 @@ ever placed in this repository, a fixture, CI, a developer machine or any enviro
 
 ## Build state
 
-Groups 1 and 2 of the code generation plan (Bolt 31, Steps 1 to 32) are built. Group 1: the contract
+Groups 1 to 3 of the code generation plan (Bolt 31, Steps 1 to 44) are built. Group 1: the contract
 additions, the pure model, the store port with its in-memory and PostgreSQL stores, the bootstrap,
 the first migration and the roles, and the database job step in CI. Group 2: the C9 operations, the
 job executor and its five steps, the reader scheduler, the release coordinator, the job events and
 session milestones, the worker inside the app process, the container wiring and the three routes.
 Since Step 26 the container wires this unit as C9 in place of the contracts stand-in; the stand-in
 class `contracts/standins/caseProcessing.ts` stays only for the older tests that build it directly.
-Group 3 adds the separate worker process, its leases and the PostgreSQL parts it needs.
+Group 3: the separate worker process (`npm run case-processing:worker`) with its claimer, lease
+keeper, lease check and release tasks, the PostgreSQL run lock and heartbeat rows, the scheduled-job
+scheduler, the gauges, the drain and the health check, and the multi-process database tests. Group
+4 adds the call counts, the alert definitions, the release checks and the closing records.
 
 | Part                                                                                        | Folder             |
 | ------------------------------------------------------------------------------------------- | ------------------ |
@@ -26,15 +29,15 @@ Group 3 adds the separate worker process, its leases and the PostgreSQL parts it
 | The clock and sleep the unit runs on (server only)                                          | `boundary.ts`      |
 | Pure model: records, states, steps, merging starts, retry starts, limits, the progress view | `model/`           |
 | Store port, the role grants, the in-memory store                                            | `store/`           |
-| PostgreSQL store: pools, the two role clients, row mapping, the rate count                  | `store/pg/`        |
+| PostgreSQL store: pools, the two role clients, row mapping, the rate count, run lock, beats | `store/pg/`        |
 | The migration plan                                                                          | `store/migrate.ts` |
 | What the unit needs from the other units (contracts interfaces only)                        | `ports.ts`         |
 | The C9 operations and the routes' rate count                                                | `operations/`      |
 | The job executor, its five steps, the deadlines and the job end                             | `executor/`        |
 | Sharing six readers between a worker's reading jobs                                         | `reading/`         |
-| Releasing a job's originals once its reading ends                                           | `release/`         |
+| Releasing a job's originals once its reading ends; the release tasks of a lease check       | `release/`         |
 | Closed-list log values, job events, session milestones                                      | `telemetry/`       |
-| The worker inside the app process                                                           | `worker/`          |
+| The worker: its core, the separate process's entry point, start-up, drain and health check  | `worker/`          |
 | The composition point `createCaseProcessing`                                                | `index.ts`         |
 
 ## Operations (C9)
@@ -76,12 +79,13 @@ In the `test`, `skeleton` and `reader-test` profiles, `createCaseProcessing` giv
 starts a worker in the app process (`worker/inAppWorker.ts`) on the in-memory store. It claims while
 one of its `maxConcurrentJobs` slots is free, at once when a job is queued in its process or one of
 its jobs ends, and otherwise every `claimLook` (5 s) on an unref'd timer. It runs the same executor
-and reader scheduler as the separate worker will. It is refused in `launch` (NFR7.7), where only the
-separate worker of Group 3 runs jobs. Until Group 3 it holds a lease without renewing it, which is
-safe because nothing in the process takes a lease over. The scheduled jobs of every unit are
-registered on the unit's `runner`; in `skeleton` the dev job driver (`instrumentation.ts`) runs what
-is due, as before. Test hooks: `jobSettled(sessionId)` waits until the session has nothing queued or
-running; `jobRules(sessionId)` answers the pinned label and `rulesFallback` from the in-memory store.
+and reader scheduler as the separate worker, through the same `WorkerCore` (claimer, lease
+keeper, lease check and release tasks), so its leases are renewed and its own lost jobs are taken
+over. It is refused in `launch` (NFR7.7), where only the separate worker runs jobs. The scheduled
+jobs of every unit are registered on the unit's `runner`; in `skeleton` the dev job driver
+(`instrumentation.ts`) runs what is due, as before. Test hooks: `jobSettled(sessionId)` waits until
+the session has nothing queued or running; `jobRules(sessionId)` answers the pinned label and
+`rulesFallback` from the in-memory store.
 
 Change notes built here: CN-CP1 (`runChecks` answers the run's `purpose`), CN-CP3 (each page to
 process names its `source`, `pdf` or `image`), CN-CP5 (the case-processing log events and alerts),
@@ -95,12 +99,54 @@ no decision changed), so the check-logic digest moved from
 `1b976e2e2e54ade1f9c75d0fd07b71c091e14aa9c1793ceba81c05c0f7b476ca` to
 `1a503e4a59299074cc1f09187a15c9a98da21be6df63a25dd5e7b375fe382649`.
 
+## The separate worker
+
+`npm run case-processing:worker` runs `worker/main.ts` through `tsx` with the `react-server`
+condition and the server-only hook, one long-running process from the same release as the app. The
+app never imports it (ESLint), and it writes no temporary file.
+
+- **Start-up** (`worker/startup.ts`, W11). It refuses to start, naming the variable only, when the
+  profile is unknown, `NEXT_TELEMETRY_DISABLED` is not `1`, `NODE_ENV` is not `production` in
+  `launch`, `CASE_PROCESSING_PROCESS` is not `worker`, either credential is missing, the migration
+  credential is present, or a setting is out of range. It builds the two pools with verified TLS,
+  takes the other units and their scheduled jobs as a `WorkerComposition`, registers every scheduled
+  job (60 to 86,400 s, no repeated name) and its run-lock row, and only then writes `registered_at`.
+  A failed registration raises `alert.case-processing.registration-failed`; every refusal exits 1,
+  so the host restarts the worker. In the stand-in profiles the composition is the contracts
+  container's (`contracts/standins/workerComposition.ts`, the worker's own in-memory copy of the
+  other units); in `launch` it is refused until hosting decides the other units' stores (OQ2).
+- **Running.** The claimer takes up to `maxConcurrentJobs` jobs; the lease keeper renews each lease
+  every 15 s and stops a job whose renewal changed no row or that has gone 40 s without one; the
+  lease check runs every 30 s and before each claim, one at a time, and resumes a lost job once,
+  ends it `INTERRUPTED` on a second loss, ends a job asked to stop `cancelled`, and hands a job
+  whose originals were being released to one of at most two release tasks (60 s limit each, Q2
+  cut-off after 15 minutes and one try). The scheduler offers every registered job to the
+  PostgreSQL run lock every 60 s, without waiting for an earlier tick. The heartbeat row is written
+  every 30 s with the release tag; the queue and running gauges go out every 60 s, with the
+  queue-age alert at most once per 5 minutes.
+- **Drain** (`worker/drain.ts`). On `SIGTERM` (or `SIGINT`) the worker stops claiming and starting
+  scheduled runs, keeps its leases, run-lock renewals, heartbeat, gauges and lease check, waits for
+  running work for at most the drain time (`CASE_PROCESSING_DRAIN_SECONDS`, 300 s; set it to the
+  host's grace less 10 s, at least 50 s, when that is shorter), deletes its heartbeat row and exits
+  with code 0. A job still running at the end is resumed by another worker through the lease check.
+- **Health check** (`worker/healthCheck.ts`). With `CASE_PROCESSING_HEALTH_PORT` set, `GET /health`
+  on that port answers `200 healthy` while the last heartbeat write is under 90 s old and
+  `503 unhealthy` otherwise, `no-store`, with no data or ID; any other path is 404. Bind it to the
+  host's private network only.
+- **Start-first deploys** (cicd-pipeline section 6). The new worker starts first; the deploy waits
+  for its heartbeat row (the new release tag, `started_at` after the deploy began, `registered_at`
+  set, `beat_at` under 90 s old) for at most 3 minutes, then sends the old worker `SIGTERM`, which
+  drains and exits. If the row does not appear, the deploy fails and the old worker keeps running.
+  Old and new workers claim from the same queue meanwhile, so every schema change is made in two
+  steps over two releases. The waiting script comes in Group 4 (Step 49); nothing is deployed until
+  hosting is decided.
+
 ## Process kinds
 
 | Kind     | What runs                                                  | Credentials                          |
 | -------- | ---------------------------------------------------------- | ------------------------------------ |
 | `app`    | The three routes and the operations, in the Next.js server | `cp_operations` (3 connections)      |
-| `worker` | The long-running worker process (Group 3)                  | `cp_job` (6) and `cp_operations` (4) |
+| `worker` | The long-running worker process (`case-processing:worker`) | `cp_job` (6) and `cp_operations` (4) |
 
 The migration step is not a process kind: it runs `npm run case-processing:migrate` once per deploy
 under `cp_migrate`. The app never holds `cp_job` or `cp_migrate`; the worker never holds
@@ -169,6 +215,13 @@ roles still cannot change its own attributes.
 - Database: `npm run test:db:up`, then
   `npx jest --config jest.db.config.ts --runInBand tests/db/case-processing` (bootstrap and
   migrations, roles and grants, the shared store suite on PostgreSQL, claims, fencing, the session
-  lock against deletion, the rate count, the store-size and concurrency checks), then
-  `npm run test:db:down`. The database tests skip with a reason locally without the throwaway
-  server and fail in CI.
+  lock against deletion, the rate count, the store-size and concurrency checks; the run lock and
+  heartbeat rows; and, with `CASE_PROCESSING_TIME_SCALE=0.1`, the multi-process tests:
+  `processHarness.ts` runs the app side in the Jest process and forks each worker
+  (`workerChild.ts`) as its own Node process with stub units over IPC, killed with `SIGKILL` or
+  drained with `SIGTERM`), then `npm run test:db:down`. `lateWrites.test.ts` checks that the other
+  units refuse late writes from another process (NFR7.8); its `KNOWN GAP` tests are `it.failing`
+  until those units share a deletion mark (Q9). The database tests skip with a reason locally
+  without the throwaway server and fail in CI.
+- Architecture: `npx jest tests/unit/case-processing/architecture` runs ESLint on the fixtures in
+  `tests/fixtures/lint/case-processing/`.

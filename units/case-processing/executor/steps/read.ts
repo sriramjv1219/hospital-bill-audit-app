@@ -138,6 +138,11 @@ async function readPages(
     if (!written) stopWith({ kind: "lost" });
   };
 
+  // A lost lease (the keeper's stop signal) ends reading at once, like a stop (BR3.10).
+  const onLost = () => stopWith({ kind: "lost" });
+  if (run.lost) onLost();
+  else run.lostSignal.addEventListener("abort", onLost, { once: true });
+
   const reading = deps.scheduler.open(toRead, readOne);
   const timers = new AbortController();
   const budgetOut = reading.budgetStart.then(async (startedAt) => {
@@ -154,6 +159,7 @@ async function readPages(
     halted,
   ]);
   timers.abort();
+  run.lostSignal.removeEventListener("abort", onLost);
   reading.end();
   // Pages not answered are dropped (a late answer is never recorded); a result being recorded is
   // waited for, so the release does not record that page a second time.

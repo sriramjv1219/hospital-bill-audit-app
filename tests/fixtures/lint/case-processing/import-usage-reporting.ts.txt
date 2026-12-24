@@ -1,0 +1,4 @@
+// Fixture: a usage-reporting package in case-processing (NFR21.1).
+import { track } from "@vercel/analytics";
+
+export const report = track;

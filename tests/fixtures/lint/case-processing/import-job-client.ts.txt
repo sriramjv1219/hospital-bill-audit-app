@@ -1,0 +1,4 @@
+// Fixture: the cp_job client imported outside units/case-processing/worker (security-design section 1).
+import { createJobClient } from "@/units/case-processing/store/pg/jobClient";
+
+export const made = createJobClient;

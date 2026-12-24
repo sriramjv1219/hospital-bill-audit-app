@@ -498,6 +498,11 @@ const cpJobClient = {
   regex: "(^|/)jobClient(\\.ts)?$",
   message: "The cp_job client is used only by units/case-processing/worker (NFR7.2, TS-3).",
 };
+/** The same client by its full path, refused in the app and the stand-ins (Step 43 found it open). */
+const cpJobClientFromApp = {
+  regex: "(^|/)units/case-processing/store/pg/jobClient(\\.ts)?$",
+  message: "The app never holds the cp_job client (security-design section 1; NFR7.2).",
+};
 const cpWorkerMain = {
   regex: "(^|/)units/case-processing/worker/main(\\.ts)?$",
   message: "The app never imports the case-processing worker entry point (NFR7.7; cicd stage 3).",
@@ -937,15 +942,16 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-imports": caseProcessingImports({ allowJobClient: true }) },
   },
   {
-    // The app's bundle never includes the worker entry point (cicd-pipeline stage 3). Later blocks
-    // for parts of the app (internal-ui) keep their own, stricter rule.
+    // The app's bundle never includes the worker entry point (cicd-pipeline stage 3) or the cp_job
+    // client (security-design section 1). Later blocks for parts of the app (internal-ui) keep
+    // their own, stricter rule.
     files: ["app/**", "contracts/standins/**"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
           paths: [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare],
-          patterns: [cpWorkerMain],
+          patterns: [cpWorkerMain, cpJobClientFromApp],
         },
       ],
     },

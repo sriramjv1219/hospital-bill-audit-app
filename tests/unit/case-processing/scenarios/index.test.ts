@@ -12,13 +12,11 @@ import path from "node:path";
 const ROOT = path.resolve(__dirname, "..");
 const SCENARIOS = Array.from({ length: 32 }, (_, i) => `S${i + 1}`);
 
-/** Scenarios whose tests come with the worker process (code-generation Group 3, Step 39). */
-const PENDING: Readonly<Record<string, string>> = {
-  S12: "Step 39 (lease checker: a killed worker's job resumes from bill-model)",
-  S13: "Step 39 (lease checker: a second interruption fails the job INTERRUPTED)",
-  S21: "Step 39 (scheduler: one-minute jobs beside a 10-minute hourly job)",
-  S23: "Step 39 (lease checker: a held follow-up behind a twice-interrupted job)",
-};
+/**
+ * Scenarios whose tests a later group adds. Empty since Group 3 (Step 39) added S12, S13, S21 and
+ * S23; kept so a scenario can be listed again only with the step that adds it.
+ */
+const PENDING: Readonly<Record<string, string>> = {};
 
 function testFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

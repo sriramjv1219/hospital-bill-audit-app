@@ -32,6 +32,7 @@ import type {
   SessionDecision,
   SessionPatch,
   SessionView,
+  StoreActor,
 } from "@/units/case-processing/store/store";
 import { logJobEnd, logQueued, type JobEndEvent } from "@/units/case-processing/telemetry/events";
 import { logMilestones } from "@/units/case-processing/telemetry/milestones";
@@ -138,14 +139,17 @@ export function decideEnd(
   };
 }
 
-function eventOf(end: JobEnd): JobEndEvent {
+/** The end event a job end logs. */
+export function eventOf(end: JobEnd): JobEndEvent {
   if (end.kind === "failed") return { kind: "failed", code: end.code };
   return { kind: end.kind };
 }
 
 /**
  * Writes a job's end as one fenced session step and logs what it changed. Answers true when the end
- * was written; false when the worker's lease was gone (nothing written, nothing logged).
+ * was written; false when the worker's lease was gone (nothing written, nothing logged). The
+ * executor and a release task end a job as `cp_job`; the lease check ends one it took over as
+ * `cp_operations` (security-design section 4).
  */
 export async function endJob(
   store: ProcessingStore,
@@ -153,10 +157,11 @@ export async function endJob(
   end: JobEnd,
   purpose: RunPurpose | undefined,
   onQueued?: () => void,
+  actor: StoreActor = "job",
 ): Promise<Result<boolean>> {
   const answer = await store.sessionStep(
     job.sessionId,
-    { actor: "job", work: false, fence: { jobId: job.jobId, leaseToken: job.leaseToken } },
+    { actor, work: false, fence: { jobId: job.jobId, leaseToken: job.leaseToken } },
     (view) => decideEnd(view, job, end, purpose),
   );
   if (!answer.ok) return answer;

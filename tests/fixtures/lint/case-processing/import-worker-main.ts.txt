@@ -1,0 +1,4 @@
+// Fixture: the worker entry point imported from the app (NFR7.7; cicd-pipeline stage 3).
+import "@/units/case-processing/worker/main";
+
+export const imported = true;
