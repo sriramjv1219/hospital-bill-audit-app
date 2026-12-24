@@ -77,7 +77,8 @@ export const BILL_ANALYSIS = {
 
 export const CASE_PROCESSING = {
   startJob: false,
-  retryJob: true,
+  // Built by the real unit since case-processing code-generation Step 26.
+  retryJob: false,
   progress: false,
   isPreparing: false,
   cancel: false,

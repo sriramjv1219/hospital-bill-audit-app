@@ -1,4 +1,6 @@
-// Step 10: case-processing stand-in behaviour (C9; BR5.7, BR6.1, BR8.2, BR9.2, BR10.2).
+// Step 10: case-processing stand-in behaviour (C9; BR5.7, BR6.1, BR8.2, BR9.2, BR10.2). Since
+// case-processing code-generation Step 26 the container wires the real unit: these checks run
+// against it, adapted where the real unit's documented behaviour differs (Group 2 code summary).
 import type { Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
 import type { BillReaderAdapter } from "@/contracts/types/interfaces/c6";
@@ -107,7 +109,11 @@ describe("case-processing stand-in", () => {
     held.releaseAll();
     await env.c.caseProcessing.jobSettled(sessionId);
     expect(await env.c.caseProcessing.isPreparing(sessionId)).toEqual(ok(false));
-    expect(code(await env.c.caseProcessing.startJob({ sessionId, from: "read" }))).toBe("OK");
+    // Every page has a result and the original is released: nothing is left to read (BR2.2).
+    expect(code(await env.c.caseProcessing.startJob({ sessionId, from: "read" }))).toBe(
+      "VALIDATION_FAILED",
+    );
+    expect(code(await env.c.caseProcessing.startJob({ sessionId, from: "bill-model" }))).toBe("OK");
     await env.c.caseProcessing.jobSettled(sessionId);
   });
 
@@ -119,13 +125,15 @@ describe("case-processing stand-in", () => {
     await upload(env.c, sessionId, await readFixture("skeleton-bill.pdf"));
     await env.c.caseProcessing.startJob({ sessionId, from: "read" });
     await until(() => held.waiting.length > 0);
-    const cancelling = env.c.caseProcessing.cancel(sessionId);
+    // `cancel` answers at once; the job stops at its next check point, after the current call.
+    expect(code(await env.c.caseProcessing.cancel(sessionId))).toBe("OK");
     held.releaseAll();
-    expect(code(await cancelling)).toBe("OK");
+    await env.c.caseProcessing.jobSettled(sessionId);
     const progress = await env.c.caseProcessing.progress(sessionId);
     expect(progress.ok && progress.value.jobState).toBe("cancelled");
+    // The read step stopped before it ended, so it is not done.
     expect(progress.ok && progress.value.steps.map((s) => s.state)).toEqual([
-      "done",
+      "pending",
       "pending",
       "pending",
       "pending",
@@ -142,12 +150,12 @@ describe("case-processing stand-in", () => {
     expect(await env.c.caseProcessing.isPreparing(sessionId)).toEqual(ok(false));
   });
 
-  it("leaves startJob from checks and retryJob to the real unit", async () => {
-    expect(await env.c.caseProcessing.startJob({ sessionId, from: "checks" })).toEqual(
-      fail("NOT_IMPLEMENTED", "stand-in"),
-    );
-    expect(await env.c.caseProcessing.retryJob(sessionId)).toEqual(
-      fail("NOT_IMPLEMENTED", "stand-in"),
+  it("answers retryJob NOT_FOUND with no job, and nothing to retry after a completed one", async () => {
+    expect(code(await env.c.caseProcessing.retryJob(sessionId))).toBe("NOT_FOUND");
+    await upload(env.c, sessionId, await readFixture("skeleton-bill.pdf"));
+    await processAll(env.c, sessionId);
+    expect(await env.c.caseProcessing.retryJob(sessionId)).toMatchObject(
+      fail("VALIDATION_FAILED", "nothing to retry"),
     );
   });
 

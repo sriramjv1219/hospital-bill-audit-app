@@ -1,5 +1,5 @@
-// Step 9: the contracts container wires the real rules-access unit, and the case-processing stand-in
-// pins from it once per job and records whether the fallback supplied the rules (CN-13; NFR5.1).
+// Step 9: the contracts container wires the real rules-access unit, and case-processing (the real
+// unit since its code-generation Step 26) pins from it once per job and records whether the fallback supplied the rules (CN-13; NFR5.1).
 import type { Result } from "@/contracts/types/errors";
 import type { PinnedSnapshot } from "@/contracts/types/interfaces/units";
 import { RecordedOutputAdapter } from "@/units/bill-analysis/reading/recordedOutputAdapter";
@@ -34,7 +34,11 @@ describe("case-processing and the rules library", () => {
   it("wires the real unit into the container, and keeps the stub snapshot unless asked", async () => {
     const sessionId = await run();
     expect(env.c.rulesAccess).toBeDefined();
-    expect(env.c.caseProcessing.jobRules(sessionId)).toEqual({ rulesFallback: false });
+    // The real case-processing unit records the label of every pin, the stub's included (BR4.1).
+    expect(env.c.caseProcessing.jobRules(sessionId)).toEqual({
+      ruleLibraryVersion: "stand-in-0",
+      rulesFallback: false,
+    });
     const report = await reportOf(env.c, sessionId);
     expect(report).toMatchObject({
       ok: true,

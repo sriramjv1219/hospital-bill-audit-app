@@ -2561,6 +2561,16 @@
               }
             }
           },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "500": {
             "description": "INTERNAL",
             "content": {
@@ -2586,12 +2596,12 @@
     },
     "/processing/retry": {
       "post": {
-        "summary": "Retry from the failed step (FR7.3).",
+        "summary": "Retry from the failed step (FR7.3, BR2.9); 422 when the latest job completed or was cancelled and there is nothing to retry.",
         "operationId": "postProcessingRetry",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "responses": {
-          "204": {
-            "description": "not in the skeleton"
+          "202": {
+            "description": "queued"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -2604,7 +2614,27 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "JOB_RUNNING",
             "content": {
               "application/json": {
                 "schema": {
@@ -2615,6 +2645,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2762,6 +2802,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {

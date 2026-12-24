@@ -31,7 +31,6 @@ import { InMemoryGuardedSessionStore } from "@/contracts/server/store/guardedSes
 import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
 import { TempFileStore } from "@/contracts/server/store/tempFileStore";
 import { PROBE_TOKEN_PATTERN } from "@/contracts/server/routes/probe";
-import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { bindFindingClassifier } from "@/contracts/standins/findingClassifier";
 import { STUB_RULE_SNAPSHOT } from "@/contracts/standins/stubSnapshot";
@@ -56,6 +55,12 @@ import {
   type FeedbackRateLimiter,
 } from "@/units/feedback-insights";
 import { createRulesAccess, type RulesAccessUnit } from "@/units/rules-access";
+import {
+  createCaseProcessing,
+  readCaseProcessingConfig,
+  type CaseProcessingUnit,
+  type RulesPort,
+} from "@/units/case-processing";
 import {
   BETA_OFF,
   checkLaunchBeta,
@@ -129,7 +134,12 @@ export interface StandInContainer {
   readonly billAnalysis: BillAnalysisUnit;
   /** The real rules-access unit over an in-memory library (synthetic data only until a store is chosen). */
   readonly rulesAccess: RulesAccessUnit;
-  readonly caseProcessing: CaseProcessingStandIn;
+  /**
+   * The real case-processing unit (U5) on its in-memory store, with the worker inside the app
+   * process (code-generation Step 26): C9 plus the route boundary's rate count, the scheduled-job
+   * runner and the test hooks `jobSettled` and `jobRules`.
+   */
+  readonly caseProcessing: CaseProcessingUnit;
   /** The real findings-report unit over an in-memory report store (synthetic data only). */
   readonly findingsReport: FindingsReportUnit;
   /** The finding classifier, bound at its composition point (CN-22, R-17). */
@@ -145,7 +155,7 @@ export interface StandInContainer {
   readonly testSetQuality: TestSetQualityUnit;
   /** The owners session-privacy deletes through, as wired (after any test wrapping). */
   readonly owners: Readonly<Record<DeletionOwner, SessionDataOwner>>;
-  /** Ends the reader processes, if any (reader-test profile; tests and shutdown). */
+  /** Ends the reader processes, if any, and stops the in-app worker (tests and shutdown). */
   shutdown(): void;
 }
 
@@ -333,6 +343,30 @@ function testSetQualityFor(
 }
 
 /**
+ * The rules case-processing pins (C13): the real rules-access unit when `pinFromRulesAccess` asks
+ * for it (an empty library then fails every job with a retry, BR5.5), otherwise a fixed snapshot,
+ * the deep-frozen stub `stand-in-0` or the one a test passes, answered for its own label only.
+ */
+function rulesFor(rulesAccess: RulesAccessUnit, overrides: ContainerOverrides): RulesPort {
+  const pinner =
+    overrides.pinFromRulesAccess === true ? rulesAccess : overrides.pinFromRulesAccess || undefined;
+  if (pinner) {
+    return {
+      pinSnapshot: () => pinner.pinSnapshot(),
+      snapshotAt: (input) => rulesAccess.snapshotAt(input),
+    };
+  }
+  const fixed = overrides.snapshot ?? STUB_RULE_SNAPSHOT;
+  return {
+    pinSnapshot: async () => ok({ snapshot: fixed, usedFallback: false }),
+    snapshotAt: async (input) =>
+      input.ruleLibraryVersion === fixed.ruleLibraryVersion
+        ? ok(fixed)
+        : fail("NOT_FOUND", "no such rule library version"),
+  };
+}
+
+/**
  * Wires bill-analysis, findings-report, feedback-insights, rules-access and the stand-ins and checks at start-up (fails fast): no stand-in is
  * wired in the launch profile (BR10.6); the reader gateway's readers are on the profile's
  * allow-list and approved for its tier (BR9.4, NFR19.1); a current identifier key is held
@@ -456,19 +490,20 @@ export function createContainer(
     sessionStore: feedbackSessionStore,
     clock: systemClock,
   });
-  const caseProcessing = new CaseProcessingStandIn({
-    intake: documentIntake,
-    analysis: billAnalysis,
-    findings: findingsReport,
-    adapter,
-    ...(overrides.pinFromRulesAccess
-      ? {
-          rulesAccess:
-            overrides.pinFromRulesAccess === true ? rulesAccess : overrides.pinFromRulesAccess,
-        }
-      : {}),
-    ...(overrides.snapshot ? { snapshot: overrides.snapshot } : {}),
-    ...(overrides.billStageFor ? { billStageFor: overrides.billStageFor } : {}),
+  const processing = readCaseProcessingConfig(process.env, config.profile);
+  if (!processing.ok)
+    throw new StartupRefused(`case-processing configuration refused: ${processing.error.reason}`);
+  const caseProcessing = createCaseProcessing({
+    profile: config.profile,
+    settings: processing.value.settings,
+    units: {
+      intake: documentIntake,
+      analysis: billAnalysis,
+      findings: findingsReport,
+      rules: rulesFor(rulesAccess, overrides),
+      adapter,
+      ...(overrides.billStageFor ? { billStageFor: overrides.billStageFor } : {}),
+    },
   });
   const wrap = overrides.wrapOwner ?? ((_unit: DeletionOwner, owner: SessionDataOwner) => owner);
   const owners: Record<DeletionOwner, SessionDataOwner> = {
@@ -524,6 +559,7 @@ export function createContainer(
     owners,
     shutdown: () => {
       if (engine instanceof ReaderPool) engine.stop();
+      void caseProcessing.shutdown();
     },
   };
 }

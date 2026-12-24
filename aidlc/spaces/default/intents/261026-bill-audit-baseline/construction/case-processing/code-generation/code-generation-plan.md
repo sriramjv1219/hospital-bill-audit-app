@@ -314,30 +314,30 @@ tests/e2e/case-processing/            bolt31.spec.ts
 
 #### Operations
 
-- [ ] **Step 19. Operations (implement).** (W1, W2, W7 to W9, W12; BR1.1 to BR1.3, BR2.1 to BR2.3, BR2.6 to BR2.9, BR6.1 to BR6.3, BR9.1; NFR1.4, NFR3.8, NFR7.5, NFR8.2; CN-CP2, CN-CP4)
+- [x] **Step 19. Operations (implement).** (W1, W2, W7 to W9, W12; BR1.1 to BR1.3, BR2.1 to BR2.3, BR2.6 to BR2.9, BR6.1 to BR6.3, BR9.1; NFR1.4, NFR3.8, NFR7.5, NFR8.2; CN-CP2, CN-CP4)
   - `operations/startJob.ts`: strict input; `SESSION_INVALID` once deletion started; `pagesToProcess` before the transaction (only for `read`); `VALIDATION_FAILED` with no page; `photoPagesSeen` when a page is `image`; queue at once, merge into the held job, or create a held job; `JOB_RUNNING` only for a first start from read while one is queued or running; `idleMs` and `idleSince` (observability-design section 2); `job.queued`.
   - `operations/retryJob.ts`: `NOT_FOUND`, `JOB_RUNNING`, `VALIDATION_FAILED` ("nothing to retry"), then a `retry` job from the BR2.9 start.
   - `operations/cancel.ts`: queued and held `cancelled`, `stopRequested` on the running job, answered at once; repeat changes nothing.
   - `operations/progress.ts`, `isPreparing.ts`: read-only, no other unit, never session activity.
   - `operations/deleteSessionData.ts`: the four steps of security-design section 3; `listSessionKeyedEntities` answers `ProcessingJob`, `SessionProcessing`, `ProcessingRateCount`.
   - `operations/rateCount.ts`: the count for the route boundary (30 a minute for the two `POST` routes, 60 for `GET /progress`).
-- [ ] **Step 20. Operation tests.** At least 15 tests per operation group in `tests/unit/case-processing/operations/` on the in-memory store: S5, S6, S7, S8, S18, S19, S20, S22, S25, S26; each documented error; `cancel` while queued, held and running; deletion answers deleted and a repeat answers deleted; deletion with a record left answers `STORE_UNAVAILABLE`; `progress` and `isPreparing` make no call to another unit (stubs assert no call); the rate count at 30 and 31, 60 and 61; `idleMs` excludes a Retry wait.
+- [x] **Step 20. Operation tests.** At least 15 tests per operation group in `tests/unit/case-processing/operations/` on the in-memory store: S5, S6, S7, S8, S18, S19, S20, S22, S25, S26; each documented error; `cancel` while queued, held and running; deletion answers deleted and a repeat answers deleted; deletion with a record left answers `STORE_UNAVAILABLE`; `progress` and `isPreparing` make no call to another unit (stubs assert no call); the rate count at 30 and 31, 60 and 61; `idleMs` excludes a Retry wait.
 
 #### The job executor
 
-- [ ] **Step 21. Job executor and steps (implement).** (W3 steps 3 to 9, W4 to W6; BR3.1 to BR3.10, BR4.1, BR4.2; NFR1.5, NFR3.7, NFR6.1, NFR8.5; performance-design section 6; R-13)
+- [x] **Step 21. Job executor and steps (implement).** (W3 steps 3 to 9, W4 to W6; BR3.1 to BR3.10, BR4.1, BR4.2; NFR1.5, NFR3.7, NFR6.1, NFR8.5; performance-design section 6; R-13)
   - `executor/deadline.ts`: race a call against a timer; a late answer is dropped without being recorded.
   - `executor/jobExecutor.ts`: pin or read the snapshot (`pinSnapshot` first writer wins, `snapshotAt` otherwise; `RULES_UNAVAILABLE` before any step); run the steps in order from `fromStep`; check `stopRequested` and the lease before each step and after each call; the step limits and the job limit from `startedAt`; every job end one transaction that queues or cancels the held follow-up; `failureCode` on failure; a called unit's `SESSION_INVALID` stops the job as if cancelled.
   - `executor/steps/read.ts`: `runFileIds` before the first page, `pagesAnswered` skipped on a resume, `hasPhotoPages`, pages through the reader scheduler (Step 22), `recordReadResults` per page, unanswered pages recorded failed when the budget runs out, the release through the coordinator (Step 23).
   - `executor/steps/billModel.ts`: `billModelInputs`, `buildBillModel` with the snapshot and the bill stage, `recordBillModelResults`.
   - `executor/steps/checks.ts`: `runChecks`; `checkRunId` and `runPurpose` on the job; outcomes kept in memory for the next step only.
   - `executor/steps/findingsReport.ts`: `reportDetails`; fail without calling `buildFindings` when under 50 s (scaled) of the shared 60 s remain; `buildFindings` with `run { checkRunId, purpose, ruleLibraryVersion }`; `buildReport` with that revision; in the job's end transaction `firstLookReadyAt` and, for `full`, `reportReadyAt`; `alert.case-processing.build-step-failed` on each failed or timed-out findings or report step.
-- [ ] **Step 22. Reader scheduler (implement).** (NFR1.6 as replaced; performance-design section 3; R-16)
+- [x] **Step 22. Reader scheduler (implement).** (NFR1.6 as replaced; performance-design section 3; R-16)
   - `reading/readerScheduler.ts`: six reader slots per worker, shared by the job slots; pages handed to the earliest-started reading job first; at most six pages in flight per job; a reader counts as free only when its call settles, including a call dropped at a budget's end; a job's read budget starts when it is the earliest reading job and can have every reader it needs (six, or its unread pages if fewer); pages read before then are a head start; a resumed read starts a new budget.
   - It calls `readPage` through the container's adapter; no change to bill-analysis. Recycling a reader whose call was dropped is asked for only if bill-analysis's pool offers it (it does not today; recorded in `code-summary.md`).
-- [ ] **Step 23. Release coordinator (implement).** (BR3.3; NFR8.3, NFR8.4, NFR3.4; security-design section 5; R-14)
+- [x] **Step 23. Release coordinator (implement).** (BR3.3; NFR8.3, NFR8.4, NFR3.4; security-design section 5; R-14)
   - `release/releaseCoordinator.ts`: mark (`releaseMarker`, `recordedEnd` with the lease token), record (unanswered pages of `runFileIds` failed through `recordReadResults`, one more try for a read page whose result could not be recorded), release (`releaseOriginal` for every file), end (set `originalsReleased`, clear the marker, apply the recorded end). A worker refused at the mark releases nothing. Not used on cancellation.
-- [ ] **Step 24. Executor, scheduler and release tests.** At least 15 tests per component in `tests/unit/case-processing/executor/`, `reading/` and `release/`, with stub units and a fake clock:
+- [x] **Step 24. Executor, scheduler and release tests.** At least 15 tests per component in `tests/unit/case-processing/executor/`, `reading/` and `release/`, with stub units and a fake clock:
   - S1, S2, S3, S9, S10, S11, S16, S17, S27, S28, S29, S30, S31;
   - each step limit with a delayed stub: bill-model and checks `STEP_TIMEOUT`; the read budget spent records pages failed and the job goes on; 15 minutes from `startedAt` ends `timed-out` `JOB_TIMEOUT`; a late answer is dropped; the 50 s floor at 12 s left and at exactly 50 s;
   - a failure of each step keeps the completed steps and the last good report, and the retry starts from the BR2.9 step and completes (NFR3.7);
@@ -346,26 +346,26 @@ tests/e2e/case-processing/            bolt31.spec.ts
 
 #### Telemetry, the in-app worker and the container
 
-- [ ] **Step 25. Job events and session milestones (implement).** (NFR18.1, NFR18.4; observability-design sections 1, 2 and 5)
+- [x] **Step 25. Job events and session milestones (implement).** (NFR18.1, NFR18.4; observability-design sections 1, 2 and 5)
   - `telemetry/events.ts`: `job.queued`, `job.claimed` (wait from `requeuedAt`, else `queuedAt`), `job.resumed`, `job.step-done`, `job.step-failed`, and one end event per job sent only when the conditional write changed a row; `job.completed` with `jobKind`, `fromStep` and `durationMs` from the latest queue entry.
   - `telemetry/milestones.ts`: `job.first-look` and `job.report-ready` once per session, `durationMs = readyAt - createdAt - idleMs`, `billKind`.
-- [ ] **Step 26. In-app worker and container wiring (implement).** (BR7.1, BR7.3; NFR7.7; TS-3)
+- [x] **Step 26. In-app worker and container wiring (implement).** (BR7.1, BR7.3; NFR7.7; TS-3)
   - `worker/inAppWorker.ts`: in the `test`, `skeleton` and `reader-test` profiles, a worker inside the app process on the in-memory store, with the same claimer, executor, reader scheduler and scheduled-job runner as the separate worker (Group 3 adds leases and the PostgreSQL parts); refused in `launch`.
   - `contracts/standins/container.ts`: build `createCaseProcessing` with the in-memory store instead of `CaseProcessingStandIn`; keep the `pinFromRulesAccess`, `snapshot` and `billStageFor` overrides; `owners` and `checkWiring` unchanged in meaning; every scheduled job (idle sweep, feedback deletion, rules-access relay and retention, test-set-quality jobs, document-intake sweep) registered through `registerScheduledJob` on the unit's runner; `StandInContainer.caseProcessing` typed by the C9 interface plus the test-only hooks the existing tests use.
   - `contracts/standins/devJobDriver.ts` and `instrumentation.ts` start the in-app worker in `skeleton` as today.
-- [ ] **Step 27. Routes (implement).** (C1; NFR7.3, NFR7.4, NFR13.1; D-CD8; security-design section 2; CN-CP4, CN-CP6)
+- [x] **Step 27. Routes (implement).** (C1; NFR7.3, NFR7.4, NFR13.1; D-CD8; security-design section 2; CN-CP4, CN-CP6)
   - `familyApi.ts`: `POST /processing` (no body; 202 with the job; 401, 403, 409, 422, 429, 503), `POST /processing/retry` built in place of the `notBuilt` entry (202; 401, 403, 404, 409, 422, 429, 503), `GET /progress` (401, 404, 429, 503); `changesState` on both `POST` routes; the rate count after the session check and before the operation; `no-store`.
   - CN-CP6: after the change succeeded and only once `progress` does not answer `NOT_FOUND`, `POST /uploads/{fileId}/complete` and `POST /uploads/{fileId}/password` call `startJob` from `read` with that file; `DELETE /uploads/{fileId}`, `PUT /case/bill-stage` and `PUT /uploads/{fileId}/type` call it from `bill-model`; a failed `startJob` answers its code; these calls are not rate-counted.
   - Regenerate `openapi/family-api.json` with `npm run openapi:generate`.
-- [ ] **Step 28. Route and wiring tests.** At least 15 route tests in `tests/unit/case-processing/routes/` and the existing contracts route tests:
+- [x] **Step 28. Route and wiring tests.** At least 15 route tests in `tests/unit/case-processing/routes/` and the existing contracts route tests:
   - foreign Origin 403 on both `POST` routes and not on `GET /progress`; 401 without a session; `no-store` on every answer; 429 at the 31st start and the 61st progress call in a minute; the change routes not counted;
   - each documented status of the three routes; no answer carries text beyond the contract's safe `message` (NFR13.1);
   - CN-CP6: added, unlocked and removed files and type and bill-stage changes queue the right follow-up once processing started and queue nothing before (NFR3.6); a failed follow-up answers its code with the change kept;
   - wiring: the existing contracts suites (`caseProcessing*.test.ts`, `shapeSuite`, `failurePaths`, `logScan`, `crossSession`, `devJobDriver`, `container`) pass against the real unit, adapted only where the stand-in's test-only hooks changed name; `npm run openapi:check` passes.
-- [ ] **Step 29. End-to-end checks (implement).** In `tests/e2e/case-processing/bolt31.spec.ts`, on the production build with the `skeleton` profile and synthetic files: the progress screen moves through the five steps to the report without a reload (AC3.9.1); Retry after a completed job answers "nothing to retry" (422); an added document after the report gives an updated report (AC6.7.1); "Discard everything" during reading stops the job (AC3.9.2); a foreign Origin is refused. The existing `tests/e2e/skeleton/journey.spec.ts` and document-intake specs pass unchanged.
-- [ ] **Step 30. Run the end-to-end checks.** Run the commands of `unit-test-instructions.md` for the end-to-end checks on both projects (`phone`, `desktop`).
-- [ ] **Step 31. Scenario index.** `tests/unit/case-processing/scenarios/index.test.ts` names S1 to S32 and fails if a scenario has no test tagged with it (NFR20.1).
-- [ ] **Step 32. Documentation and traceability for Group 2.** README updates (operations, routes, the in-app worker), the part of `traceability.json` for Group 2's IDs, and the founder review stop. The founder reviews, commits and opens the pull request.
+- [x] **Step 29. End-to-end checks (implement).** In `tests/e2e/case-processing/bolt31.spec.ts`, on the production build with the `skeleton` profile and synthetic files: the progress screen moves through the five steps to the report without a reload (AC3.9.1); Retry after a completed job answers "nothing to retry" (422); an added document after the report gives an updated report (AC6.7.1); "Discard everything" during reading stops the job (AC3.9.2); a foreign Origin is refused. The existing `tests/e2e/skeleton/journey.spec.ts` and document-intake specs pass unchanged.
+- [x] **Step 30. Run the end-to-end checks.** Run the commands of `unit-test-instructions.md` for the end-to-end checks on both projects (`phone`, `desktop`).
+- [x] **Step 31. Scenario index.** `tests/unit/case-processing/scenarios/index.test.ts` names S1 to S32 and fails if a scenario has no test tagged with it (NFR20.1).
+- [x] **Step 32. Documentation and traceability for Group 2.** README updates (operations, routes, the in-app worker), the part of `traceability.json` for Group 2's IDs, and the founder review stop. The founder reviews, commits and opens the pull request.
 
 ### Group 3 — The worker process and reliability. Stop for your review after Step 44.
 
