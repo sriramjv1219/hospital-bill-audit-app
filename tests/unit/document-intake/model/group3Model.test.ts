@@ -314,11 +314,19 @@ describe("re-upload prompts and their wording (BR7.2, BR7.3, BR7.7)", () => {
   });
 
   it("raises nothing for a skipped, replaced or read page", () => {
+    const held = file(1, { format: "pdf", pageCount: 1 });
     expect(
-      awaitsReupload({ page: page(1, 1, { reuploadRequested: true, reuploadSkipped: true }) }),
+      awaitsReupload({
+        page: page(1, 1, { reuploadRequested: true, reuploadSkipped: true }),
+        file: held,
+      }),
     ).toBe(false);
-    expect(awaitsReupload({ page: page(1, 1, { reuploadRequested: false }) })).toBe(false);
-    expect(awaitsReupload({ page: page(1, 1, { reuploadRequested: true }) })).toBe(true);
+    expect(awaitsReupload({ page: page(1, 1, { reuploadRequested: false }), file: held })).toBe(
+      false,
+    );
+    expect(awaitsReupload({ page: page(1, 1, { reuploadRequested: true }), file: held })).toBe(
+      true,
+    );
   });
 });
 

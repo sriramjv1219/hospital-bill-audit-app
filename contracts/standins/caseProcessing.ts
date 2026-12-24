@@ -196,7 +196,9 @@ export class CaseProcessingStandIn implements CaseProcessing {
   }
 
   listSessionKeyedEntities(): readonly string[] {
-    return ["ProcessingJob"];
+    // The registry's case-processing entries (NFR Design change note): the stand-in keeps only
+    // jobs, so the other two have nothing to delete here until the unit replaces it.
+    return ["ProcessingJob", "SessionProcessing", "ProcessingRateCount"];
   }
 
   /** What rules the session's job ran with: the label and whether the fallback supplied them (tests; NFR5.1). */

@@ -472,6 +472,59 @@ function documentIntakeImports({
   ];
 }
 
+/**
+ * Import boundaries for the case-processing unit (case-processing code-generation plan Step 1;
+ * security-design sections 1 and 8; NFR7.2, NFR7.7, NFR21.1; TS-3):
+ * - case-processing imports only contracts: never the app and no other unit (document-intake,
+ *   bill-analysis, findings-report, rules-access and the scheduled jobs arrive as contracts
+ *   interfaces, injected by the container or the worker entry point);
+ * - only `store/pg/**` imports `pg`;
+ * - the `cp_job` client (`store/pg/jobClient.ts`) is imported only by `worker/**`, so the app never
+ *   holds the job credential;
+ * - the app and the contracts stand-ins never import the worker entry point `worker/main.ts`;
+ * - no usage-reporting package anywhere in the unit.
+ */
+const cpPgRestriction = {
+  name: "pg",
+  message: "Only units/case-processing/store/pg may import pg (NFR7.2).",
+};
+const cpPaths = [
+  pinoRestriction,
+  cryptoRandomRestriction,
+  cryptoRandomRestrictionBare,
+  cpPgRestriction,
+];
+const cpJobClient = {
+  regex: "(^|/)jobClient(\\.ts)?$",
+  message: "The cp_job client is used only by units/case-processing/worker (NFR7.2, TS-3).",
+};
+const cpWorkerMain = {
+  regex: "(^|/)units/case-processing/worker/main(\\.ts)?$",
+  message: "The app never imports the case-processing worker entry point (NFR7.7; cicd stage 3).",
+};
+/** The case-processing import rule, with `pg` or the job client allowed. */
+function caseProcessingImports({ allowPg = false, allowJobClient = false } = {}) {
+  return [
+    "error",
+    {
+      paths: cpPaths.filter((p) => !(allowPg && p.name === "pg")),
+      patterns: [
+        {
+          group: ["@/app/*", "@/app/**"],
+          message: "units/case-processing never imports the app.",
+        },
+        {
+          regex: "^@/units/(?!case-processing(/|$))",
+          message:
+            "case-processing imports only contracts; other units arrive through interfaces (TS-3).",
+        },
+        ...usageReportingPatterns,
+        ...(allowJobClient ? [] : [cpJobClient]),
+      ],
+    },
+  ];
+}
+
 /*
  * The browser-safe contracts module (change note CN-IU6; internal-ui security-design section 16):
  * `contracts/shared/**` is loaded in the browser, so it never imports `server-only`, server
@@ -868,6 +921,33 @@ const eslintConfig = defineConfig([
         allowModules: diProcessModules.map((p) => p.name),
         allowTransports: true,
       }),
+    },
+  },
+  {
+    files: ["units/case-processing/**"],
+    rules: { "no-restricted-imports": caseProcessingImports() },
+  },
+  {
+    files: ["units/case-processing/store/pg/**"],
+    rules: { "no-restricted-imports": caseProcessingImports({ allowPg: true }) },
+  },
+  {
+    // The worker is the one place the cp_job client is built and used (security-design section 1).
+    files: ["units/case-processing/worker/**"],
+    rules: { "no-restricted-imports": caseProcessingImports({ allowJobClient: true }) },
+  },
+  {
+    // The app's bundle never includes the worker entry point (cicd-pipeline stage 3). Later blocks
+    // for parts of the app (internal-ui) keep their own, stricter rule.
+    files: ["app/**", "contracts/standins/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare],
+          patterns: [cpWorkerMain],
+        },
+      ],
     },
   },
   {

@@ -2,7 +2,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { Result } from "@/contracts/types/errors";
 import type { CaseId, CheckId, CheckRunId, SessionId } from "@/contracts/types/ids";
-import type { RunChecksInput, RunChecksOnLabelledInput } from "@/contracts/types/interfaces/units";
+import type {
+  RunChecksAnswer,
+  RunChecksInput,
+  RunChecksOnLabelledInput,
+} from "@/contracts/types/interfaces/units";
 import type { CheckOutcome, CheckSetting, RuleSnapshot } from "@/contracts/types/shapes";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { newId } from "@/contracts/server/ids/newId";
@@ -245,7 +249,7 @@ const isoSeconds = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 export async function runChecks(
   deps: RunDeps,
   input: RunChecksInput,
-): Promise<Result<{ checkRunId: CheckRunId; outcomes: CheckOutcome[] }>> {
+): Promise<Result<RunChecksAnswer>> {
   const sessionId: SessionId = input.sessionId;
   const now = deps.now ?? (() => new Date());
   const closed = await deps.store.isClosed(sessionId);
@@ -267,12 +271,15 @@ export async function runChecks(
   );
   const outcomes = runAllChecks(checkInput, input.snapshot.checks);
   const checkRunId = newId("CheckRunId");
+  // The purpose decided here is stored with the run and answered with it (change note CN-CP1),
+  // so case-processing passes it on and never decides it itself.
+  const purpose = purposeOf(model.value, content.value);
   const recorded = await deps.runs.record(sessionId, {
     schemaVersion: 1,
     kind: "check-run",
     checkRunId,
     sessionId,
-    purpose: purposeOf(model.value, content.value),
+    purpose,
     ruleLibraryVersion: input.snapshot.ruleLibraryVersion,
     referenceDataVersions: { ...input.snapshot.referenceDataVersions },
     inputDigest: inputDigest(checkInput),
@@ -287,7 +294,7 @@ export async function runChecks(
     durationMs: performance.now() - started,
     count: outcomes.length,
   });
-  return ok({ checkRunId, outcomes });
+  return ok({ checkRunId, purpose, outcomes });
 }
 
 /** Every value of a labelled bill confirmed (BR6.14). */

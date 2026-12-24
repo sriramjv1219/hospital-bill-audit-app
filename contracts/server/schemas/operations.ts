@@ -243,6 +243,32 @@ export const SetBillStageInput = z.strictObject({ sessionId, billStage: BillStag
 /** Input schema of `pageRef` (C8 document-intake); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const PageRefInput = z.strictObject({ sessionId, pageId: ids.PageId });
 /**
+ * Where a page came from (change note CN-CP3; case-processing BR3.2, BR6.2): `pdf` for a page of a
+ * PDF, `image` for a photo. Decides the read budget and the first-look expectation.
+ */
+export const PAGE_SOURCES = ["pdf", "image"] as const;
+/** A page's source (CN-CP3). */
+export const PageSource = z.enum(PAGE_SOURCES);
+/**
+ * The most pages `pagesToProcess` answers: a session's pages stand in at most 60 places
+ * (document-intake BR2.3), because a re-upload takes the place of the page it replaces (BR7.4).
+ */
+export const MAX_PAGES_TO_PROCESS = 60;
+/**
+ * One page of `pagesToProcess` (C8, W8 step 1): `documentId` added by CN-DI2, `source` by CN-CP3.
+ * Strict, so a provider answering an unknown field is caught by the shape tests.
+ */
+export const PageToProcess = z.strictObject({
+  fileId: ids.FileId,
+  pageId: ids.PageId,
+  pageNumber: z.int().min(1).max(1000),
+  documentId: ids.DocumentId,
+  documentType: DocumentType,
+  source: PageSource,
+});
+/** The answer of `pagesToProcess` (C8): the pages ready to read, in document order. */
+export const PagesToProcessAnswer = z.array(PageToProcess).max(MAX_PAGES_TO_PROCESS);
+/**
  * One file as `billModelInputs` lists it for `buildBillModel` (document-intake BR11.1, CN-DI1,
  * CN-DI2): its document, its current type and whether it was removed after reading.
  */
@@ -396,6 +422,16 @@ export const ApplyLineCorrectionInput = LineCorrectionBody.extend({
 });
 /** Input schema of `runChecks` (C10 bill-analysis); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const RunChecksInput = z.strictObject({ sessionId, snapshot: RuleSnapshot });
+/**
+ * The answer of `runChecks` (C10): the run, its purpose and its outcomes. `purpose` is added by
+ * change note CN-CP1: the value bill-analysis already decides and stores (its BR6.6), so
+ * case-processing passes it to `buildFindings` and never decides it itself (case-processing BR3.5).
+ */
+export const RunChecksAnswer = z.strictObject({
+  checkRunId: ids.CheckRunId,
+  purpose: RunPurpose,
+  outcomes: z.array(CheckOutcome),
+});
 /** `labelledBill` is owned by bill-analysis' Functional Design (accuracy-runner only). */
 export const RunChecksOnLabelledInput = z.strictObject({
   labelledBill: z.record(z.string(), z.unknown()),

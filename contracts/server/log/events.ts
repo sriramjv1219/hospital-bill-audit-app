@@ -24,6 +24,9 @@ export const LOG_EVENTS = {
   "retry.attempt-failed": "warn",
   "scheduled-job.ran": "info",
   "scheduled-job.skipped": "info",
+  // A scheduled-job run whose run lock could not be renewed (case-processing TS-4; reliability-design
+  // section 6): the job's stop signal is fired; the step name only.
+  "scheduled-job.lock-lost": "warn",
   "route.failure": "warn",
   "route.fault": "error",
   "route.unhandled-code": "error",
@@ -151,6 +154,22 @@ export const LOG_EVENTS = {
   "document-intake.files": "info",
   "document-intake.beta-handover": "info",
   "document-intake.probe": "info",
+  // case-processing Bolt 31 (change note CN-CP5 as extended; observability-design sections 1 to
+  // 3; monitoring-design "Good-call ratio"): job arrivals, claims, resumes and ends, the two
+  // once-per-session milestones and the worker gauges. Job IDs on job events only; counts, codes,
+  // step names, labels and durations otherwise: never a session, file or page ID or bill content.
+  "job.queued": "info",
+  "job.claimed": "info",
+  "job.resumed": "warn",
+  "job.timed-out": "warn",
+  "job.failed": "warn",
+  "job.first-look": "info",
+  "job.report-ready": "info",
+  "case-processing.queue": "info",
+  "case-processing.running": "info",
+  "case-processing.workers": "info",
+  "case-processing.calls": "info",
+  "case-processing.bad-calls": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */
@@ -176,6 +195,13 @@ export const ALERT_EVENTS = [
   // document-intake (CN-DI2; observability-design section 2): a file's bytes past the 24-hour
   // cap in a sweep run, with the count only.
   "alert.document-intake.stale-original",
+  // case-processing (CN-CP5; observability-design section 4): the oldest queued job past its
+  // threshold, each failed or timed-out findings or report step, a job ended INTERRUPTED, and a
+  // scheduled-job registration that failed at worker start-up.
+  "alert.case-processing.queue-age",
+  "alert.case-processing.build-step-failed",
+  "alert.case-processing.job-interrupted",
+  "alert.case-processing.registration-failed",
 ] as const;
 
 /** An alert event from the closed list (BR5.6, BR6.4, BR7.2). */

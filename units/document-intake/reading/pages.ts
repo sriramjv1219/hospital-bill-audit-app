@@ -8,7 +8,7 @@
 import "@/units/document-intake/boundary";
 import type { Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
-import type { PageRefInput, PageToProcess } from "@/contracts/types/interfaces/units";
+import type { PageRefInput, PageSource, PageToProcess } from "@/contracts/types/interfaces/units";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { MAX_PART_BYTES } from "@/contracts/server/renderer/protocol";
 import { partKey } from "@/units/document-intake/files/keys";
@@ -50,6 +50,19 @@ export function heldSlots(slots: readonly PageSlot[]): PageSlot[] {
   return slots.filter((s) => s.file.uploadState === "complete");
 }
 
+/**
+ * Where a page came from (change note CN-CP3): `pdf` for a page cut from a PDF, `image` for a photo.
+ * From the file's own format, set from its first bytes (BR3.5); a file whose format is not yet
+ * known (never the case for a `complete` file) falls back to its document's kind.
+ */
+export function pageSourceOf(
+  file: Pick<IntakeFile, "format">,
+  document: Pick<IntakeDocument, "kind">,
+): PageSource {
+  if (file.format !== undefined) return file.format === "pdf" ? "pdf" : "image";
+  return document.kind === "pdf" ? "pdf" : "image";
+}
+
 /** W8 step 1: `pagesToProcess`. */
 export async function pagesToProcess(
   deps: IntakeDeps,
@@ -71,6 +84,7 @@ export async function pagesToProcess(
           pageNumber: slot.page.pageNumber,
           documentId: document.documentId,
           documentType: slot.file.documentType,
+          source: pageSourceOf(slot.file, document),
         });
       }
     }

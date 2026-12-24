@@ -201,6 +201,10 @@ describe("case-processing stand-in", () => {
     expect(code(await env.c.caseProcessing.startJob({ sessionId, from: "read" }))).toBe(
       "SESSION_INVALID",
     );
-    expect(env.c.caseProcessing.listSessionKeyedEntities()).toEqual(["ProcessingJob"]);
+    expect(env.c.caseProcessing.listSessionKeyedEntities()).toEqual([
+      "ProcessingJob",
+      "SessionProcessing",
+      "ProcessingRateCount",
+    ]);
   });
 });

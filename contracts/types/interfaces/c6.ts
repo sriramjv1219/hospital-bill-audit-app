@@ -29,8 +29,13 @@ export interface ScheduledJob {
   readonly name: string;
   readonly schedule: string;
   readonly intervalSeconds: number;
-  /** Processes everything due at run time, not only what arrived since the last run (BR6.3). */
-  run(): Promise<Result<{ processed: number }>>;
+  /**
+   * Processes everything due at run time, not only what arrived since the last run (BR6.3). The
+   * runner fires `signal` when its scheduled-job run lock was lost (case-processing TS-4,
+   * reliability-design section 6); a job that does not watch it simply finishes its run, which is
+   * safe because every scheduled job may be repeated.
+   */
+  run(signal?: AbortSignal): Promise<Result<{ processed: number }>>;
 }
 
 /** Input of `BetaHandoverSink.acceptBetaOriginal`, derived from its schema (NFR7.1; BR7.1). */

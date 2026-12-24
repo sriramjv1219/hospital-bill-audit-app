@@ -98275,3 +98275,1045 @@
 **Message**: git add aidlc/spaces/default/intents/261026-bill-audit-baseline/aidlc-state.md aidlc/spaces/default/intents/261026-bill-audit-baseline/audit/hrd-mch2mwxx9vg-98becbc9454d.md
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-12-23T20:58:58Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-23T20:58:59Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: functional-design
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-23T20:59:56Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: ab113e955b1948c64
+**Message**: <summary>\n1. Primary Request and Intent:\n\n**Workflow context**\n- The session runs the AI-DLC workflow (`/aidlc --resume`) on intent `261026-bill-audit-baseline`.\n- Settings: enterprise scope, Comprehe
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:00:06Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:00:15Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:00:23Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:00:31Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-23T21:00:43Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a1a07a09f49374fd7
+**Message**: git push -u origin design/case-processing
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:00:47Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:00:50Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: git push -u origin design/case-processing 2>&1 | tail -20
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:00:59Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-23T21:01:16Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a43a698c251f5b3c5
+**Message**: Merged, pull main and start Code Generation
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:13:29Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:13:40Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: git fetch origin && git diff --stat b762a6f origin/main | tail -3 && git log --oneline -3 origin/main
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-23T21:13:56Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: ac1dbc35ce6c71a04
+**Message**: git fetch origin
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:14:11Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-23T21:14:21Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: aa56907431ddd0c0d
+**Message**: On main, continue
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:14:22Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:14:29Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:14:49Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: R=aidlc/spaces/default/intents/261026-bill-audit-baseline; ls -la $R/construction/case-processing/ $R/construction/case-processing/code-generation 2>&1; ls $R/c
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:14:52Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:15:04Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:15:09Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: cd aidlc/spaces/default/intents/261026-bill-audit-baseline/construction && wc -c case-processing/*/*.md internal-ui/code-generation/*.md document-intake/code-ge
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:15:12Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:16:07Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:16:50Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Agent
+**Target**: aidlc-developer-agent
+**Stage**: code-generation
+**Unit**: (missing marker)
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:17:12Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: /dev/null
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:17:18Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: ls && echo --- && find contracts -type f | sort && echo --- && ls units && for u in units/*; do echo "== $u"; ls $u; done
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:17:21Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: find <project-dir>/contracts -type f -not -name "*.m
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:17:22Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: find <project-dir>/units -maxdepth 2
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T21:18:16Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-23T21:18:25Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a32052adfd68bfb69
+**Message**: ok, continue with the plan
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-23T21:19:13Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: grep -n -E "^  [a-z0-9_-]+:$|^    (name|timeout-minutes|if|needs|runs-on):|schedule:|cron:|paths:|paths-ignore:|issues|gh issue|github.rest.issues|createIssue" 
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T22:53:54Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-23T22:54:21Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a435f6782005f1a83
+**Message**: caffeinate -i
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-23T23:52:32Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-23T23:52:59Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a218bf297d8380286
+**Message**: continue
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-24T05:04:26Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: Explore
+**Agent ID**: a1361fe75b79ac578
+**Message**: I have everything I need for all 8 points. One thing to know first: a hook (`aidlc engine hook plan-approval-guard`) blocked several read-only shell commands, because `code-generation-plan.md` for cas
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-24T05:04:26Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-24T05:09:43Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-plan.md
+**Context**: construction > case-processing > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-24T05:10:12Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-plan.md
+**Context**: construction > case-processing > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-24T05:10:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-plan.md
+**Context**: construction > case-processing > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-24T05:10:24Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-plan.md
+**Context**: construction > case-processing > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-24T05:11:08Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/unit-test-instructions.md
+**Context**: construction > case-processing > code-generation > unit-test-instructions.md
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-24T05:11:12Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: npx prettier --write aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-plan.md aidlc/spaces/d
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-24T05:11:16Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Tool**: Bash
+**Target**: shell command: npx prettier --check aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-plan.md aidlc/spaces/d
+**Stage**: code-generation
+**Unit**: case-processing
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-24T05:11:48Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-questions.md
+**Context**: construction > case-processing > code-generation > code-generation-questions.md
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-24T05:11:57Z
+**Event**: DECISION_RECORDED
+**Stage**: code-generation
+**Decision**: Approve this exact Code Generation plan?
+**Options**: Approve Plan,Request Changes
+**Checkpoint**: Code Generation Plan Approval
+**Plan Target**: unit:case-processing
+**Intent**: 01a17985-9230-7e23-808c-759a6847d89d
+**Directive Epoch**: sha256:84d528c023c2ce425b47dee06806ec18d55f14499b69ab47f31910e4fc473f5d
+**Run floor**: STAGE_JUMPED:2026-12-10T08:47:56Z#2
+**Approval Fingerprint**: sha256:v3:444860cdfece7608b9ee770e3820b996beb8f25a5b7db5d2854e59cacc65e37b
+**Questions File**: aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-questions.md
+**Questions SHA-256**: 83b9ac8a124ad608d4ace9e64a896ec7fba0938fc6b1b112b95c74ef6bb248eb
+**Prompt SHA-256**: 83b9ac8a124ad608d4ace9e64a896ec7fba0938fc6b1b112b95c74ef6bb248eb
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+**Unit**: case-processing
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-24T05:12:25Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a6db0565c32a4a865
+**Message**: Approve Plan
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-24T05:12:42Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-24T05:12:46Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-questions.md
+**Context**: construction > case-processing > code-generation > code-generation-questions.md
+
+---
+
+## Plan Approval Recorded
+**Timestamp**: 2026-12-24T05:12:50Z
+**Event**: PLAN_APPROVAL_RECORDED
+**Stage**: code-generation
+**Details**: Approve Plan
+**Unit**: case-processing
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+**Checkpoint**: Code Generation Plan Approval
+**Plan Target**: unit:case-processing
+**Intent**: 01a17985-9230-7e23-808c-759a6847d89d
+**Directive Epoch**: sha256:84d528c023c2ce425b47dee06806ec18d55f14499b69ab47f31910e4fc473f5d
+**Run floor**: STAGE_JUMPED:2026-12-10T08:47:56Z#2
+**Approval Fingerprint**: sha256:v3:444860cdfece7608b9ee770e3820b996beb8f25a5b7db5d2854e59cacc65e37b
+**Questions File**: aidlc/spaces/default/intents/261026-bill-audit-baseline/construction/case-processing/code-generation/code-generation-questions.md
+**Questions SHA-256**: 347c2b85000e4dfe7a56242b15365df1ce162c75b7efc507c1fe71c03b61efc8
+**Prompt SHA-256**: 83b9ac8a124ad608d4ace9e64a896ec7fba0938fc6b1b112b95c74ef6bb248eb
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-24T05:18:08Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a9a7a432534e27ce6
+**Message**: how is Group 1 going?
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:29:00Z
+**Event**: SENSOR_FIRED
+**Fire id**: 5ea5fa3c
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: contracts/server/config/processingConfig.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:29:15Z
+**Event**: SENSOR_PASSED
+**Fire id**: 5ea5fa3c
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: contracts/server/config/processingConfig.ts
+**Duration ms**: 15094
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:29:15Z
+**Event**: SENSOR_FIRED
+**Fire id**: 74c0c15c
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: contracts/server/config/processingConfig.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-24T05:29:25Z
+**Event**: SENSOR_FAILED
+**Fire id**: 74c0c15c
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: contracts/server/config/processingConfig.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-74c0c15c.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:30:24Z
+**Event**: SENSOR_FIRED
+**Fire id**: 36a6ff84
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: contracts/server/jobs/runLock.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:30:27Z
+**Event**: SENSOR_PASSED
+**Fire id**: 36a6ff84
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: contracts/server/jobs/runLock.ts
+**Duration ms**: 3350
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:30:27Z
+**Event**: SENSOR_FIRED
+**Fire id**: 52530bc4
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: contracts/server/jobs/runLock.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:30:35Z
+**Event**: SENSOR_PASSED
+**Fire id**: 52530bc4
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: contracts/server/jobs/runLock.ts
+**Duration ms**: 7972
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:32:12Z
+**Event**: SENSOR_FIRED
+**Fire id**: a10cfd22
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/model/records.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:32:15Z
+**Event**: SENSOR_PASSED
+**Fire id**: a10cfd22
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/model/records.ts
+**Duration ms**: 3290
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:32:15Z
+**Event**: SENSOR_FIRED
+**Fire id**: 93c142b8
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/model/records.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:32:19Z
+**Event**: SENSOR_PASSED
+**Fire id**: 93c142b8
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/model/records.ts
+**Duration ms**: 4137
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:33:56Z
+**Event**: SENSOR_FIRED
+**Fire id**: c1d7453c
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/store.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:33:59Z
+**Event**: SENSOR_PASSED
+**Fire id**: c1d7453c
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/store.ts
+**Duration ms**: 3397
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:33:59Z
+**Event**: SENSOR_FIRED
+**Fire id**: d6cea5ce
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/store.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:34:02Z
+**Event**: SENSOR_PASSED
+**Fire id**: d6cea5ce
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/store.ts
+**Duration ms**: 2940
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:34:49Z
+**Event**: SENSOR_FIRED
+**Fire id**: d271bea1
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/grants.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:34:52Z
+**Event**: SENSOR_PASSED
+**Fire id**: d271bea1
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/grants.ts
+**Duration ms**: 3304
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:34:52Z
+**Event**: SENSOR_FIRED
+**Fire id**: 5ac3ab05
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/grants.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-24T05:34:56Z
+**Event**: SENSOR_FAILED
+**Fire id**: 5ac3ab05
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/grants.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-5ac3ab05.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:35:50Z
+**Event**: SENSOR_FIRED
+**Fire id**: 8e529bfc
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/inMemoryStore.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:35:54Z
+**Event**: SENSOR_PASSED
+**Fire id**: 8e529bfc
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/inMemoryStore.ts
+**Duration ms**: 3788
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:35:54Z
+**Event**: SENSOR_FIRED
+**Fire id**: cc6c86b3
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/inMemoryStore.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:35:57Z
+**Event**: SENSOR_PASSED
+**Fire id**: cc6c86b3
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/inMemoryStore.ts
+**Duration ms**: 3007
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:36:41Z
+**Event**: SENSOR_FIRED
+**Fire id**: 029b1336
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/config.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:36:44Z
+**Event**: SENSOR_PASSED
+**Fire id**: 029b1336
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/config.ts
+**Duration ms**: 3251
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:36:45Z
+**Event**: SENSOR_FIRED
+**Fire id**: 4d4b7042
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/config.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:36:48Z
+**Event**: SENSOR_PASSED
+**Fire id**: 4d4b7042
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/config.ts
+**Duration ms**: 3122
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:39:24Z
+**Event**: SENSOR_FIRED
+**Fire id**: c383495b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/contracts/runLock.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:39:28Z
+**Event**: SENSOR_PASSED
+**Fire id**: c383495b
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/contracts/runLock.test.ts
+**Duration ms**: 4013
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:39:28Z
+**Event**: SENSOR_FIRED
+**Fire id**: a1629eae
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/contracts/runLock.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:39:32Z
+**Event**: SENSOR_PASSED
+**Fire id**: a1629eae
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/contracts/runLock.test.ts
+**Duration ms**: 3718
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:41:28Z
+**Event**: SENSOR_FIRED
+**Fire id**: e1801086
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/model/model.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:41:32Z
+**Event**: SENSOR_PASSED
+**Fire id**: e1801086
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/model/model.test.ts
+**Duration ms**: 3459
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:41:32Z
+**Event**: SENSOR_FIRED
+**Fire id**: f92ad250
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/model/model.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:41:36Z
+**Event**: SENSOR_PASSED
+**Fire id**: f92ad250
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/model/model.test.ts
+**Duration ms**: 3660
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:43:37Z
+**Event**: SENSOR_FIRED
+**Fire id**: 12487367
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/store/storeSuite.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:43:40Z
+**Event**: SENSOR_PASSED
+**Fire id**: 12487367
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/store/storeSuite.ts
+**Duration ms**: 3369
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:43:40Z
+**Event**: SENSOR_FIRED
+**Fire id**: 1b94a720
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/store/storeSuite.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:43:44Z
+**Event**: SENSOR_PASSED
+**Fire id**: 1b94a720
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/unit/case-processing/store/storeSuite.ts
+**Duration ms**: 3861
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-24T05:44:18Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: functional-design
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-24T05:45:45Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: ace8fe3813ba43897
+**Message**: <summary>\n1. Primary Request and Intent:\n   The orchestrator dispatched me (developer agent) to build **case-processing (U5), Bolt 31, Group 1 only: Steps 1 to 18** of the approved code-generation pla
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:55:14Z
+**Event**: SENSOR_FIRED
+**Fire id**: bdca56cf
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/pg/pgStore.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:55:18Z
+**Event**: SENSOR_PASSED
+**Fire id**: bdca56cf
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/pg/pgStore.ts
+**Duration ms**: 4104
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:55:18Z
+**Event**: SENSOR_FIRED
+**Fire id**: 948fa421
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/pg/pgStore.ts
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-24T05:55:22Z
+**Event**: SENSOR_FAILED
+**Fire id**: 948fa421
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: units/case-processing/store/pg/pgStore.ts
+**Detail path**: aidlc/spaces/default/intents/261026-bill-audit-baseline/.aidlc-engine/sensors/code-generation/type-check-948fa421.md
+**Findings count**: 4
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:58:09Z
+**Event**: SENSOR_FIRED
+**Fire id**: 58f95c42
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/db/case-processing/pgStore.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:58:13Z
+**Event**: SENSOR_PASSED
+**Fire id**: 58f95c42
+**Sensor ID**: linter
+**Stage slug**: code-generation
+**Output path**: tests/db/case-processing/pgStore.test.ts
+**Duration ms**: 4016
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-24T05:58:13Z
+**Event**: SENSOR_FIRED
+**Fire id**: 1ee915f4
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/db/case-processing/pgStore.test.ts
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-24T05:58:16Z
+**Event**: SENSOR_PASSED
+**Fire id**: 1ee915f4
+**Sensor ID**: type-check
+**Stage slug**: code-generation
+**Output path**: tests/db/case-processing/pgStore.test.ts
+**Duration ms**: 3641
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-24T06:08:17Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-developer-agent
+**Agent ID**: a88f0e5fd89029e23
+**Message**: Group 1 (Steps 1 to 18) is built and all 18 steps are ticked in the plan, but one coverage floor fails. The unit-only coverage command for case-processing gives **75.36% of lines against the 80% floor
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-24T06:08:17Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-24T06:08:39Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: functional-design
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-24T06:09:53Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a6104f806e44a52b9
+**Message**: <summary>\n1. Primary Request and Intent:\n\n**Workflow context**\n- The session runs the AI-DLC workflow on intent `261026-bill-audit-baseline`: enterprise scope, Comprehensive depth, unit-major Construc
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-24T06:10:30Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: 
+**Agent ID**: a8b654f7835523f78
+**Message**: Merged, pull main and start Group 2
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-24T06:30:24Z
+**Event**: HUMAN_TURN
+**Session**: 620d16ef-ea8c-49a4-b111-3dc5e8e34154
+
+---
