@@ -19,16 +19,13 @@
       "path": "app/api/beta/reference-codes/shown/route.ts"
     },
     {
-      "path": "app/api/pages/[pageId]/skip/route.ts"
+      "path": "app/api/pages/"
     },
     {
       "path": "app/api/probe/session/route.ts"
     },
     {
-      "path": "app/api/uploads/[fileId]/keep/route.ts"
-    },
-    {
-      "path": "app/api/uploads/route.ts"
+      "path": "app/api/uploads/"
     },
     {
       "path": "contracts/server/errors/registry.ts"

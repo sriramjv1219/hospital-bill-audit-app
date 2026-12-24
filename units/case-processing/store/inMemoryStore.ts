@@ -130,6 +130,15 @@ export class InMemoryProcessingStore implements ProcessingStore, WorkerRowsStore
     };
   }
 
+  /**
+   * The session's processing record as held now, without the hooks (the unit's synchronous test
+   * hook `jobRules`; never used by a job or an operation).
+   */
+  peekProcessing(sessionId: SessionId): SessionProcessingRecord | undefined {
+    const processing = this.rows(sessionId)?.processing;
+    return processing ? copy(processing) : undefined;
+  }
+
   async readSession(sessionId: SessionId): Promise<Result<SessionView>> {
     if (await this.enter("readSession", sessionId)) return UNAVAILABLE();
     return ok(this.view(sessionId));

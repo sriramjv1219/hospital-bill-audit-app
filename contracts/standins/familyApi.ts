@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import type { ErrorCode, Result } from "@/contracts/types/errors";
-import type { SessionId } from "@/contracts/types/ids";
-import { fail, notImplemented, ok } from "@/contracts/server/errors/result";
+import type { FileId, SessionId } from "@/contracts/types/ids";
+import { fail, notImplemented, ok, okVoid } from "@/contracts/server/errors/result";
 import { log } from "@/contracts/server/log/logger";
 import {
   boundary,
@@ -50,6 +50,7 @@ import {
 } from "@/contracts/server/schemas/shapes";
 import type { StandInContainer } from "@/contracts/standins/container";
 import { checkRate, probeTokenMatches } from "@/units/document-intake";
+import type { RateGroup } from "@/units/case-processing";
 
 /*
  * The family-ui stand-in's C1 routes (functional-spec.md section 7, family-ui row; BR10.5).
@@ -450,6 +451,35 @@ const declaration: FamilyRoute = {
 const intakeRateLimit = (sessionId: SessionId, container: StandInContainer) =>
   checkRate(container.intakeRateCounter, sessionId);
 
+/**
+ * CN-CP6: after a change route stored its change, it queues the session's follow-up run itself, on
+ * the server, and only once processing has started (`progress` does not answer `NOT_FOUND`): before
+ * the family starts the check, a change queues nothing and the first run reads every page then. A
+ * failed `startJob` is answered with its code; the change is already stored and the route is safe
+ * to repeat. These calls are not rate-counted by case-processing (security-design section 2).
+ */
+async function queueFollowUp(
+  container: StandInContainer,
+  sessionId: SessionId,
+  start: { readonly from: "read"; readonly onlyFileId: FileId } | { readonly from: "bill-model" },
+): Promise<Result<void>> {
+  const shown = await container.caseProcessing.progress(sessionId);
+  if (!shown.ok) return shown.error.code === "NOT_FOUND" ? okVoid() : shown;
+  const started = await container.caseProcessing.startJob({ sessionId, ...start });
+  return started.ok ? okVoid() : started;
+}
+
+/** Answers `reply` once the stored change's follow-up is queued (CN-CP6). */
+async function withFollowUp<T>(
+  container: StandInContainer,
+  sessionId: SessionId,
+  start: Parameters<typeof queueFollowUp>[2],
+  reply: T,
+): Promise<Result<T>> {
+  const queued = await queueFollowUp(container, sessionId, start);
+  return queued.ok ? ok(reply) : queued;
+}
+
 const billStage: FamilyRoute = {
   doc: {
     summary: 'Answer "When are you checking?"; asked before any file (US2.11, BR1.4).',
@@ -473,7 +503,9 @@ const billStage: FamilyRoute = {
     },
     async ({ sessionId, input, container }) => {
       const set = await container.documentIntake.setBillStage({ sessionId, ...input.body });
-      return set.ok ? ok(replyEmpty(204)) : set;
+      return set.ok
+        ? withFollowUp(container, sessionId, { from: "bill-model" }, replyEmpty(204))
+        : set;
     },
   ),
 };
@@ -636,7 +668,9 @@ const removeFile: FamilyRoute = {
         sessionId,
         fileId: input.params.fileId,
       });
-      return removed.ok ? ok(replyEmpty(204)) : removed;
+      return removed.ok
+        ? withFollowUp(container, sessionId, { from: "bill-model" }, replyEmpty(204))
+        : removed;
     },
   ),
 };
@@ -671,7 +705,9 @@ const documentType: FamilyRoute = {
         fileId: input.params.fileId,
         ...input.body,
       });
-      return set.ok ? ok(replyEmpty(204)) : set;
+      return set.ok
+        ? withFollowUp(container, sessionId, { from: "bill-model" }, replyEmpty(204))
+        : set;
     },
   ),
 };
@@ -739,7 +775,10 @@ const completeFile: FamilyRoute = {
         sessionId,
         fileId: input.params.fileId,
       });
-      return completed.ok ? ok(replyEmpty(200)) : completed;
+      const fileId = input.params.fileId;
+      return completed.ok
+        ? withFollowUp(container, sessionId, { from: "read", onlyFileId: fileId }, replyEmpty(200))
+        : completed;
     },
   ),
 };
@@ -799,7 +838,14 @@ const unlockPdf: FamilyRoute = {
           fileId: input.params.fileId,
           password,
         });
-        return unlocked.ok ? ok(replyEmpty(204)) : unlocked;
+        if (!unlocked.ok) return unlocked;
+        const fileId = input.params.fileId;
+        return withFollowUp(
+          container,
+          sessionId,
+          { from: "read", onlyFileId: fileId },
+          replyEmpty(204),
+        );
       } finally {
         password.fill(0);
       }
@@ -1018,11 +1064,21 @@ const checklist = sessionRead(
   intakeRateLimit,
 );
 
+/**
+ * The rate count of the three processing routes (security-design section 2; NFR7.3, NFR7.4): 30
+ * calls a minute for the two `POST` routes together and 60 for `GET /progress`, taken after the
+ * session check and before the operation.
+ */
+const processingRateLimit =
+  (group: RateGroup) => (sessionId: SessionId, container: StandInContainer) =>
+    container.caseProcessing.checkRate(sessionId, group);
+
 const progress = sessionRead(
   "Poll every 3 seconds; read-only; never counts as activity (D-CD2).",
   Progress,
-  ["NOT_FOUND"],
+  ["NOT_FOUND", "RATE_LIMITED"],
   (c, sessionId) => c.caseProcessing.progress(sessionId),
+  processingRateLimit("progress"),
 );
 
 /** `GET /report?disputePack=true` adds the dispute pack (CN-19); no other query is accepted. */
@@ -1078,13 +1134,47 @@ const startProcessing: FamilyRoute = {
     changesState: true,
     gates: "all",
     success: { status: 202, description: "queued" },
-    errors: ["JOB_RUNNING"],
+    // CN-CP4: 401 and 403 come from the boundary, 503 as every route; 422 when nothing is left to read.
+    errors: ["JOB_RUNNING", "VALIDATION_FAILED", "RATE_LIMITED"],
   },
   handler: boundary(
-    { changesState: true, session: "required", gates: "all", input: routeInput() },
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      rateLimit: processingRateLimit("start"),
+      input: routeInput(),
+    },
     async ({ sessionId, container }) => {
       const started = await container.caseProcessing.startJob({ sessionId, from: "read" });
       return started.ok ? ok(replyEmpty(202)) : started;
+    },
+  ),
+};
+
+const retryProcessing: FamilyRoute = {
+  doc: {
+    summary:
+      "Retry from the failed step (FR7.3, BR2.9); 422 when the latest job completed or was " +
+      "cancelled and there is nothing to retry.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 202, description: "queued" },
+    errors: ["NOT_FOUND", "JOB_RUNNING", "VALIDATION_FAILED", "RATE_LIMITED"],
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      rateLimit: processingRateLimit("start"),
+      input: routeInput(),
+    },
+    async ({ sessionId, container }) => {
+      const retried = await container.caseProcessing.retryJob(sessionId);
+      return retried.ok ? ok(replyEmpty(202)) : retried;
     },
   ),
 };
@@ -1127,9 +1217,7 @@ export const FAMILY_API = {
   "/probe/session": { POST: probeSession },
   "/checklist": { GET: checklist },
   "/processing": { POST: startProcessing },
-  "/processing/retry": {
-    POST: notBuilt("Retry from the failed step (FR7.3).", { changesState: true }),
-  },
+  "/processing/retry": { POST: retryProcessing },
   "/progress": { GET: progress },
   "/case": {
     GET: notBuilt("Case details read from the documents, for confirmation (FR3.2).", {
