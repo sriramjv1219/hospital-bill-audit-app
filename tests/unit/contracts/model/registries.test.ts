@@ -26,7 +26,7 @@ function fullWiring(): WiredOwners {
       "DocumentChecklist",
     ]),
     "bill-analysis": owner(["ExtractionResult", "Case", "CheckRun"]),
-    "case-processing": owner(["ProcessingJob"]),
+    "case-processing": owner(["ProcessingJob", "SessionProcessing", "ProcessingRateCount"]),
     "findings-report": owner(["Finding", "ReportRevision", "FirstLookSummary"]),
     "feedback-insights": owner([
       "FindingRating",
@@ -39,10 +39,10 @@ function fullWiring(): WiredOwners {
 }
 
 describe("session-keyed entity registry", () => {
-  it("has 17 unique entities", () => {
+  it("has 19 unique entities", () => {
     const names = SESSION_KEYED_ENTITIES.map((e) => e.entity);
-    expect(names).toHaveLength(17);
-    expect(new Set(names).size).toBe(17);
+    expect(names).toHaveLength(19);
+    expect(new Set(names).size).toBe(19);
   });
 
   it("lists document-intake's four entities, the checklist row last (document-intake Step 51)", () => {
@@ -125,7 +125,12 @@ describe("wiring check (BR5.3, BR5.8)", () => {
 
   it("fails when an owner declares an entity the registry does not give it", () => {
     const wiring = fullWiring();
-    wiring["case-processing"] = owner(["ProcessingJob", "Finding"]);
+    wiring["case-processing"] = owner([
+      "ProcessingJob",
+      "SessionProcessing",
+      "ProcessingRateCount",
+      "Finding",
+    ]);
     expect(checkWiring(wiring).ok).toBe(false);
   });
 });

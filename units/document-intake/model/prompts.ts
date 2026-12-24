@@ -20,14 +20,32 @@ export interface PromptWording {
   readonly documentType: DocumentType;
 }
 
-/** True while a page waits for a better copy: asked for again, neither replaced nor skipped (BR7.2, BR7.7). */
-export function awaitsReupload(slot: Pick<PageSlot, "page">): boolean {
-  return slot.page.reuploadRequested && !slot.page.reuploadSkipped;
+/**
+ * True for a page with no recorded result whose file was released (case-processing NFR8.4, change
+ * note entered with case-processing Code Generation): its original is gone, so a better copy is the
+ * only way it can still be read. This happens when case-processing could not record the page's
+ * result before it released the file.
+ */
+export function releasedWithoutResult(
+  page: Pick<PageSlot["page"], "readState">,
+  file: Pick<PageSlot["file"], "uploadState">,
+): boolean {
+  return page.readState === "waiting" && file.uploadState === "released";
+}
+
+/**
+ * True while a page waits for a better copy: asked for again, or left with no result when its file
+ * was released (NFR8.4), and neither replaced nor skipped (BR7.2, BR7.7).
+ */
+export function awaitsReupload(slot: Pick<PageSlot, "page" | "file">): boolean {
+  if (slot.page.reuploadSkipped) return false;
+  return slot.page.reuploadRequested || releasedWithoutResult(slot.page, slot.file);
 }
 
 /**
  * The unreadable and read-failed prompts (BR7.2, BR7.3): one per place whose page was unreadable
- * or failed and is waiting for a better copy. `slots` must be in the order used; the page number
+ * or failed, or has no result although its file was released (NFR8.4), and is waiting for a better
+ * copy. `slots` must be in the order used; the page number
  * is the place in that order.
  */
 export function reuploadPrompts(slots: readonly PageSlot[]): PagePrompt[] {
@@ -35,7 +53,7 @@ export function reuploadPrompts(slots: readonly PageSlot[]): PagePrompt[] {
     const kind =
       slot.page.readState === "unreadable"
         ? "unreadable"
-        : slot.page.readState === "failed"
+        : slot.page.readState === "failed" || releasedWithoutResult(slot.page, slot.file)
           ? "read-failed"
           : undefined;
     if (!kind || !awaitsReupload(slot)) return [];

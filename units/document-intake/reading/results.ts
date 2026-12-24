@@ -19,6 +19,7 @@ import {
   type PageSlot,
 } from "@/units/document-intake/model/documentPages";
 import { pageOrder } from "@/units/document-intake/model/order";
+import { releasedWithoutResult } from "@/units/document-intake/model/prompts";
 import type { IntakeDocument, IntakeFile, IntakePage } from "@/units/document-intake/model/records";
 import { matchTitleWords } from "@/units/document-intake/model/titleWords";
 import {
@@ -224,7 +225,7 @@ export async function skipReupload(
     const file = await tx.file(page.fileId);
     if (!file || GONE.includes(file.uploadState)) return NO_PAGE();
     if (page.reuploadSkipped && !page.reuploadRequested) return ok(undefined);
-    if (!page.reuploadRequested) {
+    if (!page.reuploadRequested && !releasedWithoutResult(page, file)) {
       return fail("VALIDATION_FAILED", "no re-upload was asked for this page");
     }
     await tx.updatePage(page.pageId, { reuploadSkipped: true, reuploadRequested: false });

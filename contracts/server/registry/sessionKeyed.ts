@@ -48,6 +48,10 @@ export const SESSION_KEYED_ENTITIES: readonly SessionKeyedEntity[] = Object.free
   },
   { entity: "CheckRun", ownerUnit: "bill-analysis", children: ["CheckOutcome"] },
   { entity: "ProcessingJob", ownerUnit: "case-processing", children: [] },
+  // case-processing (NFR Design change note; security-design section 6, NFR8.2): the session's
+  // processing record and its route rate counts, deleted with its jobs.
+  { entity: "SessionProcessing", ownerUnit: "case-processing", children: [] },
+  { entity: "ProcessingRateCount", ownerUnit: "case-processing", children: [] },
   // findings-report's six entities (change note CN-19; findings-report BR14.3).
   { entity: "Finding", ownerUnit: "findings-report", children: ["FindingMark"] },
   {

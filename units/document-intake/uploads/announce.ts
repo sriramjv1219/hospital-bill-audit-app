@@ -17,6 +17,7 @@ import {
   checkFileSize,
   INTAKE_CHUNK_SIZE,
 } from "@/units/document-intake/model/limits";
+import { awaitsReupload } from "@/units/document-intake/model/prompts";
 import { newFileRecord } from "@/units/document-intake/model/records";
 import { matchFileName } from "@/units/document-intake/model/titleWords";
 import type { IntakeDeps, NameMatches } from "@/units/document-intake/uploads/context";
@@ -92,7 +93,9 @@ export async function announceFile(
     }
     if (input.replacesPageId) {
       const page = (await tx.pages()).find((p) => p.pageId === input.replacesPageId);
-      if (!page?.reuploadRequested) {
+      const owner = page ? await tx.file(page.fileId) : undefined;
+      // Asked for again, or left with no result when its file was released (NFR8.4).
+      if (!page || !owner || !awaitsReupload({ page, file: owner })) {
         return fail("VALIDATION_FAILED", "no re-upload was asked for this page");
       }
     } else {

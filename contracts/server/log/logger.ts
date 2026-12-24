@@ -186,6 +186,12 @@ export interface LogFields {
   quotaBytes?: number;
   /** Seconds since the previous successful sweep run of this process (CN-DI2). */
   sinceLastSweepS?: number;
+  /** `typed` or `photo` on a session milestone (CN-CP5); kept only when the registered check accepts it. */
+  billKind?: string;
+  /** `first`, `follow-up` or `retry` on a job end (CN-CP5); kept only when checked. */
+  jobKind?: string;
+  /** A job's start point, `read`, `bill-model` or `checks` (CN-CP5); kept only when checked. */
+  fromStep?: string;
 }
 
 /** The whole-number count fields beside `count` (CN-23, CN-38). */
@@ -278,6 +284,10 @@ export const VALIDATED_LABELS = [
   // document-intake Group 4 (CN-DI2; R-06): the probe label and the files-by-state gauge.
   "intakeProbe",
   "intakeState",
+  // case-processing (CN-CP5; observability-design section 5).
+  "billKind",
+  "jobKind",
+  "fromStep",
 ] as const;
 /** A label field whose value a provider unit checks (CN-9). */
 export type ValidatedLabel = (typeof VALIDATED_LABELS)[number];
@@ -291,6 +301,8 @@ export const LOG_VALUE_UNITS = [
   "feedback-insights",
   "test-set-quality",
   "document-intake",
+  // case-processing (CN-CP5): reasonCode, billKind, jobKind and fromStep.
+  "case-processing",
 ] as const;
 /** A unit that registers value checks (CN-29). */
 export type LogValueUnit = (typeof LOG_VALUE_UNITS)[number];

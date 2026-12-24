@@ -1,6 +1,6 @@
 import "server-only";
 import type { Result } from "@/contracts/types/errors";
-import type { CheckRunId, CorrectionId, SessionId } from "@/contracts/types/ids";
+import type { CorrectionId, SessionId } from "@/contracts/types/ids";
 import type {
   ApplyCaseConfirmationInput,
   ApplyLineCorrectionInput,
@@ -8,6 +8,7 @@ import type {
   BuildBillModelAnswer,
   BuildBillModelInput,
   ReadPageInput,
+  RunChecksAnswer,
   RunChecksInput,
   RunChecksOnLabelledInput,
 } from "@/contracts/types/interfaces/units";
@@ -120,9 +121,7 @@ export class BillAnalysisUnit implements BillAnalysis {
     );
   }
 
-  runChecks(
-    input: RunChecksInput,
-  ): Promise<Result<{ checkRunId: CheckRunId; outcomes: CheckOutcome[] }>> {
+  runChecks(input: RunChecksInput): Promise<Result<RunChecksAnswer>> {
     return operation(Ops.RunChecksInput, input, (i) =>
       runChecks(
         {

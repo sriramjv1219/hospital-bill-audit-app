@@ -577,7 +577,8 @@ jobs:
         run: |
           if [ "$EVENT" = "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"
-            echo "testset=true" >> "$GITHUB_OUTPUT"; echo "intake=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "testset=true" >> "$GITHUB_OUTPUT"; echo "intake=true" >> "$GITHUB_OUTPUT"
+            echo "processing=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
           changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
@@ -600,6 +601,15 @@ jobs:
             echo "intake=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "no intake paths changed"; echo "intake=false" >> "$GITHUB_OUTPUT"
+          fi
+          # case-processing (Bolt 31; case-processing cicd-pipeline section 2, "The database job";
+          # R-07 of Infrastructure Design review 1): its schema from empty, roles, store, claims and
+          # fencing run when one of its paths, or a unit or shared contract it calls, changed, and
+          # nightly.
+          if printf '%s\n' "$changed" | grep -Eq '^(units/case-processing/|migrations/case-processing/|infra/case-processing/|tests/db/case-processing/|tests/unit/case-processing/|contracts/server/(jobs|store|guard|log|config)/|units/document-intake/|units/bill-analysis/|units/findings-report/|jest\.db\.config\.ts|package-lock\.json|\.github/workflows/checks\.yml)'; then
+            echo "processing=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no case-processing paths changed"; echo "processing=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Node from .nvmrc
@@ -643,9 +653,10 @@ jobs:
           FEEDBACK_INSIGHTS_PERF: short
           FEEDBACK_INSIGHTS_PERF_STRICT: "0"
           FEEDBACK_INSIGHTS_PERF_RESULTS: ${{ github.workspace }}/feedback-insights-timing.jsonl
-        # `test:db` names tests/db/document-intake too (document-intake Step 64); those run in band
-        # in their own step below, with the intake bucket, so they are left out here.
-        run: npm run test:db -- --testPathIgnorePatterns=tests/db/document-intake
+        # `test:db` names tests/db/document-intake (document-intake Step 64) and
+        # tests/db/case-processing (case-processing Step 2) too; those run in band in their own
+        # steps below, so they are left out here.
+        run: npm run test:db -- --testPathIgnorePatterns='tests/db/(document-intake|case-processing)'
 
       # The document_intake schema starts empty in each test database: migrations/document-intake/
       # applied from empty and re-applied as a no-op, the role matrix, the store, the session lock,
@@ -658,6 +669,20 @@ jobs:
         env:
           CI: "true"
         run: npx jest --config jest.db.config.ts --runInBand tests/db/document-intake
+
+      # The case_processing schema starts empty in each test database: infra/case-processing/
+      # bootstrap.sql as the administrator, migrations/case-processing/ under cp_migrate from empty
+      # and as a no-op, the role matrix of security-design section 1, the shared store suite on
+      # PostgreSQL, claims, fencing, the session lock against deletion, the rate count and the
+      # store-size and concurrency checks (NFR14.5, NFR14.6). In band, at the 1/10 time scale.
+      - name: case-processing migrations from empty, roles, store, claims and fencing
+        if: steps.paths.outputs.processing == 'true'
+        timeout-minutes: 15
+        env:
+          CI: "true"
+          APP_BUILD_PROFILE: test
+          CASE_PROCESSING_TIME_SCALE: "0.1"
+        run: npx jest --config jest.db.config.ts --runInBand tests/db/case-processing
 
       - name: Record-store timing, heavy full form (nightly only)
         if: github.event_name == 'schedule' && steps.paths.outputs.run == 'true'

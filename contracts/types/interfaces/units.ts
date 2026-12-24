@@ -12,7 +12,6 @@ import type {
   CaseId,
   ChangeId,
   CheckId,
-  CheckRunId,
   CorrectionId,
   DocumentId,
   ExportId,
@@ -152,13 +151,21 @@ export type FileListing = z.output<typeof Ops.FileListing>;
 /** One listed file (C8 document-intake, BR3.9). */
 export type ListedFile = z.output<typeof Ops.ListedFile>;
 
-/** A page ready for case-processing to read. `documentId` is added by change note CN-DI2. */
+/** Where a page came from (change note CN-CP3): a page of a PDF, or a photo. */
+export type PageSource = z.output<typeof Ops.PageSource>;
+
+/**
+ * A page ready for case-processing to read. `documentId` is added by change note CN-DI2, `source`
+ * by CN-CP3 (from the file's format, which document-intake already holds; it picks the 8-minute
+ * read budget and the 10-minute first-look expectation, case-processing BR3.2 and BR6.2).
+ */
 export interface PageToProcess {
   readonly fileId: FileId;
   readonly pageId: PageId;
   readonly pageNumber: number;
   readonly documentId: DocumentId;
   readonly documentType: DocumentType;
+  readonly source: PageSource;
 }
 
 /** C8: uploads, pages and the deletion of originals (FR2.3, FR4.4). */
@@ -240,8 +247,19 @@ export type StartJobInput = In<typeof Ops.StartJobInput>;
 
 /** C9: the coordinator and worker (ADR-003). */
 export interface CaseProcessing extends SessionDataOwner {
-  /** Errors: JOB_RUNNING. */
+  /**
+   * Queues the first run, or a follow-up for a change. A change while a job is queued or running
+   * is held and answers the held job's ID (change note CN-CP2). Errors (CN-CP4): VALIDATION_FAILED
+   * (bad input, or nothing to read), SESSION_INVALID (the session's deletion has started),
+   * JOB_RUNNING (only a first start from `read` with no file while a job is queued or running),
+   * STORE_UNAVAILABLE (including `pagesToProcess`'s) and INTERNAL.
+   */
   startJob(input: StartJobInput): Promise<Result<{ jobId: JobId }>>;
+  /**
+   * Queues a run from the latest failed or timed-out job's retry start (BR2.6, BR2.9). Errors
+   * (CN-CP4): NOT_FOUND (no job), JOB_RUNNING (a job is queued, running or held),
+   * VALIDATION_FAILED (nothing to retry), SESSION_INVALID, STORE_UNAVAILABLE and INTERNAL.
+   */
   retryJob(sessionId: SessionId): Promise<Result<{ jobId: JobId }>>;
   progress(sessionId: SessionId): Promise<Result<Progress>>;
   /** Pauses the idle timer while a report is being prepared (D-US13). */
@@ -266,6 +284,9 @@ export type RunChecksInput = In<typeof Ops.RunChecksInput>;
 /** Input of `runChecksOnLabelled` (C10 bill-analysis), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RunChecksOnLabelledInput = In<typeof Ops.RunChecksOnLabelledInput>;
 
+/** The answer of `runChecks` (C10), derived from its schema (NFR7.1; change note CN-CP1). */
+export type RunChecksAnswer = z.output<typeof Ops.RunChecksAnswer>;
+
 /**
  * The answer of `buildBillModel` (C10). Change note CN-DI1 adds the duplicate page pairs (the page
  * read first is kept) and the files of bill documents marked summary-only.
@@ -287,10 +308,11 @@ export interface BillAnalysis extends SessionDataOwner {
   applyLineCorrection(
     input: ApplyLineCorrectionInput,
   ): Promise<Result<{ correctionId: CorrectionId }>>;
-  /** Deterministic for the same lines and snapshot (NFR6). */
-  runChecks(
-    input: RunChecksInput,
-  ): Promise<Result<{ checkRunId: CheckRunId; outcomes: CheckOutcome[] }>>;
+  /**
+   * Deterministic for the same lines and snapshot (NFR6). The answer carries the run's `purpose`
+   * (change note CN-CP1), the value bill-analysis decides and stores (its BR6.6).
+   */
+  runChecks(input: RunChecksInput): Promise<Result<RunChecksAnswer>>;
   runChecksOnLabelled(input: RunChecksOnLabelledInput): Promise<Result<CheckOutcome[]>>;
   viewCase(sessionId: SessionId): Promise<Result<CaseView>>;
   viewLines(sessionId: SessionId): Promise<Result<LinesView>>;
