@@ -37,6 +37,7 @@
     "test-set-quality:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/test-set-quality/migrate.ts",
     "document-intake:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/document-intake/migrate.ts",
     "case-processing:migrate": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/case-processing/migrate.ts",
+    "case-processing:worker": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs units/case-processing/worker/main.ts",
     "document-intake:fixtures": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/document-intake/make-fixtures.ts",
     "document-intake:probe": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/document-intake/probe.ts",
     "test-set-quality:fixtures": "tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs scripts/test-set-quality/make-fixtures.ts",

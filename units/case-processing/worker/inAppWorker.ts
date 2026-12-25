@@ -2,28 +2,23 @@
 // "Environments"; code-generation Step 26). In the `test`, `skeleton` and `reader-test` profiles a
 // worker runs in the app process on the in-memory store, with the same claim order, executor and
 // reader scheduler as the separate worker; in `launch` it is refused and only the separate worker
-// runs jobs (NFR7.7). Group 3 adds the lease keeper, the lease check and the PostgreSQL parts; until
-// then nothing renews a lease here, which is safe because nothing in this process takes one over.
+// runs jobs (NFR7.7). It is the worker core (worker/workerCore.ts: the claimer, the lease keeper,
+// the lease check with its release tasks, the executor and the reader scheduler) on this process's
+// store; the separate worker adds the scheduled-job scheduler, the heartbeat, the gauges and the
+// drain (worker/processingWorker.ts). The in-app profiles drive scheduled jobs with the dev job
+// driver over the unit's runner, as before (contracts/standins/devJobDriver.ts).
 //
 // It claims while a slot is free (`maxConcurrentJobs`), looks again every `claimLook` (5 s, scaled)
 // on an unref'd timer so it never keeps a process alive, and at once when a job is queued
 // (`wake`) or one of its own jobs ends. It holds no bill content: a claimed job is IDs and states.
 import "@/units/case-processing/boundary";
-import {
-  realSleep,
-  systemClock,
-  type ProcessingClock,
-  type Sleep,
-} from "@/units/case-processing/boundary";
+import type { ProcessingClock, Sleep } from "@/units/case-processing/boundary";
 import type { BuildProfile } from "@/contracts/server/config/runtimeConfig";
 import type { ProcessingSettings } from "@/contracts/server/config/processingConfig";
 import type { SessionId } from "@/contracts/types/ids";
-import { log, logFault } from "@/contracts/server/log/logger";
-import { JobExecutor } from "@/units/case-processing/executor/jobExecutor";
 import type { ProcessingUnits } from "@/units/case-processing/ports";
-import { ReaderScheduler } from "@/units/case-processing/reading/readerScheduler";
 import type { ProcessingStore } from "@/units/case-processing/store/store";
-import { logClaimed } from "@/units/case-processing/telemetry/events";
+import { WorkerCore } from "@/units/case-processing/worker/workerCore";
 
 /** The profiles the in-app worker may run in (NFR7.7). */
 export const IN_APP_WORKER_PROFILES: readonly BuildProfile[] = ["test", "skeleton", "reader-test"];
@@ -57,62 +52,53 @@ export interface InAppWorkerDeps {
 /** The worker in the app process. */
 export class InAppWorker {
   readonly holder: string;
-  private readonly executor: JobExecutor;
-  private readonly runs = new Map<SessionId, Promise<void>>();
-  private running = 0;
-  private pumping = false;
-  private again = false;
+  private readonly core: WorkerCore;
   private stopped = false;
-  private timer: ReturnType<typeof setInterval> | undefined;
   private changeWaiters: (() => void)[] = [];
 
   constructor(private readonly deps: InAppWorkerDeps) {
     if (!inAppWorkerAllowed(deps.settings.profile)) {
       throw new InAppWorkerRefused(deps.settings.profile);
     }
-    const clock = deps.clock ?? systemClock;
     workersMade += 1;
     this.holder = deps.holder ?? `in-app-${workersMade}`;
-    this.executor = new JobExecutor({
+    this.core = new WorkerCore({
       store: deps.store,
-      clock,
-      sleep: deps.sleep ?? realSleep,
       settings: deps.settings,
       units: deps.units,
-      scheduler: new ReaderScheduler({ clock }),
-      onQueued: () => this.wake(),
+      holder: this.holder,
+      ...(deps.clock ? { clock: deps.clock } : {}),
+      ...(deps.sleep ? { sleep: deps.sleep } : {}),
+      onChange: () => this.changed(),
     });
   }
 
   /** Jobs this worker is running now. */
   get runningJobs(): number {
-    return this.running;
+    return this.core.runningJobs;
   }
 
-  /** Starts the 5 s look (unref'd) and looks once at once. */
+  /** The worker's parts (tests). */
+  get parts(): WorkerCore {
+    return this.core;
+  }
+
+  /** Starts the 5 s look and the lease check (unref'd) and looks once at once. */
   start(): void {
-    if (this.stopped || this.timer) return;
-    this.timer = setInterval(() => this.wake(), this.deps.settings.durations.claimLook);
-    (this.timer as { unref?: () => void }).unref?.();
-    this.wake();
+    if (this.stopped) return;
+    this.core.start();
   }
 
   /** Looks for work now: called when a job is queued and when one of this worker's jobs ends. */
   wake(): void {
     if (this.stopped) return;
-    if (this.pumping) {
-      this.again = true;
-      return;
-    }
-    void this.pump();
+    this.core.wake();
   }
 
-  /** Stops claiming; resolves once the jobs it runs have ended. */
+  /** Stops claiming; resolves once the jobs and release tasks it runs have ended. */
   async stop(): Promise<void> {
     this.stopped = true;
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    await Promise.all([...this.runs.values()]);
+    await this.core.stop();
     this.changed();
   }
 
@@ -141,41 +127,5 @@ export class InAppWorker {
     const waiters = this.changeWaiters;
     this.changeWaiters = [];
     for (const resolve of waiters) resolve();
-  }
-
-  private async pump(): Promise<void> {
-    this.pumping = true;
-    try {
-      do {
-        this.again = false;
-        while (!this.stopped && this.running < this.deps.settings.maxConcurrentJobs) {
-          const claimed = await this.deps.store.claimNext(
-            this.holder,
-            this.deps.settings.durations.lease,
-          );
-          if (!claimed.ok) {
-            log("unit.failure", { code: claimed.error.code });
-            break;
-          }
-          if (!claimed.value) break;
-          const job = claimed.value;
-          logClaimed(job, (this.deps.clock ?? systemClock).now());
-          this.running += 1;
-          const run = this.executor
-            .run(job)
-            .catch((error: unknown) => logFault("unit.fault", error, { jobId: job.jobId }))
-            .finally(() => {
-              this.running -= 1;
-              if (this.runs.get(job.sessionId) === run) this.runs.delete(job.sessionId);
-              this.changed();
-              this.wake();
-            });
-          this.runs.set(job.sessionId, run);
-          this.changed();
-        }
-      } while (this.again && !this.stopped);
-    } finally {
-      this.pumping = false;
-    }
   }
 }

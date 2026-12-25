@@ -63,11 +63,14 @@ export interface JobExecutorDeps extends ExecutorDeps {
 export class JobExecutor {
   constructor(private readonly deps: JobExecutorDeps) {}
 
-  /** Runs one claimed job; never rejects. */
-  async run(claimed: ProcessingJobRecord): Promise<void> {
+  /**
+   * Runs one claimed job; never rejects. `stop` is the lease keeper's signal: once it fires the job
+   * stops without writing anything more (reliability-design section 3).
+   */
+  async run(claimed: ProcessingJobRecord, stop?: AbortSignal): Promise<void> {
     // Steps before `fromStep` are done; a resumed job keeps the steps the lease check wrote (BR3.1).
     const steps = claimed.resumeCount === 0 ? initialSteps(claimed.fromStep) : claimed.steps;
-    const run = new JobRun(this.deps, { ...claimed, steps });
+    const run = new JobRun(this.deps, { ...claimed, steps }, stop);
     const memory: RunMemory = { unrecorded: [] };
     let end: JobEnd | Stopped;
     try {

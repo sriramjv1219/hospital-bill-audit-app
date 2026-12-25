@@ -1,0 +1,8 @@
+// Fixture: a correct case-processing file: contracts and its own modules only.
+import type { Result } from "@/contracts/types/errors";
+import { ok } from "@/contracts/server/errors/result";
+import { FINAL_STATES } from "@/units/case-processing/model/states";
+
+export function finalCount(): Result<number> {
+  return ok(FINAL_STATES.size);
+}

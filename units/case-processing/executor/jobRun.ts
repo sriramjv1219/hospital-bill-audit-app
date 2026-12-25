@@ -3,7 +3,9 @@
 // the store's token-fenced job write (one write at a time, so two pages answered together never
 // overwrite each other's progress), and offers the two check points every step uses: before each
 // step and after each call to another unit, the job stops on `stopRequested` and stops without
-// writing when its lease token is no longer current or its records are gone.
+// writing when its lease token is no longer current or its records are gone. The worker's lease
+// keeper can also stop it (a renewal that changed no row, or none succeeded for 40 s): the stop
+// signal marks the run lost at once, and a call or a reading in progress stops waiting for it.
 import "@/units/case-processing/boundary";
 import type { Millis, ProcessingClock, Sleep } from "@/units/case-processing/boundary";
 import type { Result } from "@/contracts/types/errors";
@@ -48,12 +50,25 @@ export class JobRun {
   private current: ProcessingJobRecord;
   private writes: Promise<unknown> = Promise.resolve();
   private lostLease = false;
+  private readonly lostController = new AbortController();
 
+  /**
+   * @param stop fired by the worker's lease keeper when the lease is lost (reliability-design
+   *   section 3), or by a release task's limit: the run is then lost and writes nothing more.
+   */
   constructor(
     private readonly deps: JobRunDeps,
     claimed: ProcessingJobRecord,
+    stop?: AbortSignal,
   ) {
     this.current = claimed;
+    if (stop?.aborted) this.markLost();
+    else stop?.addEventListener("abort", () => this.markLost(), { once: true });
+  }
+
+  /** Aborted once the run is lost, so a call or a reading in progress stops waiting. */
+  get lostSignal(): AbortSignal {
+    return this.lostController.signal;
   }
 
   /** The job as the worker last wrote it. */
@@ -79,9 +94,10 @@ export class JobRun {
     return jobDeadline(this.current.startedAt ?? this.now(), this.deps.settings.durations);
   }
 
-  /** Marks the lease lost (a renewal or a write found the token gone). */
+  /** Marks the lease lost (a renewal or a write found the token gone, or the keeper stopped it). */
   markLost(): void {
     this.lostLease = true;
+    if (!this.lostController.signal.aborted) this.lostController.abort();
   }
 
   /**
@@ -103,7 +119,7 @@ export class JobRun {
       const written = await this.deps.store.writeJob(this.current.jobId, this.token, patch);
       if (!written.ok) log("unit.failure", { code: written.error.code });
       if (!written.ok || !written.value) {
-        this.lostLease = true;
+        this.markLost();
         return false;
       }
       this.current = applyPatch(this.current, patch);
@@ -135,7 +151,7 @@ export class JobRun {
       ? view.value.jobs.find((j) => j.jobId === this.current.jobId)
       : undefined;
     if (!record || record.leaseToken !== this.token) {
-      this.lostLease = true;
+      this.markLost();
       return { kind: "lost" };
     }
     return record.stopRequested ? { kind: "stop" } : undefined;
@@ -148,7 +164,11 @@ export class JobRun {
   async call<T>(fn: () => Promise<Result<T>>, stepDeadline?: Millis): Promise<Called<T>> {
     const job = this.jobDeadline();
     const deadline = stepDeadline === undefined ? job : Math.min(stepDeadline, job);
-    const raced = await raceDeadline(fn, deadline, this.deps.clock, this.deps.sleep);
+    if (this.lostLease) return { kind: "lost" };
+    const raced = await this.untilLost(
+      raceDeadline(fn, deadline, this.deps.clock, this.deps.sleep),
+    );
+    if (raced === "lost") return { kind: "lost" };
     if (raced.kind === "late") {
       return deadline === job ? { kind: "job-timeout" } : { kind: "step-timeout" };
     }
@@ -158,6 +178,18 @@ export class JobRun {
       return { kind: "session-invalid" };
     }
     return raced;
+  }
+
+  /** Waits for `work`, or answers "lost" as soon as the run is lost (the call is left to settle). */
+  untilLost<T>(work: Promise<T>): Promise<T | "lost"> {
+    const signal = this.lostController.signal;
+    if (signal.aborted) return Promise.resolve("lost");
+    let onLost!: () => void;
+    const lost = new Promise<"lost">((resolve) => {
+      onLost = () => resolve("lost");
+      signal.addEventListener("abort", onLost, { once: true });
+    });
+    return Promise.race([work, lost]).finally(() => signal.removeEventListener("abort", onLost));
   }
 
   /** The steps with one step changed. */

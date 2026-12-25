@@ -12,6 +12,7 @@ import type { BillStage, RuleSnapshot } from "@/contracts/types/shapes";
 import type {
   BetaHandoverSink,
   BillReaderAdapter,
+  ScheduledJob,
   SessionDataOwner,
 } from "@/contracts/types/interfaces/c6";
 import {
@@ -59,6 +60,7 @@ import {
   createCaseProcessing,
   readCaseProcessingConfig,
   type CaseProcessingUnit,
+  type ProcessingUnits,
   type RulesPort,
 } from "@/units/case-processing";
 import {
@@ -155,6 +157,13 @@ export interface StandInContainer {
   readonly testSetQuality: TestSetQualityUnit;
   /** The owners session-privacy deletes through, as wired (after any test wrapping). */
   readonly owners: Readonly<Record<DeletionOwner, SessionDataOwner>>;
+  /**
+   * What case-processing's jobs call, as wired here: the separate worker's stand-in composition
+   * (`contracts/standins/workerComposition.ts`; case-processing code-generation Step 38).
+   */
+  readonly processingUnits: ProcessingUnits;
+  /** Every unit's scheduled jobs, as registered on `caseProcessing.runner` (W11 step 1). */
+  readonly scheduledJobs: readonly ScheduledJob[];
   /** Ends the reader processes, if any, and stops the in-app worker (tests and shutdown). */
   shutdown(): void;
 }
@@ -493,17 +502,18 @@ export function createContainer(
   const processing = readCaseProcessingConfig(process.env, config.profile);
   if (!processing.ok)
     throw new StartupRefused(`case-processing configuration refused: ${processing.error.reason}`);
+  const processingUnits: ProcessingUnits = {
+    intake: documentIntake,
+    analysis: billAnalysis,
+    findings: findingsReport,
+    rules: rulesFor(rulesAccess, overrides),
+    adapter,
+    ...(overrides.billStageFor ? { billStageFor: overrides.billStageFor } : {}),
+  };
   const caseProcessing = createCaseProcessing({
     profile: config.profile,
     settings: processing.value.settings,
-    units: {
-      intake: documentIntake,
-      analysis: billAnalysis,
-      findings: findingsReport,
-      rules: rulesFor(rulesAccess, overrides),
-      adapter,
-      ...(overrides.billStageFor ? { billStageFor: overrides.billStageFor } : {}),
-    },
+    units: processingUnits,
   });
   const wrap = overrides.wrapOwner ?? ((_unit: DeletionOwner, owner: SessionDataOwner) => owner);
   const owners: Record<DeletionOwner, SessionDataOwner> = {
@@ -525,7 +535,7 @@ export function createContainer(
   });
   sessionStates.reader = sessionPrivacy;
   const probeToken = intakeProbeTokenFor(overrides);
-  for (const job of [
+  const scheduledJobs: readonly ScheduledJob[] = [
     sessionPrivacy.idleSweep,
     feedbackInsights.deletionJob,
     rulesAccess.access.relay,
@@ -533,9 +543,10 @@ export function createContainer(
     // test-set-quality's quarantine sweep, withdrawal retry, render job, promotion settle and
     // export claim (Steps 34, 48 and 50).
     ...testSetQuality.jobs,
-    // document-intake's clean-up job (Step 57, Q11) until case-processing takes it in Bolt 31.
+    // document-intake's clean-up job (Step 57, Q11): in the separate worker from Bolt 31 too.
     intakeUnit.sweep.job(),
-  ]) {
+  ];
+  for (const job of scheduledJobs) {
     const registered = caseProcessing.runner.register(job);
     if (!registered.ok) throw new StartupRefused("scheduled job could not be registered (BR6.1)");
   }
@@ -557,6 +568,8 @@ export function createContainer(
     feedbackRateLimiter,
     testSetQuality,
     owners,
+    processingUnits,
+    scheduledJobs,
     shutdown: () => {
       if (engine instanceof ReaderPool) engine.stop();
       void caseProcessing.shutdown();

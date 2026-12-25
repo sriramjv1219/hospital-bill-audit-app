@@ -139,6 +139,12 @@ export class InMemoryProcessingStore implements ProcessingStore, WorkerRowsStore
     return processing ? copy(processing) : undefined;
   }
 
+  /** A job as held now, without the hooks (tests; never used by a job or an operation). */
+  peekJob(jobId: JobId): ProcessingJobRecord | undefined {
+    const found = this.findJob(jobId);
+    return found ? copy(found.job) : undefined;
+  }
+
   async readSession(sessionId: SessionId): Promise<Result<SessionView>> {
     if (await this.enter("readSession", sessionId)) return UNAVAILABLE();
     return ok(this.view(sessionId));

@@ -1,0 +1,4 @@
+// Fixture: another unit imported by case-processing (TS-3).
+import { createDocumentIntake } from "@/units/document-intake";
+
+export const made = createDocumentIntake;
