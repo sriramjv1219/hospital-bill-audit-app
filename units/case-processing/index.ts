@@ -9,6 +9,7 @@
 // when the other units are given, the worker inside the app process (`test`, `skeleton` and
 // `reader-test` only, NFR7.7). The container wires this unit in place of the contracts stand-in
 // (Step 26). Group 3 adds the separate worker process with its leases and the PostgreSQL parts.
+// Group 4 (Step 45) counts every operation call for the good-call ratio (telemetry/callCounts.ts).
 import "@/units/case-processing/boundary";
 import { systemClock, type ProcessingClock } from "@/units/case-processing/boundary";
 import type { BuildProfile } from "@/contracts/server/config/runtimeConfig";
@@ -18,7 +19,7 @@ import {
 } from "@/contracts/server/config/processingConfig";
 import type { Result } from "@/contracts/types/errors";
 import type { JobId, SessionId } from "@/contracts/types/ids";
-import type { CaseProcessing } from "@/contracts/types/interfaces/units";
+import type { CaseProcessing, StartJobInput } from "@/contracts/types/interfaces/units";
 import type { ScheduledJob } from "@/contracts/types/interfaces/c6";
 import { JobRunner } from "@/contracts/server/jobs/scheduledJobs";
 import { entitiesOwnedBy } from "@/contracts/server/registry/sessionKeyed";
@@ -39,6 +40,7 @@ import type {
   RateGroup,
   WorkerRowsStore,
 } from "@/units/case-processing/store/store";
+import { CallCounts } from "@/units/case-processing/telemetry/callCounts";
 import { registerCaseProcessingLogValues } from "@/units/case-processing/telemetry/logValues";
 import { InAppWorker } from "@/units/case-processing/worker/inAppWorker";
 
@@ -46,6 +48,7 @@ export type { ProcessingUnits, RulesPort } from "@/units/case-processing/ports";
 export type { RateGroup } from "@/units/case-processing/store/store";
 export { InAppWorkerRefused, inAppWorkerAllowed } from "@/units/case-processing/worker/inAppWorker";
 export { readCaseProcessingConfig } from "@/units/case-processing/config";
+export { CallCounts, type SignalSource } from "@/units/case-processing/telemetry/callCounts";
 
 /** The registry entities this unit owns and deletes with a session (NFR8.2; BR9.1). */
 export const CASE_PROCESSING_ENTITIES = [
@@ -70,6 +73,11 @@ export interface CaseProcessingDeps {
   readonly units?: ProcessingUnits;
   /** The scheduled-job registry; a fresh in-memory one when absent. */
   readonly runner?: JobRunner;
+  /**
+   * The process's call counts (Step 45); fresh counts flushed every 60 s (scaled) on an unref'd
+   * timer when absent.
+   */
+  readonly callCounts?: CallCounts;
 }
 
 /** The rules a session's runs pinned (test hook; NFR5.1). */
@@ -87,6 +95,8 @@ export interface CaseProcessingUnit extends CaseProcessing {
   readonly runner: JobRunner;
   /** The worker in the app process, when the other units were given. */
   readonly worker?: InAppWorker;
+  /** The process's operation call counts for the good-call ratio (NFR3.1; Step 45). */
+  readonly callCounts: CallCounts;
   listSessionKeyedEntities(): readonly string[];
   /** One call of a C1 processing route (security-design section 2): RATE_LIMITED past the limit. */
   checkRate(sessionId: SessionId, group: RateGroup): Promise<Result<void>>;
@@ -105,6 +115,9 @@ export function createCaseProcessing(deps: CaseProcessingDeps = {}): CaseProcess
   const settings = deps.settings ?? defaultProcessingSettings(deps.profile ?? "test");
   const store = deps.store ?? new InMemoryProcessingStore({ clock });
   const runner = deps.runner ?? new JobRunner();
+  const callCounts =
+    deps.callCounts ?? new CallCounts({ intervalMs: settings.durations.gauges, clock });
+  if (!deps.callCounts) callCounts.start();
   const worker = deps.units
     ? new InAppWorker({ store, settings, units: deps.units, clock })
     : undefined;
@@ -122,12 +135,17 @@ export function createCaseProcessing(deps: CaseProcessingDeps = {}): CaseProcess
     clock,
     runner,
     ...(worker ? { worker } : {}),
-    startJob: (input): Promise<Result<{ jobId: JobId }>> => startJob(context, input),
-    retryJob: (sessionId) => retryJob(context, sessionId),
-    progress: (sessionId) => progress(context, sessionId),
-    isPreparing: (sessionId) => isPreparing(context, sessionId),
-    cancel: (sessionId) => cancel(context, sessionId),
-    deleteSessionData: (sessionId) => deleteSessionData(context, sessionId),
+    callCounts,
+    startJob: callCounts.counted((input: StartJobInput): Promise<Result<{ jobId: JobId }>> =>
+      startJob(context, input),
+    ),
+    retryJob: callCounts.counted((sessionId: SessionId) => retryJob(context, sessionId)),
+    progress: callCounts.counted((sessionId: SessionId) => progress(context, sessionId)),
+    isPreparing: callCounts.counted((sessionId: SessionId) => isPreparing(context, sessionId)),
+    cancel: callCounts.counted((sessionId: SessionId) => cancel(context, sessionId)),
+    deleteSessionData: callCounts.counted((sessionId: SessionId) =>
+      deleteSessionData(context, sessionId),
+    ),
     registerScheduledJob: (job: ScheduledJob) =>
       guarded(ScheduledJobInput, job, async (valid) => runner.register(valid)),
     listSessionKeyedEntities: () => [...CASE_PROCESSING_ENTITIES],
@@ -147,6 +165,8 @@ export function createCaseProcessing(deps: CaseProcessingDeps = {}): CaseProcess
       };
     },
     shutdown: async () => {
+      callCounts.stop();
+      callCounts.flush();
       await worker?.stop();
     },
   };

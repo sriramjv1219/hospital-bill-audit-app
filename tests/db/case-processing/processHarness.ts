@@ -108,6 +108,10 @@ export interface WorldScript {
   delayMs: Partial<Record<CallName, number>>;
   /** Calls that never answer (a hung document-intake). */
   hang: Set<CallName>;
+  /** The reason text of a scripted failure ("synthetic failure" when unset; the marker test). */
+  reason?: string;
+  /** Extra fields added to each `readPage` answer (the marker test puts a printed title here). */
+  readExtra?: Record<string, unknown>;
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -216,7 +220,9 @@ export class StubWorld {
     // A killed worker's held call never reached document-intake: nothing is applied.
     if (!worker.alive()) return { record };
     const failing = this.failureFor(name, input);
-    const answer = failing ? fail(failing, "synthetic failure") : this.apply(worker, name, input);
+    const answer = failing
+      ? fail(failing, this.script.reason ?? "synthetic failure")
+      : this.apply(worker, name, input);
     record.answered = true;
     record.endedAt = Date.now();
     return { record, result: answer };
@@ -252,6 +258,7 @@ export class StubWorld {
           legibility: 0.9,
           pageOfPage: { current: input.pageNumber as number, total: 99 },
           contentFound: true,
+          ...this.script.readExtra,
         });
       }
       case "recordReadResults": {
@@ -449,6 +456,8 @@ export interface WorkerOptions {
   readonly maxConcurrentJobs?: number;
   readonly drainSeconds?: number;
   readonly release?: string;
+  /** The worker's temporary folder (TMPDIR); the system's when unset. */
+  readonly tmpDir?: string;
 }
 
 /** Polls until `check` answers true; fails the test after `timeoutMs`. */
@@ -543,6 +552,7 @@ export async function createProcessHarness(db: CpTestDatabase) {
           ...(options.drainSeconds !== undefined
             ? { CASE_PROCESSING_DRAIN_SECONDS: String(options.drainSeconds) }
             : {}),
+          ...(options.tmpDir !== undefined ? { TMPDIR: options.tmpDir } : {}),
         },
         serialization: "advanced",
         stdio: ["ignore", "pipe", "pipe", "ipc"],

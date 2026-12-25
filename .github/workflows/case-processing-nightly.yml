@@ -1,0 +1,93 @@
+# case-processing nightly real-timing run (case-processing cicd-pipeline section 2, "Real timings,
+# nightly"; code-generation Step 48; Infrastructure Design review-02 R-17, settled by Q5 A).
+# The database tests of tests/db/case-processing run here at the real time scale (1), which takes
+# about an hour, so they are not part of the shared `database` job in checks.yml. This is not a
+# required pull-request check: a failure opens or updates one issue for the builder (in a separate
+# job, the only one with `issues: write`, because GitHub grants permissions per job) and blocks the
+# next release tag (scripts/case-processing/release-gate.ts). It has its own concurrency group with
+# no cancel-in-progress, so a push to main can never cancel a 90-minute run. It uses only what
+# GitHub provides (the runner's `gh` command and GITHUB_TOKEN). Synthetic data only.
+# Every third-party action is pinned to a full commit SHA, as in checks.yml.
+name: case-processing nightly
+
+on:
+  schedule:
+    - cron: "0 21 * * *"
+
+permissions:
+  contents: read
+
+env:
+  # Next.js usage reporting stays off on the build servers (team practice, NFR21.1).
+  NEXT_TELEMETRY_DISABLED: "1"
+
+concurrency:
+  group: case-processing-nightly
+  cancel-in-progress: false
+
+jobs:
+  case-processing-worker-nightly:
+    name: case-processing database tests at real timings
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the committed lockfile
+        run: npm ci
+
+      - name: Start a throwaway PostgreSQL (pinned image, password made in this run)
+        run: npm run test:db:up
+
+      # One file at a time against the one store, at scale 1, with a 30-minute Jest timeout for
+      # these files only (Q5 A).
+      - name: case-processing database tests at the real time scale
+        env:
+          CI: "true"
+          APP_BUILD_PROFILE: test
+          CASE_PROCESSING_TIME_SCALE: "1"
+        run: >-
+          npx jest --config jest.db.config.ts --runInBand --testTimeout=1800000
+          tests/db/case-processing
+
+      - name: Remove the throwaway PostgreSQL
+        if: always()
+        run: npm run test:db:down
+
+  # GitHub grants permissions per job, not per step, so the one write (the failure issue) runs in
+  # its own job with `issues: write` and no checkout; the test job above holds `contents: read` only.
+  report-failure:
+    name: open or update the failure issue
+    needs: case-processing-worker-nightly
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open the issue, or comment on it while it is still open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: case-processing nightly real-timing run failed
+        run: |
+          body="The case-processing nightly real-timing run failed on ${GITHUB_SHA}: ${RUN_URL}. The next release tag is blocked until a nightly run passes on a commit no older than the last change to case-processing paths."
+          number="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number,title --jq ".[] | select(.title == \"${TITLE}\") | .number" | head -n 1)"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

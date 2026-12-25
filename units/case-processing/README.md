@@ -11,17 +11,20 @@ ever placed in this repository, a fixture, CI, a developer machine or any enviro
 
 ## Build state
 
-Groups 1 to 3 of the code generation plan (Bolt 31, Steps 1 to 44) are built. Group 1: the contract
+All four groups of the code generation plan (Bolt 31, Steps 1 to 56) are built. Group 1: the contract
 additions, the pure model, the store port with its in-memory and PostgreSQL stores, the bootstrap,
 the first migration and the roles, and the database job step in CI. Group 2: the C9 operations, the
 job executor and its five steps, the reader scheduler, the release coordinator, the job events and
 session milestones, the worker inside the app process, the container wiring and the three routes.
 Since Step 26 the container wires this unit as C9 in place of the contracts stand-in; the stand-in
-class `contracts/standins/caseProcessing.ts` stays only for the older tests that build it directly.
+class `contracts/standins/caseProcessing.ts` was deleted in Step 54, `STAND_INS` no longer lists
+case-processing, and its last tests run against the real unit (`tests/unit/case-processing/wiring/`).
 Group 3: the separate worker process (`npm run case-processing:worker`) with its claimer, lease
 keeper, lease check and release tasks, the PostgreSQL run lock and heartbeat rows, the scheduled-job
 scheduler, the gauges, the drain and the health check, and the multi-process database tests. Group
-4 adds the call counts, the alert definitions, the release checks and the closing records.
+4: the call counts, the thirteen alert definitions, the nightly real-timing workflow, the
+post-deploy, start-first and release-gate checks, the recovery drill, the speed and capacity tests,
+the marker test, the stand-in's removal and the closing records.
 
 | Part                                                                                        | Folder             |
 | ------------------------------------------------------------------------------------------- | ------------------ |
@@ -36,7 +39,7 @@ scheduler, the gauges, the drain and the health check, and the multi-process dat
 | The job executor, its five steps, the deadlines and the job end                             | `executor/`        |
 | Sharing six readers between a worker's reading jobs                                         | `reading/`         |
 | Releasing a job's originals once its reading ends; the release tasks of a lease check       | `release/`         |
-| Closed-list log values, job events, session milestones                                      | `telemetry/`       |
+| Closed-list log values, job events, session milestones, call counts                         | `telemetry/`       |
 | The worker: its core, the separate process's entry point, start-up, drain and health check  | `worker/`          |
 | The composition point `createCaseProcessing`                                                | `index.ts`         |
 
@@ -87,7 +90,8 @@ jobs of every unit are registered on the unit's `runner`; in `skeleton` the dev 
 the session has nothing queued or running; `jobRules(sessionId)` answers the pinned label and
 `rulesFallback` from the in-memory store.
 
-Change notes built here: CN-CP1 (`runChecks` answers the run's `purpose`), CN-CP3 (each page to
+Change notes built here (all entered in `inception/contract-design/contract-summary.md` as CN-CP1
+to CN-CP12): CN-CP1 (`runChecks` answers the run's `purpose`), CN-CP3 (each page to
 process names its `source`, `pdf` or `image`), CN-CP5 (the case-processing log events and alerts),
 CN-CP7 (the first migration makes the two data roles) and NFR8.4 in document-intake (a released
 file's pages with no recorded result are offered for re-upload). The scheduled-job run lock
@@ -138,8 +142,61 @@ app never imports it (ESLint), and it writes no temporary file.
   set, `beat_at` under 90 s old) for at most 3 minutes, then sends the old worker `SIGTERM`, which
   drains and exits. If the row does not appear, the deploy fails and the old worker keeps running.
   Old and new workers claim from the same queue meanwhile, so every schema change is made in two
-  steps over two releases. The waiting script comes in Group 4 (Step 49); nothing is deployed until
-  hosting is decided.
+  steps over two releases. `scripts/case-processing/start-first-deploy.ts` holds the wait; nothing
+  is deployed until hosting is decided.
+
+## Call counts and alerts
+
+- **Call counts** (`telemetry/callCounts.ts`; NFR3.1, R-16). Each process counts its C9 and C6
+  calls and those answered `INTERNAL` or `STORE_UNAVAILABLE`, and logs `case-processing.calls` and
+  `case-processing.bad-calls` (`count` only) every 60 s, after a processing route's response once
+  60 s have passed (through `contracts/server/routes/afterResponse.ts`, which runs the flush at
+  once outside a request), and on `SIGTERM` in the app process. A minute with no call sends
+  nothing. A short-lived app instance may lose its last partial minute; the fast-burn alert's
+  200-call floor allows for that (note for the hosting checklist).
+- **Alerts** (`monitoring/alerts/case-processing.yml`, checked by
+  `npx tsx scripts/case-processing/check-alerts.ts` on the shared evaluator
+  `scripts/lib/check-alerts.ts`). Thirteen rules, `a` to `m`: queue age, build step failed, job
+  interrupted, registration failed, no worker (no `case-processing.queue` for 3 minutes), worker
+  missing, first look typed and photo, full report, job failures, queue wait, follow-up time and
+  bad-calls fast burn; the percentile rules have a single-breach fallback below 10 events. Every
+  alert pages the builder through the alerting service chosen with hosting (OQ2).
+
+## Release checks
+
+None of these runs against a real environment until hosting is decided; their tests use only the
+throwaway store.
+
+- **Nightly real-timing run** (`.github/workflows/case-processing-nightly.yml`). The database tests
+  at time scale 1 on `main` every night, in their own concurrency group, 90 minutes at most. On
+  failure a separate job with `issues: write` opens or comments on one issue, "case-processing
+  nightly real-timing run failed", with `gh` and `GITHUB_TOKEN`.
+- **Post-deploy check** (`scripts/case-processing/post-deploy-check.ts`). The route boundary
+  (foreign Origin 403, no session 401), the worker count within 2 minutes, queue gauges every
+  minute, the probe to the first look (or "probe blocked: no approved reader in `launch`", which
+  does not fail staging), every scheduled job's run row, the role timeouts, connection limits and
+  column grants read under `cp_migrate`, a plain connection refused, and the worker's
+  configuration (`launch`, telemetry off, time scale 1, in-app worker off).
+- **Release gate** (`scripts/case-processing/release-gate.ts`). A production tag needs the marker
+  test passed on the release commit, the last nightly run passed on a commit no older than the last
+  change to case-processing, the timing tests when needed, the production settings in range with
+  time scale 1, and a reader on `ADAPTER_ALLOW_LIST.launch`.
+- **Speed and capacity** (`npx jest -c jest.case-processing-perf.config.ts
+tests/perf/case-processing`, with `APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1`).
+  First look, full report, queue wait, follow-up time, store time, reader sharing, operation answer
+  times, a stress run and 500 concurrent changes, on the throwaway store with stub units. Results
+  go to `perf-results/case-processing.json` (not committed). The figures mean nothing until the
+  worker host is chosen.
+- **Marker test** (`tests/unit/case-processing/marker/`, `tests/db/case-processing/marker.test.ts`).
+  A synthetic marker in the bill text reaches no record, log line, alert or temporary file.
+
+## The record store server (CN-CP7)
+
+case-processing's `case_processing` schema lives on document-intake's PostgreSQL server. Read
+document-intake's record store row "No other unit's role exists on this server" as "each unit's
+roles have rights only on its own schema", and set the server's connection limit to at least 100.
+document-intake's design files are frozen and are not edited; this section and change note CN-CP7
+record the amended row.
 
 ## Process kinds
 
@@ -207,6 +264,28 @@ session marker are never scaled.
 `cp_migrate`'s connection limit is set by the bootstrap, not by a migration: a role that may create
 roles still cannot change its own attributes.
 
+## Yearly recovery drill
+
+The store is never restored: a lost store is replaced by an empty one within 2 hours, and families
+with a check in progress start it again (NFR3.10; cicd-pipeline stage 8). The drill proves this
+before launch in a test environment and then once a year. Checklist:
+
+1. Pick a test environment (never `launch`, never production). Confirm that no real bill is in it.
+2. Note the start time in the release records.
+3. Set, from the secret store, `CASE_PROCESSING_DRILL_ADMIN_DATABASE_URL` (the test server's
+   administrative login), `CASE_PROCESSING_MIGRATION_DATABASE_URL` (`cp_migrate`),
+   `CASE_PROCESSING_OPERATIONS_DATABASE_URL` (`cp_operations`) and
+   `CASE_PROCESSING_JOB_DATABASE_URL` (`cp_job`).
+4. Run `APP_BUILD_PROFILE=test npx tsx --conditions=react-server --import
+./scripts/lib/server-only-hook.mjs scripts/case-processing/recovery-drill.ts
+--confirm-test-environment`. It drops the `case_processing` schema, runs the bootstrap, applies
+   the migrations from empty and runs a synthetic job through (queued under `cp_operations`,
+   claimed under `cp_job`, cancelled and deleted), and prints each step's time against the 2-hour
+   target.
+5. Once hosting is decided: restart the test environment's app and worker, and run the probe's
+   synthetic check to its first look (the post-deploy probe check).
+6. Record the times and the outcome with the release records. A failure blocks the next release.
+
 ## Tests
 
 - Unit: `npx jest tests/unit/case-processing` (the shared store suite runs on the in-memory store;
@@ -225,3 +304,5 @@ roles still cannot change its own attributes.
   without the throwaway server and fail in CI.
 - Architecture: `npx jest tests/unit/case-processing/architecture` runs ESLint on the fixtures in
   `tests/fixtures/lint/case-processing/`.
+- Release checks: `npx jest tests/unit/case-processing/release-gate` and, on the throwaway server,
+  `tests/db/case-processing/postDeploy.test.ts` and `recoveryDrill.test.ts`.

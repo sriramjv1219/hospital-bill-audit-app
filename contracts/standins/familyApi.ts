@@ -13,6 +13,7 @@ import {
   type GateLevel,
 } from "@/contracts/server/routes/boundary";
 import { clearSessionCookieHeader, sessionCookieHeader } from "@/contracts/server/routes/cookie";
+import { afterResponse } from "@/contracts/server/routes/afterResponse";
 import { takePassword } from "@/contracts/server/routes/passwordBody";
 import {
   BetaReferenceCodes,
@@ -1073,11 +1074,21 @@ const processingRateLimit =
   (group: RateGroup) => (sessionId: SessionId, container: StandInContainer) =>
     container.caseProcessing.checkRate(sessionId, group);
 
+/**
+ * After the response, flush case-processing's call counts when 60 s have passed since the last
+ * flush (case-processing Step 45; R-16 via Q4 A), so a short-lived instance still reports.
+ */
+const flushCallCountsAfterResponse = (container: StandInContainer) =>
+  afterResponse(() => void container.caseProcessing.callCounts.flushIfDue());
+
 const progress = sessionRead(
   "Poll every 3 seconds; read-only; never counts as activity (D-CD2).",
   Progress,
   ["NOT_FOUND", "RATE_LIMITED"],
-  (c, sessionId) => c.caseProcessing.progress(sessionId),
+  (c, sessionId) => {
+    flushCallCountsAfterResponse(c);
+    return c.caseProcessing.progress(sessionId);
+  },
   processingRateLimit("progress"),
 );
 
@@ -1146,6 +1157,7 @@ const startProcessing: FamilyRoute = {
       input: routeInput(),
     },
     async ({ sessionId, container }) => {
+      flushCallCountsAfterResponse(container);
       const started = await container.caseProcessing.startJob({ sessionId, from: "read" });
       return started.ok ? ok(replyEmpty(202)) : started;
     },
@@ -1173,6 +1185,7 @@ const retryProcessing: FamilyRoute = {
       input: routeInput(),
     },
     async ({ sessionId, container }) => {
+      flushCallCountsAfterResponse(container);
       const retried = await container.caseProcessing.retryJob(sessionId);
       return retried.ok ? ok(replyEmpty(202)) : retried;
     },

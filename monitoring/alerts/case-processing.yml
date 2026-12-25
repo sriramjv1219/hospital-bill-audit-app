@@ -1,0 +1,318 @@
+{
+  "schemaVersion": 1,
+  "unit": "case-processing",
+  "notice": "Alert definitions (a) to (m) of case-processing infrastructure-design monitoring-design.md, the thirteen alerts (NFR1.1, NFR1.2, NFR2.1, NFR3.1, NFR3.2, NFR18.1 to NFR18.3; code-generation Step 47). Written in the JSON-compatible subset of YAML, so scripts/case-processing/check-alerts.ts (the shared evaluator in scripts/lib/check-alerts.ts) reads it with JSON.parse. Each rule names the event or gauge it reads, its condition, its window, its severity and its route. Rules read event names, counts, durations, step names, codes, bill kinds, job kinds and start steps only, never a session, file or page ID, a called unit's reason text or bill content. Alerts (a) to (d) are raised by the unit; (e) to (m) are conditions the logging service evaluates. Where alerts are sent, and the runbook entry of each, are set with hosting and at Observability Setup.",
+  "rules": [
+    {
+      "id": "a",
+      "alerts": ["alert.case-processing.queue-age"],
+      "description": "The oldest queued job is older than the queue-age threshold (60 s, CASE_PROCESSING_QUEUE_AGE_ALERT_SECONDS); raised by each worker's gauges at most once per 5 minutes. Fires on the alert event and holds for the 5-minute gap. First check: the running and live-worker counts.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "case-processing worker gauges",
+      "windowMinutes": 5,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.case-processing.queue-age"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "alerts": ["alert.case-processing.build-step-failed"],
+      "description": "Each failed or timed-out findings or report step, with step and reasonCode. First check: the reasonCode split.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "case-processing job executor",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.case-processing.build-step-failed",
+          "where": {
+            "step": ["findings", "report"]
+          },
+          "groupBy": "step"
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "alerts": ["alert.case-processing.job-interrupted"],
+      "description": "A job ended failed INTERRUPTED (lost twice). First check: the worker restart and store-latency panels.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "case-processing lease check and release task",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.case-processing.job-interrupted"
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "alerts": ["alert.case-processing.registration-failed"],
+      "description": "A scheduled-job registration failed at worker start-up; the start stops with a non-zero exit. First check: the worker's start-up log codes.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "case-processing worker start-up",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.case-processing.registration-failed"
+        }
+      ]
+    },
+    {
+      "id": "e",
+      "alerts": ["alert.case-processing.no-worker"],
+      "description": "No worker: no case-processing.queue gauge for 3 minutes (NFR3.2; BR8.2). First check: the host's restart log.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service (absence rule)",
+      "windowMinutes": 3,
+      "conditions": [
+        {
+          "kind": "absent",
+          "source": "case-processing.queue"
+        }
+      ]
+    },
+    {
+      "id": "f",
+      "alerts": ["alert.case-processing.worker-missing"],
+      "description": "Worker missing: case-processing.workers below the configured worker count for 3 minutes, a page 4 to 5 minutes after a worker stops (NFR3.2, NFR18.3). The committed value is the default configured count, 1; the infrastructure code sets it to CASE_PROCESSING_WORKER_COUNT. First check: the host's restart log.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 3,
+      "conditions": [
+        {
+          "kind": "below",
+          "source": "case-processing.workers",
+          "field": "count",
+          "below": 1
+        }
+      ]
+    },
+    {
+      "id": "g",
+      "alerts": ["alert.case-processing.first-look-typed"],
+      "description": "First look, typed: the 90th percentile of job.first-look with billKind typed over 4 minutes in 60 minutes with at least 10 events; with fewer, any one over 5 minutes (NFR1.1).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "percentile",
+          "source": "job.first-look",
+          "where": {
+            "billKind": ["typed"]
+          },
+          "field": "durationMs",
+          "percentile": 0.9,
+          "above": 240000,
+          "minTotal": 10
+        },
+        {
+          "kind": "low-volume",
+          "source": "job.first-look",
+          "where": {
+            "billKind": ["typed"]
+          },
+          "failed": {
+            "field": "durationMs",
+            "above": 300000
+          },
+          "failedAtLeast": 1,
+          "totalBelow": 10
+        }
+      ]
+    },
+    {
+      "id": "h",
+      "alerts": ["alert.case-processing.first-look-photo"],
+      "description": "First look, photo: the 90th percentile of job.first-look with billKind photo over 8 minutes in 60 minutes with at least 10 events; with fewer, any one over 10 minutes (NFR1.1).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "percentile",
+          "source": "job.first-look",
+          "where": {
+            "billKind": ["photo"]
+          },
+          "field": "durationMs",
+          "percentile": 0.9,
+          "above": 480000,
+          "minTotal": 10
+        },
+        {
+          "kind": "low-volume",
+          "source": "job.first-look",
+          "where": {
+            "billKind": ["photo"]
+          },
+          "failed": {
+            "field": "durationMs",
+            "above": 600000
+          },
+          "failedAtLeast": 1,
+          "totalBelow": 10
+        }
+      ]
+    },
+    {
+      "id": "i",
+      "alerts": ["alert.case-processing.full-report"],
+      "description": "Full report: the 90th percentile of job.report-ready over 12 minutes in 60 minutes with at least 10 events; with fewer, any one over 15 minutes (NFR1.1, NFR2).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "percentile",
+          "source": "job.report-ready",
+          "field": "durationMs",
+          "percentile": 0.9,
+          "above": 720000,
+          "minTotal": 10
+        },
+        {
+          "kind": "low-volume",
+          "source": "job.report-ready",
+          "failed": {
+            "field": "durationMs",
+            "above": 900000
+          },
+          "failedAtLeast": 1,
+          "totalBelow": 10
+        }
+      ]
+    },
+    {
+      "id": "j",
+      "alerts": ["alert.case-processing.job-failures"],
+      "description": "Job failures: failed plus timed-out over 5% of job ends in 60 minutes with at least 20 ends, or 3 or more in 60 minutes at any count (NFR18.1). First check: the reasonCode split.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "share",
+          "source": "job.completed",
+          "alsoSources": ["job.failed", "job.timed-out", "job.cancelled"],
+          "failedSources": ["job.failed", "job.timed-out"],
+          "above": 0.05,
+          "minTotal": 20
+        },
+        {
+          "kind": "count-any",
+          "source": "job.failed",
+          "alsoSources": ["job.timed-out"],
+          "atLeast": 3
+        }
+      ]
+    },
+    {
+      "id": "k",
+      "alerts": ["alert.case-processing.queue-wait"],
+      "description": "Queue wait: the 90th percentile of job.claimed over 24 s (80% of 30 s) in 60 minutes with at least 10 claims; with fewer, any one over 30 s (NFR1.2).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "percentile",
+          "source": "job.claimed",
+          "field": "durationMs",
+          "percentile": 0.9,
+          "above": 24000,
+          "minTotal": 10
+        },
+        {
+          "kind": "low-volume",
+          "source": "job.claimed",
+          "failed": {
+            "field": "durationMs",
+            "above": 30000
+          },
+          "failedAtLeast": 1,
+          "totalBelow": 10
+        }
+      ]
+    },
+    {
+      "id": "l",
+      "alerts": ["alert.case-processing.follow-up-time"],
+      "description": "Follow-up time: the 90th percentile of job.completed with jobKind follow-up and fromStep checks over 48 s (80% of 60 s) in 60 minutes with at least 10 events; with fewer, any one over 60 s (NFR2.1).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "percentile",
+          "source": "job.completed",
+          "where": {
+            "jobKind": ["follow-up"],
+            "fromStep": ["checks"]
+          },
+          "field": "durationMs",
+          "percentile": 0.9,
+          "above": 48000,
+          "minTotal": 10
+        },
+        {
+          "kind": "low-volume",
+          "source": "job.completed",
+          "where": {
+            "jobKind": ["follow-up"],
+            "fromStep": ["checks"]
+          },
+          "failed": {
+            "field": "durationMs",
+            "above": 60000
+          },
+          "failedAtLeast": 1,
+          "totalBelow": 10
+        }
+      ]
+    },
+    {
+      "id": "m",
+      "alerts": ["alert.case-processing.bad-calls-fast-burn"],
+      "description": "Bad calls (fast burn): case-processing.bad-calls over 1% of case-processing.calls in 60 minutes with at least 200 calls (twice the monthly budget rate), or 20 bad calls in 60 minutes at any count (NFR3.1). Counts are per process and summed; a short-lived instance can lose its last partial minute, which the 200-call floor allows for (R-16).",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "sum-ratio",
+          "source": "case-processing.bad-calls",
+          "of": "case-processing.calls",
+          "field": "count",
+          "above": 0.01,
+          "minTotal": 200
+        },
+        {
+          "kind": "sum",
+          "source": "case-processing.bad-calls",
+          "field": "count",
+          "atLeast": 20
+        }
+      ]
+    }
+  ]
+}

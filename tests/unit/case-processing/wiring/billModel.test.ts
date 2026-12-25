@@ -1,16 +1,20 @@
-// document-intake code-generation Step 30 (CN-DI1, W11): the case-processing stand-in asks
-// document-intake's `billModelInputs` before each build, passes the stage and the documents to
-// `buildBillModel`, hands the duplicate pairs and summary-bill files back through
-// `recordBillModelResults`, and accepts `startJob` from `bill-model`, which rebuilds without
-// reading. Fakes stand in for the other units; every ID and value is synthetic.
+// The bill-model step with document-intake's inputs (document-intake code-generation Step 30;
+// CN-DI1, W11), moved from the contracts stand-in onto the real case-processing unit at
+// case-processing code-generation Step 54. The unit asks document-intake's `billModelInputs` before
+// each build, passes the stage and the documents to `buildBillModel`, hands the duplicate pairs and
+// summary-bill files back through `recordBillModelResults`, and accepts `startJob` from
+// `bill-model`, which rebuilds without reading, and from `checks`. Fakes stand in for the other
+// units; every ID and value is synthetic.
 import type { Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { newId } from "@/contracts/server/ids/newId";
-import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
-import { captureLogs } from "../harness/logCapture";
+import type { CaseProcessingUnit } from "@/units/case-processing";
+import { captureLogs } from "../../contracts/harness/logCapture";
+import { realUnit, runToEnd } from "./realUnit";
 
-const SESSION = newId("SessionId");
+const SESSION = newId("SessionId") as SessionId;
+const PAGE = newId("PageId");
 const FILE = newId("FileId");
 const DOC = newId("DocumentId");
 const COPY = newId("PageId");
@@ -33,7 +37,28 @@ function setUp(
   const intake = {
     pagesToProcess: async () => {
       seen.calls.push("pagesToProcess");
-      return ok([]);
+      return ok([
+        {
+          fileId: FILE,
+          pageId: PAGE,
+          pageNumber: 1,
+          documentId: DOC,
+          documentType: "final-bill",
+          source: "pdf" as const,
+        },
+      ]);
+    },
+    pageImage: async () => {
+      seen.calls.push("pageImage");
+      return ok(Uint8Array.of(1));
+    },
+    recordReadResults: async () => {
+      seen.calls.push("recordReadResults");
+      return ok(undefined);
+    },
+    releaseOriginal: async () => {
+      seen.calls.push("releaseOriginal");
+      return ok({ deleted: true as const });
     },
     billModelInputs: async () => {
       seen.calls.push("billModelInputs");
@@ -64,34 +89,27 @@ function setUp(
         summaryBillFileIds: [FILE],
       });
     },
-    runChecks: async () => ok({ checkRunId: newId("CheckRunId"), outcomes: [] }),
-    reportDetails: async () => ok({}),
+    readPage: async () => {
+      seen.calls.push("readPage");
+      return ok({
+        extractionId: newId("ExtractionId"),
+        pageId: PAGE,
+        state: "read",
+        lineCount: 1,
+        legibility: 0.9,
+      });
+    },
   };
-  const findings = {
-    buildFindings: async () => ok({ revision: 1 }),
-    buildReport: async () => ok({}),
-  };
-  const cp = new CaseProcessingStandIn({
+  const cp = realUnit({
     intake: intake as never,
     analysis: analysis as never,
-    findings: findings as never,
-    adapter: {
-      name: "recorded-output",
-      schemaVersion: 1,
-      readPage: async () => fail("X" as never, ""),
-    } as never,
     ...(options.billStageFor ? { billStageFor: options.billStageFor } : {}),
   });
   return { cp, seen };
 }
 
-async function run(cp: CaseProcessingStandIn, from: "read" | "bill-model") {
-  const started = await cp.startJob({ sessionId: SESSION, from });
-  expect(started.ok).toBe(true);
-  await cp.jobSettled(SESSION);
-  const progress = await cp.progress(SESSION);
-  if (!progress.ok) throw new Error("no progress");
-  return progress.value;
+function run(cp: CaseProcessingUnit, from: "read" | "bill-model" | "checks") {
+  return runToEnd(cp, SESSION, from);
 }
 
 describe("the bill-model step with document-intake's inputs (W11, CN-DI1)", () => {
@@ -99,12 +117,13 @@ describe("the bill-model step with document-intake's inputs (W11, CN-DI1)", () =
     const { cp, seen } = setUp();
     const progress = await run(cp, "read");
     expect(progress.jobState).toBe("completed");
-    expect(seen.calls).toEqual([
-      "pagesToProcess",
-      "billModelInputs",
-      "buildBillModel",
-      "recordBillModelResults",
-    ]);
+    const billModelCalls = seen.calls.filter((c) =>
+      ["billModelInputs", "buildBillModel", "recordBillModelResults"].includes(c),
+    );
+    expect(billModelCalls).toEqual(["billModelInputs", "buildBillModel", "recordBillModelResults"]);
+    expect(seen.calls.indexOf("billModelInputs")).toBeGreaterThan(
+      seen.calls.lastIndexOf("releaseOriginal"),
+    );
     expect(seen.built[0]).toMatchObject({
       sessionId: SESSION,
       billStage: "still-in-hospital",
@@ -143,23 +162,42 @@ describe("the bill-model step with document-intake's inputs (W11, CN-DI1)", () =
     expect(progress.jobState).toBe("failed");
     expect(progress.steps.find((s) => s.step === "bill-model")?.state).toBe("failed");
     expect(seen.calls).not.toContain("buildBillModel");
-    expect(logs.lines().some((l) => l.event === "unit.failure" && l.step === "bill-model")).toBe(
+    expect(logs.lines().some((l) => l.event === "job.step-failed" && l.step === "bill-model")).toBe(
       true,
     );
+    expect(JSON.stringify(logs.lines())).not.toContain("synthetic outage");
   });
 
   it("fails the step when the results cannot be recorded, so no stale prompt is shown", async () => {
-    const logs = captureLogs();
-    const { cp } = setUp({ record: () => fail("SESSION_INVALID", "synthetic end") });
+    const { cp } = setUp({ record: () => fail("STORE_UNAVAILABLE", "synthetic outage") });
     const progress = await run(cp, "read");
-    logs.stop();
+    expect(progress.jobState).toBe("failed");
     expect(progress.steps.find((s) => s.step === "bill-model")?.state).toBe("failed");
     expect(progress.steps.find((s) => s.step === "checks")?.state).toBe("pending");
   });
 
-  it("still leaves startJob from checks to the real unit", async () => {
-    const { cp } = setUp();
-    const answer = await cp.startJob({ sessionId: SESSION, from: "checks" });
-    expect(!answer.ok && answer.error.code).toBe("NOT_IMPLEMENTED");
+  it("stops without writing when document-intake answers SESSION_INVALID, and the deletion leaves nothing", async () => {
+    const logs = captureLogs();
+    const { cp, seen } = setUp({ record: () => fail("SESSION_INVALID", "synthetic end") });
+    expect((await cp.startJob({ sessionId: SESSION, from: "read" })).ok).toBe(true);
+    for (let i = 0; i < 50 && !logs.lines().some((l) => l.event === "job.cancelled"); i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    logs.stop();
+    expect(logs.lines().find((l) => l.event === "job.cancelled")).toMatchObject({
+      reasonCode: "SESSION_INVALID",
+    });
+    expect(seen.calls).not.toContain("runChecks");
+    expect((await cp.deleteSessionData(SESSION)).ok).toBe(true);
+    const left = await cp.store.readSession(SESSION);
+    expect(left.ok && left.value.jobs).toEqual([]);
+    await cp.shutdown();
+  });
+
+  it("accepts startJob from checks, which neither reads nor rebuilds the bill model", async () => {
+    const { cp, seen } = setUp();
+    const progress = await run(cp, "checks");
+    expect(progress.jobState).toBe("completed");
+    expect(seen.calls).not.toContain("readPage");
+    expect(seen.calls).not.toContain("buildBillModel");
   });
 });

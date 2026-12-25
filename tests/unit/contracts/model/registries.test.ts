@@ -136,14 +136,14 @@ describe("wiring check (BR5.3, BR5.8)", () => {
 });
 
 describe("stand-in list", () => {
-  it("has the five stand-ins left once bill-analysis (Bolt 2) and feedback-insights (Bolt 22) replaced theirs", () => {
+  it("has the four stand-ins left once bill-analysis (Bolt 2), feedback-insights (Bolt 22) and case-processing (Bolt 31) replaced theirs", () => {
     expect(STAND_INS.map((s) => s.standsInFor)).toEqual([
       "session-privacy",
       "document-intake",
-      "case-processing",
       "findings-report",
       "family-ui",
     ]);
     expect(STAND_INS.some((s) => s.standsInFor === "feedback-insights")).toBe(false);
+    expect(STAND_INS.some((s) => s.standsInFor === "case-processing")).toBe(false);
   });
 });

@@ -1,18 +1,21 @@
-// document-intake code-generation Step 40 (CN-DI2, W9): the case-processing stand-in records each
-// page's result with document-intake's `recordReadResults` once the read step has answered, read,
-// unreadable or failed, passing the legibility, the printed "Page n of m", whether content was
-// found and the printed title, and nothing for a failed page. Fakes stand in for the other units;
-// every ID and value is synthetic.
+// The read step records each page's result (document-intake code-generation Step 40; CN-DI2, W9),
+// moved from the contracts stand-in onto the real case-processing unit at case-processing
+// code-generation Step 54. The unit records each page's result with document-intake's
+// `recordReadResults` once the read step has answered, read, unreadable or failed, passing the
+// legibility, the printed "Page n of m", whether content was found and the printed title, and
+// nothing for a failed page. Fakes stand in for the other units; every ID and value is synthetic.
 import type { Result } from "@/contracts/types/errors";
 import type { ExtractionResult } from "@/contracts/types/shapes";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { newId } from "@/contracts/server/ids/newId";
 import { RecordReadResultsInput } from "@/contracts/server/schemas/operations";
 import { parseInput } from "@/contracts/server/schemas/parse";
-import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
-import { captureLogs } from "../harness/logCapture";
+import type { SessionId } from "@/contracts/types/ids";
+import type { CaseProcessingUnit } from "@/units/case-processing";
+import { captureLogs } from "../../contracts/harness/logCapture";
+import { realUnit, runToEnd } from "./realUnit";
 
-const SESSION = newId("SessionId");
+const SESSION = newId("SessionId") as SessionId;
 const FILE = newId("FileId");
 const DOC = newId("DocumentId");
 const PAGES = [newId("PageId"), newId("PageId"), newId("PageId")];
@@ -37,6 +40,7 @@ function setUp(
           pageNumber: i + 1,
           documentId: DOC,
           documentType: "final-bill",
+          source: "pdf" as const,
         })),
       ),
     pageImage: async (input: { pageId: string }) => {
@@ -76,29 +80,18 @@ function setUp(
         duplicatePages: [],
         summaryBillFileIds: [],
       }),
-    runChecks: async () => ok({ checkRunId: newId("CheckRunId"), outcomes: [] }),
-    reportDetails: async () => ok({}),
   };
-  const findings = {
-    buildFindings: async () => ok({ revision: 1 }),
-    buildReport: async () => ok({}),
-  };
-  const cp = new CaseProcessingStandIn({
+  const findings = {};
+  const cp = realUnit({
     intake: intake as never,
     analysis: analysis as never,
     findings: findings as never,
-    adapter: { name: "recorded-output", schemaVersion: 1, readPage: async () => ok({}) } as never,
   });
   return { cp, calls, recorded };
 }
 
-async function run(cp: CaseProcessingStandIn) {
-  const started = await cp.startJob({ sessionId: SESSION, from: "read" });
-  expect(started.ok).toBe(true);
-  await cp.jobSettled(SESSION);
-  const progress = await cp.progress(SESSION);
-  if (!progress.ok) throw new Error("no progress");
-  return progress.value;
+function run(cp: CaseProcessingUnit) {
+  return runToEnd(cp, SESSION, "read");
 }
 
 describe("the read step records each page's result (W9, CN-DI2)", () => {
@@ -188,26 +181,27 @@ describe("the read step records each page's result (W9, CN-DI2)", () => {
     for (const input of recorded) expect(parseInput(RecordReadResultsInput, input).ok).toBe(true);
   });
 
-  it("records nothing for a page whose image is no longer held", async () => {
+  it("records a page whose image is no longer held as failed, with nothing else (W4)", async () => {
     const { cp, recorded } = setUp({
       image: (n) => (n === 1 ? fail("NOT_FOUND", "gone") : ok(Uint8Array.of(n))),
     });
-    await run(cp);
-    expect(recorded).toHaveLength(2);
-    expect(recorded.map((r) => (r as { pageId: string }).pageId)).not.toContain(PAGES[0]);
+    const progress = await run(cp);
+    expect(recorded).toHaveLength(3);
+    const gone = recorded.find((r) => (r as { pageId: string }).pageId === PAGES[0]);
+    expect(gone).toEqual({ sessionId: SESSION, pageId: PAGES[0], readState: "failed" });
+    expect(progress.failedPages).toBe(1);
   });
 
-  it("logs a refused record by its code only and goes on with the job", async () => {
+  it("counts a page whose result cannot be recorded as failed, releases its file, and logs no reason text (NFR8.4)", async () => {
     const logs = captureLogs();
     const { cp, calls } = setUp({ record: () => fail("STORE_UNAVAILABLE", "synthetic outage") });
     const progress = await run(cp);
+    logs.stop();
     expect(progress.jobState).toBe("completed");
+    expect(progress.failedPages).toBe(3);
     expect(calls).toContain("releaseOriginal");
-    const lines = logs.lines().filter((l) => l.event === "unit.failure" && l.step === "read");
-    expect(lines).toHaveLength(3);
-    expect(lines[0]).toMatchObject({ code: "STORE_UNAVAILABLE" });
+    expect(calls.filter((c) => c === "recordReadResults").length).toBeGreaterThan(3);
     expect(JSON.stringify(logs.lines())).not.toContain("synthetic outage");
     expect(JSON.stringify(logs.lines())).not.toContain("FINAL BILL");
-    logs.stop();
   });
 });

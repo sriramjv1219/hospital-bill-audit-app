@@ -1,11 +1,13 @@
 // Step 34: the bill model's inputs and results through the service (W11; BR7.6, BR10.3, BR11.1,
 // BR11.2; CN-DI1, CN-DI2), and S21: a type correction after reading rebuilds from the bill-model
-// step with no page read again. Synthetic files only; fakes stand in for bill-analysis.
+// step with no page read again, through the real case-processing unit (moved off the contracts
+// stand-in at case-processing code-generation Step 54). Synthetic files only; fakes stand in for
+// bill-analysis.
 import type { FileId, PageId } from "@/contracts/types/ids";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { newId } from "@/contracts/server/ids/newId";
-import { CaseProcessingStandIn } from "@/contracts/standins/caseProcessing";
 import type { ReadState } from "@/units/document-intake/model/records";
+import { realUnit } from "../../case-processing/wiring/realUnit";
 import {
   okRun,
   OTHER_SESSION,
@@ -242,25 +244,12 @@ describe("S21: a correction after reading rebuilds without reading again (BR11.2
           summaryBillFileIds: [],
         });
       },
-      runChecks: async () => ok({ checkRunId: newId("CheckRunId"), outcomes: [] }),
-      reportDetails: async () => ok({}),
+      readPage: async () => {
+        readerCalls += 1;
+        return fail("INTERNAL", "never called");
+      },
     };
-    const cp = new CaseProcessingStandIn({
-      intake: h.service as never,
-      analysis: analysis as never,
-      findings: {
-        buildFindings: async () => ok({ revision: 1 }),
-        buildReport: async () => ok({}),
-      } as never,
-      adapter: {
-        name: "recorded-output",
-        schemaVersion: 1,
-        readPage: async () => {
-          readerCalls += 1;
-          return fail("INTERNAL", "never called");
-        },
-      } as never,
-    });
+    const cp = realUnit({ intake: h.service as never, analysis: analysis as never });
     expect((await cp.startJob({ sessionId: SESSION, from: "bill-model" })).ok).toBe(true);
     await cp.jobSettled(SESSION);
     const progress = await cp.progress(SESSION);
