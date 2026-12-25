@@ -28,6 +28,24 @@
  *
  * The `ratio`, `low-volume`, `absent` filter, gauge `of`/`atLeast` and optional `durationAbove`
  * forms were added for document-intake; the earlier forms answer exactly as before.
+ *
+ * case-processing (code-generation Step 47; its monitoring-design.md, Alerts) adds, again without
+ * changing any earlier form:
+ *   percentile   at least `minTotal` matching events in the trailing window whose numeric `field`
+ *                has its `percentile` (nearest rank) above `above`;
+ *   share        at least `minTotal` events named `source` or in `alsoSources` in the trailing
+ *                window, of which those named in `failedSources` are more than `above` of them;
+ *   count-any    at least `atLeast` events named `source` or in `alsoSources` in the trailing
+ *                window;
+ *   sum-ratio    the sum of `field` over the `source` samples in the trailing window, divided by
+ *                the sum over the `of` samples, is above `above`, with the `of` sum at least
+ *                `minTotal`;
+ *   sum          the sum of `field` over the `source` samples in the trailing window is at least
+ *                `atLeast`;
+ *   below        a whole window has passed since the stream's start, the window holds at least one
+ *                `source` sample, and every one has its numeric `field` below `below`;
+ * and a numeric `above` in `failed` (an event is failed when that field is above the value), so
+ * `low-volume` can express "with fewer than 10 events, any one over 5 minutes".
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -37,16 +55,18 @@ const fieldValue = z.union([z.string(), z.number(), z.boolean()]);
 const where = z.record(z.string().min(1), z.array(z.string().min(1)).min(1));
 const source = z.string().min(1).max(64);
 
-/** Which events count as failed: a field's value in, or not in, a list. */
+/** Which events count as failed: a field's value in, or not in, a list, or above a number. */
 const failedWhen = z
   .strictObject({
     field: z.string().min(1),
     in: z.array(z.string().min(1)).min(1).optional(),
     notIn: z.array(z.string().min(1)).min(1).optional(),
+    above: z.number().optional(),
   })
-  .refine((f) => (f.in === undefined) !== (f.notIn === undefined), {
-    message: "failed takes exactly one of in and notIn",
+  .refine((f) => [f.in, f.notIn, f.above].filter((option) => option !== undefined).length === 1, {
+    message: "failed takes exactly one of in, notIn and above",
   });
+const sources = z.array(source).min(1);
 
 /** One condition of a rule. */
 export const AlertCondition = z.discriminatedUnion("kind", [
@@ -105,6 +125,49 @@ export const AlertCondition = z.discriminatedUnion("kind", [
     totalBelow: z.int().min(1),
   }),
   z.strictObject({ kind: z.literal("documented"), source, where: where.optional() }),
+  z.strictObject({
+    kind: z.literal("percentile"),
+    source,
+    where: where.optional(),
+    field: z.string().min(1),
+    percentile: z.number().gt(0).max(1),
+    above: z.number(),
+    minTotal: z.int().min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("share"),
+    source,
+    alsoSources: sources,
+    failedSources: sources,
+    above: z.number().min(0).max(1),
+    minTotal: z.int().min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("count-any"),
+    source,
+    alsoSources: sources,
+    atLeast: z.int().min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("sum-ratio"),
+    source,
+    of: source,
+    field: z.string().min(1),
+    above: z.number().min(0),
+    minTotal: z.number().min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("sum"),
+    source,
+    field: z.string().min(1),
+    atLeast: z.number().min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("below"),
+    source,
+    field: z.string().min(1),
+    below: z.number(),
+  }),
 ]);
 export type AlertCondition = z.output<typeof AlertCondition>;
 
@@ -192,9 +255,27 @@ function groupOf(item: StreamItem, groupBy?: string): string {
 }
 
 function isFailed(item: StreamItem, failed: z.output<typeof failedWhen>): boolean {
-  const value = String(item.fields?.[failed.field]);
+  const raw = item.fields?.[failed.field];
+  if (failed.above !== undefined) return typeof raw === "number" && raw > failed.above;
+  const value = String(raw);
   return failed.in ? failed.in.includes(value) : !failed.notIn!.includes(value);
 }
+
+/** The numeric values of `field` on the items that carry one. */
+function numbers(items: readonly StreamItem[], field: string): number[] {
+  return items.flatMap((i) => {
+    const value = i.fields?.[field];
+    return typeof value === "number" ? [value] : [];
+  });
+}
+
+/** The nearest-rank percentile `p` (0 to 1] of a non-empty list. */
+export function nearestRank(values: readonly number[], p: number): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)]!;
+}
+
+const sum = (values: readonly number[]) => values.reduce((total, v) => total + v, 0);
 
 /** Whether one condition holds at `t`, over the items at or before `t`. */
 function holds(
@@ -207,6 +288,8 @@ function holds(
   const seen = items.filter((i) => i.at <= t);
   const inWindow = (where?: Record<string, string[]>) =>
     seen.filter((i) => t - i.at < windowMs && matches(i, condition.source, where));
+  const namedIn = (names: readonly string[]) =>
+    seen.filter((i) => t - i.at < windowMs && names.includes(i.name));
   switch (condition.kind) {
     case "event": {
       const latest = new Map<string, StreamItem>();
@@ -276,6 +359,47 @@ function holds(
     }
     case "documented":
       return false;
+    case "percentile": {
+      const values = numbers(inWindow(condition.where), condition.field);
+      if (values.length < condition.minTotal) return false;
+      return nearestRank(values, condition.percentile) > condition.above;
+    }
+    case "share": {
+      const all = namedIn([condition.source, ...condition.alsoSources]);
+      if (all.length < condition.minTotal) return false;
+      const failed = all.filter((i) => condition.failedSources.includes(i.name)).length;
+      return failed / all.length > condition.above;
+    }
+    case "count-any":
+      return namedIn([condition.source, ...condition.alsoSources]).length >= condition.atLeast;
+    case "sum-ratio": {
+      const recent = seen.filter((i) => t - i.at < windowMs);
+      const total = sum(
+        numbers(
+          recent.filter((i) => i.name === condition.of),
+          condition.field,
+        ),
+      );
+      if (total < condition.minTotal) return false;
+      const part = sum(
+        numbers(
+          recent.filter((i) => i.name === condition.source),
+          condition.field,
+        ),
+      );
+      return part / total > condition.above;
+    }
+    case "sum":
+      return sum(numbers(inWindow(), condition.field)) >= condition.atLeast;
+    case "below": {
+      if (t - from < windowMs) return false;
+      const samples = inWindow();
+      if (samples.length === 0) return false;
+      return samples.every((s) => {
+        const value = s.fields?.[condition.field];
+        return typeof value === "number" && value < condition.below;
+      });
+    }
   }
 }
 

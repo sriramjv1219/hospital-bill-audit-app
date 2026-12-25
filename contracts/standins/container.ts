@@ -515,6 +515,12 @@ export function createContainer(
     settings: processing.value.settings,
     units: processingUnits,
   });
+  // The app process flushes its call counts on the host's stop signal (Step 45; R-16 via Q4 A). Not
+  // under Jest, where many containers are built in one process and none receives SIGTERM.
+  const removeSigtermFlush =
+    process.env.JEST_WORKER_ID === undefined
+      ? caseProcessing.callCounts.flushOnSigterm(process)
+      : undefined;
   const wrap = overrides.wrapOwner ?? ((_unit: DeletionOwner, owner: SessionDataOwner) => owner);
   const owners: Record<DeletionOwner, SessionDataOwner> = {
     "document-intake": wrap("document-intake", documentIntake),
@@ -572,6 +578,7 @@ export function createContainer(
     scheduledJobs,
     shutdown: () => {
       if (engine instanceof ReaderPool) engine.stop();
+      removeSigtermFlush?.();
       void caseProcessing.shutdown();
     },
   };

@@ -1,0 +1,550 @@
+{
+  "stage": "code-generation",
+  "unit": "case-processing",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".github/workflows/case-processing-nightly.yml"
+    },
+    {
+      "path": ".github/workflows/checks.yml"
+    },
+    {
+      "path": "contracts/server/config/processingConfig.ts"
+    },
+    {
+      "path": "contracts/server/jobs/limits.ts"
+    },
+    {
+      "path": "contracts/server/jobs/runLock.ts"
+    },
+    {
+      "path": "contracts/server/jobs/scheduledJobs.ts"
+    },
+    {
+      "path": "contracts/server/log/events.ts"
+    },
+    {
+      "path": "contracts/server/log/logger.ts"
+    },
+    {
+      "path": "contracts/server/registry/sessionKeyed.ts"
+    },
+    {
+      "path": "contracts/server/registry/standIns.ts"
+    },
+    {
+      "path": "contracts/server/routes/afterResponse.ts"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts"
+    },
+    {
+      "path": "contracts/standins/caseProcessing.ts"
+    },
+    {
+      "path": "contracts/standins/container.ts"
+    },
+    {
+      "path": "contracts/standins/familyApi.ts"
+    },
+    {
+      "path": "contracts/standins/workerComposition.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/c6.ts"
+    },
+    {
+      "path": "contracts/types/interfaces/units.ts"
+    },
+    {
+      "path": "eslint.config.mjs"
+    },
+    {
+      "path": "infra/case-processing/bootstrap.sql"
+    },
+    {
+      "path": "jest.case-processing-perf.config.ts"
+    },
+    {
+      "path": "migrations/case-processing/0001_tables_roles_grants.sql"
+    },
+    {
+      "path": "monitoring/alerts/case-processing.yml"
+    },
+    {
+      "path": "openapi/family-api.json"
+    },
+    {
+      "path": "package.json"
+    },
+    {
+      "path": "scripts/case-processing/check-alerts.ts"
+    },
+    {
+      "path": "scripts/case-processing/migrate.ts"
+    },
+    {
+      "path": "scripts/case-processing/post-deploy-check.ts"
+    },
+    {
+      "path": "scripts/case-processing/recovery-drill.ts"
+    },
+    {
+      "path": "scripts/case-processing/release-gate.ts"
+    },
+    {
+      "path": "scripts/case-processing/start-first-deploy.ts"
+    },
+    {
+      "path": "scripts/lib/check-alerts.ts"
+    },
+    {
+      "path": "tests/db/case-processing/cpDbHarness.ts"
+    },
+    {
+      "path": "tests/db/case-processing/lateWrites.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/leaseChecker.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/marker.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/migrations.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/multiProcess.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/pgStore.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/pgStoreHarness.ts"
+    },
+    {
+      "path": "tests/db/case-processing/postDeploy.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/processHarness.ts"
+    },
+    {
+      "path": "tests/db/case-processing/recoveryDrill.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/roles.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/runLock.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/store.test.ts"
+    },
+    {
+      "path": "tests/db/case-processing/unitChild.ts"
+    },
+    {
+      "path": "tests/db/case-processing/workerChild.ts"
+    },
+    {
+      "path": "tests/e2e/case-processing/.gitkeep"
+    },
+    {
+      "path": "tests/e2e/case-processing/bolt31.spec.ts"
+    },
+    {
+      "path": "tests/fixtures/lint/case-processing/allowed.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/case-processing/import-job-client.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/case-processing/import-other-unit.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/case-processing/import-pg.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/case-processing/import-usage-reporting.ts.txt"
+    },
+    {
+      "path": "tests/fixtures/lint/case-processing/import-worker-main.ts.txt"
+    },
+    {
+      "path": "tests/perf/case-processing/perfHarness.ts"
+    },
+    {
+      "path": "tests/perf/case-processing/processing.perf.test.ts"
+    },
+    {
+      "path": "tests/unit/bill-analysis/checks/runPurposeAnswer.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/alerts/alerts.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/architecture/eslintBoundaries.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/config/config.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/contracts/runLock.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/contracts/settings.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/contracts/shapesAndLists.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/executor/executor.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/executor/harness.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/marker/marker.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/model/model.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/operations/cancelAndDelete.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/operations/progressAndRate.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/operations/retryJob.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/operations/startJob.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/reading/readerScheduler.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/release-gate/recoveryDrill.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/release-gate/releaseGate.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/release/releaseCoordinator.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/routes/processingRoutes.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/runner-smoke.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/scenarios/index.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/store/fixtures.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/store/inMemoryStore.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/store/pgParts.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/store/storeSuite.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/support.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/telemetry/callCounts.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/telemetry/events.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/wiring/billModel.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/wiring/readResults.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/wiring/realUnit.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/claimer.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/drain.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/gaugesAndHeartbeat.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/inAppWorker.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/leaseChecker.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/leaseKeeper.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/releaseTask.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/scheduledJobScheduler.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/startup.test.ts"
+    },
+    {
+      "path": "tests/unit/case-processing/worker/workerHarness.ts"
+    },
+    {
+      "path": "tests/unit/contracts/api/routes.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/harness/operationTables.ts"
+    },
+    {
+      "path": "tests/unit/contracts/model/registries.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessing.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessingBillModel.test.ts"
+    },
+    {
+      "path": "tests/unit/contracts/standins/caseProcessingReadResults.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/model/group3Model.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/reading/billModelInputs.test.ts"
+    },
+    {
+      "path": "tests/unit/document-intake/reading/caseProcessingFields.test.ts"
+    },
+    {
+      "path": "tests/unit/rules-access/integration/caseProcessing.test.ts"
+    },
+    {
+      "path": "units/bill-analysis/checks/runner.ts"
+    },
+    {
+      "path": "units/bill-analysis/index.ts"
+    },
+    {
+      "path": "units/case-processing/README.md"
+    },
+    {
+      "path": "units/case-processing/boundary.ts"
+    },
+    {
+      "path": "units/case-processing/config.ts"
+    },
+    {
+      "path": "units/case-processing/executor/deadline.ts"
+    },
+    {
+      "path": "units/case-processing/executor/jobEnd.ts"
+    },
+    {
+      "path": "units/case-processing/executor/jobExecutor.ts"
+    },
+    {
+      "path": "units/case-processing/executor/jobRun.ts"
+    },
+    {
+      "path": "units/case-processing/executor/steps/billModel.ts"
+    },
+    {
+      "path": "units/case-processing/executor/steps/checks.ts"
+    },
+    {
+      "path": "units/case-processing/executor/steps/findingsReport.ts"
+    },
+    {
+      "path": "units/case-processing/executor/steps/read.ts"
+    },
+    {
+      "path": "units/case-processing/executor/steps/types.ts"
+    },
+    {
+      "path": "units/case-processing/index.ts"
+    },
+    {
+      "path": "units/case-processing/model/limits.ts"
+    },
+    {
+      "path": "units/case-processing/model/merge.ts"
+    },
+    {
+      "path": "units/case-processing/model/progressView.ts"
+    },
+    {
+      "path": "units/case-processing/model/records.ts"
+    },
+    {
+      "path": "units/case-processing/model/retryStart.ts"
+    },
+    {
+      "path": "units/case-processing/model/states.ts"
+    },
+    {
+      "path": "units/case-processing/model/steps.ts"
+    },
+    {
+      "path": "units/case-processing/operations/cancel.ts"
+    },
+    {
+      "path": "units/case-processing/operations/common.ts"
+    },
+    {
+      "path": "units/case-processing/operations/context.ts"
+    },
+    {
+      "path": "units/case-processing/operations/deleteSessionData.ts"
+    },
+    {
+      "path": "units/case-processing/operations/isPreparing.ts"
+    },
+    {
+      "path": "units/case-processing/operations/progress.ts"
+    },
+    {
+      "path": "units/case-processing/operations/rateCount.ts"
+    },
+    {
+      "path": "units/case-processing/operations/retryJob.ts"
+    },
+    {
+      "path": "units/case-processing/operations/startJob.ts"
+    },
+    {
+      "path": "units/case-processing/ports.ts"
+    },
+    {
+      "path": "units/case-processing/reading/readerScheduler.ts"
+    },
+    {
+      "path": "units/case-processing/release/releaseCoordinator.ts"
+    },
+    {
+      "path": "units/case-processing/release/releaseTask.ts"
+    },
+    {
+      "path": "units/case-processing/store/grants.ts"
+    },
+    {
+      "path": "units/case-processing/store/inMemoryStore.ts"
+    },
+    {
+      "path": "units/case-processing/store/migrate.ts"
+    },
+    {
+      "path": "units/case-processing/store/pg/heartbeat.ts"
+    },
+    {
+      "path": "units/case-processing/store/pg/jobClient.ts"
+    },
+    {
+      "path": "units/case-processing/store/pg/operationsClient.ts"
+    },
+    {
+      "path": "units/case-processing/store/pg/pgStore.ts"
+    },
+    {
+      "path": "units/case-processing/store/pg/pool.ts"
+    },
+    {
+      "path": "units/case-processing/store/pg/rateCount.ts"
+    },
+    {
+      "path": "units/case-processing/store/pg/rows.ts"
+    },
+    {
+      "path": "units/case-processing/store/pg/runLock.ts"
+    },
+    {
+      "path": "units/case-processing/store/store.ts"
+    },
+    {
+      "path": "units/case-processing/telemetry/callCounts.ts"
+    },
+    {
+      "path": "units/case-processing/telemetry/events.ts"
+    },
+    {
+      "path": "units/case-processing/telemetry/logValues.ts"
+    },
+    {
+      "path": "units/case-processing/telemetry/milestones.ts"
+    },
+    {
+      "path": "units/case-processing/worker/claimer.ts"
+    },
+    {
+      "path": "units/case-processing/worker/drain.ts"
+    },
+    {
+      "path": "units/case-processing/worker/gauges.ts"
+    },
+    {
+      "path": "units/case-processing/worker/healthCheck.ts"
+    },
+    {
+      "path": "units/case-processing/worker/heartbeat.ts"
+    },
+    {
+      "path": "units/case-processing/worker/inAppWorker.ts"
+    },
+    {
+      "path": "units/case-processing/worker/leaseChecker.ts"
+    },
+    {
+      "path": "units/case-processing/worker/leaseKeeper.ts"
+    },
+    {
+      "path": "units/case-processing/worker/main.ts"
+    },
+    {
+      "path": "units/case-processing/worker/processingWorker.ts"
+    },
+    {
+      "path": "units/case-processing/worker/recovery.ts"
+    },
+    {
+      "path": "units/case-processing/worker/registrations.ts"
+    },
+    {
+      "path": "units/case-processing/worker/scheduledJobScheduler.ts"
+    },
+    {
+      "path": "units/case-processing/worker/startup.ts"
+    },
+    {
+      "path": "units/case-processing/worker/workerCore.ts"
+    },
+    {
+      "path": "units/document-intake/model/prompts.ts"
+    },
+    {
+      "path": "units/document-intake/reading/pages.ts"
+    },
+    {
+      "path": "units/document-intake/reading/results.ts"
+    },
+    {
+      "path": "units/document-intake/uploads/announce.ts"
+    }
+  ]
+}
