@@ -1,0 +1,427 @@
+{
+  "stage": "functional-design",
+  "unit": "session-privacy",
+  "upstream_ids": [
+    "AC1.1.1",
+    "AC1.1.2",
+    "AC1.1.3",
+    "AC1.1.4",
+    "AC1.1.5",
+    "AC1.3.1",
+    "AC1.3.2",
+    "AC1.3.3",
+    "AC1.3.4",
+    "AC1.4.1",
+    "AC1.4.2",
+    "AC1.4.3",
+    "AC1.4.4",
+    "AC1.5.1",
+    "AC1.5.2",
+    "AC1.5.3",
+    "AC1.5.4",
+    "AC1.6.1",
+    "AC1.6.2",
+    "AC1.6.3",
+    "AC1.7.1",
+    "AC1.7.2",
+    "AC1.7.3",
+    "AC1.7.4",
+    "AC1.7.5",
+    "AC7.3.1",
+    "AC7.3.2",
+    "AC7.3.3",
+    "AC7.4.1",
+    "AC7.4.2",
+    "AC7.4.3",
+    "AC7.4.4",
+    "AC7.4.5",
+    "AC7.4.6",
+    "AC7.4.7",
+    "AC7.4.8",
+    "AC7.9.1",
+    "AC7.9.2",
+    "AC7.9.3",
+    "AC7.2.1",
+    "AC7.2.2",
+    "AC7.2.6",
+    "AC7.2.7",
+    "AC7.5.3",
+    "AC7.5.5",
+    "AC9.5.1",
+    "AC9.5.2",
+    "AC9.5.3",
+    "AC7.2.3",
+    "AC7.2.4",
+    "AC7.2.5",
+    "AC7.5.1",
+    "AC7.5.2",
+    "AC7.5.4",
+    "AC7.5.6",
+    "AC7.5.7",
+    "AC7.5.8"
+  ],
+  "coverage": [
+    {
+      "id": "AC1.1.1",
+      "status": "OK",
+      "target": "BR1.1, BR4.1"
+    },
+    {
+      "id": "AC1.1.2",
+      "status": "N/A",
+      "target": "start-screen load time on the test phone and network is family-ui's (U8) and its NFR targets (AC3.2.3, AC3.2.4); session-privacy adds no call before the screen renders beyond startSession"
+    },
+    {
+      "id": "AC1.1.3",
+      "status": "N/A",
+      "target": "English-only screens and no language choice are family-ui's (U8) text catalogue; this unit stores no wording, only version IDs"
+    },
+    {
+      "id": "AC1.1.4",
+      "status": "OK",
+      "target": "BR4.1 (the server refuses gated requests); family-ui (U8) redirects to the start"
+    },
+    {
+      "id": "AC1.1.5",
+      "status": "N/A",
+      "target": "the number of screens is family-ui's (U8); this unit takes consent and the declaration in two calls from screen 2 (W4, W5) and needs no extra screen outside the closed beta (open point in functional-spec Assumptions)"
+    },
+    {
+      "id": "AC1.3.1",
+      "status": "N/A",
+      "target": "the notice's content and layers are family-ui's (U8) text catalogue, approved by the founder or counsel; this unit records the version shown (BR2.1)"
+    },
+    {
+      "id": "AC1.3.2",
+      "status": "N/A",
+      "target": "opening 'More detail' within the journey is a family-ui (U8) screen behaviour"
+    },
+    {
+      "id": "AC1.3.3",
+      "status": "OK",
+      "target": "BR4.1, BR2.1"
+    },
+    {
+      "id": "AC1.3.4",
+      "status": "N/A",
+      "target": "launch-checklist item: a recorded founder or counsel approval of the two texts (FR1.12, OQ6); this unit records which notice version each family saw (BR2.1) but owns no approval record"
+    },
+    {
+      "id": "AC1.4.1",
+      "status": "OK",
+      "target": "BR2.1, BR4.1"
+    },
+    {
+      "id": "AC1.4.2",
+      "status": "OK",
+      "target": "BR4.1, BR2.2, BR2.4"
+    },
+    {
+      "id": "AC1.4.3",
+      "status": "OK",
+      "target": "BR2.2 (the explanation and the back or leave choice are family-ui's wording)"
+    },
+    {
+      "id": "AC1.4.4",
+      "status": "OK",
+      "target": "BR2.2, BR2.3"
+    },
+    {
+      "id": "AC1.5.1",
+      "status": "OK",
+      "target": "BR3.1 (the seven values; their phrasing under 'Whose bill is this?' is family-ui's)"
+    },
+    {
+      "id": "AC1.5.2",
+      "status": "OK",
+      "target": "BR3.1, BR4.1 (the server refuses; the message, focus and announcement are family-ui's)"
+    },
+    {
+      "id": "AC1.5.3",
+      "status": "OK",
+      "target": "BR3.2"
+    },
+    {
+      "id": "AC1.5.4",
+      "status": "OK",
+      "target": "BR3.3, BR3.4, BR3.5"
+    },
+    {
+      "id": "AC1.6.1",
+      "status": "OK",
+      "target": "BR3.4"
+    },
+    {
+      "id": "AC1.6.2",
+      "status": "OK",
+      "target": "BR3.4, BR4.1"
+    },
+    {
+      "id": "AC1.6.3",
+      "status": "OK",
+      "target": "BR3.4, BR3.6"
+    },
+    {
+      "id": "AC1.7.1",
+      "status": "OK",
+      "target": "BR3.5"
+    },
+    {
+      "id": "AC1.7.2",
+      "status": "OK",
+      "target": "BR3.5, BR3.6"
+    },
+    {
+      "id": "AC1.7.3",
+      "status": "OK",
+      "target": "BR3.5, BR4.1"
+    },
+    {
+      "id": "AC1.7.4",
+      "status": "OK",
+      "target": "BR3.7 (patientDeceased through resolveSession, CN-SP1; findings-report words the report and tips)"
+    },
+    {
+      "id": "AC1.7.5",
+      "status": "OK",
+      "target": "BR3.7, BR6.3"
+    },
+    {
+      "id": "AC7.3.1",
+      "status": "OK",
+      "target": "BR7.1, BR6.2, BR6.4, BR6.5, BR7.4, BR6.8"
+    },
+    {
+      "id": "AC7.3.2",
+      "status": "OK",
+      "target": "BR7.1 (nothing is deleted before the confirmed request; the dialog is family-ui's)"
+    },
+    {
+      "id": "AC7.3.3",
+      "status": "OK",
+      "target": "BR6.2, BR6.4"
+    },
+    {
+      "id": "AC7.4.1",
+      "status": "OK",
+      "target": "BR5.4"
+    },
+    {
+      "id": "AC7.4.2",
+      "status": "OK",
+      "target": "BR5.2, BR5.1"
+    },
+    {
+      "id": "AC7.4.3",
+      "status": "OK",
+      "target": "BR5.5, BR6.1, BR6.4"
+    },
+    {
+      "id": "AC7.4.4",
+      "status": "OK",
+      "target": "BR5.4"
+    },
+    {
+      "id": "AC7.4.5",
+      "status": "OK",
+      "target": "BR5.1, BR5.3, BR5.6"
+    },
+    {
+      "id": "AC7.4.6",
+      "status": "OK",
+      "target": "BR5.5, BR5.7"
+    },
+    {
+      "id": "AC7.4.7",
+      "status": "N/A",
+      "target": "the announcement, focus on 'Keep going' and the minutes-left text are family-ui's (U8); this unit answers idleSeconds and warn (BR5.4)"
+    },
+    {
+      "id": "AC7.4.8",
+      "status": "OK",
+      "target": "BR1.2, BR7.3 (the ended message and button are family-ui's)"
+    },
+    {
+      "id": "AC7.9.1",
+      "status": "OK",
+      "target": "BR1.1"
+    },
+    {
+      "id": "AC7.9.2",
+      "status": "OK",
+      "target": "BR1.2"
+    },
+    {
+      "id": "AC7.9.3",
+      "status": "OK",
+      "target": "BR1.2"
+    },
+    {
+      "id": "AC7.2.1",
+      "status": "OK",
+      "target": "BR8.1"
+    },
+    {
+      "id": "AC7.2.2",
+      "status": "OK",
+      "target": "BR8.2, BR6.3, BR7.2"
+    },
+    {
+      "id": "AC7.2.6",
+      "status": "OK",
+      "target": "BR8.2, BR6.3, BR7.1, BR6.1"
+    },
+    {
+      "id": "AC7.2.7",
+      "status": "N/A",
+      "target": "the question's wording and equal buttons are family-ui's (U8) screen; this unit only records the answer (BR8.2)"
+    },
+    {
+      "id": "AC7.5.3",
+      "status": "OK",
+      "target": "BR6.4, BR10.1 (document-intake deletes the originals when asked, and its sweep uses isLive)"
+    },
+    {
+      "id": "AC7.5.5",
+      "status": "OK",
+      "target": "BR6.4, BR5.5, BR10.1"
+    },
+    {
+      "id": "AC9.5.1",
+      "status": "OK",
+      "target": "BR9.2, BR4.1 (Q8 A blocks upload until the tester agrees or declines; open point in functional-spec Assumptions)"
+    },
+    {
+      "id": "AC9.5.2",
+      "status": "N/A",
+      "target": "the separate store and the blacking out of identifiers are test-set-quality's (U10) and document-intake's (U3) hand-over; this unit only answers betaConsentFor (BR9.3)"
+    },
+    {
+      "id": "AC9.5.3",
+      "status": "OK",
+      "target": "BR9.1"
+    },
+    {
+      "id": "AC7.2.3",
+      "status": "N/A",
+      "target": "feedback-insights owns which fields the consented record keeps; session-privacy only decides whether a record is stored (BR6.3)"
+    },
+    {
+      "id": "AC7.2.4",
+      "status": "N/A",
+      "target": "feedback-insights owns removing identifiers from the consented record; session-privacy passes no patient details"
+    },
+    {
+      "id": "AC7.2.5",
+      "status": "N/A",
+      "target": "feedback-insights owns grouping consented records for quality work"
+    },
+    {
+      "id": "AC7.5.1",
+      "status": "N/A",
+      "target": "document-intake deletes each original after extraction; session-privacy's part is deletion at session end (AC7.5.3)"
+    },
+    {
+      "id": "AC7.5.2",
+      "status": "N/A",
+      "target": "document-intake deletes the original when extraction fails"
+    },
+    {
+      "id": "AC7.5.4",
+      "status": "N/A",
+      "target": "document-intake and case-processing own the marker test for originals; session-privacy holds no bill content"
+    },
+    {
+      "id": "AC7.5.6",
+      "status": "N/A",
+      "target": "document-intake deletes derived page images and decrypted copies with the original"
+    },
+    {
+      "id": "AC7.5.7",
+      "status": "N/A",
+      "target": "bill-analysis and document-intake own the bill-reading service's no-retention call"
+    },
+    {
+      "id": "AC7.5.8",
+      "status": "N/A",
+      "target": "document-intake owns removing refused files"
+    }
+  ],
+  "reverse": [
+    {
+      "id": "BR5.9",
+      "status": "N/A",
+      "target": "not a rule of this unit: rules.md cites the contracts unit's BR5.9 (owners refuse writes once deletion has started, CN-6), which session-privacy relies on"
+    },
+    {
+      "id": "BR5.10",
+      "status": "N/A",
+      "target": "not a rule of this unit: rules.md cites the contracts unit's BR5.10 (an interrupted ending resumes without repeating a step, CN-4), which BR6.6 follows"
+    },
+    {
+      "id": "BR8.5",
+      "status": "N/A",
+      "target": "not a rule of this unit: rules.md cites document-intake's BR8.5 (the beta hand-over trigger), which BR9.3 answers"
+    },
+    {
+      "id": "BR1.3",
+      "status": "N/A",
+      "target": "FR2.1 and Q5 A: one session per browser shared by all tabs; supports AC7.9.2 and the discard in another tab"
+    },
+    {
+      "id": "BR1.4",
+      "status": "N/A",
+      "target": "privacy constraint from FR2.2, FR2.3 and contracts BR1.4; no acceptance criterion of this unit"
+    },
+    {
+      "id": "BR1.5",
+      "status": "N/A",
+      "target": "technical consistency rule: strict inputs, Results and one conditional write per change (D-CD5, contracts BR5.9)"
+    },
+    {
+      "id": "BR1.6",
+      "status": "N/A",
+      "target": "technical rule from D-CD13 (the sweep on the worker) and CN-35: one session store shared by the app and the worker"
+    },
+    {
+      "id": "BR2.4",
+      "status": "N/A",
+      "target": "FR1.8 and Q2 A: answers locked at the first accepted file, withdrawal only by Discard; supports AC7.3.1"
+    },
+    {
+      "id": "BR6.6",
+      "status": "N/A",
+      "target": "CN-4 and contracts BR5.10: resuming an ENDING session one runner at a time; supports AC7.3.1 and AC7.4.3 when an owner fails"
+    },
+    {
+      "id": "BR6.7",
+      "status": "N/A",
+      "target": "feedback-insights NFR3.9 handed to this unit: the 1-hour ENDING page"
+    },
+    {
+      "id": "BR11.1",
+      "status": "N/A",
+      "target": "NFR18 observability: closed-list events, gauges and alerts with no session data"
+    },
+    {
+      "id": "BR9.3",
+      "status": "N/A",
+      "target": "CN-DI4 lookup for document-intake BR8.5: the beta consent ID for the hand-over; supports AC9.5.1 and AC9.5.2, whose storing is test-set-quality's"
+    },
+    {
+      "id": "BR5.9",
+      "status": "N/A",
+      "target": "not a rule of this unit: contracts BR5.9 (owners refuse late writes once deletion starts), cited as a rule this unit relies on"
+    },
+    {
+      "id": "BR5.10",
+      "status": "N/A",
+      "target": "not a rule of this unit: contracts BR5.10 (an interrupted ending resumes without repeating a step), kept by BR6.6"
+    },
+    {
+      "id": "BR8.5",
+      "status": "N/A",
+      "target": "not a rule of this unit: document-intake BR8.5 (the beta hand-over), the caller of betaConsentFor (BR9.3)"
+    }
+  ]
+}
