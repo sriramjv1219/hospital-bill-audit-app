@@ -11,7 +11,7 @@ import { ProgressScreen } from "@/app/_skeleton/screens/ProgressScreen";
 import { PDF_FILE_NAME, ReportScreen } from "@/app/_skeleton/screens/ReportScreen";
 import { StartScreen } from "@/app/_skeleton/screens/StartScreen";
 import { UploadScreen } from "@/app/_skeleton/screens/UploadScreen";
-import { TEXT } from "@/text/catalogue";
+import { TEXT, TEXT_VERSIONS } from "@/text/catalogue";
 import markupReport from "@/tests/fixtures/synthetic/findings-report/report-content-markup.json";
 
 const push = jest.fn();
@@ -137,6 +137,8 @@ describe("StartScreen", () => {
     expect(JSON.parse(String(calls[1].init.body))).toEqual({
       noticeShown: true,
       processingConsent: true,
+      noticeVersion: TEXT_VERSIONS.notice,
+      consentWordingVersion: TEXT_VERSIONS.consentWording,
     });
     expect(JSON.parse(String(calls[2].init.body))).toMatchObject({
       relationship: "self",

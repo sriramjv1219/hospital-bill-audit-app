@@ -66,6 +66,9 @@ export const SESSION_KEYED_ENTITIES: readonly SessionKeyedEntity[] = Object.free
   // The consented record's write token and the feedback rate counter (change note CN-25).
   { entity: "RecordWriteToken", ownerUnit: "feedback-insights", children: [] },
   { entity: "FeedbackRateCount", ownerUnit: "feedback-insights", children: [] },
+  // session-privacy's per-session rate count (NFR Design change note; security-design section 1,
+  // R-05): a child of the session row by a cascading foreign key, so it cannot outlive the session.
+  { entity: "SessionRateCount", ownerUnit: "session-privacy", children: [] },
   // Deleted last, by session-privacy itself (functional-spec.md section 3, step 7).
   {
     entity: "Session",

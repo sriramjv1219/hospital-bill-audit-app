@@ -52,6 +52,7 @@ import {
 import type { StandInContainer } from "@/contracts/standins/container";
 import { checkRate, probeTokenMatches } from "@/units/document-intake";
 import type { RateGroup } from "@/units/case-processing";
+import { TEXT_VERSIONS } from "@/text/catalogue";
 
 /*
  * The family-ui stand-in's C1 routes (functional-spec.md section 7, family-ui row; BR10.5).
@@ -996,6 +997,8 @@ const probeSession: FamilyRoute = {
             sessionId,
             noticeShown: true,
             processingConsent: true,
+            noticeVersion: TEXT_VERSIONS.notice,
+            consentWordingVersion: TEXT_VERSIONS.consentWording,
           }),
         () =>
           container.sessionPrivacy.recordDeclaration({

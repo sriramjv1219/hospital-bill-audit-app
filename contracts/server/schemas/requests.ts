@@ -6,6 +6,7 @@ import {
   ids,
   MAX_BETA_REFERENCE_CODES,
   sha256Hex,
+  versionLabel,
 } from "@/contracts/server/schemas/primitives";
 import { BillStage, DocumentType } from "@/contracts/server/schemas/shapes";
 import { STAFF_ROLES } from "@/contracts/server/vocabulary/vocabulary";
@@ -36,21 +37,47 @@ export const Relationship = z.enum([
 /** `POST /api/session`: no fields; an empty object or no body. */
 export const StartSessionBody = z.strictObject({});
 
-/** `POST /api/consent` (FR1.2, FR1.3, FR1.11). */
+/**
+ * `POST /api/consent` (FR1.2, FR1.3, FR1.11; session-privacy CN-SP4): the notice and the processing
+ * consent, with the text-catalogue version IDs of the notice and the consent wording shown. The
+ * beta answer is its own route (`POST /api/beta-consent`, CN-SP7).
+ */
 export const ConsentBody = z.strictObject({
   noticeShown: z.boolean(),
   processingConsent: z.boolean(),
-  betaConsent: z.boolean().optional(),
+  noticeVersion: versionLabel,
+  consentWordingVersion: versionLabel,
 });
 
-/** `POST /api/declaration` (FR1.5 to FR1.7). */
+/**
+ * The one declaration an uploader makes for an adult patient (session-privacy Q1 A; BR3.5): the
+ * patient agrees, the patient cannot decide and the uploader has authority, or the patient has
+ * passed away and the uploader has authority to act.
+ */
+export const AdultDeclaration = z.enum([
+  "patient-agrees",
+  "patient-cannot-decide",
+  "patient-has-passed-away",
+]);
+
+/**
+ * `POST /api/declaration` (FR1.5 to FR1.7; session-privacy CN-SP3): the relationship, the
+ * authorisation to share and, for anyone but the patient, the age answer with either the guardian
+ * declaration (under 18) or exactly one adult declaration (18 or over). A field of another path is
+ * refused by session-privacy with VALIDATION_FAILED (BR3.2).
+ */
 export const DeclarationBody = z.strictObject({
   relationship: Relationship,
   authorisedToShare: z.boolean(),
   patientIsMinor: z.boolean().optional(),
   guardianDeclared: z.boolean().optional(),
-  adultConsentOrAuthorityDeclared: z.boolean().optional(),
-  patientDeceased: z.boolean().optional(),
+  adultDeclaration: AdultDeclaration.optional(),
+});
+
+/** `POST /api/beta-consent` (session-privacy CN-SP7): agree or decline, with the beta text's version ID. */
+export const BetaConsentBody = z.strictObject({
+  agree: z.boolean(),
+  betaTextVersion: versionLabel,
 });
 
 /** `POST /api/storage-consent` (FR1.4). */

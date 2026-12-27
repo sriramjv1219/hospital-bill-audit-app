@@ -1,0 +1,324 @@
+{
+  "stage": "code-generation",
+  "unit": "session-privacy",
+  "note": "Group 1 part only (Steps 1 to 16): the unit skeleton and import rules, the contract additions, the request deadline and boundary additions with the R-02 guard, the settings and pure model, the store port with the in-memory and PostgreSQL stores, the bootstrap, the first migration and roles, the PostgreSQL GuardedSessionStore with the owner-schema template and feedback-insights' first owner migration, the database tests and the database job step. IDs under 'partial' are started here and finished by the later steps named. Groups 2 to 4 add their parts at Steps 32, 42 and 57; the last group writes the full file.",
+  "groups": {
+    "1": {
+      "steps": "1 to 16",
+      "ids": [
+        "NFR7.2",
+        "NFR7.10",
+        "NFR9.1",
+        "NFR21.1",
+        "CN-SP2",
+        "BR4.1",
+        "NFR3.1",
+        "NFR3.2",
+        "NFR18.1",
+        "R-02",
+        "NFR3.4",
+        "NFR3.5",
+        "NFR3.6",
+        "NFR1.6",
+        "BR1.2",
+        "BR2.1",
+        "BR2.2",
+        "BR2.3",
+        "BR2.4",
+        "BR3.1",
+        "BR3.2",
+        "BR3.3",
+        "BR3.4",
+        "BR3.5",
+        "BR3.6",
+        "BR3.7",
+        "BR5.1",
+        "BR5.2",
+        "BR5.3",
+        "BR5.4",
+        "BR5.5",
+        "BR5.6",
+        "BR6.1",
+        "BR6.2",
+        "BR6.3",
+        "BR6.4",
+        "BR7.1",
+        "BR1.5",
+        "BR1.6",
+        "BR6.6",
+        "NFR3.11",
+        "NFR7.3",
+        "NFR8.1",
+        "NFR8.4",
+        "R-04",
+        "NFR1.1",
+        "NFR1.2",
+        "NFR1.3",
+        "NFR1.4",
+        "NFR7.1",
+        "NFR14.2",
+        "NFR14.6",
+        "NFR14.7",
+        "R-05",
+        "NFR14.5",
+        "NFR7.7",
+        "R-03",
+        "R-07"
+      ],
+      "partial": {
+        "CN-SP1": "report and letter routes pass the audience in Steps 20 and 26",
+        "CN-SP3": "the service and routes in Steps 20, 26 and 27",
+        "CN-SP4": "the service and routes in Steps 20, 26 and 27",
+        "CN-SP5": "the service and routes in Steps 20, 26 and 27",
+        "CN-SP6": "the service and the chunk route in Steps 20 and 26",
+        "CN-SP7": "the service and POST /beta-consent in Steps 20 and 26",
+        "CN-SP10": "the C9 schema and type only; the interface member and case-processing's operation in Step 17",
+        "CN-SP11": "the ending runner and routes in Steps 23 and 26",
+        "CN-SP12": "the ending runner and routes in Steps 23, 26 and 27",
+        "CN-SP13": "the event and alert names only; emitted in Step 43",
+        "CN-SP15": "the discard override in Steps 22 and 23",
+        "CN-SP16": "the ceiling computation only; the sweep in Step 33",
+        "CN-SP17": "bootstrap and template; the configuration check in Step 47 and the shared access row in Step 56",
+        "BR11.1": "the version IDs in the catalogue; recorded by the service in Step 20",
+        "R-16": "the back-off computation only; the sweep filter in Step 33 and the request claim in Step 22",
+        "R-17": "unnamed statements and no session-scoped feature; the pooler run in Step 39",
+        "R-08": "the test server and the README; the configuration check in Step 47",
+        "R-11": "the test server and the README; the configuration check in Step 47",
+        "NFR1.5": "the deadline and cap; the end routes in Steps 23 and 26",
+        "NFR8.3": "the server logging settings; the server-log test in Steps 47 to 49"
+      },
+      "scenarios": [],
+      "by_step": {
+        "1": [
+          "NFR7.2",
+          "NFR7.10",
+          "NFR9.1",
+          "NFR21.1"
+        ],
+        "2": [],
+        "3": [
+          "CN-SP1",
+          "CN-SP2",
+          "CN-SP3",
+          "CN-SP4",
+          "CN-SP5",
+          "CN-SP6",
+          "CN-SP7",
+          "CN-SP10",
+          "CN-SP11",
+          "CN-SP12",
+          "CN-SP13",
+          "CN-SP15",
+          "BR4.1",
+          "BR11.1"
+        ],
+        "4": [
+          "NFR1.5",
+          "NFR3.1",
+          "NFR3.2",
+          "NFR18.1",
+          "CN-SP2",
+          "CN-SP6",
+          "CN-SP15",
+          "R-02"
+        ],
+        "5": [
+          "CN-SP1",
+          "CN-SP2",
+          "CN-SP3",
+          "CN-SP4",
+          "CN-SP5",
+          "CN-SP6",
+          "CN-SP7",
+          "CN-SP11",
+          "CN-SP12",
+          "CN-SP15",
+          "NFR1.5",
+          "NFR3.1",
+          "NFR3.2",
+          "NFR18.1",
+          "R-02"
+        ],
+        "6": [
+          "NFR3.4",
+          "NFR3.5",
+          "NFR3.6",
+          "NFR1.5",
+          "NFR1.6"
+        ],
+        "7": [
+          "BR1.2",
+          "BR2.1",
+          "BR2.2",
+          "BR2.3",
+          "BR2.4",
+          "BR3.1",
+          "BR3.2",
+          "BR3.3",
+          "BR3.4",
+          "BR3.5",
+          "BR3.6",
+          "BR3.7",
+          "BR4.1",
+          "BR5.1",
+          "BR5.2",
+          "BR5.3",
+          "BR5.4",
+          "BR5.5",
+          "BR5.6",
+          "BR6.1",
+          "BR6.2",
+          "BR6.3",
+          "BR6.4",
+          "BR7.1",
+          "CN-SP16",
+          "R-16"
+        ],
+        "8": [
+          "NFR3.4",
+          "NFR3.5",
+          "NFR3.6",
+          "BR2.1",
+          "BR2.2",
+          "BR2.3",
+          "BR2.4",
+          "BR3.1",
+          "BR3.2",
+          "BR3.3",
+          "BR3.4",
+          "BR3.5",
+          "BR3.6",
+          "BR3.7",
+          "BR5.1",
+          "BR5.2",
+          "BR5.3",
+          "BR5.4",
+          "BR5.5",
+          "BR5.6",
+          "BR6.1",
+          "BR6.2",
+          "BR6.3",
+          "BR6.4",
+          "CN-SP16",
+          "R-16"
+        ],
+        "9": [
+          "BR1.5",
+          "BR1.6",
+          "BR6.6",
+          "NFR3.11"
+        ],
+        "10": [
+          "NFR7.2",
+          "NFR7.3",
+          "NFR8.1",
+          "NFR8.4",
+          "CN-SP17",
+          "R-04"
+        ],
+        "11": [
+          "NFR1.1",
+          "NFR1.2",
+          "NFR1.3",
+          "NFR1.4",
+          "NFR3.2",
+          "NFR3.11",
+          "NFR7.1",
+          "NFR14.2",
+          "NFR14.6",
+          "NFR14.7",
+          "R-05",
+          "R-17"
+        ],
+        "12": [
+          "NFR7.3",
+          "NFR8.3",
+          "NFR14.5",
+          "CN-SP17",
+          "R-04",
+          "R-17"
+        ],
+        "13": [
+          "BR1.5",
+          "BR1.6",
+          "BR6.6",
+          "NFR3.11",
+          "NFR7.1",
+          "R-05",
+          "R-17",
+          "CN-SP17"
+        ],
+        "14": [
+          "NFR3.11",
+          "NFR7.2",
+          "NFR7.3",
+          "NFR7.7",
+          "NFR14.5",
+          "NFR14.6",
+          "R-03",
+          "R-04",
+          "R-08",
+          "R-11"
+        ],
+        "15": [
+          "R-07"
+        ],
+        "16": [
+          "R-04",
+          "R-08",
+          "R-11"
+        ]
+      },
+      "tests_by_step": {
+        "1": [
+          "tests/unit/session-privacy/config/config.test.ts"
+        ],
+        "2": [
+          "tests/unit/session-privacy/runner-smoke.test.ts",
+          "tests/db/session-privacy/runner-smoke.test.ts"
+        ],
+        "3": [
+          "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+          "tests/unit/contracts"
+        ],
+        "4": [
+          "tests/unit/session-privacy/boundary/boundary.test.ts",
+          "tests/unit/session-privacy/contracts/afterResponse.test.ts",
+          "tests/unit/session-privacy/contracts/deadline.test.ts"
+        ],
+        "6": [
+          "tests/unit/session-privacy/settings/settings.test.ts"
+        ],
+        "7": [
+          "tests/unit/session-privacy/model/idle.test.ts",
+          "tests/unit/session-privacy/model/declarations.test.ts",
+          "tests/unit/session-privacy/model/gatesAndEnding.test.ts"
+        ],
+        "9": [
+          "tests/unit/session-privacy/store/inMemoryStore.test.ts",
+          "tests/unit/session-privacy/store/storeContract.ts"
+        ],
+        "10": [
+          "tests/db/session-privacy/migrations.test.ts",
+          "tests/db/session-privacy/roles.test.ts"
+        ],
+        "11": [
+          "tests/unit/session-privacy/store/pgParts.test.ts",
+          "tests/db/session-privacy/pgStore.test.ts"
+        ],
+        "12": [
+          "tests/unit/session-privacy/store/pgParts.test.ts",
+          "tests/db/session-privacy/guardedStore.test.ts",
+          "tests/db/session-privacy/migrations.test.ts"
+        ],
+        "14": [
+          "tests/db/session-privacy/migrations.test.ts",
+          "tests/db/session-privacy/roles.test.ts",
+          "tests/db/session-privacy/pgStore.test.ts",
+          "tests/db/session-privacy/guardedStore.test.ts",
+          "tests/db/session-privacy/sizes.test.ts"
+        ]
+      }
+    }
+  }
+}

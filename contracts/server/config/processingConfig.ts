@@ -157,7 +157,12 @@ function readSetting(
   return ok(value);
 }
 
-function readTimeScale(
+/**
+ * Reads the time scale: 1 when unset, 0.1 only in the `test` profile, anything else refused. Shared
+ * with session-privacy, whose durations use the same factor (session-privacy infrastructure-
+ * specification "Test time scale").
+ */
+export function readTimeScale(
   profile: BuildProfile,
   raw: string | number | undefined,
 ): Result<(typeof TIME_SCALES)[number]> {

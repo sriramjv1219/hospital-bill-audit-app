@@ -1,12 +1,14 @@
 import "server-only";
 import { z } from "zod";
-import type { Result } from "@/contracts/types/errors";
+import type { BrowserErrorCode, Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
-import type { SessionGates } from "@/contracts/types/interfaces/units";
+import type { ResolvedSession, ResolvePurpose } from "@/contracts/types/interfaces/units";
+import { Deadline } from "@/contracts/server/deadline";
 import type { FlowPoint } from "@/contracts/server/errors/registry";
 import { fail, internal } from "@/contracts/server/errors/result";
 import { newCorrelationId } from "@/contracts/server/ids/newId";
 import { log, logFault } from "@/contracts/server/log/logger";
+import { afterOrInline } from "@/contracts/server/routes/afterResponse";
 import { readBodyLimited, readChunkBody, readJsonBody } from "@/contracts/server/routes/chunkBody";
 import { readSessionCookie } from "@/contracts/server/routes/cookie";
 import { mapFailure, type MappedError } from "@/contracts/server/routes/errorResponse";
@@ -15,8 +17,20 @@ import { PROBE_TOKEN_HEADER } from "@/contracts/server/routes/probe";
 import { parseInput } from "@/contracts/server/schemas/parse";
 import { getContainer, type StandInContainer } from "@/contracts/standins/container";
 
-/** Which gates a route needs (US1.4 to US1.7): consent only, or consent and declarations. */
-export type GateLevel = "none" | "consent" | "all";
+/**
+ * Which gates a route needs (US1.4 to US1.7; CN-SP2, CN-SP6): consent only; every gate (consent,
+ * declarations and the closed-beta answer); or every gate and the answers locked (`upload`).
+ */
+export type GateLevel = "none" | "consent" | "all" | "upload";
+
+/**
+ * What the outcome hook is told about a request (security-design section 5): success, or the code
+ * the browser was answered with. Nothing else, so no session or input value reaches the hook.
+ */
+export type RouteOutcome = { readonly ok: true } | { readonly code: BrowserErrorCode };
+
+/** The outcome hook's cap when a route names none: 200 ms (session-privacy settings). */
+export const OUTCOME_CAP_MS = 200;
 
 /** How the route's body is read: not at all, as JSON (64 KiB), or as raw bytes (4 MiB unless the route names less). */
 export type BodyKind = "none" | "json" | "bytes";
@@ -49,12 +63,39 @@ export interface BoundarySpec<S extends z.ZodType, M extends SessionMode> {
    * A per-session rate limit (change note CN-37), run after the session check and before the body
    * is read, so a call with a bad body still counts. A failure (`RATE_LIMITED`) is answered as is.
    */
-  readonly rateLimit?: (sessionId: SessionId, container: StandInContainer) => Promise<Result<void>>;
+  readonly rateLimit?: (
+    sessionId: SessionId,
+    container: StandInContainer,
+    deadline?: Deadline,
+  ) => Promise<Result<void>>;
   /**
    * The largest body the route reads (CN-37): for JSON the 64 KiB default when absent, for bytes
    * the 4 MiB chunk size when absent (the password route reads a few KiB, document-intake R-09).
    */
   readonly maxBodyBytes?: number;
+  /**
+   * A request deadline in milliseconds (security-design section 5, R-04). The boundary makes a
+   * `Deadline` when the request arrives and passes it to `resolveSession`, the `rateLimit` hook,
+   * `touchActivity` and the call (`RouteCall.deadline`); the first three are also raced against it,
+   * so a stalled store answers `STORE_UNAVAILABLE` by the deadline. Absent: today's behaviour.
+   */
+  readonly deadlineMs?: number;
+  /** Passed to `resolveSession` (CN-SP15): `discard` or `finish` answers an ENDING session too. */
+  readonly resolvePurpose?: ResolvePurpose;
+  /**
+   * Called exactly once per request, on every return path, with `{ ok: true }` or `{ code }`
+   * (security-design section 5). It runs through `afterOrInline` (R-02), so it adds no time to the
+   * answer when the host runs `after()`; its failure is logged and never changes the answer.
+   */
+  readonly onOutcome?: (
+    outcome: RouteOutcome,
+    container: StandInContainer | undefined,
+  ) => Promise<void | Result<unknown>>;
+  /**
+   * The outcome hook's cap before the answer in `unavailable` mode, in milliseconds; defaults to
+   * {@link OUTCOME_CAP_MS}. The cap is never more than the request deadline's time left.
+   */
+  readonly outcomeCapMs?: number;
 }
 
 /** What the route's call receives once every check has passed. */
@@ -64,6 +105,8 @@ export interface RouteCall<I, M extends SessionMode> {
   /** The raw `hbc_session` value, for `POST /api/session` to keep a live session. */
   readonly cookieValue: string | undefined;
   readonly container: StandInContainer;
+  /** The request deadline when the route names `deadlineMs`; otherwise undefined. */
+  readonly deadline: Deadline | undefined;
 }
 
 /** A successful reply: a status, an optional JSON body and extra headers. */
@@ -123,11 +166,18 @@ export function routeInput<
   });
 }
 
-function gatesPassed(gates: SessionGates, level: GateLevel): boolean {
+function gatesPassed(session: ResolvedSession, level: GateLevel): boolean {
+  const { gates } = session;
   const consent = gates.noticeShown && gates.processingConsent;
   if (level === "none") return true;
   if (level === "consent") return consent;
-  return consent && gates.declarationsComplete;
+  const all = consent && gates.declarationsComplete && gates.betaAnswered;
+  return level === "all" ? all : all && session.answersLocked;
+}
+
+/** `work` raced against `deadline` when there is one; otherwise `work` as it is. */
+function within<T>(work: Promise<Result<T>>, deadline: Deadline | undefined): Promise<Result<T>> {
+  return deadline ? deadline.race(work) : work;
 }
 
 /**
@@ -202,77 +252,124 @@ export function boundary<S extends z.ZodType, M extends SessionMode>(
     const headers = selectedHeaders(request.headers);
     const query = Object.fromEntries(new URL(request.url).searchParams);
     const correlationId = newCorrelationId();
+    const deadline = spec.deadlineMs === undefined ? undefined : Deadline.after(spec.deadlineMs);
+    let container: StandInContainer | undefined;
+    let outcome: RouteOutcome = { code: "INTERNAL" };
+    const answerFailure = (mapped: MappedError): Response => {
+      outcome = { code: mapped.body.code };
+      return errorResponse(mapped);
+    };
     const failWith = (code: Parameters<typeof fail>[0], reason: string) => {
       log("route.failure", { code, correlationId });
-      return errorResponse(mapFailure(fail(code, reason).error, point));
+      return answerFailure(mapFailure(fail(code, reason).error, point));
     };
-    try {
-      const container = getContainer();
-      // 2. Origin
-      if (spec.changesState && !isOwnOrigin(originHeader, container.config.siteOrigin)) {
-        log("route.origin-rejected", { code: "ORIGIN_REJECTED", correlationId });
-        return failWith("ORIGIN_REJECTED", "origin is not our site");
-      }
-      // 3. Session and gates
-      let sessionId: SessionId | undefined;
-      if (spec.session === "required") {
-        if (!cookieValue) return failWith("SESSION_INVALID", "no session cookie");
-        const resolved = await container.sessionPrivacy.resolveSession({ cookieValue });
-        if (!resolved.ok) {
-          const code = resolved.error.code;
-          const kept = code === "STORE_UNAVAILABLE" || code === "INTERNAL";
-          return failWith(kept ? code : "SESSION_INVALID", "session could not be resolved");
+    const answer = async (): Promise<Response> => {
+      try {
+        const c = getContainer();
+        container = c;
+        // 2. Origin
+        if (spec.changesState && !isOwnOrigin(originHeader, c.config.siteOrigin)) {
+          log("route.origin-rejected", { code: "ORIGIN_REJECTED", correlationId });
+          return failWith("ORIGIN_REJECTED", "origin is not our site");
         }
-        if (!gatesPassed(resolved.value.gates, spec.gates ?? "none")) {
-          return failWith("GATE_NOT_PASSED", "gates not passed");
-        }
-        sessionId = resolved.value.sessionId;
-        // 3a. Rate limit (CN-37): before the body is read, so every call counts.
-        if (spec.rateLimit) {
-          const allowed = await spec.rateLimit(sessionId, container);
-          if (!allowed.ok) {
-            log("route.failure", { code: allowed.error.code, correlationId });
-            return errorResponse(mapFailure(allowed.error, point));
+        // 3. Session and gates
+        let sessionId: SessionId | undefined;
+        if (spec.session === "required") {
+          if (!cookieValue) return failWith("SESSION_INVALID", "no session cookie");
+          const resolveInput =
+            spec.resolvePurpose === undefined
+              ? { cookieValue }
+              : { cookieValue, purpose: spec.resolvePurpose };
+          const resolved = await within(
+            c.sessionPrivacy.resolveSession(resolveInput, deadline),
+            deadline,
+          );
+          if (!resolved.ok) {
+            const code = resolved.error.code;
+            const kept = code === "STORE_UNAVAILABLE" || code === "INTERNAL";
+            return failWith(kept ? code : "SESSION_INVALID", "session could not be resolved");
+          }
+          if (!gatesPassed(resolved.value, spec.gates ?? "none")) {
+            return failWith("GATE_NOT_PASSED", "gates not passed");
+          }
+          sessionId = resolved.value.sessionId;
+          // 3a. Rate limit (CN-37): before the body is read, so every call counts.
+          if (spec.rateLimit) {
+            const allowed = await within(spec.rateLimit(sessionId, c, deadline), deadline);
+            if (!allowed.ok) {
+              log("route.failure", { code: allowed.error.code, correlationId });
+              return answerFailure(mapFailure(allowed.error, point));
+            }
           }
         }
-      }
-      // 4. Input
-      const body = await readBody(request, spec.body ?? "none", spec.maxBodyBytes);
-      if (!body.ok) return failWith("VALIDATION_FAILED", "body could not be read");
-      const raw: RawRouteInput = {
-        params: await readParams(context),
-        query,
-        body: body.value,
-        headers,
-      };
-      const input = parseInput(spec.input, raw);
-      if (!input.ok) return failWith("VALIDATION_FAILED", "input did not match its schema");
-      // 5. Call (a real user action counts as activity; GET /api/progress never does)
-      if (sessionId && (spec.activity ?? spec.changesState)) {
-        await container.sessionPrivacy.touchActivity(sessionId);
-      }
-      let result: Result<Reply>;
-      try {
-        result = await call({
-          input: input.value,
-          sessionId: sessionId as RouteCall<z.output<S>, M>["sessionId"],
-          cookieValue,
-          container,
-        });
+        // 4. Input
+        const body = await readBody(request, spec.body ?? "none", spec.maxBodyBytes);
+        if (!body.ok) return failWith("VALIDATION_FAILED", "body could not be read");
+        const raw: RawRouteInput = {
+          params: await readParams(context),
+          query,
+          body: body.value,
+          headers,
+        };
+        const input = parseInput(spec.input, raw);
+        if (!input.ok) return failWith("VALIDATION_FAILED", "input did not match its schema");
+        // 5. Call (a real user action counts as activity; GET /api/progress never does)
+        if (sessionId && (spec.activity ?? spec.changesState)) {
+          await within(c.sessionPrivacy.touchActivity(sessionId, deadline), deadline);
+        }
+        let result: Result<Reply>;
+        try {
+          result = await call({
+            input: input.value,
+            sessionId: sessionId as RouteCall<z.output<S>, M>["sessionId"],
+            cookieValue,
+            container: c,
+            deadline,
+          });
+        } catch (error) {
+          logFault("route.fault", error, { correlationId });
+          result = internal();
+        }
+        // 6. Map
+        if (result.ok) {
+          outcome = { ok: true };
+          return toResponse(result.value.status, result.value.json, result.value.headers);
+        }
+        log("route.failure", { code: result.error.code, correlationId });
+        return answerFailure(mapFailure(result.error, point));
       } catch (error) {
         logFault("route.fault", error, { correlationId });
-        result = internal();
+        return answerFailure(mapFailure(internal().error, point));
       }
-      // 6. Map
-      if (result.ok)
-        return toResponse(result.value.status, result.value.json, result.value.headers);
-      log("route.failure", { code: result.error.code, correlationId });
-      return errorResponse(mapFailure(result.error, point));
-    } catch (error) {
-      logFault("route.fault", error, { correlationId });
-      return errorResponse(mapFailure(internal().error, point));
-    }
+    };
+    const response = await answer();
+    if (spec.onOutcome) await reportOutcome(spec, outcome, container, deadline);
+    return response;
   };
   Object.defineProperty(handler, BOUNDARY_MARKER, { value: true });
   return handler;
+}
+
+/**
+ * Runs the route's outcome hook once, through `afterOrInline` with its cap: the smaller of the
+ * route's cap and the deadline's time left. Nothing it does, a bad R-02 setting included, can
+ * change the answer: every failure is logged.
+ */
+async function reportOutcome<S extends z.ZodType, M extends SessionMode>(
+  spec: BoundarySpec<S, M>,
+  outcome: RouteOutcome,
+  container: StandInContainer | undefined,
+  deadline: Deadline | undefined,
+): Promise<void> {
+  const hook = spec.onOutcome;
+  if (!hook) return;
+  const capMs = Math.min(
+    spec.outcomeCapMs ?? OUTCOME_CAP_MS,
+    deadline ? deadline.msLeft() : Number.POSITIVE_INFINITY,
+  );
+  try {
+    await afterOrInline(() => hook(outcome, container), { capMs });
+  } catch (error) {
+    logFault("unit.fault", error, { step: "after-response" });
+  }
 }

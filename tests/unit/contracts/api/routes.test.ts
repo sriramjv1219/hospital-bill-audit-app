@@ -15,6 +15,12 @@ import { FAMILY_API, type FamilyRoute } from "@/contracts/standins/familyApi";
 import { STUB_RULE_LIBRARY_VERSION } from "@/contracts/standins/stubSnapshot";
 import { apiEnv, call, cookieFrom, FOREIGN, jsonOf, settle, type ApiEnv } from "./helpers";
 import { giveConsent, openSession, startSession, uploadFile } from "./journey";
+import { TEXT_VERSIONS } from "@/text/catalogue";
+
+const CONSENT_VERSIONS = {
+  noticeVersion: TEXT_VERSIONS.notice,
+  consentWordingVersion: TEXT_VERSIONS.consentWording,
+} as const;
 
 const FIXTURES = path.resolve(__dirname, "../../../fixtures/synthetic");
 const fixture = async (name: string) => new Uint8Array(await readFile(path.join(FIXTURES, name)));
@@ -63,7 +69,7 @@ describe("POST and DELETE /api/session, POST /api/session/finish", () => {
     expect(response.headers.get("set-cookie")).toMatch(/hbc_session=;.*Max-Age=0/);
     const later = await call(consentRoute.POST, "POST", "/consent", {
       cookie,
-      json: { noticeShown: true, processingConsent: true },
+      json: { noticeShown: true, processingConsent: true, ...CONSENT_VERSIONS },
     });
     expect(later.status).toBe(401);
     expect((await jsonOf(later)).code).toBe("SESSION_INVALID");
@@ -94,7 +100,7 @@ describe("POST /api/consent and /api/declaration (US1.4 to US1.7)", () => {
     const cookie = await startSession();
     const response = await call(consentRoute.POST, "POST", "/consent", {
       cookie,
-      json: { noticeShown: true, processingConsent: true },
+      json: { noticeShown: true, processingConsent: true, ...CONSENT_VERSIONS },
     });
     expect(response.status).toBe(204);
   });
@@ -102,14 +108,14 @@ describe("POST /api/consent and /api/declaration (US1.4 to US1.7)", () => {
   it("refuses a consent body with a wrong type or an extra field, and a missing session", async () => {
     const cookie = await startSession();
     for (const json of [
-      { noticeShown: "yes", processingConsent: true },
-      { noticeShown: true, processingConsent: true, extra: 1 },
+      { noticeShown: "yes", processingConsent: true, ...CONSENT_VERSIONS },
+      { noticeShown: true, processingConsent: true, ...CONSENT_VERSIONS, extra: 1 },
     ]) {
       const response = await call(consentRoute.POST, "POST", "/consent", { cookie, json });
       expect(response.status).toBe(422);
     }
     const none = await call(consentRoute.POST, "POST", "/consent", {
-      json: { noticeShown: true, processingConsent: true },
+      json: { noticeShown: true, processingConsent: true, ...CONSENT_VERSIONS },
     });
     expect(none.status).toBe(401);
   });
@@ -145,7 +151,8 @@ describe("POST /api/consent and /api/declaration (US1.4 to US1.7)", () => {
       json: {
         relationship: "parent",
         authorisedToShare: true,
-        adultConsentOrAuthorityDeclared: true,
+        patientIsMinor: false,
+        adultDeclaration: "patient-agrees",
       },
     });
     expect(ok.status).toBe(204);

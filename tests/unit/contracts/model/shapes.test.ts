@@ -45,8 +45,16 @@ const reading = {
 
 describe("request bodies are strict (NFR7.2)", () => {
   it("accepts a valid consent body and refuses an extra top-level field", () => {
-    expect(code(ConsentBody, { noticeShown: true, processingConsent: true })).toBe("OK");
-    expect(code(ConsentBody, { noticeShown: true, processingConsent: true, admin: true })).toBe(
+    const consent = {
+      noticeShown: true,
+      processingConsent: true,
+      noticeVersion: "notice-2026-12-27",
+      consentWordingVersion: "consent-2026-12-27",
+    };
+    expect(code(ConsentBody, consent)).toBe("OK");
+    expect(code(ConsentBody, { ...consent, admin: true })).toBe("VALIDATION_FAILED");
+    expect(code(ConsentBody, { ...consent, betaConsent: true })).toBe("VALIDATION_FAILED");
+    expect(code(ConsentBody, { noticeShown: true, processingConsent: true })).toBe(
       "VALIDATION_FAILED",
     );
   });

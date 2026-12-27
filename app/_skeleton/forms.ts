@@ -1,6 +1,6 @@
 // Checks on the start screen's consent and declaration answers, before anything is sent.
 // The server checks the same answers again and is the one that decides (US1.4 to US1.7).
-import type { TextKey } from "@/text/catalogue";
+import { TEXT_VERSIONS, type TextKey } from "@/text/catalogue";
 
 /** Who the patient is to the user (C1 Relationship). */
 export const RELATIONSHIPS = [
@@ -53,16 +53,35 @@ export function declarationProblems(d: DeclarationAnswers): TextKey[] {
   return problems;
 }
 
-/** The `POST /api/declaration` body: only the declarations that apply are sent. */
+/**
+ * The `POST /api/declaration` body (CN-SP3): only the fields of the chosen path are sent.
+ * `Mine` sends no age answer; a minor sends the guardian declaration; an adult sends exactly
+ * one `adultDeclaration` (the passed-away tick box, else the patient-agrees tick box). The
+ * three adult tick boxes come with family-ui's screens (plan Step 27).
+ */
 export function declarationBody(d: DeclarationAnswers): Record<string, unknown> {
   const body: Record<string, unknown> = {
     relationship: d.relationship,
     authorisedToShare: d.authorisedToShare,
-    patientIsMinor: d.patientIsMinor,
-    patientDeceased: d.patientDeceased,
   };
-  if (d.patientIsMinor) body.guardianDeclared = d.guardianDeclared;
-  if (needsAdultConsent(d))
-    body.adultConsentOrAuthorityDeclared = d.adultConsentOrAuthorityDeclared;
+  if (d.relationship === "self") return body;
+  body.patientIsMinor = d.patientIsMinor;
+  if (d.patientIsMinor) {
+    body.guardianDeclared = d.guardianDeclared;
+  } else if (d.patientDeceased) {
+    body.adultDeclaration = "patient-has-passed-away";
+  } else if (d.adultConsentOrAuthorityDeclared) {
+    body.adultDeclaration = "patient-agrees";
+  }
   return body;
+}
+
+/** The `POST /api/consent` body (CN-SP4): the answers and the version IDs of the texts shown. */
+export function consentBody(c: ConsentAnswers): Record<string, unknown> {
+  return {
+    noticeShown: c.noticeShown,
+    processingConsent: c.processingConsent,
+    noticeVersion: TEXT_VERSIONS.notice,
+    consentWordingVersion: TEXT_VERSIONS.consentWording,
+  };
 }

@@ -16,6 +16,23 @@ import path from "node:path";
 export const POSTGRES_IMAGE =
   "postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71";
 const NAME = "hbc-rules-access-test-db";
+/**
+ * Server settings of the shared throwaway server (session-privacy Infrastructure Design R-03, R-08,
+ * R-11): room for every unit's pools and roles (250 connections), and logging that never writes a
+ * statement's text or detail, so a duplicate key or a cancelled statement leaves no session ID in
+ * the server log (security-design section 4).
+ */
+export const SERVER_SETTINGS = [
+  "max_connections=250",
+  "log_statement=none",
+  "log_min_duration_statement=-1",
+  "log_duration=off",
+  "log_error_verbosity=terse",
+  "log_min_error_statement=panic",
+  "log_lock_waits=off",
+  "log_min_duration_sample=-1",
+  "log_transaction_sample_rate=0",
+];
 const FILE = path.join(process.cwd(), ".rules-access-test-db.json");
 
 function docker(args, options = {}) {
@@ -45,6 +62,8 @@ function up() {
     "-p",
     "127.0.0.1::5432",
     POSTGRES_IMAGE,
+    "postgres",
+    ...SERVER_SETTINGS.flatMap((setting) => ["-c", setting]),
   ]);
   if (run.status !== 0) fail(`could not start the container: ${run.stderr.trim()}`);
   let ready = false;

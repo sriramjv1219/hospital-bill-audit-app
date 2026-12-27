@@ -39,10 +39,10 @@ function fullWiring(): WiredOwners {
 }
 
 describe("session-keyed entity registry", () => {
-  it("has 19 unique entities", () => {
+  it("has 20 unique entities (session-privacy added SessionRateCount)", () => {
     const names = SESSION_KEYED_ENTITIES.map((e) => e.entity);
-    expect(names).toHaveLength(19);
-    expect(new Set(names).size).toBe(19);
+    expect(names).toHaveLength(20);
+    expect(new Set(names).size).toBe(20);
   });
 
   it("lists document-intake's four entities, the checklist row last (document-intake Step 51)", () => {
@@ -98,7 +98,7 @@ describe("session-keyed entity registry", () => {
 
   it("lists each owner's entities", () => {
     expect(entitiesOwnedBy("bill-analysis")).toEqual(["ExtractionResult", "Case", "CheckRun"]);
-    expect(entitiesOwnedBy("session-privacy")).toEqual(["Session"]);
+    expect(entitiesOwnedBy("session-privacy")).toEqual(["SessionRateCount", "Session"]);
   });
 });
 

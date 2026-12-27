@@ -8,6 +8,7 @@ import type { FileId, SessionId } from "@/contracts/types/ids";
 import type { RuntimeConfig } from "@/contracts/server/config/runtimeConfig";
 import { OWNER_DELETION_POLICY, type RetryPolicy } from "@/contracts/server/retry/policies";
 import { CHUNK_SIZE } from "@/contracts/server/schemas/operations";
+import { TEXT_VERSIONS } from "@/text/catalogue";
 import {
   createContainer,
   type ContainerOverrides,
@@ -63,7 +64,13 @@ export async function openSession(c: StandInContainer): Promise<SessionId> {
   const started = await c.sessionPrivacy.startSession();
   if (!started.ok) throw new Error("startSession failed");
   const sessionId = started.value.sessionId;
-  await c.sessionPrivacy.recordConsent({ sessionId, noticeShown: true, processingConsent: true });
+  await c.sessionPrivacy.recordConsent({
+    sessionId,
+    noticeShown: true,
+    processingConsent: true,
+    noticeVersion: TEXT_VERSIONS.notice,
+    consentWordingVersion: TEXT_VERSIONS.consentWording,
+  });
   await c.sessionPrivacy.recordDeclaration({
     sessionId,
     relationship: "self",

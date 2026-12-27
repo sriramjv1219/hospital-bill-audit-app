@@ -416,13 +416,24 @@
                   "processingConsent": {
                     "type": "boolean"
                   },
-                  "betaConsent": {
-                    "type": "boolean"
+                  "noticeVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9._-]+$"
+                  },
+                  "consentWordingVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9._-]+$"
                   }
                 },
                 "required": [
                   "noticeShown",
-                  "processingConsent"
+                  "processingConsent",
+                  "noticeVersion",
+                  "consentWordingVersion"
                 ],
                 "additionalProperties": false
               }
@@ -519,11 +530,13 @@
                   "guardianDeclared": {
                     "type": "boolean"
                   },
-                  "adultConsentOrAuthorityDeclared": {
-                    "type": "boolean"
-                  },
-                  "patientDeceased": {
-                    "type": "boolean"
+                  "adultDeclaration": {
+                    "type": "string",
+                    "enum": [
+                      "patient-agrees",
+                      "patient-cannot-decide",
+                      "patient-has-passed-away"
+                    ]
                   }
                 },
                 "required": [

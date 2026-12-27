@@ -2,9 +2,11 @@
 import type { Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
 import type { SessionDataOwner } from "@/contracts/types/interfaces/c6";
+import type { RecordConsentInput } from "@/contracts/types/interfaces/units";
 import { fail, ok, okVoid } from "@/contracts/server/errors/result";
 import { deletionList, type DeletionOwner } from "@/contracts/server/registry/sessionKeyed";
 import { IDLE_LIMIT_MS, SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
+import { TEXT_VERSIONS } from "@/text/catalogue";
 import { captureLogs, type CapturedLogs } from "../harness/logCapture";
 import { FAST_OWNER_POLICY } from "../harness/standIns";
 
@@ -51,6 +53,20 @@ function build(): Fakes {
   return { sp, deleteCalls, cancelCalls, preparing, failOwner };
 }
 
+function consent(
+  sessionId: SessionId,
+  patch: Partial<Omit<RecordConsentInput, "sessionId">> = {},
+): RecordConsentInput {
+  return {
+    sessionId,
+    noticeShown: true,
+    processingConsent: true,
+    noticeVersion: TEXT_VERSIONS.notice,
+    consentWordingVersion: TEXT_VERSIONS.consentWording,
+    ...patch,
+  };
+}
+
 async function start(sp: SessionPrivacyStandIn): Promise<SessionId> {
   const started = await sp.startSession();
   if (!started.ok) throw new Error("start failed");
@@ -78,7 +94,14 @@ describe("session-privacy stand-in", () => {
         ok: true,
         value: {
           sessionId,
-          gates: { noticeShown: false, processingConsent: false, declarationsComplete: false },
+          gates: {
+            noticeShown: false,
+            processingConsent: false,
+            declarationsComplete: false,
+            betaAnswered: true,
+          },
+          answersLocked: false,
+          patientDeceased: false,
         },
       });
     });
@@ -117,38 +140,53 @@ describe("session-privacy stand-in", () => {
     it("records notice and processing consent, and a decline", async () => {
       const { sp } = build();
       const sessionId = await start(sp);
-      expect(
-        await sp.recordConsent({ sessionId, noticeShown: true, processingConsent: false }),
-      ).toEqual(okVoid());
+      expect(await sp.recordConsent(consent(sessionId, { processingConsent: false }))).toEqual(
+        okVoid(),
+      );
       let gates = await sp.resolveSession({ cookieValue: sessionId });
       expect(gates.ok && gates.value.gates.processingConsent).toBe(false);
-      await sp.recordConsent({
-        sessionId,
-        noticeShown: true,
-        processingConsent: true,
-        betaConsent: true,
-      });
+      await sp.recordConsent(consent(sessionId));
       gates = await sp.resolveSession({ cookieValue: sessionId });
       expect(gates.ok && gates.value.gates).toEqual({
         noticeShown: true,
         processingConsent: true,
         declarationsComplete: false,
+        betaAnswered: true,
       });
     });
 
-    it("does not count processing consent given without the notice", async () => {
+    it("refuses consent given without the notice, or with an unknown text version", async () => {
       const { sp } = build();
       const sessionId = await start(sp);
-      await sp.recordConsent({ sessionId, noticeShown: false, processingConsent: true });
+      const codes = [
+        await sp.recordConsent(consent(sessionId, { noticeShown: false })),
+        await sp.recordConsent(consent(sessionId, { noticeVersion: "notice-1999-01-01" })),
+        await sp.recordConsent(consent(sessionId, { consentWordingVersion: "consent-old" })),
+      ].map((r) => (r.ok ? "OK" : r.error.code));
+      expect(codes).toEqual(["VALIDATION_FAILED", "VALIDATION_FAILED", "VALIDATION_FAILED"]);
       const gates = await sp.resolveSession({ cookieValue: sessionId });
       expect(gates.ok && gates.value.gates.processingConsent).toBe(false);
     });
 
     it.each([
-      [{ relationship: "self", authorisedToShare: true }, true],
+      [{ relationship: "self", authorisedToShare: true }, "OK"],
       [
-        { relationship: "parent", authorisedToShare: true, adultConsentOrAuthorityDeclared: true },
-        true,
+        {
+          relationship: "parent",
+          authorisedToShare: true,
+          patientIsMinor: false,
+          adultDeclaration: "patient-agrees",
+        },
+        "OK",
+      ],
+      [
+        {
+          relationship: "spouse",
+          authorisedToShare: true,
+          patientIsMinor: false,
+          adultDeclaration: "patient-cannot-decide",
+        },
+        "OK",
       ],
       [
         {
@@ -157,19 +195,115 @@ describe("session-privacy stand-in", () => {
           patientIsMinor: true,
           guardianDeclared: true,
         },
-        true,
+        "OK",
       ],
-      [{ relationship: "child", authorisedToShare: true, patientDeceased: true }, true],
-      [{ relationship: "self", authorisedToShare: false }, false],
-      [{ relationship: "parent", authorisedToShare: true }, false],
-      [{ relationship: "parent", authorisedToShare: true, patientIsMinor: true }, false],
-    ] as const)("declaration %j complete: %p", async (declaration, complete) => {
+      [
+        {
+          relationship: "child",
+          authorisedToShare: true,
+          patientIsMinor: false,
+          adultDeclaration: "patient-has-passed-away",
+        },
+        "OK",
+      ],
+      [{ relationship: "self", authorisedToShare: false }, "DECLARATION_INCOMPLETE"],
+      [{ relationship: "parent", authorisedToShare: true }, "DECLARATION_INCOMPLETE"],
+      [
+        { relationship: "parent", authorisedToShare: true, patientIsMinor: false },
+        "DECLARATION_INCOMPLETE",
+      ],
+      [
+        { relationship: "parent", authorisedToShare: true, patientIsMinor: true },
+        "DECLARATION_INCOMPLETE",
+      ],
+      [
+        { relationship: "self", authorisedToShare: true, patientIsMinor: false },
+        "VALIDATION_FAILED",
+      ],
+      [
+        {
+          relationship: "parent",
+          authorisedToShare: true,
+          patientIsMinor: true,
+          guardianDeclared: true,
+          adultDeclaration: "patient-agrees",
+        },
+        "VALIDATION_FAILED",
+      ],
+      [
+        {
+          relationship: "parent",
+          authorisedToShare: true,
+          patientIsMinor: false,
+          guardianDeclared: true,
+          adultDeclaration: "patient-agrees",
+        },
+        "VALIDATION_FAILED",
+      ],
+    ] as const)("declaration %j answers %s", async (declaration, expected) => {
       const { sp } = build();
       const sessionId = await start(sp);
       const result = await sp.recordDeclaration({ sessionId, ...declaration });
-      expect(result.ok ? "OK" : result.error.code).toBe(complete ? "OK" : "DECLARATION_INCOMPLETE");
+      expect(result.ok ? "OK" : result.error.code).toBe(expected);
       const gates = await sp.resolveSession({ cookieValue: sessionId });
-      expect(gates.ok && gates.value.gates.declarationsComplete).toBe(complete);
+      expect(gates.ok && gates.value.gates.declarationsComplete).toBe(expected === "OK");
+    });
+
+    it("answers patientDeceased only for a complete passed-away declaration", async () => {
+      const { sp } = build();
+      const sessionId = await start(sp);
+      const deceased = async () => {
+        const resolved = await sp.resolveSession({ cookieValue: sessionId });
+        return resolved.ok && resolved.value.patientDeceased;
+      };
+      const adult = { sessionId, relationship: "child", patientIsMinor: false } as const;
+      await sp.recordDeclaration({
+        ...adult,
+        authorisedToShare: false,
+        adultDeclaration: "patient-has-passed-away",
+      });
+      expect(await deceased()).toBe(false);
+      await sp.recordDeclaration({
+        ...adult,
+        authorisedToShare: true,
+        adultDeclaration: "patient-has-passed-away",
+      });
+      expect(await deceased()).toBe(true);
+      await sp.recordDeclaration({
+        ...adult,
+        authorisedToShare: true,
+        adultDeclaration: "patient-agrees",
+      });
+      expect(await deceased()).toBe(false);
+    });
+
+    it("refuses every beta answer while the closed beta is off", async () => {
+      const { sp } = build();
+      const sessionId = await start(sp);
+      const answer = await sp.recordBetaConsent({
+        sessionId,
+        agree: true,
+        betaTextVersion: TEXT_VERSIONS.beta,
+      });
+      expect(answer.ok ? "OK" : answer.error.code).toBe("VALIDATION_FAILED");
+    });
+
+    it("locks the answers only once every gate is passed, then refuses changes", async () => {
+      const { sp } = build();
+      const sessionId = await start(sp);
+      const early = await sp.lockAnswers(sessionId);
+      expect(early.ok ? "OK" : early.error.code).toBe("GATE_NOT_PASSED");
+      await sp.recordConsent(consent(sessionId));
+      await sp.recordDeclaration({ sessionId, relationship: "self", authorisedToShare: true });
+      expect(await sp.lockAnswers(sessionId)).toEqual(okVoid());
+      expect(await sp.lockAnswers(sessionId)).toEqual(okVoid());
+      const resolved = await sp.resolveSession({ cookieValue: sessionId });
+      expect(resolved.ok && resolved.value.answersLocked).toBe(true);
+      const codes = [
+        await sp.recordConsent(consent(sessionId, { processingConsent: false })),
+        await sp.recordDeclaration({ sessionId, relationship: "self", authorisedToShare: false }),
+      ].map((r) => (r.ok ? "OK" : r.error.code));
+      expect(codes).toEqual(["ANSWERS_LOCKED", "ANSWERS_LOCKED"]);
     });
 
     it("refuses consent, declarations and activity for an ended session", async () => {
@@ -177,11 +311,32 @@ describe("session-privacy stand-in", () => {
       const sessionId = await start(sp);
       await sp.discardEverything(sessionId);
       const codes = [
-        await sp.recordConsent({ sessionId, noticeShown: true, processingConsent: true }),
+        await sp.recordConsent(consent(sessionId)),
         await sp.recordDeclaration({ sessionId, relationship: "self", authorisedToShare: true }),
+        await sp.recordBetaConsent({
+          sessionId,
+          agree: false,
+          betaTextVersion: TEXT_VERSIONS.beta,
+        }),
+        await sp.lockAnswers(sessionId),
         await sp.touchActivity(sessionId),
       ].map((r) => (r.ok ? "OK" : r.error.code));
-      expect(codes).toEqual(["SESSION_INVALID", "SESSION_INVALID", "SESSION_INVALID"]);
+      expect(codes).toEqual(Array(5).fill("SESSION_INVALID"));
+    });
+  });
+
+  describe("startSession with replaceExisting (CN-SP11)", () => {
+    it("ends the cookie's session as discarded and says whether its deletion was confirmed", async () => {
+      const { sp, cancelCalls } = build();
+      const old = await start(sp);
+      const replaced = await sp.startSession({ cookieValue: old, replaceExisting: true });
+      expect(replaced).toEqual({
+        ok: true,
+        value: { sessionId: expect.stringMatching(/^ses_/), isNew: true, previousDeleted: true },
+      });
+      expect(replaced.ok && replaced.value.sessionId).not.toBe(old);
+      expect(cancelCalls).toEqual([old]);
+      expect(sp.sessionState(old)).toBe("ENDED");
     });
   });
 
@@ -193,7 +348,7 @@ describe("session-privacy stand-in", () => {
         const sessionId = await start(sp);
         expect(await sp.endSession({ sessionId, reason })).toEqual({
           ok: true,
-          value: { ending: true },
+          value: { ending: true, deletionConfirmed: true },
         });
         expect(cancelCalls).toEqual([sessionId]);
         expect(deleteCalls).toEqual({
@@ -251,7 +406,7 @@ describe("session-privacy stand-in", () => {
       const sessionId = await start(sp);
       expect(await sp.discardEverything(sessionId)).toEqual({
         ok: true,
-        value: { deletionStarted: true },
+        value: { deletionStarted: true, deletionConfirmed: true },
       });
       expect(sp.sessionState(sessionId)).toBe("ENDED");
     });

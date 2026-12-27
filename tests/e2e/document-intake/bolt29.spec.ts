@@ -9,6 +9,12 @@ import path from "node:path";
 import { expect, test, type APIRequestContext, type APIResponse } from "@playwright/test";
 import { INTAKE_BASE_URL } from "../../../playwright.config";
 import { ROUTE_USER_PASSWORD, textPdf } from "../../../scripts/document-intake/make-fixtures";
+import { TEXT_VERSIONS } from "@/text/catalogue";
+
+const CONSENT_VERSIONS = {
+  noticeVersion: TEXT_VERSIONS.notice,
+  consentWordingVersion: TEXT_VERSIONS.consentWording,
+} as const;
 
 const ORIGIN = { Origin: INTAKE_BASE_URL };
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -36,7 +42,7 @@ async function openSession(request: APIRequestContext): Promise<void> {
   expect((await request.post("/api/session", { headers: ORIGIN })).status()).toBe(201);
   const consent = await request.post("/api/consent", {
     headers: ORIGIN,
-    data: { noticeShown: true, processingConsent: true },
+    data: { noticeShown: true, processingConsent: true, ...CONSENT_VERSIONS },
   });
   expect(consent.status()).toBe(204);
   const declared = await request.post("/api/declaration", {

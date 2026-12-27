@@ -3,6 +3,7 @@
 import { createHash, subtle as nodeSubtle } from "node:crypto";
 import { api, type ApiResult, type FetchLike } from "@/app/_skeleton/api";
 import {
+  consentBody,
   consentProblems,
   declarationBody,
   declarationProblems,
@@ -21,7 +22,7 @@ import {
   type ApiCall,
   type UploadSource,
 } from "@/app/_skeleton/upload";
-import { TEXT } from "@/text/catalogue";
+import { TEXT, TEXT_VERSIONS } from "@/text/catalogue";
 
 const subtle = nodeSubtle as unknown as SubtleCrypto;
 
@@ -128,16 +129,19 @@ describe("start-screen checks", () => {
     );
   });
 
-  it("sends only the declarations that apply", () => {
-    expect(declarationBody(base)).toEqual({
-      relationship: "self",
-      authorisedToShare: true,
-      patientIsMinor: false,
-      patientDeceased: false,
-    });
+  it("sends only the fields of the chosen declaration path (CN-SP3)", () => {
+    expect(declarationBody(base)).toEqual({ relationship: "self", authorisedToShare: true });
     expect(
-      declarationBody({ ...base, patientIsMinor: true, guardianDeclared: true }),
-    ).toMatchObject({
+      declarationBody({
+        ...base,
+        relationship: "parent",
+        patientIsMinor: true,
+        guardianDeclared: true,
+      }),
+    ).toEqual({
+      relationship: "parent",
+      authorisedToShare: true,
+      patientIsMinor: true,
       guardianDeclared: true,
     });
     const spouse = {
@@ -146,7 +150,29 @@ describe("start-screen checks", () => {
       adultConsentOrAuthorityDeclared: true,
     };
     expect(needsAdultConsent(spouse)).toBe(true);
-    expect(declarationBody(spouse).adultConsentOrAuthorityDeclared).toBe(true);
+    expect(declarationBody(spouse)).toEqual({
+      relationship: "spouse",
+      authorisedToShare: true,
+      patientIsMinor: false,
+      adultDeclaration: "patient-agrees",
+    });
+    expect(declarationBody({ ...spouse, patientDeceased: true }).adultDeclaration).toBe(
+      "patient-has-passed-away",
+    );
+    expect(declarationBody({ ...base, relationship: "parent" })).toEqual({
+      relationship: "parent",
+      authorisedToShare: true,
+      patientIsMinor: false,
+    });
+  });
+
+  it("sends the consent answers with the version IDs of the texts shown (CN-SP4)", () => {
+    expect(consentBody({ noticeShown: true, processingConsent: false })).toEqual({
+      noticeShown: true,
+      processingConsent: false,
+      noticeVersion: TEXT_VERSIONS.notice,
+      consentWordingVersion: TEXT_VERSIONS.consentWording,
+    });
   });
 });
 

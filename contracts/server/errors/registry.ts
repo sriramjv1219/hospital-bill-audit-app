@@ -242,6 +242,9 @@ export const ERROR_REGISTRY = {
     browserCode: "DRAFT_TOO_LARGE",
     httpStatus: { default: 413 },
   },
+  // session-privacy (U2; change note CN-SP5): the answers were locked with the first file chunk, so
+  // consent, declarations and the beta answer can no longer change; Discard is the way to withdraw.
+  ANSWERS_LOCKED: { raisedBy: ["C7"], browserCode: "ANSWERS_LOCKED", httpStatus: { default: 409 } },
 } as const satisfies Record<ErrorCode, ErrorCodeDefinition>;
 
 /** Every registry code, in registry order. */

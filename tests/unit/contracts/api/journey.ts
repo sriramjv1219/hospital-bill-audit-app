@@ -8,6 +8,12 @@ import * as completeRoute from "@/app/api/uploads/[fileId]/complete/route";
 import * as uploadsRoute from "@/app/api/uploads/route";
 import { CHUNK_SIZE } from "@/contracts/server/schemas/operations";
 import { call, cookieFrom, jsonOf, sha256 } from "./helpers";
+import { TEXT_VERSIONS } from "@/text/catalogue";
+
+const CONSENT_VERSIONS = {
+  noticeVersion: TEXT_VERSIONS.notice,
+  consentWordingVersion: TEXT_VERSIONS.consentWording,
+} as const;
 
 /** Starts a session through `POST /api/session` and returns its cookie value. */
 export async function startSession(): Promise<string> {
@@ -21,7 +27,7 @@ export async function startSession(): Promise<string> {
 export async function giveConsent(cookie: string): Promise<void> {
   const response = await call(consentRoute.POST, "POST", "/consent", {
     cookie,
-    json: { noticeShown: true, processingConsent: true },
+    json: { noticeShown: true, processingConsent: true, ...CONSENT_VERSIONS },
   });
   if (response.status !== 204) throw new Error(`consent ${response.status}`);
 }

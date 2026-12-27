@@ -170,6 +170,21 @@ export const LOG_EVENTS = {
   "case-processing.workers": "info",
   "case-processing.calls": "info",
   "case-processing.bad-calls": "info",
+  // session-privacy (U2; change note CN-SP13 and the NFR Design change notes; observability-design
+  // sections 1 and 2): the session events and the sweep's gauges. A `reason` from the closed list,
+  // counts and durations only: never a session ID, a beta consent ID, a declaration value, a storage
+  // answer or a cookie value.
+  "session.idle-warning": "info",
+  "session.keep-going": "info",
+  "session.answers-locked": "info",
+  "session.storage-answer": "info",
+  "session.discard-override": "info",
+  "session.sweep": "info",
+  "session-privacy.active": "info",
+  "session-privacy.ending": "info",
+  "session-privacy.ending-over-1h": "info",
+  "session-privacy.calls": "info",
+  "session-privacy.expired-rows": "info",
 } as const satisfies Record<string, LogLevel>;
 
 /** A log event from the closed list (NFR8.1). */
@@ -202,6 +217,13 @@ export const ALERT_EVENTS = [
   "alert.case-processing.build-step-failed",
   "alert.case-processing.job-interrupted",
   "alert.case-processing.registration-failed",
+  // session-privacy (CN-SP13; observability-design section 4): sessions skipped because
+  // preparationStatus failed, an end route that answered deleted false, sessions ENDING 1 hour or
+  // more (the page), and more than 300 starts in 10 minutes. Counts only.
+  "alert.session-privacy.preparation-unknown",
+  "alert.session-privacy.deletion-pending",
+  "alert.session-privacy.ending-stuck",
+  "alert.session-privacy.start-surge",
 ] as const;
 
 /** An alert event from the closed list (BR5.6, BR6.4, BR7.2). */
@@ -242,6 +264,8 @@ export const LOG_STEPS = [
   // document-intake (CN-DI2): the clean-up job and a renderer cut.
   "document-intake-sweep",
   "document-intake-cut",
+  // session-privacy (code-generation Step 4, R-02): work after the answer, such as the outcome hook.
+  "after-response",
 ] as const;
 
 /** A step name a log line may carry (NFR8.1). */

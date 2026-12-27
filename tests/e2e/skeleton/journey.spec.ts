@@ -14,6 +14,12 @@ import {
   sessionFoldersLeft,
   uploadAndCheck,
 } from "./helpers";
+import { TEXT_VERSIONS } from "@/text/catalogue";
+
+const CONSENT_VERSIONS = {
+  noticeVersion: TEXT_VERSIONS.notice,
+  consentWordingVersion: TEXT_VERSIONS.consentWording,
+} as const;
 
 test("the full journey: upload, report, PDF on the device, discard", async ({ page }) => {
   await passStartScreen(page);
@@ -50,6 +56,7 @@ test("the full journey: upload, report, PDF on the device, discard", async ({ pa
   const later = await postAs(page.request, "/consent", oldCookie, {
     noticeShown: true,
     processingConsent: true,
+    ...CONSENT_VERSIONS,
   });
   expect(later.status()).toBe(401);
   expect((await later.json()).code).toBe("SESSION_INVALID");
@@ -122,7 +129,7 @@ test("a state-changing call from another site is refused", async ({ page }) => {
   await expect(page.getByTestId("start-continue")).toBeEnabled();
   const response = await page.request.post("/api/consent", {
     headers: { Origin: "https://attacker.example" },
-    data: { noticeShown: true, processingConsent: true },
+    data: { noticeShown: true, processingConsent: true, ...CONSENT_VERSIONS },
   });
   expect(response.status()).toBe(403);
   expect((await response.json()).code).toBe("ORIGIN_REJECTED");
