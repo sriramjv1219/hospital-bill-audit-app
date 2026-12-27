@@ -54,26 +54,36 @@ import type {
   SessionDataOwner,
 } from "@/contracts/types/interfaces/c6";
 import type * as Ops from "@/contracts/server/schemas/operations";
+import type { Deadline } from "@/contracts/server/deadline";
 
 type In<S extends z.ZodType> = z.output<S>;
 
 // ---------- C7 session-privacy ----------
 
-/** Whether the consent and declaration gates have been passed (US1.4 to US1.7). */
+/**
+ * Whether the consent and declaration gates have been passed (US1.4 to US1.7). `betaAnswered` is
+ * true once the closed-beta tester has agreed or declined, and always true with the beta switch off
+ * (session-privacy CN-SP2; BR4.1, BR9.2).
+ */
 export interface SessionGates {
   readonly noticeShown: boolean;
   readonly processingConsent: boolean;
   readonly declarationsComplete: boolean;
+  readonly betaAnswered: boolean;
 }
 
 /** Input of `startSession` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type StartSessionInput = In<typeof Ops.StartSessionInput>;
 /** Input of `resolveSession` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type ResolveSessionInput = In<typeof Ops.ResolveSessionInput>;
+/** Why a route resolves a session: `discard` or `finish` (CN-SP15), derived from its schema (NFR7.1). */
+export type ResolvePurpose = In<typeof Ops.ResolvePurpose>;
 /** Input of `recordConsent` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordConsentInput = In<typeof Ops.RecordConsentInput>;
 /** Input of `recordDeclaration` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordDeclarationInput = In<typeof Ops.RecordDeclarationInput>;
+/** Input of `recordBetaConsent` (C7 session-privacy, CN-SP7), derived from its schema (NFR7.1). */
+export type RecordBetaConsentInput = In<typeof Ops.RecordBetaConsentInput>;
 /** Input of `recordStorageConsent` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordStorageConsentInput = In<typeof Ops.RecordStorageConsentInput>;
 /** Why a session ends: finished, idle or discarded (D-CD13), derived from its schema (NFR7.1). */
@@ -81,29 +91,88 @@ export type EndReason = In<typeof Ops.EndReason>;
 /** Input of `endSession` (C7 session-privacy), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type EndSessionInput = In<typeof Ops.EndSessionInput>;
 
+/** What `startSession` answers (CN-SP11). */
+export interface StartedSession {
+  readonly sessionId: SessionId;
+  /** False when the cookie's live session was kept (the route answers 200). */
+  readonly isNew: boolean;
+  /**
+   * With `replaceExisting` only: true when every owner confirmed the old session's deletion within
+   * the wait (7 s), false when its deletion goes on in the background.
+   */
+  readonly previousDeleted?: boolean;
+}
+
+/** What `resolveSession` answers (CN-SP1, CN-SP2). */
+export interface ResolvedSession {
+  readonly sessionId: SessionId;
+  readonly gates: SessionGates;
+  /** True once the first file chunk was admitted: consent and declarations can no longer change. */
+  readonly answersLocked: boolean;
+  /** True only for a complete adult declaration `patient-has-passed-away` (BR3.7); for wording only. */
+  readonly patientDeceased: boolean;
+}
+
+/** What `endSession` and `discardEverything` answer within the route's 10 s (CN-SP12). */
+export interface EndingAnswer {
+  /** True when every owner confirmed the deletion before the answer. */
+  readonly deletionConfirmed: boolean;
+}
+
 /** C7: sessions, gates and the one way a session ends (D-CD13). */
 export interface SessionPrivacy {
-  /** A new session, or the caller's existing live session kept (`isNew: false`). */
-  startSession(
-    input?: StartSessionInput,
-  ): Promise<Result<{ sessionId: SessionId; isNew: boolean }>>;
-  /** Errors: SESSION_INVALID. */
-  resolveSession(
-    input: ResolveSessionInput,
-  ): Promise<Result<{ sessionId: SessionId; gates: SessionGates }>>;
+  /**
+   * A new session, or the caller's existing live session kept (`isNew: false`). With
+   * `replaceExisting`, the cookie's session is ended as discarded first and `previousDeleted` says
+   * whether its deletion was confirmed (CN-SP11). `probe` marks a probe session, which is not
+   * counted. Errors: STORE_UNAVAILABLE, INTERNAL.
+   */
+  startSession(input?: StartSessionInput, deadline?: Deadline): Promise<Result<StartedSession>>;
+  /**
+   * The session, its gates, `answersLocked` and `patientDeceased` (CN-SP1). With `purpose`
+   * `discard` or `finish` an ENDING session is answered too, with no idle-end check (CN-SP15). A
+   * session past its idle end is refused and its idle end started (CN-SP14). Errors:
+   * SESSION_INVALID, STORE_UNAVAILABLE (never a live session by default), INTERNAL.
+   */
+  resolveSession(input: ResolveSessionInput, deadline?: Deadline): Promise<Result<ResolvedSession>>;
+  /**
+   * The notice, the processing consent and the two version IDs (CN-SP4). Errors: ANSWERS_LOCKED
+   * once the answers are locked, VALIDATION_FAILED (notice not shown, unknown version ID),
+   * SESSION_INVALID, STORE_UNAVAILABLE.
+   */
   recordConsent(input: RecordConsentInput): Promise<Result<void>>;
-  /** Errors: DECLARATION_INCOMPLETE. */
+  /**
+   * The declaration for the chosen path (CN-SP3). Errors: DECLARATION_INCOMPLETE, VALIDATION_FAILED
+   * (a field of another path), ANSWERS_LOCKED, SESSION_INVALID, STORE_UNAVAILABLE.
+   */
   recordDeclaration(input: RecordDeclarationInput): Promise<Result<void>>;
+  /**
+   * The closed-beta answer (CN-SP7). Errors: VALIDATION_FAILED (switch off, unknown version ID),
+   * ANSWERS_LOCKED, SESSION_INVALID, STORE_UNAVAILABLE.
+   */
+  recordBetaConsent(input: RecordBetaConsentInput): Promise<Result<void>>;
+  /**
+   * Checks every gate and locks the answers in one write; safe to repeat (CN-SP6). The chunk route
+   * calls it before the first chunk is passed on. Errors: GATE_NOT_PASSED, SESSION_INVALID,
+   * STORE_UNAVAILABLE, INTERNAL.
+   */
+  lockAnswers(sessionId: SessionId): Promise<Result<void>>;
+  /**
+   * The storage answer, accepted only once the full report is ready (CN-SP8). Errors:
+   * GATE_NOT_PASSED (report not ready), SESSION_INVALID, STORE_UNAVAILABLE, INTERNAL.
+   */
   recordStorageConsent(input: RecordStorageConsentInput): Promise<Result<void>>;
   /** Real taps and typing only; `GET /api/progress` never calls it (D-CD2). */
-  touchActivity(sessionId: SessionId): Promise<Result<void>>;
+  touchActivity(sessionId: SessionId, deadline?: Deadline): Promise<Result<void>>;
   idleStatus(
     sessionId: SessionId,
   ): Promise<Result<{ idleSeconds: number; warn: boolean; paused: boolean }>>;
-  /** Resumable and never repeats a finished step (BR5.10, CN-4). */
-  endSession(input: EndSessionInput): Promise<Result<{ ending: true }>>;
-  /** `endSession` with reason `discarded`. */
-  discardEverything(sessionId: SessionId): Promise<Result<{ deletionStarted: true }>>;
+  /** Resumable and never repeats a finished step (BR5.10, CN-4); `deletionConfirmed` (CN-SP12). */
+  endSession(input: EndSessionInput): Promise<Result<{ ending: true } & EndingAnswer>>;
+  /** `endSession` with reason `discarded`, or the discard override on an ENDING session (CN-SP15). */
+  discardEverything(
+    sessionId: SessionId,
+  ): Promise<Result<{ deletionStarted: true } & EndingAnswer>>;
   /** Every 60 s: ends idle sessions and resumes every ENDING session (BR5.10). */
   readonly idleSweep: ScheduledJob;
 }
@@ -128,6 +197,13 @@ export type PageRefInput = In<typeof Ops.PageRefInput>;
 export type RecordReadResultsInput = In<typeof Ops.RecordReadResultsInput>;
 /** Input of `skipReupload` (C8 document-intake, CN-DI2), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type SkipReuploadInput = In<typeof Ops.SkipReuploadInput>;
+/**
+ * Input of `checkChunk` (C8 document-intake; session-privacy NFR Requirements R-12), derived from
+ * its schema (NFR7.1). The operation answers as `appendChunk` would and stores no bytes. Errors:
+ * SESSION_INVALID, NOT_FOUND, UPLOAD_OFFSET_MISMATCH, VALIDATION_FAILED, UNSUPPORTED_FORMAT,
+ * STORE_UNAVAILABLE. It joins `DocumentIntake` with its provider in code-generation Step 18.
+ */
+export type CheckChunkInput = In<typeof Ops.CheckChunkInput>;
 
 /** Input of `recordBillModelResults` (C8 document-intake, CN-DI2), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type RecordBillModelResultsInput = In<typeof Ops.RecordBillModelResultsInput>;
@@ -244,6 +320,12 @@ export interface DocumentIntake extends SessionDataOwner {
 
 /** Input of `startJob` (C9 case-processing), derived from its schema in contracts/server/schemas/operations.ts (NFR7.1). */
 export type StartJobInput = In<typeof Ops.StartJobInput>;
+/**
+ * What `preparationStatus` answers (C9 case-processing; session-privacy CN-SP10), derived from its
+ * schema (NFR7.1): `preparing` as `isPreparing`, and when preparation last ended. It joins
+ * `CaseProcessing` with its provider in code-generation Step 17.
+ */
+export type PreparationStatus = z.output<typeof Ops.PreparationStatus>;
 
 /** C9: the coordinator and worker (ADR-003). */
 export interface CaseProcessing extends SessionDataOwner {

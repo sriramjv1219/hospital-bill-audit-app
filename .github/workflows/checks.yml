@@ -578,7 +578,8 @@ jobs:
           if [ "$EVENT" = "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"; echo "perf=full" >> "$GITHUB_OUTPUT"
             echo "testset=true" >> "$GITHUB_OUTPUT"; echo "intake=true" >> "$GITHUB_OUTPUT"
-            echo "processing=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "processing=true" >> "$GITHUB_OUTPUT"; echo "sessions=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"; else range="$BEFORE_SHA..HEAD"; fi
           changed="$(git diff --name-only "$range" 2>/dev/null || git diff --name-only HEAD~1..HEAD)"
@@ -610,6 +611,15 @@ jobs:
             echo "processing=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "no case-processing paths changed"; echo "processing=false" >> "$GITHUB_OUTPUT"
+          fi
+          # session-privacy (session-privacy cicd-pipeline section 2, "The database job";
+          # Infrastructure Design R-07, Q1 A): its schema and the feedback-insights owner schema from
+          # empty, roles, store and guarded store run when one of its paths, the contracts it relies
+          # on, a unit that owns rows in its server, or the test server's script changed, and nightly.
+          if printf '%s\n' "$changed" | grep -Eq '^(contracts/|units/session-privacy/|units/feedback-insights/|units/case-processing/|units/document-intake/|migrations/session-privacy/|migrations/session-feedback-insights/|infra/session-privacy/|scripts/session-privacy/|scripts/rules-access/test-db\.mjs|tests/db/session-privacy/|tests/unit/session-privacy/|jest\.db\.config\.ts|package-lock\.json|\.github/workflows/checks\.yml)'; then
+            echo "sessions=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no session-privacy paths changed"; echo "sessions=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Node from .nvmrc
@@ -653,10 +663,11 @@ jobs:
           FEEDBACK_INSIGHTS_PERF: short
           FEEDBACK_INSIGHTS_PERF_STRICT: "0"
           FEEDBACK_INSIGHTS_PERF_RESULTS: ${{ github.workspace }}/feedback-insights-timing.jsonl
-        # `test:db` names tests/db/document-intake (document-intake Step 64) and
-        # tests/db/case-processing (case-processing Step 2) too; those run in band in their own
-        # steps below, so they are left out here.
-        run: npm run test:db -- --testPathIgnorePatterns='tests/db/(document-intake|case-processing)'
+        # `test:db` names tests/db/document-intake (document-intake Step 64),
+        # tests/db/case-processing (case-processing Step 2) and tests/db/session-privacy
+        # (session-privacy Step 1) too; those run in band in their own steps below, so they are
+        # left out here.
+        run: npm run test:db -- --testPathIgnorePatterns='tests/db/(document-intake|case-processing|session-privacy)'
 
       # The document_intake schema starts empty in each test database: migrations/document-intake/
       # applied from empty and re-applied as a no-op, the role matrix, the store, the session lock,
@@ -683,6 +694,23 @@ jobs:
           APP_BUILD_PROFILE: test
           CASE_PROCESSING_TIME_SCALE: "0.1"
         run: npx jest --config jest.db.config.ts --runInBand tests/db/case-processing
+
+      # The session_privacy schema and the feedback-insights owner schema start empty in each test
+      # database: infra/session-privacy/bootstrap.sql as the administrator, migrations/session-privacy/
+      # under session_privacy_migrate from empty and as a no-op, migrations/session-feedback-insights/
+      # under its migration login, the role matrix of security-design section 2, the shared store
+      # suite on PostgreSQL, SKIP LOCKED claims, the cascading rate count, the deadline wrapper, the
+      # PostgreSQL GuardedSessionStore and the store-size check (NFR3.2, NFR7.2, NFR7.3, NFR7.7,
+      # NFR14.5, NFR14.6). In band, at the 1/10 time scale. Later groups add the two-process tests,
+      # the configuration check and the pooler run to the same folder.
+      - name: session-privacy migrations, roles, store, two-process tests and configuration check
+        if: steps.paths.outputs.sessions == 'true'
+        timeout-minutes: 8
+        env:
+          CI: "true"
+          APP_BUILD_PROFILE: test
+          CASE_PROCESSING_TIME_SCALE: "0.1"
+        run: npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy
 
       - name: Record-store timing, heavy full form (nightly only)
         if: github.event_name == 'schedule' && steps.paths.outputs.run == 'true'

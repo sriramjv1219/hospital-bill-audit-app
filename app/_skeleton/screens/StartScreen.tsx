@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { t } from "@/text/catalogue";
 import { api } from "../api";
 import {
+  consentBody,
   consentProblems,
   declarationBody,
   declarationProblems,
@@ -77,7 +78,9 @@ export function StartScreen() {
     ];
     if (problems.length > 0) return setErrors(problems.map(t));
     setBusy(true);
-    const consent = await api("POST", "/consent", { json: { noticeShown, processingConsent } });
+    const consent = await api("POST", "/consent", {
+      json: consentBody({ noticeShown, processingConsent }),
+    });
     const declared = consent.ok
       ? await api("POST", "/declaration", { json: declarationBody(d) })
       : consent;

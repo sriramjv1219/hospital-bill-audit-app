@@ -18,6 +18,8 @@ export const SESSION_PRIVACY = {
   resolveSession: false,
   recordConsent: false,
   recordDeclaration: false,
+  recordBetaConsent: false,
+  lockAnswers: false,
   recordStorageConsent: true,
   touchActivity: false,
   idleStatus: true,

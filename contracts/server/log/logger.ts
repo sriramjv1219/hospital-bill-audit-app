@@ -192,7 +192,20 @@ export interface LogFields {
   jobKind?: string;
   /** A job's start point, `read`, `bill-model` or `checks` (CN-CP5); kept only when checked. */
   fromStep?: string;
+  /**
+   * Why a session ended (session-privacy CN-SP13): `finished`, `idle` or `discarded` only, from the
+   * contracts' own closed list; any other value, such as a called unit's reason text, is dropped.
+   */
+  reason?: (typeof SESSION_END_REASONS)[number];
+  /** Calls of a minute that answered INTERNAL or STORE_UNAVAILABLE, or owner calls that failed. */
+  failed?: number;
+  /** Sessions a sweep run worked on (session-privacy `session.sweep`). */
+  processed?: number;
 }
+
+/** The values the `reason` field takes (session-privacy CN-SP13; D-CD13). */
+export const SESSION_END_REASONS = ["finished", "idle", "discarded"] as const;
+const END_REASON_SET: ReadonlySet<string> = new Set(SESSION_END_REASONS);
 
 /** The whole-number count fields beside `count` (CN-23, CN-38). */
 const COUNT_FIELDS = [
@@ -232,6 +245,10 @@ const COUNT_FIELDS = [
   "bytesHeld",
   "quotaBytes",
   "sinceLastSweepS",
+  // session-privacy (CN-SP13; observability-design sections 1 and 2; R-10): failed calls or owner
+  // calls, and the sessions a sweep run worked on.
+  "failed",
+  "processed",
 ] as const;
 
 /**
@@ -389,6 +406,9 @@ export function filterFields(fields: unknown): LogFields {
   const out: Record<string, unknown> = {};
   if (isErrorCode(input.code)) out.code = input.code;
   if (typeof input.step === "string" && STEP_SET.has(input.step)) out.step = input.step;
+  if (typeof input.reason === "string" && END_REASON_SET.has(input.reason)) {
+    out.reason = input.reason;
+  }
   if (isCount(input.durationMs)) out.durationMs = Math.round(input.durationMs);
   if (isCount(input.count) && Number.isInteger(input.count)) out.count = input.count;
   for (const field of COUNT_FIELDS) {

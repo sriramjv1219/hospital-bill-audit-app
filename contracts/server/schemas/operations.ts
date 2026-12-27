@@ -7,6 +7,7 @@ import {
   calendarDate,
   fraction,
   ids,
+  instant,
   MAX_BETA_REFERENCE_CODES,
   sha256Hex,
   versionLabel,
@@ -93,22 +94,56 @@ export const ReadPageAdapterInput = z.strictObject({
 
 // ---------- C7 session-privacy ----------
 
-/** `startSession`: the cookie value, when the browser already holds one (existing live session kept). */
+/**
+ * `startSession` (CN-SP11; NFR Design change notes): the cookie value, when the browser already
+ * holds one (an existing live session is kept); `replaceExisting` for "Start a new check", which
+ * ends the cookie's session as discarded first; `probe`, passed only by `POST /probe/session`, which
+ * marks the session and leaves it out of the start counts.
+ */
 export const StartSessionInput = z
-  .strictObject({ cookieValue: z.string().max(64).optional() })
+  .strictObject({
+    cookieValue: z.string().max(64).optional(),
+    replaceExisting: z.boolean().optional(),
+    probe: z.boolean().optional(),
+  })
   .optional();
-/** Input schema of `resolveSession` (C7 session-privacy); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
-export const ResolveSessionInput = z.strictObject({ cookieValue: z.string().max(64) });
-/** Input schema of `recordConsent` (C7 session-privacy); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/**
+ * Why a route resolves a session (CN-SP15; NFR Design change note): `discard` (only `DELETE
+ * /session`) and `finish` (only `POST /session/finish`) answer an ENDING session too, with no
+ * idle-end check.
+ */
+export const ResolvePurpose = z.enum(["discard", "finish"]);
+/** Input schema of `resolveSession` (C7 session-privacy; CN-SP15); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+export const ResolveSessionInput = z.strictObject({
+  cookieValue: z.string().max(64),
+  purpose: ResolvePurpose.optional(),
+});
+/**
+ * Input schema of `recordConsent` (C7 session-privacy; CN-SP4): the notice and consent-wording
+ * version IDs of the texts shown are required, and the beta answer is its own operation
+ * (`recordBetaConsent`, CN-SP7). Strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2).
+ */
 export const RecordConsentInput = z.strictObject({
   sessionId,
   noticeShown: z.boolean(),
   processingConsent: z.boolean(),
-  betaConsent: z.boolean().optional(),
+  noticeVersion: versionLabel,
+  consentWordingVersion: versionLabel,
 });
-/** Input schema of `recordDeclaration` (C7 session-privacy); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/** Input schema of `recordDeclaration` (C7 session-privacy; CN-SP3); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const RecordDeclarationInput = DeclarationBody.extend({ sessionId });
-/** Input schema of `recordStorageConsent` (C7 session-privacy); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
+/**
+ * Input schema of `recordBetaConsent` (C7 session-privacy; CN-SP7): agree or decline, and the
+ * version ID of the beta text shown. Strict (NFR7.1, NFR7.2).
+ */
+export const RecordBetaConsentInput = z.strictObject({
+  sessionId,
+  agree: z.boolean(),
+  betaTextVersion: versionLabel,
+});
+/** Input schema of `lockAnswers` (C7 session-privacy; CN-SP6): the bare session ID. */
+export const LockAnswersInput = ids.SessionId;
+/** Input schema of `recordStorageConsent` (C7 session-privacy; CN-SP8); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const RecordStorageConsentInput = z.strictObject({ sessionId, keep: z.boolean() });
 /** Why a session ends: finished, idle or discarded (D-CD13). */
 export const EndReason = z.enum(["finished", "idle", "discarded"]);
@@ -195,6 +230,26 @@ export const AppendChunkInput = z.strictObject({
   bytes: bytes.refine((b) => b.byteLength >= 1 && b.byteLength <= CHUNK_SIZE, {
     message: "chunk size out of range",
   }),
+});
+/**
+ * The most first bytes of a chunk `checkChunk` takes: document-intake's format probe window
+ * (`FORMAT_PROBE_BYTES`, the 1,024-byte PDF header window), so the check sees what `appendChunk`'s
+ * format check sees.
+ */
+export const CHECK_CHUNK_FIRST_BYTES = 1024;
+/**
+ * Input schema of `checkChunk` (C8 document-intake; session-privacy security-design section 6,
+ * NFR Requirements R-12): the chunk's offset, its first bytes and its length, but never the chunk.
+ * It answers as `appendChunk` would, storing no bytes. Strict (NFR7.1, NFR7.2).
+ */
+export const CheckChunkInput = z.strictObject({
+  sessionId,
+  fileId: ids.FileId,
+  offset: z.int().min(0),
+  firstBytes: bytes.refine((b) => b.byteLength >= 1 && b.byteLength <= CHECK_CHUNK_FIRST_BYTES, {
+    message: "first bytes out of range",
+  }),
+  size: z.int().min(1).max(CHUNK_SIZE),
 });
 /** The most UTF-8 bytes a PDF password may have (document-intake NFR7.5, NFR7.8). */
 export const MAX_PASSWORD_BYTES = 1024;
@@ -368,6 +423,16 @@ export const ConfirmBetaReferenceCodesShownInput = z.strictObject({
 export const MarkProbeSessionInput = ids.SessionId;
 
 // ---------- C9 case-processing ----------
+
+/**
+ * The answer of `preparationStatus` (C9 case-processing; session-privacy CN-SP10): `preparing` as
+ * `isPreparing` (a job queued, running or held); `preparationEndedAt` when the session last stopped
+ * having such a job, absent when no job ever ran. A read: it writes nothing.
+ */
+export const PreparationStatus = z.strictObject({
+  preparing: z.boolean(),
+  preparationEndedAt: instant.optional(),
+});
 
 /** Input schema of `startJob` (C9 case-processing); strict, an unknown field is VALIDATION_FAILED (NFR7.1, NFR7.2). */
 export const StartJobInput = z.strictObject({

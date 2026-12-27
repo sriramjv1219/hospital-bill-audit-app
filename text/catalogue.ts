@@ -72,6 +72,23 @@ const ERROR_TEXT = {
   // internal-ui label drafts (CN-IU3).
   "error.draft-stale": "This draft was changed in another tab. Reload to see the latest draft.",
   "error.draft-too-large": "This draft is too big to save. Submit the labels or remove some rows.",
+  // session-privacy (U2; change note CN-SP5): the answers are locked once the first file arrives.
+  "error.answers-locked":
+    "Your answers can no longer be changed because your documents have started to upload. " +
+    "To change them, use Discard everything and start again.",
+} as const;
+
+/**
+ * The version IDs of the privacy texts as shown (session-privacy CN-SP4, CN-SP7; Q9 A; BR2.1). A
+ * screen sends the IDs of the texts it shows, and session-privacy records them, so what a family
+ * agreed to can be told later. A changed wording gets a new ID. The founder's or counsel's approval
+ * of the wording before launch is a founder item (FR1.12, OQ6).
+ */
+export const TEXT_VERSIONS = {
+  notice: "notice-2026-12-27",
+  consentWording: "consent-2026-12-27",
+  declarations: "declarations-2026-12-27",
+  beta: "beta-2026-12-27",
 } as const;
 
 /** Labels and sentences on the skeleton screens and around the report's own wording. */

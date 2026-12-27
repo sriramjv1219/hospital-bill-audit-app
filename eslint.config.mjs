@@ -530,6 +530,82 @@ function caseProcessingImports({ allowPg = false, allowJobClient = false } = {})
   ];
 }
 
+/**
+ * Import boundaries for the session-privacy unit (session-privacy code-generation plan Step 1;
+ * security-design sections 2 and 8; logical-components section 4; NFR7.2, NFR7.10, NFR21.1):
+ * - session-privacy imports only contracts (and its own files): never the app, the text catalogue
+ *   or another unit; case-processing, feedback-insights and every owner arrive through the
+ *   contracts interfaces, injected by the container or the worker composition;
+ * - only `store/pg/**` imports `pg`;
+ * - the `session_privacy_worker` client (`store/pg/workerClient.ts`) is imported only from
+ *   `sweep/**` and the two operator commands `scripts/session-privacy/{stuck-endings,
+ *   continue-endings}.ts`, so the app never holds the worker credential;
+ * - the app never imports `sweep/**` or the operator commands;
+ * - no usage-reporting package anywhere in the unit or its scripts.
+ */
+const spPgRestriction = {
+  name: "pg",
+  message: "Only units/session-privacy/store/pg may import pg (NFR7.2).",
+};
+const spWorkerClient = {
+  regex: "(^|/)units/session-privacy/store/pg/workerClient(\\.ts)?$",
+  message:
+    "The session_privacy_worker client is used only by units/session-privacy/sweep and the two " +
+    "operator commands (NFR7.2, NFR7.10).",
+};
+/** The same client by a relative path inside the store folder. */
+const spWorkerClientRelative = {
+  regex: "^\\.{1,2}/(.*/)?workerClient(\\.ts)?$",
+  message: spWorkerClient.message,
+};
+const spFromApp = [
+  {
+    regex: "(^|/)units/session-privacy/sweep(/|$)",
+    message: "The app never imports the session-privacy sweep (logical-components section 4).",
+  },
+  {
+    regex: "(^|/)scripts/session-privacy/(stuck-endings|continue-endings)(\\.ts)?$",
+    message: "The app never imports the operator commands (NFR7.10).",
+  },
+  spWorkerClient,
+];
+/** The session-privacy import rule, with `pg` or the worker client allowed. */
+function sessionPrivacyImports({ allowPg = false, allowWorkerClient = false } = {}) {
+  return [
+    "error",
+    {
+      paths: [
+        pinoRestriction,
+        cryptoRandomRestriction,
+        cryptoRandomRestrictionBare,
+        ...(allowPg ? [] : [spPgRestriction]),
+      ],
+      patterns: [
+        {
+          regex: "^@/(?!contracts/|units/session-privacy(/|$))",
+          message:
+            "session-privacy imports only contracts; other units arrive through interfaces (NFR7.2).",
+        },
+        ...usageReportingPatterns,
+        ...(allowWorkerClient ? [] : [spWorkerClient, spWorkerClientRelative]),
+      ],
+    },
+  ];
+}
+/** The operator scripts' rule: no usage reporting; the worker client only in the two commands. */
+function sessionPrivacyScripts({ allowWorkerClient = false } = {}) {
+  return [
+    "error",
+    {
+      paths: [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare],
+      patterns: [
+        ...usageReportingPatterns,
+        ...(allowWorkerClient ? [] : [spWorkerClient, spWorkerClientRelative]),
+      ],
+    },
+  ];
+}
+
 /*
  * The browser-safe contracts module (change note CN-IU6; internal-ui security-design section 16):
  * `contracts/shared/**` is loaded in the browser, so it never imports `server-only`, server
@@ -942,16 +1018,42 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-imports": caseProcessingImports({ allowJobClient: true }) },
   },
   {
+    files: ["units/session-privacy/**"],
+    rules: { "no-restricted-imports": sessionPrivacyImports() },
+  },
+  {
+    files: ["units/session-privacy/store/pg/**"],
+    rules: { "no-restricted-imports": sessionPrivacyImports({ allowPg: true }) },
+  },
+  {
+    // The sweep is the one place in the unit the session_privacy_worker client is used (NFR7.2).
+    files: ["units/session-privacy/sweep/**"],
+    rules: { "no-restricted-imports": sessionPrivacyImports({ allowWorkerClient: true }) },
+  },
+  {
+    files: ["scripts/session-privacy/**"],
+    rules: { "no-restricted-imports": sessionPrivacyScripts() },
+  },
+  {
+    // The two operator commands run on the worker host with the worker credential (NFR7.10).
+    files: [
+      "scripts/session-privacy/stuck-endings.ts",
+      "scripts/session-privacy/continue-endings.ts",
+    ],
+    rules: { "no-restricted-imports": sessionPrivacyScripts({ allowWorkerClient: true }) },
+  },
+  {
     // The app's bundle never includes the worker entry point (cicd-pipeline stage 3) or the cp_job
-    // client (security-design section 1). Later blocks for parts of the app (internal-ui) keep
-    // their own, stricter rule.
+    // client (security-design section 1), nor session-privacy's sweep, its worker client or its
+    // operator commands (session-privacy logical-components section 4). Later blocks for parts of
+    // the app (internal-ui) keep their own, stricter rule.
     files: ["app/**", "contracts/standins/**"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
           paths: [pinoRestriction, cryptoRandomRestriction, cryptoRandomRestrictionBare],
-          patterns: [cpWorkerMain, cpJobClientFromApp],
+          patterns: [cpWorkerMain, cpJobClientFromApp, ...spFromApp],
         },
       ],
     },

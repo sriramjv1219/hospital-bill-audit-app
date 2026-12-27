@@ -134,7 +134,7 @@ describe("Bolt 1 failure paths", () => {
     expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDING");
     release();
     expect(code(await chunk)).toBe("SESSION_INVALID");
-    expect(await discarding).toEqual(ok({ deletionStarted: true }));
+    expect(await discarding).toEqual(ok({ deletionStarted: true, deletionConfirmed: true }));
     expect(bytesStore.keysOf(sessionId)).toEqual([]);
     expect(await env.leftovers()).toEqual([]);
     expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDED");

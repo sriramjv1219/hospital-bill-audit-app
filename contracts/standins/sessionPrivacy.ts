@@ -4,16 +4,21 @@ import type { SessionId } from "@/contracts/types/ids";
 import type { ScheduledJob, SessionDataOwner } from "@/contracts/types/interfaces/c6";
 import type {
   CaseProcessing,
+  EndingAnswer,
   EndSessionInput,
+  RecordBetaConsentInput,
   RecordConsentInput,
   RecordDeclarationInput,
   RecordStorageConsentInput,
+  ResolvedSession,
   ResolveSessionInput,
   SessionGates,
   SessionPrivacy,
+  StartedSession,
   StartSessionInput,
 } from "@/contracts/types/interfaces/units";
 import type { EndingProgress } from "@/contracts/types/shapes";
+import type { Deadline } from "@/contracts/server/deadline";
 import { fail, internal, notImplemented, ok, okVoid } from "@/contracts/server/errors/result";
 import { newId, parseId } from "@/contracts/server/ids/newId";
 import { raiseAlert } from "@/contracts/server/log/alerts";
@@ -24,6 +29,8 @@ import { OWNER_DELETION_POLICY, type RetryPolicy } from "@/contracts/server/retr
 import { withRetry } from "@/contracts/server/retry/withRetry";
 import {
   EndSessionInput as EndSessionSchema,
+  LockAnswersInput as LockAnswersSchema,
+  RecordBetaConsentInput as RecordBetaConsentSchema,
   RecordConsentInput as RecordConsentSchema,
   RecordDeclarationInput as RecordDeclarationSchema,
   ResolveSessionInput as ResolveSessionSchema,
@@ -31,6 +38,7 @@ import {
 } from "@/contracts/server/schemas/operations";
 import { ids } from "@/contracts/server/schemas/primitives";
 import { nowInstant, operation } from "@/contracts/standins/operation";
+import { TEXT_VERSIONS } from "@/text/catalogue";
 
 /** A session idle this long is ended by the sweep (D-CD13). */
 export const IDLE_LIMIT_MS = 30 * 60 * 1000;
@@ -40,6 +48,10 @@ interface SessionRecord {
   state: "ACTIVE" | "ENDING";
   lastActivityAt: number;
   gates: SessionGates;
+  /** Set by `lockAnswers` before the first chunk; consent and declarations are then fixed (CN-SP6). */
+  answersLocked: boolean;
+  /** True only for a complete `patient-has-passed-away` declaration (BR3.7). */
+  patientDeceased: boolean;
   /** Recorded after each step while ENDING, so an interrupted end resumes (BR5.10). */
   progress?: EndingProgress;
 }
@@ -53,19 +65,32 @@ export interface SessionPrivacyDeps {
   readonly ownerDeletionPolicy?: RetryPolicy;
 }
 
+/** How the stand-in reads a declaration: complete, incomplete, or a field of another path. */
+type DeclarationVerdict = "complete" | "incomplete" | "wrong-path";
+
 /**
- * The declarations a session needs (FR1.5 to FR1.7), as the stand-in reads them: the user
- * is authorised to share; for a minor patient a guardian has declared; otherwise, when the
- * user is not the patient and the patient is alive, adult consent or authority is declared.
- * The full rules are session-privacy's Functional Design.
+ * The declarations a session needs (FR1.5 to FR1.7; BR3.1 to BR3.5; CN-SP3), as the stand-in
+ * reads them. `self` takes no other field; anyone else answers whether the patient is under 18;
+ * a minor needs the guardian declaration and an adult exactly one `adultDeclaration`. A field
+ * that belongs to another path is refused. The full rules are session-privacy's model (Step 7).
  */
-function declarationsComplete(d: RecordDeclarationInput): boolean {
-  if (!d.authorisedToShare) return false;
-  if (d.patientIsMinor === true) return d.guardianDeclared === true;
-  if (d.relationship !== "self" && d.patientDeceased !== true) {
-    return d.adultConsentOrAuthorityDeclared === true;
+function readDeclaration(d: RecordDeclarationInput): DeclarationVerdict {
+  if (d.relationship === "self") {
+    const extra =
+      d.patientIsMinor !== undefined ||
+      d.guardianDeclared !== undefined ||
+      d.adultDeclaration !== undefined;
+    if (extra) return "wrong-path";
+    return d.authorisedToShare ? "complete" : "incomplete";
   }
-  return true;
+  if (d.patientIsMinor === true && d.adultDeclaration !== undefined) return "wrong-path";
+  if (d.patientIsMinor === false && d.guardianDeclared !== undefined) return "wrong-path";
+  if (d.patientIsMinor === undefined && (d.guardianDeclared ?? d.adultDeclaration) !== undefined) {
+    return "wrong-path";
+  }
+  if (!d.authorisedToShare || d.patientIsMinor === undefined) return "incomplete";
+  if (d.patientIsMinor) return d.guardianDeclared === true ? "complete" : "incomplete";
+  return d.adultDeclaration !== undefined ? "complete" : "incomplete";
 }
 
 function deletionStep(owner: DeletionOwner): LogStep {
@@ -92,35 +117,58 @@ export class SessionPrivacyStandIn implements SessionPrivacy {
 
   constructor(private readonly deps: SessionPrivacyDeps) {}
 
-  startSession(
-    input?: StartSessionInput,
-  ): Promise<Result<{ sessionId: SessionId; isNew: boolean }>> {
-    return operation(
-      StartSessionSchema,
-      input,
-      async (i): Promise<Result<{ sessionId: SessionId; isNew: boolean }>> => {
-        const existing = i?.cookieValue ? this.activeRecord(i.cookieValue) : undefined;
-        if (existing) return ok({ sessionId: existing.sessionId, isNew: false });
-        const sessionId = newId("SessionId");
-        this.sessions.set(sessionId, {
-          sessionId,
-          state: "ACTIVE",
-          lastActivityAt: Date.now(),
-          gates: { noticeShown: false, processingConsent: false, declarationsComplete: false },
-        });
-        log("session.started");
-        return ok({ sessionId, isNew: true });
-      },
-    );
+  startSession(input?: StartSessionInput, deadline?: Deadline): Promise<Result<StartedSession>> {
+    void deadline; // in-memory: every call answers at once
+    return operation(StartSessionSchema, input, async (i): Promise<Result<StartedSession>> => {
+      const existing = i?.cookieValue ? this.activeRecord(i.cookieValue) : undefined;
+      let previousDeleted: boolean | undefined;
+      if (existing && i?.replaceExisting === true) {
+        const ended = await this.endSession({ sessionId: existing.sessionId, reason: "discarded" });
+        previousDeleted = ended.ok && ended.value.deletionConfirmed;
+      } else if (existing) {
+        return ok({ sessionId: existing.sessionId, isNew: false });
+      }
+      const sessionId = newId("SessionId");
+      this.sessions.set(sessionId, {
+        sessionId,
+        state: "ACTIVE",
+        lastActivityAt: Date.now(),
+        gates: {
+          noticeShown: false,
+          processingConsent: false,
+          declarationsComplete: false,
+          // The closed beta is off in the skeleton, so there is nothing to answer (CN-SP7).
+          betaAnswered: true,
+        },
+        answersLocked: false,
+        patientDeceased: false,
+      });
+      log("session.started");
+      return ok(
+        previousDeleted === undefined
+          ? { sessionId, isNew: true }
+          : { sessionId, isNew: true, previousDeleted },
+      );
+    });
   }
 
   resolveSession(
     input: ResolveSessionInput,
-  ): Promise<Result<{ sessionId: SessionId; gates: SessionGates }>> {
+    deadline?: Deadline,
+  ): Promise<Result<ResolvedSession>> {
+    void deadline; // in-memory: every call answers at once
     return operation(ResolveSessionSchema, input, async (i) => {
-      const record = this.activeRecord(i.cookieValue);
+      // `purpose` answers an ENDING session too (CN-SP15); the stand-in deletes a session
+      // within its own endSession call, so a resolve after it finds nothing either way.
+      const record =
+        i.purpose === undefined ? this.activeRecord(i.cookieValue) : this.anyRecord(i.cookieValue);
       if (!record) return fail("SESSION_INVALID", "session missing or ended");
-      return ok({ sessionId: record.sessionId, gates: { ...record.gates } });
+      return ok({
+        sessionId: record.sessionId,
+        gates: { ...record.gates },
+        answersLocked: record.answersLocked,
+        patientDeceased: record.patientDeceased,
+      });
     });
   }
 
@@ -128,11 +176,16 @@ export class SessionPrivacyStandIn implements SessionPrivacy {
     return operation(RecordConsentSchema, input, async (i) => {
       const record = this.activeRecord(i.sessionId);
       if (!record) return fail("SESSION_INVALID", "session missing or ended");
-      // betaConsent is ignored: the closed beta is off in the skeleton.
+      if (record.answersLocked) return fail("ANSWERS_LOCKED", "answers are locked");
+      const versionsKnown =
+        i.noticeVersion === TEXT_VERSIONS.notice &&
+        i.consentWordingVersion === TEXT_VERSIONS.consentWording;
+      if (!versionsKnown) return fail("VALIDATION_FAILED", "unknown text version");
+      if (!i.noticeShown) return fail("VALIDATION_FAILED", "notice not shown");
       record.gates = {
         ...record.gates,
         noticeShown: i.noticeShown,
-        processingConsent: i.noticeShown && i.processingConsent,
+        processingConsent: i.processingConsent,
       };
       return okVoid();
     });
@@ -142,11 +195,39 @@ export class SessionPrivacyStandIn implements SessionPrivacy {
     return operation(RecordDeclarationSchema, input, async (i) => {
       const record = this.activeRecord(i.sessionId);
       if (!record) return fail("SESSION_INVALID", "session missing or ended");
-      const complete = declarationsComplete(i);
+      if (record.answersLocked) return fail("ANSWERS_LOCKED", "answers are locked");
+      const verdict = readDeclaration(i);
+      if (verdict === "wrong-path") {
+        return fail("VALIDATION_FAILED", "a field of another declaration path");
+      }
+      const complete = verdict === "complete";
       record.gates = { ...record.gates, declarationsComplete: complete };
+      record.patientDeceased = complete && i.adultDeclaration === "patient-has-passed-away";
       return complete
         ? okVoid()
         : fail("DECLARATION_INCOMPLETE", "a required declaration is missing");
+    });
+  }
+
+  recordBetaConsent(input: RecordBetaConsentInput): Promise<Result<void>> {
+    return operation(RecordBetaConsentSchema, input, async (i) => {
+      const record = this.activeRecord(i.sessionId);
+      if (!record) return fail("SESSION_INVALID", "session missing or ended");
+      // The closed-beta switch is off in the skeleton, so every beta answer is refused (CN-SP7).
+      return fail("VALIDATION_FAILED", "closed beta is off");
+    });
+  }
+
+  lockAnswers(sessionId: SessionId): Promise<Result<void>> {
+    return operation(LockAnswersSchema, sessionId, async (sid) => {
+      const record = this.activeRecord(sid);
+      if (!record) return fail("SESSION_INVALID", "session missing or ended");
+      const g = record.gates;
+      const passed =
+        g.noticeShown && g.processingConsent && g.declarationsComplete && g.betaAnswered;
+      if (!passed) return fail("GATE_NOT_PASSED", "a gate is not passed");
+      record.answersLocked = true;
+      return okVoid();
     });
   }
 
@@ -155,7 +236,8 @@ export class SessionPrivacyStandIn implements SessionPrivacy {
     return notImplemented();
   }
 
-  touchActivity(sessionId: SessionId): Promise<Result<void>> {
+  touchActivity(sessionId: SessionId, deadline?: Deadline): Promise<Result<void>> {
+    void deadline; // in-memory: every call answers at once
     return operation(ids.SessionId, sessionId, async (sid) => {
       const record = this.activeRecord(sid);
       if (!record) return fail("SESSION_INVALID", "session missing or ended");
@@ -171,7 +253,7 @@ export class SessionPrivacyStandIn implements SessionPrivacy {
     return notImplemented();
   }
 
-  endSession(input: EndSessionInput): Promise<Result<{ ending: true }>> {
+  endSession(input: EndSessionInput): Promise<Result<{ ending: true } & EndingAnswer>> {
     return operation(EndSessionSchema, input, async (i) => {
       const record = this.sessions.get(i.sessionId);
       if (!record) return fail("SESSION_INVALID", "session missing or ended");
@@ -188,14 +270,18 @@ export class SessionPrivacyStandIn implements SessionPrivacy {
         log("session.ending");
       }
       await this.continueEnding(i.sessionId);
-      return ok({ ending: true as const });
+      return ok({ ending: true as const, deletionConfirmed: !this.sessions.has(i.sessionId) });
     });
   }
 
-  discardEverything(sessionId: SessionId): Promise<Result<{ deletionStarted: true }>> {
+  discardEverything(
+    sessionId: SessionId,
+  ): Promise<Result<{ deletionStarted: true } & EndingAnswer>> {
     return operation(ids.SessionId, sessionId, async (sid) => {
       const ended = await this.endSession({ sessionId: sid, reason: "discarded" });
-      return ended.ok ? ok({ deletionStarted: true as const }) : ended;
+      return ended.ok
+        ? ok({ deletionStarted: true as const, deletionConfirmed: ended.value.deletionConfirmed })
+        : ended;
     });
   }
 
@@ -211,10 +297,13 @@ export class SessionPrivacyStandIn implements SessionPrivacy {
   }
 
   private activeRecord(cookieValue: string): SessionRecord | undefined {
-    const parsed = parseId("SessionId", cookieValue);
-    if (!parsed.ok) return undefined;
-    const record = this.sessions.get(parsed.value);
+    const record = this.anyRecord(cookieValue);
     return record?.state === "ACTIVE" ? record : undefined;
+  }
+
+  private anyRecord(cookieValue: string): SessionRecord | undefined {
+    const parsed = parseId("SessionId", cookieValue);
+    return parsed.ok ? this.sessions.get(parsed.value) : undefined;
   }
 
   /** One continuation per session at a time; a second caller waits for the same one. */

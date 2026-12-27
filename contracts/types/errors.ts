@@ -69,7 +69,10 @@ export type ErrorCode =
   | "TIMED_OUT"
   // internal-ui (U11; functional-spec section 9, change note CN-IU3): server-side label drafts.
   | "DRAFT_STALE"
-  | "DRAFT_TOO_LARGE";
+  | "DRAFT_TOO_LARGE"
+  // session-privacy (U2; functional-spec section 12, change note CN-SP5): a consent, declaration or
+  // beta answer after the answers were locked with the first file chunk.
+  | "ANSWERS_LOCKED";
 
 /** The codes a browser may receive from C1 or C2 (entities.md, `browserCode`). */
 export type BrowserErrorCode =
@@ -121,7 +124,9 @@ export type BrowserErrorCode =
   | "TIMED_OUT"
   // internal-ui (U11; functional-spec section 9, change note CN-IU3): server-side label drafts.
   | "DRAFT_STALE"
-  | "DRAFT_TOO_LARGE";
+  | "DRAFT_TOO_LARGE"
+  // session-privacy (U2; change note CN-SP5).
+  | "ANSWERS_LOCKED";
 
 /** A text-catalogue key for an error message: `error.<code in lower kebab case>` (BR1.6, NFR13.1). */
 export type ErrorMessageKey = `error.${string}`;
