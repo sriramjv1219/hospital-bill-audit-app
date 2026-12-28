@@ -11,8 +11,11 @@
 //    run's time left. A failed or timed-out answer counts as paused (BR5.6) and is counted for
 //    `alert.session-privacy.preparation-unknown`.
 // 3. A due session gets the ENDING write only, with no claim (R-13): the first free ending slot of
-//    this run takes it. A session skipped as paused, or because the call failed, gets
-//    `idle_skipped_at` in a one-column write that touches neither activity nor the revision.
+//    this run takes it. The write is conditional on the `last_activity_at` the verdict was computed
+//    from, so a "Keep going" or other activity committed while `preparationStatus` was asked keeps
+//    the session open (code-generation review-01 R-01). A session skipped as paused, or because the
+//    call failed, gets `idle_skipped_at` in a one-column write that touches neither activity nor the
+//    revision.
 //
 // No new preparation call starts after the run's start window or once the stop signal fired. No
 // session ID is logged: only the reason of each ENDING write.
@@ -35,6 +38,8 @@ export interface MarkingOutcome {
   readonly paused: number;
   /** Sessions skipped because `preparationStatus` failed or timed out (BR5.6). */
   readonly unknown: number;
+  /** Due sessions left open because activity was committed after they were selected (R-01). */
+  readonly activityMoved: number;
   /** Selected sessions left for the next run (the start window passed or the stop signal fired). */
   readonly leftOver: number;
   /** The code of a store failure that stopped the pass, if any. */
@@ -86,11 +91,19 @@ export async function markIdleSessions(
   );
   if (!selected.ok) {
     log("unit.failure", { step: "session-idle-sweep", code: selected.error.code });
-    return { marked: [], paused: 0, unknown: 0, leftOver: 0, failure: selected.error.code };
+    return {
+      marked: [],
+      paused: 0,
+      unknown: 0,
+      activityMoved: 0,
+      leftOver: 0,
+      failure: selected.error.code,
+    };
   }
   const marked: SessionId[] = [];
   let paused = 0;
   let unknown = 0;
+  let activityMoved = 0;
   let failure: ErrorCode | undefined;
   const candidates = selected.value;
   let next = 0;
@@ -107,14 +120,14 @@ export async function markIdleSessions(
       if (verdict === "due") {
         const written = await context.store.markEnding(
           candidate.sessionId,
-          { reason: "idle", now },
+          { reason: "idle", now, ifLastActivityAt: candidate.lastActivityAt },
           call,
         );
         if (!written.ok) failure ??= written.error.code;
         else if (written.value.kind === "marked") {
           log("session.ending", { reason: "idle" });
           marked.push(candidate.sessionId);
-        }
+        } else if (written.value.kind === "activity-moved") activityMoved += 1;
         continue;
       }
       if (verdict === "paused") paused += 1;
@@ -130,6 +143,7 @@ export async function markIdleSessions(
     marked,
     paused,
     unknown,
+    activityMoved,
     leftOver: candidates.length - next,
     ...(failure ? { failure } : {}),
   };

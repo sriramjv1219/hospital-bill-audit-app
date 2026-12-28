@@ -359,6 +359,28 @@ describe("the idle sweep (W10)", () => {
     expect(await stateOf(w.h.memory, sessionId)).toBe("ENDED");
   });
 
+  it("R-01: activity committed while preparationStatus is asked keeps the session open", async () => {
+    w = world();
+    const kept = await w.h.start();
+    const ended = await w.h.start();
+    w.h.jump(31 * MIN);
+    w.setPrep(async (sessionId) => {
+      // "Keep going" commits between the select and the mark, for one of the two sessions.
+      if (sessionId === kept) expect((await w.h.unit.service.touchActivity(kept)).ok).toBe(true);
+      return ok({ preparing: false });
+    });
+    expect(await w.run()).toEqual(ok({ processed: 1 }));
+    expect(w.lastReport().marking).toMatchObject({ marked: [ended], activityMoved: 1 });
+    expect(await stateOf(w.h.memory, kept)).toBe("ACTIVE");
+    expect(await stateOf(w.h.memory, ended)).toBe("ENDED");
+    const read = await w.h.memory.readSession(kept);
+    expect(read.ok && read.value?.session.lastActivityAt).toBe(T0 + 31 * MIN);
+    // A later run does not end it before its new 30 minutes are up.
+    w.h.jump(29 * MIN);
+    await w.run();
+    expect(await stateOf(w.h.memory, kept)).toBe("ACTIVE");
+  });
+
   it("the abort signal: no new claim or attempt, the attempt in flight recorded and its claim released", async () => {
     w = world();
     w.h.stubs.owners["case-processing"].behaviour = "hang";

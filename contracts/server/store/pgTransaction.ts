@@ -2,7 +2,8 @@ import "server-only";
 import type { ErrorCode, Result } from "@/contracts/types/errors";
 import { Deadline } from "@/contracts/server/deadline";
 import { fail, ok } from "@/contracts/server/errors/result";
-import { logFault } from "@/contracts/server/log/logger";
+import { log, logFault } from "@/contracts/server/log/logger";
+import type { RetryPolicy } from "@/contracts/server/retry/policies";
 
 /*
  * The deadline wrapper for PostgreSQL calls (session-privacy reliability-design section 2, R-05;
@@ -140,6 +141,110 @@ export async function inDeadlineTransaction<T>(
   options: PgCallOptions,
   work: (tx: PgTx) => Promise<T>,
 ): Promise<Result<T>> {
+  return (await attemptTransaction(pool, options, work)).result;
+}
+
+/** One transaction attempt, and whether its failure came at or after `COMMIT` was sent. */
+interface Attempted<T> {
+  readonly result: Result<T>;
+  /**
+   * True when the failure came from `COMMIT` itself: the server may have applied the
+   * transaction although the answer was lost. Any earlier failure was rolled back.
+   */
+  readonly commitUnknown: boolean;
+}
+
+/** What a retried call runs with (session-privacy NFR3.2; reliability-design section 2). */
+export interface PgRetryOptions extends PgCallOptions {
+  /** The retry policy: `STORE_POLICY` for the session store. */
+  readonly policy: RetryPolicy;
+  /**
+   * True when repeating `work` after a `COMMIT` whose outcome is unknown cannot count twice and
+   * answers what the rows now hold (a read, or a write of fixed values). False for counters, attempt
+   * counts, claims and other once-only writes: they are retried only after a failure that is known
+   * to have been rolled back, so a repeat never applies them twice (review-01 R-03).
+   */
+  readonly repeatSafe: boolean;
+  /** The wait before a retry; a real timer by default (tests inject one). */
+  readonly sleep?: (ms: number) => Promise<void>;
+}
+
+const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Runs `work` as one deadline transaction under `options.policy` (session-privacy NFR3.2;
+ * reliability-design section 2; code-generation review-01 R-03):
+ *
+ * - each attempt gets the smaller of the policy's limit (5 s for `STORE_POLICY`) and the time left
+ *   of the caller's deadline, so `statement_timeout` is never set above 5 s for one attempt;
+ * - a failure whose code the policy retries (`STORE_UNAVAILABLE`: a pool wait, a dropped
+ *   connection, a cancelled statement) is tried again after the policy's wait (100, 200, 400 ms),
+ *   only when that wait plus a full attempt still fit in the time left, so no retry runs past the
+ *   caller's deadline; without one, the attempts are bounded by the policy alone;
+ * - a failure at `COMMIT` is retried only when `repeatSafe`, because the first attempt may have
+ *   been applied;
+ * - when nothing more is tried the last failure answers with the policy's final code.
+ *
+ * Each failed attempt logs `retry.attempt-failed` with its code and count, never a value.
+ */
+export async function inRetriedDeadlineTransaction<T>(
+  pool: PgPoolLike,
+  options: PgRetryOptions,
+  work: (tx: PgTx) => Promise<T>,
+): Promise<Result<T>> {
+  const { policy } = options;
+  const sleep = options.sleep ?? realSleep;
+  const overall =
+    options.deadline ??
+    Deadline.after(
+      policy.attemptTimeoutMs * (policy.retries + 1) +
+        policy.backoffMs.reduce((sum, wait) => sum + wait, 0),
+    );
+  let last: Result<T> | undefined;
+  for (let index = 0; index <= policy.retries; index += 1) {
+    if (index > 0) {
+      const wait = policy.backoffMs[index - 1] ?? 0;
+      if (wait + policy.attemptTimeoutMs > overall.msLeft()) break;
+      await sleep(wait);
+    }
+    if (overall.expired()) break;
+    const attempt = await attemptTransaction(
+      pool,
+      { ...options, deadline: overall.cappedTo(policy.attemptTimeoutMs) },
+      work,
+    );
+    if (attempt.result.ok) return attempt.result;
+    last = attempt.result;
+    log("retry.attempt-failed", {
+      step: policy.name,
+      code: attempt.result.error.code,
+      count: index + 1,
+    });
+    if (!policy.retryOn.includes(attempt.result.error.code)) return attempt.result;
+    if (attempt.commitUnknown && !options.repeatSafe) return attempt.result;
+  }
+  const reason = last && !last.ok ? last.error.reason : "the deadline left no time for an attempt";
+  return failWith(policy.finalCode ?? policy.timeoutCode, reason);
+}
+
+async function attemptTransaction<T>(
+  pool: PgPoolLike,
+  options: PgCallOptions,
+  work: (tx: PgTx) => Promise<T>,
+): Promise<Attempted<T>> {
+  let committing = false;
+  const result = await transactionOnce(pool, options, work, () => {
+    committing = true;
+  });
+  return { result, commitUnknown: !result.ok && committing };
+}
+
+async function transactionOnce<T>(
+  pool: PgPoolLike,
+  options: PgCallOptions,
+  work: (tx: PgTx) => Promise<T>,
+  onCommit: () => void,
+): Promise<Result<T>> {
   const deadline =
     options.deadline ?? Deadline.after(options.defaultLimitMs ?? DEFAULT_CALL_LIMIT_MS);
   if (deadline.expired()) return failWith("STORE_UNAVAILABLE", "the deadline has passed");
@@ -186,6 +291,7 @@ export async function inDeadlineTransaction<T>(
       await client.query("ROLLBACK");
       return failWith("STORE_UNAVAILABLE", "the deadline passed before commit");
     }
+    onCommit();
     await client.query("COMMIT");
     return ok(value);
   } catch (error) {

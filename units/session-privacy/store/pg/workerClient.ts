@@ -53,7 +53,8 @@ export function pgExpiredRowRemover(
   return Object.freeze({
     schema: s,
     removeExpired: (call?: StoreCall) =>
-      sessionTransaction(pool.pool, call, async (tx) => {
+      // "once": a repeat after a lost COMMIT answer would report 0 rows removed (the gauge).
+      sessionTransaction(pool.pool, call, "once", async (tx) => {
         const rows = await tx.query<{ removed: number }>(`SELECT ${s}.remove_expired() AS removed`);
         return Number(rows[0]?.removed ?? 0);
       }),

@@ -78,6 +78,16 @@ export class Deadline {
   }
 
   /**
+   * The deadline `ms` from now, never later than this one: the cap of one attempt, the smaller of
+   * its policy's limit and the time left (session-privacy NFR3.2; code-generation review-01 R-03).
+   */
+  cappedTo(ms: number): Deadline {
+    if (!Number.isFinite(ms) || ms < 0) throw new RangeError("cappedTo() takes a duration from 0");
+    const now = this.clock.now();
+    return new Deadline(now, Math.min(this.endsAt, now + ms), this.clock, this.sleep);
+  }
+
+  /**
    * `policy` capped by this deadline: each attempt gets the smaller of its limit and the time left,
    * and all attempts end by the deadline. Used with `run`, which also makes no retry that would not
    * fit; a caller that uses the contracts `withRetry` gets the per-attempt cap and the total limit.

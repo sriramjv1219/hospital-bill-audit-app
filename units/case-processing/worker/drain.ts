@@ -1,6 +1,7 @@
 // The drain (NFR3.5; reliability-design section 5; infrastructure-specification "Worker host
 // settings" and review R-06; code-generation Step 37). On the host's stop signal (`SIGTERM`):
-//   1. stop claiming processing jobs and stop starting scheduled runs;
+//   1. stop claiming processing jobs and stop starting scheduled runs; a scheduled run in progress
+//      gets its stop signal, so it starts no new work (session-privacy NFR3.13);
 //   2. keep renewing leases and scheduled-run locks, keep the heartbeat, the gauges and the lease
 //      check, so a deploy raises neither the "no worker" nor the "worker missing" alert;
 //   3. wait for running jobs, release tasks and scheduled runs to end, for at most the drain time

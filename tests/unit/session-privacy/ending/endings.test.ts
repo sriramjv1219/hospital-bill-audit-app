@@ -46,6 +46,24 @@ const hanging =
       },
     });
 
+/**
+ * A store whose `readSession` takes 5 s of the fake clock once `from()` is reached, as a store that
+ * slows down near the answer time (review-01 R-05).
+ */
+const slowReadsFrom =
+  (from: () => number) =>
+  (store: InMemorySessionStore): SessionStore =>
+    new Proxy(store, {
+      get(target, key, receiver) {
+        const real = Reflect.get(target, key, receiver) as unknown;
+        if (key !== "readSession" || typeof real !== "function") return real;
+        return async (...args: unknown[]) => {
+          if (Date.now() >= from()) await new Promise((resolve) => setTimeout(resolve, 5_000));
+          return (real as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+
 describe("the end requests", () => {
   it("Discard cancels the job first, then every owner, then the own entries", async () => {
     h = harness();
@@ -181,6 +199,75 @@ describe("the end requests", () => {
     const answer = await settle(h, h.unit.service.discardEverything(sessionId));
     expect(answer.ok && answer.value.deletionConfirmed).toBe(true);
     expect(h.alerts()).toEqual([]);
+  });
+
+  it("R-04: a record attempt counted between the read and the override closes feedback-insights at once", async () => {
+    const held: { claim?: Claim } = {};
+    h = harness({
+      wrap: (store) =>
+        new Proxy(store, {
+          get(target, key, receiver) {
+            const real = Reflect.get(target, key, receiver) as unknown;
+            if (key !== "requestDiscard" || typeof real !== "function") return real;
+            return async (...args: unknown[]) => {
+              // The sweep's runner counts its record attempt after the request read the row.
+              if (held.claim) {
+                const counted = await target.countRecordAttempt(held.claim, {
+                  now: Date.now(),
+                  renewUntil: Date.now() + 120_000,
+                  maxAttempts: 4,
+                });
+                expect(counted).toEqual({ ok: true, value: { attempts: 1 } });
+              }
+              return (real as (...a: unknown[]) => unknown).apply(target, args);
+            };
+          },
+        }),
+    });
+    const sessionId = await h.ready();
+    await h.unit.service.recordStorageConsent({ sessionId, keep: true });
+    held.claim = await holdClaim(sessionId, "finished");
+    const answer = await settle(h, h.unit.service.discardEverything(sessionId));
+    expect(answer.ok).toBe(true);
+    // feedback-insights was asked to close at once, and its confirmation was appended.
+    expect(h.stubs.owners["feedback-insights"].calls).toBe(1);
+    const ending = (await view(sessionId))?.session.ending;
+    expect(ending?.reason).toBe("discarded");
+    expect(ending?.ownersConfirmed).toContain("feedback-insights");
+    // The request made no other attempt: the claim is another runner's.
+    expect(h.stubs.cancel.calls).toBe(0);
+  });
+
+  it("R-04: without a counted attempt the override asks feedback-insights nothing", async () => {
+    h = harness();
+    const sessionId = await h.ready();
+    await h.unit.service.recordStorageConsent({ sessionId, keep: true });
+    await holdClaim(sessionId, "finished");
+    await settle(h, h.unit.service.discardEverything(sessionId));
+    expect(h.stubs.owners["feedback-insights"].calls).toBe(0);
+  });
+
+  it("R-05: with the claim, a slow last read still answers deleted false within the 10 s deadline", async () => {
+    let startedAt = Number.POSITIVE_INFINITY;
+    h = harness({ wrap: slowReadsFrom(() => startedAt + 9_000) });
+    const sessionId = await h.ready();
+    h.stubs.owners["findings-report"].behaviour = "hang";
+    startedAt = Date.now();
+    const answer = await settle(h, h.unit.service.discardEverything(sessionId));
+    expect(answer.ok && answer.value.deletionConfirmed).toBe(false);
+    expect(Date.now() - startedAt).toBeLessThanOrEqual(10_000);
+    expect(h.alerts()).toContain("alert.session-privacy.deletion-pending");
+  });
+
+  it("R-05: waiting for another runner, a slow read still answers deleted false within 10 s", async () => {
+    let startedAt = Number.POSITIVE_INFINITY;
+    h = harness({ wrap: slowReadsFrom(() => startedAt + 9_000) });
+    const sessionId = await h.ready();
+    await holdClaim(sessionId, "finished");
+    startedAt = Date.now();
+    const answer = await settle(h, h.unit.service.endSession({ sessionId, reason: "finished" }));
+    expect(answer.ok && answer.value.deletionConfirmed).toBe(false);
+    expect(Date.now() - startedAt).toBeLessThanOrEqual(10_000);
   });
 
   it("R-16: a family request claims a backing-off session nobody holds", async () => {

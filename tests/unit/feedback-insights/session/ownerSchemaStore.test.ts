@@ -151,8 +151,10 @@ describe("the closed check before the record write (security-design section 7)",
     const insert = t.sessions.token.insertIfAbsentIfOpen.bind(t.sessions.token);
     jest.spyOn(t.sessions.token, "insertIfAbsentIfOpen").mockImplementation(async (...args) => {
       const written = await insert(...args);
-      // markClosed races the attempt: it lands between the token and the record write.
-      await t.store.markClosed(sessionId, { now: clock.now() });
+      // markClosed races the attempt: it lands between the token and the record write. It is
+      // closed at the store's own time (Date.now, the harness clock): a fixed instant would let the
+      // 24 h marker expire once the real date passes it.
+      await t.store.markClosed(sessionId, { now: Date.now() });
       return written;
     });
     expect(code(await t.writer.storeConsentedRecord(sessionId))).toBe("STORE_FAILED");

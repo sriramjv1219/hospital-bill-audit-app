@@ -51,6 +51,8 @@ interface JobEntry {
   readonly job: ScheduledJob;
   running: boolean;
   lastStartedAt?: number;
+  /** The stop signal of the run in progress, while one runs. */
+  controller?: AbortController;
 }
 
 /** The timers the lock renewal uses; tests pass fake ones. */
@@ -126,6 +128,18 @@ export class JobRunner {
   }
 
   /**
+   * The worker is stopping (its drain, case-processing NFR3.5): fires the stop signal of every run
+   * in progress, so each starts no new work, finishes and records what is under way, and returns
+   * (session-privacy NFR3.13; code-generation review-01 R-02). Runs keep their lock renewed until
+   * they end. Starting new runs is the caller's to stop (the scheduler's driver).
+   */
+  stopRunning(): void {
+    for (const entry of this.jobs.values()) {
+      if (entry.controller && !entry.controller.signal.aborted) entry.controller.abort();
+    }
+  }
+
+  /**
    * Runs the named job now, unless its previous run is still going. With a run lock the run happens
    * only if the lock is free (an interval of 0: a run asked for by hand is always due).
    */
@@ -177,6 +191,7 @@ export class JobRunner {
     step: LogStep | undefined,
   ): Promise<Result<{ processed: number }>> {
     const controller = new AbortController();
+    entry.controller = controller;
     const lock = this.lock;
     const name = entry.job.name;
     let renewal: unknown;
@@ -202,6 +217,7 @@ export class JobRunner {
       return internal();
     } finally {
       entry.running = false;
+      delete entry.controller;
       if (renewal !== undefined) this.timers.clearInterval(renewal);
       if (lock && token !== null) {
         await lock.finish(name, token).catch((error: unknown) => {
