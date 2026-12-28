@@ -45,6 +45,12 @@ export const WORKER_DATABASE_URL_ENV = "SESSION_PRIVACY_WORKER_DATABASE_URL";
 export const MIGRATION_DATABASE_URL_ENV = "SESSION_PRIVACY_MIGRATION_DATABASE_URL";
 /** `session_privacy_check`: the configuration-check step only. */
 export const CHECK_DATABASE_URL_ENV = "SESSION_PRIVACY_CHECK_DATABASE_URL";
+/**
+ * The replicas the configuration check reads `recovery_min_apply_delay` on (`launch` only;
+ * security-design section 4): a comma-separated list of `session_privacy_check` connection strings,
+ * one per replica, read by the configuration-check step only. Empty when the server has none.
+ */
+export const CHECK_REPLICA_URLS_ENV = "SESSION_PRIVACY_CHECK_REPLICA_DATABASE_URLS";
 /** The closed-beta switch (BR9.1): `true` only in the `test` profile. */
 export const BETA_ENABLED_ENV = "SESSION_PRIVACY_BETA_ENABLED";
 /** The shared time scale (infrastructure-specification "Test time scale"). */
@@ -57,6 +63,7 @@ export const SESSION_PRIVACY_ENV_NAMES = [
   WORKER_DATABASE_URL_ENV,
   MIGRATION_DATABASE_URL_ENV,
   CHECK_DATABASE_URL_ENV,
+  CHECK_REPLICA_URLS_ENV,
   AFTER_RESPONSE_ENV,
   BETA_ENABLED_ENV,
   TIME_SCALE_ENV,
@@ -69,9 +76,24 @@ const HOLDS: Readonly<Record<ProcessKind, string>> = {
   operator: WORKER_DATABASE_URL_ENV,
 };
 const REFUSES: Readonly<Record<ProcessKind, readonly string[]>> = {
-  app: [WORKER_DATABASE_URL_ENV, MIGRATION_DATABASE_URL_ENV, CHECK_DATABASE_URL_ENV],
-  worker: [APP_DATABASE_URL_ENV, MIGRATION_DATABASE_URL_ENV, CHECK_DATABASE_URL_ENV],
-  operator: [APP_DATABASE_URL_ENV, MIGRATION_DATABASE_URL_ENV, CHECK_DATABASE_URL_ENV],
+  app: [
+    WORKER_DATABASE_URL_ENV,
+    MIGRATION_DATABASE_URL_ENV,
+    CHECK_DATABASE_URL_ENV,
+    CHECK_REPLICA_URLS_ENV,
+  ],
+  worker: [
+    APP_DATABASE_URL_ENV,
+    MIGRATION_DATABASE_URL_ENV,
+    CHECK_DATABASE_URL_ENV,
+    CHECK_REPLICA_URLS_ENV,
+  ],
+  operator: [
+    APP_DATABASE_URL_ENV,
+    MIGRATION_DATABASE_URL_ENV,
+    CHECK_DATABASE_URL_ENV,
+    CHECK_REPLICA_URLS_ENV,
+  ],
 };
 
 /** The session-privacy configuration of one process, read once at start-up. */
@@ -153,6 +175,7 @@ function readStepUrl(env: SessionPrivacyEnv, own: string, step: string): Result<
     WORKER_DATABASE_URL_ENV,
     MIGRATION_DATABASE_URL_ENV,
     CHECK_DATABASE_URL_ENV,
+    ...(own === CHECK_DATABASE_URL_ENV ? [] : [CHECK_REPLICA_URLS_ENV]),
   ].filter((name) => name !== own);
   for (const name of others) {
     if (present(env, name)) {
@@ -170,4 +193,32 @@ export function readMigrationDatabaseUrl(env: SessionPrivacyEnv): Result<string>
 /** Reads the check credential: the configuration-check step only (security-design section 4). */
 export function readCheckDatabaseUrl(env: SessionPrivacyEnv): Result<string> {
   return readStepUrl(env, CHECK_DATABASE_URL_ENV, "configuration-check");
+}
+
+/**
+ * Reads the replica connection strings of the configuration check (`launch` only): none when the
+ * variable is unset. Refuses an entry that is not a PostgreSQL URL, naming the variable only.
+ */
+export function readCheckReplicaUrls(env: SessionPrivacyEnv): Result<readonly string[]> {
+  const raw = env[CHECK_REPLICA_URLS_ENV] ?? "";
+  if (raw.trim() === "") return ok([]);
+  const urls = raw.split(",").map((part) => part.trim());
+  for (const url of urls) {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return fail(
+        "VALIDATION_FAILED",
+        `${CHECK_REPLICA_URLS_ENV} holds an entry that is not a URL`,
+      );
+    }
+    if (!["postgres:", "postgresql:"].includes(parsed.protocol)) {
+      return fail(
+        "VALIDATION_FAILED",
+        `${CHECK_REPLICA_URLS_ENV} holds an entry that is not PostgreSQL`,
+      );
+    }
+  }
+  return ok(Object.freeze(urls));
 }

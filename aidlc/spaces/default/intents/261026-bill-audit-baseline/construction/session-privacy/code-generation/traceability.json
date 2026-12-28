@@ -1,7 +1,2596 @@
 {
   "stage": "code-generation",
   "unit": "session-privacy",
-  "note": "Group 1 part (Steps 1 to 16) Group 2 part (Steps 17 to 32) and Group 3 part (Steps 33 to 42, the idle sweep, the operator commands, the two-process and late-write tests, the pooler pass and the architecture checks): the unit skeleton and import rules, the contract additions, the request deadline and boundary additions with the R-02 guard, the settings and pure model, the store port with the in-memory and PostgreSQL stores, the bootstrap, the first migration and roles, the PostgreSQL GuardedSessionStore with the owner-schema template and feedback-insights' first owner migration, the database tests and the database job step. IDs under 'partial' are started here and finished by the later steps named. Group 4 adds its part at Step 57; the last group writes the full file.",
+  "note": "Full file (Step 56, Groups 1 to 4, Steps 1 to 57). 'upstream_ids' lists every AC of this unit's stories (with the N/A ACs owned by other units), every BR of functional-design/rules.md, every NFR sub-ID of nfr-requirements, the parent NFR IDs that are N/A for this unit, and the change notes CN-SP1 to CN-SP31 entered in inception/contract-design/contract-summary.md. 'coverage' holds one final row per ID: status, the source files that cite it (target), the tests that cite it, a note where it is not fully done, and the groups that built it. N/A reasons are those of functional-design/traceability.json and nfr-requirements/traceability.json. 'groups' keeps each group's rows as written at its end; Group 4 is added here. Status values: OK built and tested; PARTIAL built, with real figures pending a test environment or scale-1 run (Build and Test); GAP a known gap carried to Build and Test; DEFERRED a hosting setting not decidable before OQ2; N/A owned by another unit or not a rule of this unit.",
+  "upstream_ids": [
+    "AC1.1.1",
+    "AC1.1.2",
+    "AC1.1.3",
+    "AC1.1.4",
+    "AC1.1.5",
+    "AC1.3.1",
+    "AC1.3.2",
+    "AC1.3.3",
+    "AC1.3.4",
+    "AC1.4.1",
+    "AC1.4.2",
+    "AC1.4.3",
+    "AC1.4.4",
+    "AC1.5.1",
+    "AC1.5.2",
+    "AC1.5.3",
+    "AC1.5.4",
+    "AC1.6.1",
+    "AC1.6.2",
+    "AC1.6.3",
+    "AC1.7.1",
+    "AC1.7.2",
+    "AC1.7.3",
+    "AC1.7.4",
+    "AC1.7.5",
+    "AC7.3.1",
+    "AC7.3.2",
+    "AC7.3.3",
+    "AC7.4.1",
+    "AC7.4.2",
+    "AC7.4.3",
+    "AC7.4.4",
+    "AC7.4.5",
+    "AC7.4.6",
+    "AC7.4.7",
+    "AC7.4.8",
+    "AC7.9.1",
+    "AC7.9.2",
+    "AC7.9.3",
+    "AC7.2.1",
+    "AC7.2.2",
+    "AC7.2.6",
+    "AC7.2.7",
+    "AC7.5.3",
+    "AC7.5.5",
+    "AC9.5.1",
+    "AC9.5.2",
+    "AC9.5.3",
+    "AC7.2.3",
+    "AC7.2.4",
+    "AC7.2.5",
+    "AC7.5.1",
+    "AC7.5.2",
+    "AC7.5.4",
+    "AC7.5.6",
+    "AC7.5.7",
+    "AC7.5.8",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR1.6",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR2.4",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR3.4",
+    "BR3.5",
+    "BR3.6",
+    "BR3.7",
+    "BR4.1",
+    "BR5.1",
+    "BR5.2",
+    "BR5.3",
+    "BR5.4",
+    "BR5.5",
+    "BR5.6",
+    "BR5.7",
+    "BR5.9",
+    "BR5.10",
+    "BR6.1",
+    "BR6.2",
+    "BR6.3",
+    "BR6.4",
+    "BR6.5",
+    "BR6.6",
+    "BR6.7",
+    "BR6.8",
+    "BR7.1",
+    "BR7.2",
+    "BR7.3",
+    "BR7.4",
+    "BR8.1",
+    "BR8.2",
+    "BR8.5",
+    "BR9.1",
+    "BR9.2",
+    "BR9.3",
+    "BR10.1",
+    "BR11.1",
+    "NFR1.1",
+    "NFR1.2",
+    "NFR1.3",
+    "NFR1.4",
+    "NFR1.5",
+    "NFR1.6",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR3.4",
+    "NFR3.5",
+    "NFR3.6",
+    "NFR3.7",
+    "NFR3.8",
+    "NFR3.9",
+    "NFR3.10",
+    "NFR3.11",
+    "NFR3.12",
+    "NFR3.13",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR7.7",
+    "NFR7.8",
+    "NFR7.9",
+    "NFR7.10",
+    "NFR8.1",
+    "NFR8.2",
+    "NFR8.3",
+    "NFR8.4",
+    "NFR8.5",
+    "NFR8.6",
+    "NFR9.1",
+    "NFR10.1",
+    "NFR13.1",
+    "NFR14.1",
+    "NFR14.2",
+    "NFR14.3",
+    "NFR14.4",
+    "NFR14.5",
+    "NFR14.6",
+    "NFR14.7",
+    "NFR18.1",
+    "NFR18.2",
+    "NFR18.3",
+    "NFR18.4",
+    "NFR18.5",
+    "NFR19.1",
+    "NFR20.1",
+    "NFR20.2",
+    "NFR21.1",
+    "NFR4",
+    "NFR5",
+    "NFR6",
+    "NFR11",
+    "NFR12",
+    "NFR15",
+    "NFR16",
+    "NFR17",
+    "CN-SP1",
+    "CN-SP2",
+    "CN-SP3",
+    "CN-SP4",
+    "CN-SP5",
+    "CN-SP6",
+    "CN-SP7",
+    "CN-SP8",
+    "CN-SP9",
+    "CN-SP10",
+    "CN-SP11",
+    "CN-SP12",
+    "CN-SP13",
+    "CN-SP14",
+    "CN-SP15",
+    "CN-SP16",
+    "CN-SP17",
+    "CN-SP18",
+    "CN-SP19",
+    "CN-SP20",
+    "CN-SP21",
+    "CN-SP22",
+    "CN-SP23",
+    "CN-SP24",
+    "CN-SP25",
+    "CN-SP26",
+    "CN-SP27",
+    "CN-SP28",
+    "CN-SP29",
+    "CN-SP30",
+    "CN-SP31"
+  ],
+  "coverage": [
+    {
+      "id": "AC1.1.1",
+      "status": "OK",
+      "target": "BR1.1, BR4.1",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "tests_via": "BR1.1, BR4.1",
+      "design": "BR1.1, BR4.1",
+      "groups": []
+    },
+    {
+      "id": "AC1.1.2",
+      "status": "N/A",
+      "target": "start-screen load time on the test phone and network is family-ui's (U8) and its NFR targets (AC3.2.3, AC3.2.4); session-privacy adds no call before the screen renders beyond startSession",
+      "groups": []
+    },
+    {
+      "id": "AC1.1.3",
+      "status": "N/A",
+      "target": "English-only screens and no language choice are family-ui's (U8) text catalogue; this unit stores no wording, only version IDs",
+      "groups": []
+    },
+    {
+      "id": "AC1.1.4",
+      "status": "OK",
+      "target": "BR4.1 (the server refuses gated requests); family-ui (U8) redirects to the start",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR4.1",
+      "design": "BR4.1 (the server refuses gated requests); family-ui (U8) redirects to the start",
+      "groups": []
+    },
+    {
+      "id": "AC1.1.5",
+      "status": "N/A",
+      "target": "the number of screens is family-ui's (U8); this unit takes consent and the declaration in two calls from screen 2 (W4, W5) and needs no extra screen outside the closed beta (open point in functional-spec Assumptions)",
+      "groups": []
+    },
+    {
+      "id": "AC1.3.1",
+      "status": "N/A",
+      "target": "the notice's content and layers are family-ui's (U8) text catalogue, approved by the founder or counsel; this unit records the version shown (BR2.1)",
+      "groups": []
+    },
+    {
+      "id": "AC1.3.2",
+      "status": "N/A",
+      "target": "opening 'More detail' within the journey is a family-ui (U8) screen behaviour",
+      "groups": []
+    },
+    {
+      "id": "AC1.3.3",
+      "status": "OK",
+      "target": "BR4.1, BR2.1",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR4.1, BR2.1",
+      "design": "BR4.1, BR2.1",
+      "groups": []
+    },
+    {
+      "id": "AC1.3.4",
+      "status": "N/A",
+      "target": "launch-checklist item: a recorded founder or counsel approval of the two texts (FR1.12, OQ6); this unit records which notice version each family saw (BR2.1) but owns no approval record",
+      "groups": []
+    },
+    {
+      "id": "AC1.4.1",
+      "status": "OK",
+      "target": "BR2.1, BR4.1",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR2.1, BR4.1",
+      "design": "BR2.1, BR4.1",
+      "groups": []
+    },
+    {
+      "id": "AC1.4.2",
+      "status": "OK",
+      "target": "BR4.1, BR2.2, BR2.4",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR4.1, BR2.2, BR2.4",
+      "design": "BR4.1, BR2.2, BR2.4",
+      "groups": []
+    },
+    {
+      "id": "AC1.4.3",
+      "status": "OK",
+      "target": "BR2.2 (the explanation and the back or leave choice are family-ui's wording)",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR2.2",
+      "design": "BR2.2 (the explanation and the back or leave choice are family-ui's wording)",
+      "groups": []
+    },
+    {
+      "id": "AC1.4.4",
+      "status": "OK",
+      "target": "BR2.2, BR2.3",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR2.2, BR2.3",
+      "design": "BR2.2, BR2.3",
+      "groups": []
+    },
+    {
+      "id": "AC1.5.1",
+      "status": "OK",
+      "target": "BR3.1 (the seven values; their phrasing under 'Whose bill is this?' is family-ui's)",
+      "tests": [
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.1",
+      "design": "BR3.1 (the seven values; their phrasing under 'Whose bill is this?' is family-ui's)",
+      "groups": []
+    },
+    {
+      "id": "AC1.5.2",
+      "status": "OK",
+      "target": "units/session-privacy/model/declarations.ts",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.1, BR4.1",
+      "design": "BR3.1, BR4.1 (the server refuses; the message, focus and announcement are family-ui's)",
+      "groups": []
+    },
+    {
+      "id": "AC1.5.3",
+      "status": "OK",
+      "target": "BR3.2",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.2",
+      "design": "BR3.2",
+      "groups": []
+    },
+    {
+      "id": "AC1.5.4",
+      "status": "OK",
+      "target": "BR3.3, BR3.4, BR3.5",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.3, BR3.4, BR3.5",
+      "design": "BR3.3, BR3.4, BR3.5",
+      "groups": []
+    },
+    {
+      "id": "AC1.6.1",
+      "status": "OK",
+      "target": "BR3.4",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.4",
+      "design": "BR3.4",
+      "groups": []
+    },
+    {
+      "id": "AC1.6.2",
+      "status": "OK",
+      "target": "BR3.4, BR4.1",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.4, BR4.1",
+      "design": "BR3.4, BR4.1",
+      "groups": []
+    },
+    {
+      "id": "AC1.6.3",
+      "status": "OK",
+      "target": "BR3.4, BR3.6",
+      "tests": [
+        "tests/unit/session-privacy/screens/startAndEnd.test.tsx",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.4, BR3.6",
+      "design": "BR3.4, BR3.6",
+      "groups": []
+    },
+    {
+      "id": "AC1.7.1",
+      "status": "OK",
+      "target": "BR3.5",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.5",
+      "design": "BR3.5",
+      "groups": []
+    },
+    {
+      "id": "AC1.7.2",
+      "status": "OK",
+      "target": "BR3.5, BR3.6",
+      "tests": [
+        "tests/unit/session-privacy/screens/startAndEnd.test.tsx",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.5, BR3.6",
+      "design": "BR3.5, BR3.6",
+      "groups": []
+    },
+    {
+      "id": "AC1.7.3",
+      "status": "OK",
+      "target": "BR3.5, BR4.1",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.5, BR4.1",
+      "design": "BR3.5, BR4.1",
+      "groups": []
+    },
+    {
+      "id": "AC1.7.4",
+      "status": "OK",
+      "target": "BR3.7 (patientDeceased through resolveSession, CN-SP1; findings-report words the report and tips)",
+      "tests": [
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.7",
+      "design": "BR3.7 (patientDeceased through resolveSession, CN-SP1; findings-report words the report and tips)",
+      "groups": []
+    },
+    {
+      "id": "AC1.7.5",
+      "status": "OK",
+      "target": "BR3.7, BR6.3",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR3.7, BR6.3",
+      "design": "BR3.7, BR6.3",
+      "groups": []
+    },
+    {
+      "id": "AC7.3.1",
+      "status": "OK",
+      "target": "BR7.1, BR6.2, BR6.4, BR6.5, BR7.4, BR6.8",
+      "tests": [
+        "tests/db/session-privacy/lateWrites.test.ts",
+        "tests/db/session-privacy/twoProcess.test.ts",
+        "tests/e2e/session-privacy/endings.spec.ts",
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/operator/operator.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "BR7.1, BR6.2, BR6.4, BR6.5, BR7.4, BR6.8",
+      "design": "BR7.1, BR6.2, BR6.4, BR6.5, BR7.4, BR6.8",
+      "groups": []
+    },
+    {
+      "id": "AC7.3.2",
+      "status": "OK",
+      "target": "BR7.1 (nothing is deleted before the confirmed request; the dialog is family-ui's)",
+      "tests": [
+        "tests/db/session-privacy/twoProcess.test.ts",
+        "tests/e2e/session-privacy/endings.spec.ts",
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts"
+      ],
+      "tests_via": "BR7.1",
+      "design": "BR7.1 (nothing is deleted before the confirmed request; the dialog is family-ui's)",
+      "groups": []
+    },
+    {
+      "id": "AC7.3.3",
+      "status": "OK",
+      "target": "BR6.2, BR6.4",
+      "tests": [
+        "tests/db/session-privacy/lateWrites.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "BR6.2, BR6.4",
+      "design": "BR6.2, BR6.4",
+      "groups": []
+    },
+    {
+      "id": "AC7.4.1",
+      "status": "OK",
+      "target": "BR5.4",
+      "tests": [
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/service/activityIdle.test.ts"
+      ],
+      "tests_via": "BR5.4",
+      "design": "BR5.4",
+      "groups": []
+    },
+    {
+      "id": "AC7.4.2",
+      "status": "OK",
+      "target": "BR5.2, BR5.1",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/model/idle.test.ts",
+        "tests/unit/session-privacy/service/activityIdle.test.ts"
+      ],
+      "tests_via": "BR5.2, BR5.1",
+      "design": "BR5.2, BR5.1",
+      "groups": []
+    },
+    {
+      "id": "AC7.4.3",
+      "status": "OK",
+      "target": "BR5.5, BR6.1, BR6.4",
+      "tests": [
+        "tests/db/session-privacy/lateWrites.test.ts",
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "BR5.5, BR6.1, BR6.4",
+      "design": "BR5.5, BR6.1, BR6.4",
+      "groups": []
+    },
+    {
+      "id": "AC7.4.4",
+      "status": "OK",
+      "target": "BR5.4",
+      "tests": [
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/service/activityIdle.test.ts"
+      ],
+      "tests_via": "BR5.4",
+      "design": "BR5.4",
+      "groups": []
+    },
+    {
+      "id": "AC7.4.5",
+      "status": "OK",
+      "target": "BR5.1, BR5.3, BR5.6",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/model/idle.test.ts",
+        "tests/unit/session-privacy/service/activityIdle.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "BR5.1, BR5.3, BR5.6",
+      "design": "BR5.1, BR5.3, BR5.6",
+      "groups": []
+    },
+    {
+      "id": "AC7.4.6",
+      "status": "OK",
+      "target": "BR5.5, BR5.7",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "BR5.5, BR5.7",
+      "design": "BR5.5, BR5.7",
+      "groups": []
+    },
+    {
+      "id": "AC7.4.7",
+      "status": "N/A",
+      "target": "the announcement, focus on 'Keep going' and the minutes-left text are family-ui's (U8); this unit answers idleSeconds and warn (BR5.4)",
+      "groups": []
+    },
+    {
+      "id": "AC7.4.8",
+      "status": "OK",
+      "target": "BR1.2, BR7.3 (the ended message and button are family-ui's)",
+      "tests": [
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "tests_via": "BR1.2, BR7.3",
+      "design": "BR1.2, BR7.3 (the ended message and button are family-ui's)",
+      "groups": []
+    },
+    {
+      "id": "AC7.9.1",
+      "status": "OK",
+      "target": "BR1.1",
+      "tests": [
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "tests_via": "BR1.1",
+      "design": "BR1.1",
+      "groups": []
+    },
+    {
+      "id": "AC7.9.2",
+      "status": "OK",
+      "target": "BR1.2",
+      "tests": [
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "tests_via": "BR1.2",
+      "design": "BR1.2",
+      "groups": []
+    },
+    {
+      "id": "AC7.9.3",
+      "status": "OK",
+      "target": "BR1.2",
+      "tests": [
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "tests_via": "BR1.2",
+      "design": "BR1.2",
+      "groups": []
+    },
+    {
+      "id": "AC7.2.1",
+      "status": "OK",
+      "target": "BR8.1",
+      "tests": [
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "tests_via": "BR8.1",
+      "design": "BR8.1",
+      "groups": []
+    },
+    {
+      "id": "AC7.2.2",
+      "status": "OK",
+      "target": "BR8.2, BR6.3, BR7.2",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "tests_via": "BR8.2, BR6.3, BR7.2",
+      "design": "BR8.2, BR6.3, BR7.2",
+      "groups": []
+    },
+    {
+      "id": "AC7.2.6",
+      "status": "OK",
+      "target": "BR8.2, BR6.3, BR7.1, BR6.1",
+      "tests": [
+        "tests/db/session-privacy/twoProcess.test.ts",
+        "tests/e2e/session-privacy/endings.spec.ts",
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/storageLookups.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts"
+      ],
+      "tests_via": "BR8.2, BR6.3, BR7.1, BR6.1",
+      "design": "BR8.2, BR6.3, BR7.1, BR6.1",
+      "groups": []
+    },
+    {
+      "id": "AC7.2.7",
+      "status": "N/A",
+      "target": "the question's wording and equal buttons are family-ui's (U8) screen; this unit only records the answer (BR8.2)",
+      "groups": []
+    },
+    {
+      "id": "AC7.5.3",
+      "status": "OK",
+      "target": "BR6.4, BR10.1 (document-intake deletes the originals when asked, and its sweep uses isLive)",
+      "tests": [
+        "tests/db/session-privacy/lateWrites.test.ts",
+        "tests/db/session-privacy/service.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/service/storageLookups.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "BR6.4, BR10.1",
+      "design": "BR6.4, BR10.1 (document-intake deletes the originals when asked, and its sweep uses isLive)",
+      "groups": []
+    },
+    {
+      "id": "AC7.5.5",
+      "status": "OK",
+      "target": "BR6.4, BR5.5, BR10.1",
+      "tests": [
+        "tests/db/session-privacy/lateWrites.test.ts",
+        "tests/db/session-privacy/service.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts",
+        "tests/unit/session-privacy/service/storageLookups.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "BR6.4, BR5.5, BR10.1",
+      "design": "BR6.4, BR5.5, BR10.1",
+      "groups": []
+    },
+    {
+      "id": "AC9.5.1",
+      "status": "OK",
+      "target": "BR9.2, BR4.1 (Q8 A blocks upload until the tester agrees or declines; open point in functional-spec Assumptions)",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "BR9.2, BR4.1",
+      "design": "BR9.2, BR4.1 (Q8 A blocks upload until the tester agrees or declines; open point in functional-spec Assumptions)",
+      "groups": []
+    },
+    {
+      "id": "AC9.5.2",
+      "status": "N/A",
+      "target": "the separate store and the blacking out of identifiers are test-set-quality's (U10) and document-intake's (U3) hand-over; this unit only answers betaConsentFor (BR9.3)",
+      "groups": []
+    },
+    {
+      "id": "AC9.5.3",
+      "status": "OK",
+      "target": "units/session-privacy/config.ts, units/session-privacy/model/gates.ts, units/session-privacy/service/betaConsent.ts, units/session-privacy/service/context.ts",
+      "tests": [
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts",
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "tests_via": "BR9.1",
+      "design": "BR9.1",
+      "groups": []
+    },
+    {
+      "id": "AC7.2.3",
+      "status": "N/A",
+      "target": "feedback-insights owns which fields the consented record keeps; session-privacy only decides whether a record is stored (BR6.3)",
+      "groups": []
+    },
+    {
+      "id": "AC7.2.4",
+      "status": "N/A",
+      "target": "feedback-insights owns removing identifiers from the consented record; session-privacy passes no patient details",
+      "groups": []
+    },
+    {
+      "id": "AC7.2.5",
+      "status": "N/A",
+      "target": "feedback-insights owns grouping consented records for quality work",
+      "groups": []
+    },
+    {
+      "id": "AC7.5.1",
+      "status": "N/A",
+      "target": "document-intake deletes each original after extraction; session-privacy's part is deletion at session end (AC7.5.3)",
+      "groups": []
+    },
+    {
+      "id": "AC7.5.2",
+      "status": "N/A",
+      "target": "document-intake deletes the original when extraction fails",
+      "groups": []
+    },
+    {
+      "id": "AC7.5.4",
+      "status": "N/A",
+      "target": "document-intake and case-processing own the marker test for originals; session-privacy holds no bill content",
+      "groups": []
+    },
+    {
+      "id": "AC7.5.6",
+      "status": "N/A",
+      "target": "document-intake deletes derived page images and decrypted copies with the original",
+      "groups": []
+    },
+    {
+      "id": "AC7.5.7",
+      "status": "N/A",
+      "target": "bill-analysis and document-intake own the bill-reading service's no-retention call",
+      "groups": []
+    },
+    {
+      "id": "AC7.5.8",
+      "status": "N/A",
+      "target": "document-intake owns removing refused files",
+      "groups": []
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "units/session-privacy/service/startSession.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "units/session-privacy/service/context.ts, units/session-privacy/service/resolveSession.ts, units/session-privacy/service/routeCounts.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/e2e/session-privacy/endings.spec.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR1.4",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/marker/marker.test.ts",
+        "tests/db/session-privacy/markerTwoProcess.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": []
+    },
+    {
+      "id": "BR1.5",
+      "status": "OK",
+      "target": "units/session-privacy/service/context.ts, units/session-privacy/store/store.ts",
+      "tests": [
+        "tests/unit/session-privacy/store/inMemoryStore.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR1.6",
+      "status": "OK",
+      "target": "units/session-privacy/store/store.ts",
+      "tests": [
+        "tests/unit/session-privacy/store/inMemoryStore.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1"
+      ]
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "units/session-privacy/model/gates.ts, units/session-privacy/service/consent.ts, units/session-privacy/service/context.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "units/session-privacy/service/consent.ts",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR2.3",
+      "status": "OK",
+      "target": "units/session-privacy/service/declaration.ts",
+      "tests": [
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/model/idle.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR2.4",
+      "status": "OK",
+      "target": "units/session-privacy/service/betaConsent.ts, units/session-privacy/service/consent.ts, units/session-privacy/service/declaration.ts, units/session-privacy/service/lockAnswers.ts",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "units/session-privacy/model/declarations.ts, units/session-privacy/service/declaration.ts",
+      "tests": [
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "contracts/server/schemas/requests.ts, migrations/session-privacy/0001_tables_roles_grants.sql, units/session-privacy/model/declarations.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR3.3",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/model/idle.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR3.4",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR3.5",
+      "status": "OK",
+      "target": "contracts/server/schemas/requests.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR3.6",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/screens/startAndEnd.test.tsx"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR3.7",
+      "status": "OK",
+      "target": "units/session-privacy/model/declarations.ts, units/session-privacy/service/declaration.ts, units/session-privacy/service/resolveSession.ts",
+      "tests": [
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR4.1",
+      "status": "OK",
+      "target": "units/session-privacy/model/gates.ts, units/session-privacy/service/context.ts, units/session-privacy/service/lockAnswers.ts, units/session-privacy/service/resolveSession.ts",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR5.1",
+      "status": "OK",
+      "target": "units/session-privacy/model/idle.ts, units/session-privacy/service/activity.ts",
+      "tests": [
+        "tests/unit/session-privacy/model/idle.test.ts",
+        "tests/unit/session-privacy/service/activityIdle.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR5.2",
+      "status": "OK",
+      "target": "contracts/server/registry/sessionKeyed.ts, units/session-privacy/model/ending.ts, units/session-privacy/service/activity.ts, units/session-privacy/service/context.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR5.3",
+      "status": "OK",
+      "target": "units/session-privacy/model/idle.ts, units/session-privacy/service/idleCheck.ts, units/session-privacy/service/idleStatus.ts, units/session-privacy/sweep/marking.ts",
+      "tests": [
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR5.4",
+      "status": "OK",
+      "target": "units/session-privacy/model/idle.ts, units/session-privacy/service/idleStatus.ts",
+      "tests": [
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/service/activityIdle.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR5.5",
+      "status": "OK",
+      "target": "units/session-privacy/model/idle.ts, units/session-privacy/service/resolveSession.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/marking.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "BR5.6",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, units/session-privacy/model/idle.ts, units/session-privacy/service/idleCheck.ts, units/session-privacy/service/idleStatus.ts, units/session-privacy/service/resolveSession.ts, units/session-privacy/sweep/housekeeping.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/model/idle.test.ts",
+        "tests/unit/session-privacy/service/activityIdle.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "BR5.7",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endingRunner.ts, units/session-privacy/model/ending.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/slots.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "BR5.9",
+      "status": "N/A",
+      "target": "not a rule of this unit: contracts BR5.9 (owners refuse late writes once deletion starts), cited as a rule this unit relies on",
+      "groups": []
+    },
+    {
+      "id": "BR5.10",
+      "status": "N/A",
+      "target": "not a rule of this unit: contracts BR5.10 (an interrupted ending resumes without repeating a step), kept by BR6.6",
+      "groups": []
+    },
+    {
+      "id": "BR6.1",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endRequests.ts, units/session-privacy/ending/endingRunner.ts, units/session-privacy/model/ending.ts",
+      "tests": [
+        "tests/unit/session-privacy/ending/endings.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR6.2",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/model/idle.test.ts",
+        "tests/unit/session-privacy/scenarios/ending.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR6.3",
+      "status": "OK",
+      "target": "units/session-privacy/model/ending.ts, units/session-privacy/store/store.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR6.4",
+      "status": "OK",
+      "target": "units/session-privacy/model/ending.ts, units/session-privacy/service/context.ts, units/session-privacy/store/store.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/slots.ts",
+      "tests": [
+        "tests/db/session-privacy/lateWrites.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "BR6.5",
+      "status": "GAP",
+      "target": "see groups",
+      "tests": [
+        "tests/db/session-privacy/lateWrites.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts"
+      ],
+      "note": "late writes proven for feedback-insights only; document-intake, bill-analysis, case-processing and findings-report have no shared-store closed marker yet, so their late-write tests are it.todo in tests/db/session-privacy/lateWrites.test.ts (Build and Test)",
+      "groups": [
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "BR6.6",
+      "status": "OK",
+      "target": "scripts/session-privacy/continue-endings.ts, units/session-privacy/ending/endingRunner.ts, units/session-privacy/model/ending.ts, units/session-privacy/store/pg/pgStore.ts, units/session-privacy/store/store.ts, units/session-privacy/sweep/idleSweep.ts",
+      "tests": [
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/operator/operator.test.ts",
+        "tests/unit/session-privacy/settings/settings.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "BR6.7",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, scripts/session-privacy/stuck-endings.ts, units/session-privacy/store/store.ts, units/session-privacy/sweep/housekeeping.ts, units/session-privacy/sweep/idleSweep.ts",
+      "tests": [
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "BR6.8",
+      "status": "OK",
+      "target": "contracts/server/log/events.ts, scripts/session-privacy/continue-endings.ts, scripts/session-privacy/operator.ts, scripts/session-privacy/stuck-endings.ts, units/session-privacy/store/store.ts",
+      "tests": [
+        "tests/unit/session-privacy/operator/operator.test.ts"
+      ],
+      "groups": [
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "BR7.1",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endRequests.ts, units/session-privacy/service/startSession.ts, units/session-privacy/store/store.ts",
+      "tests": [
+        "tests/db/session-privacy/twoProcess.test.ts",
+        "tests/e2e/session-privacy/endings.spec.ts",
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "BR7.2",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/scenarios/ending.test.ts",
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR7.3",
+      "status": "OK",
+      "target": "units/session-privacy/service/startSession.ts",
+      "tests": [
+        "tests/unit/session-privacy/ending/endings.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR7.4",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endRequests.ts",
+      "tests": [
+        "tests/e2e/session-privacy/endings.spec.ts",
+        "tests/unit/session-privacy/ending/endings.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR8.1",
+      "status": "OK",
+      "target": "units/session-privacy/model/ending.ts, units/session-privacy/service/storageConsent.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR8.2",
+      "status": "OK",
+      "target": "units/session-privacy/service/storageConsent.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR8.5",
+      "status": "N/A",
+      "target": "not a rule of this unit: document-intake BR8.5 (the beta hand-over), the caller of betaConsentFor (BR9.3)",
+      "groups": []
+    },
+    {
+      "id": "BR9.1",
+      "status": "OK",
+      "target": "units/session-privacy/config.ts, units/session-privacy/model/gates.ts, units/session-privacy/service/betaConsent.ts, units/session-privacy/service/context.ts, units/session-privacy/service/lookups.ts",
+      "tests": [
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts",
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR9.2",
+      "status": "OK",
+      "target": "units/session-privacy/model/gates.ts, units/session-privacy/service/betaConsent.ts, units/session-privacy/service/context.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR9.3",
+      "status": "OK",
+      "target": "units/session-privacy/service/lookups.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "BR10.1",
+      "status": "OK",
+      "target": "contracts/server/store/pgTransaction.ts, units/session-privacy/service/lookups.ts",
+      "tests": [
+        "tests/db/session-privacy/service.test.ts",
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "groups": [
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "BR11.1",
+      "status": "OK",
+      "target": "units/session-privacy/store/store.ts",
+      "tests": [
+        "tests/unit/contracts",
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts",
+        "tests/unit/session-privacy/telemetry/counters.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR1.1",
+      "status": "PARTIAL",
+      "target": "see groups",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts"
+      ],
+      "note": "p95 targets met at 1/10 on the local throwaway server (tests/perf); the same tests against the test environment in Build and Test",
+      "groups": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR1.2",
+      "status": "PARTIAL",
+      "target": "see groups",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts"
+      ],
+      "note": "p95 targets met at 1/10 on the local throwaway server (tests/perf); the same tests against the test environment in Build and Test",
+      "groups": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR1.3",
+      "status": "PARTIAL",
+      "target": "see groups",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts"
+      ],
+      "note": "p95 targets met at 1/10 on the local throwaway server (tests/perf); the same tests against the test environment in Build and Test",
+      "groups": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR1.4",
+      "status": "PARTIAL",
+      "target": "see groups",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts"
+      ],
+      "note": "p95 targets met at 1/10 on the local throwaway server (tests/perf); the same tests against the test environment in Build and Test",
+      "groups": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR1.5",
+      "status": "DEFERRED",
+      "target": "units/session-privacy/ending/endRequests.ts, units/session-privacy/settings.ts, units/session-privacy/store/pg/pool.ts",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts"
+      ],
+      "note": "the end-route deadline is built and tested in both R-02 modes; which mode runs is set by the hosting decision (SESSION_PRIVACY_AFTER_RESPONSE, OQ2)",
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR1.6",
+      "status": "OK",
+      "target": "units/session-privacy/settings.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/marking.ts",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "1",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts"
+      ],
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, units/session-privacy/index.ts, units/session-privacy/service/routeCounts.ts, units/session-privacy/sweep/counters.ts",
+      "tests": [
+        "tests/unit/session-privacy/routes/routes.test.ts",
+        "tests/unit/session-privacy/telemetry/counters.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR3.2",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/db/session-privacy/pgStore.test.ts",
+        "tests/unit/session-privacy/boundary/boundary.test.ts",
+        "tests/unit/session-privacy/contracts/afterResponse.test.ts",
+        "tests/unit/session-privacy/contracts/deadline.test.ts",
+        "tests/unit/session-privacy/store/pgParts.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1"
+      ]
+    },
+    {
+      "id": "NFR3.3",
+      "status": "OK",
+      "target": "scripts/session-privacy/restore-drill.ts",
+      "tests": [
+        "tests/db/session-privacy/restoreDrill.test.ts"
+      ],
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR3.4",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, units/session-privacy/model/idle.ts, units/session-privacy/settings.ts, units/session-privacy/sweep/idleSweep.ts",
+      "tests": [
+        "tests/unit/session-privacy/model/idle.test.ts",
+        "tests/unit/session-privacy/settings/settings.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "1",
+        "3"
+      ]
+    },
+    {
+      "id": "NFR3.5",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, units/session-privacy/ending/endingRunner.ts, units/session-privacy/store/store.ts, units/session-privacy/sweep/slots.ts",
+      "tests": [
+        "tests/db/session-privacy/twoProcess.test.ts",
+        "tests/perf/session-privacy/sessions.perf.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR3.6",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endingRunner.ts, units/session-privacy/settings.ts, units/session-privacy/sweep/slots.ts",
+      "tests": [
+        "tests/db/session-privacy/twoProcess.test.ts",
+        "tests/unit/session-privacy/settings/settings.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "NFR3.7",
+      "status": "PARTIAL",
+      "target": "monitoring/alerts/session-privacy.yml, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/marking.ts",
+      "tests": [
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "note": "marking with preparationStatus slowed to 3 s ends by the run budget at 1/10; the timing at scale 1 in Build and Test",
+      "groups": [
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR3.8",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endingRunner.ts",
+      "tests": [
+        "tests/db/session-privacy/processHarness.ts",
+        "tests/db/session-privacy/twoProcess.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR3.9",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, scripts/session-privacy/continue-endings.ts, scripts/session-privacy/operator.ts, scripts/session-privacy/stuck-endings.ts",
+      "tests": [
+        "tests/unit/session-privacy/operator/operator.test.ts"
+      ],
+      "groups": [
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "NFR3.10",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, units/session-privacy/ending/endRequests.ts, units/session-privacy/ending/endingRunner.ts",
+      "tests": [
+        "tests/db/session-privacy/twoProcess.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR3.11",
+      "status": "OK",
+      "target": "units/session-privacy/store/store.ts",
+      "tests": [
+        "tests/db/session-privacy/processHarness.ts"
+      ],
+      "groups": [
+        "1"
+      ]
+    },
+    {
+      "id": "NFR3.12",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/service/storageLookups.test.ts",
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": []
+    },
+    {
+      "id": "NFR3.13",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endingRunner.ts, units/session-privacy/index.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/slots.ts, units/session-privacy/sweep/workerParts.ts",
+      "tests": [
+        "tests/db/session-privacy/processHarness.ts",
+        "tests/db/session-privacy/spChild.ts",
+        "tests/db/session-privacy/twoProcess.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "3"
+      ]
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts, scripts/session-privacy/config-check.ts, units/session-privacy/store/pg/pool.ts",
+      "tests": [
+        "tests/unit/session-privacy/store/pgParts.test.ts"
+      ],
+      "groups": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts, units/session-privacy/config.ts, units/session-privacy/index.ts, units/session-privacy/service/context.ts, units/session-privacy/sweep/workerParts.ts",
+      "tests": [
+        "tests/unit/session-privacy/architecture/eslintBoundaries.test.ts"
+      ],
+      "groups": [
+        "1",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, units/session-privacy/sweep/counters.ts, units/session-privacy/sweep/housekeeping.ts",
+      "tests": [
+        "tests/unit/session-privacy/alerts/alerts.test.ts",
+        "tests/unit/session-privacy/telemetry/counters.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "units/session-privacy/boundary.ts",
+      "tests": [
+        "tests/unit/session-privacy/routes/routes.test.ts"
+      ],
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/routes/routes.test.ts",
+        "tests/unit/session-privacy/release-gate/postDeploy.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "units/session-privacy/index.ts, units/session-privacy/service/routeCounts.ts",
+      "tests": [
+        "tests/unit/session-privacy/routes/routes.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "NFR7.8",
+      "status": "GAP",
+      "target": "see groups",
+      "tests": [
+        "tests/db/session-privacy/lateWrites.test.ts",
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/routes/routes.test.ts"
+      ],
+      "note": "as BR6.5",
+      "groups": [
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR7.9",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/document-intake/uploads/check.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR7.10",
+      "status": "OK",
+      "target": "contracts/server/log/events.ts, scripts/session-privacy/continue-endings.ts, scripts/session-privacy/operator.ts, scripts/session-privacy/stuck-endings.ts, units/session-privacy/config.ts, units/session-privacy/sweep/workerParts.ts",
+      "tests": [
+        "tests/db/session-privacy/markerTwoProcess.test.ts",
+        "tests/unit/session-privacy/architecture/eslintBoundaries.test.ts",
+        "tests/unit/session-privacy/marker/marker.test.ts",
+        "tests/unit/session-privacy/operator/operator.test.ts"
+      ],
+      "groups": [
+        "1",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR8.1",
+      "status": "OK",
+      "target": "migrations/session-privacy/0001_tables_roles_grants.sql",
+      "tests": [
+        "tests/db/session-privacy/migrations.test.ts",
+        "tests/db/session-privacy/roles.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1"
+      ]
+    },
+    {
+      "id": "NFR8.2",
+      "status": "OK",
+      "target": "scripts/session-privacy/config-check.ts",
+      "tests": [
+        "tests/db/session-privacy/markerTwoProcess.test.ts",
+        "tests/unit/session-privacy/marker/marker.test.ts"
+      ],
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR8.3",
+      "status": "OK",
+      "target": "scripts/session-privacy/config-check.ts, units/session-privacy/sweep/housekeeping.ts",
+      "tests": [
+        "tests/db/session-privacy/serverLog.test.ts"
+      ],
+      "groups": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR8.4",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, units/session-privacy/ending/endingRunner.ts",
+      "tests": [
+        "tests/db/session-privacy/migrations.test.ts",
+        "tests/db/session-privacy/roles.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "NFR8.5",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/scenarios/ending.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR8.6",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endingRunner.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/config/config.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1"
+      ]
+    },
+    {
+      "id": "NFR10.1",
+      "status": "OK",
+      "target": "scripts/session-privacy/operator.ts, scripts/session-privacy/stuck-endings.ts",
+      "tests": [
+        "tests/unit/session-privacy/operator/operator.test.ts"
+      ],
+      "groups": [
+        "3"
+      ]
+    },
+    {
+      "id": "NFR13.1",
+      "status": "OK",
+      "target": "units/session-privacy/service/context.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "2"
+      ]
+    },
+    {
+      "id": "NFR14.1",
+      "status": "PARTIAL",
+      "target": "see groups",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts"
+      ],
+      "note": "p95 targets met at 1/10 on the local throwaway server (tests/perf); the same tests against the test environment in Build and Test",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR14.2",
+      "status": "PARTIAL",
+      "target": "see groups",
+      "tests": [
+        "tests/db/session-privacy/pgStore.test.ts",
+        "tests/perf/session-privacy/sessions.perf.test.ts",
+        "tests/unit/session-privacy/store/pgParts.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "note": "p95 targets met at 1/10 on the local throwaway server (tests/perf); the same tests against the test environment in Build and Test",
+      "groups": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR14.3",
+      "status": "OK",
+      "target": "units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/slots.ts",
+      "tests": [
+        "tests/perf/session-privacy/sessions.perf.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR14.4",
+      "status": "OK",
+      "target": "units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/slots.ts",
+      "tests": [
+        "tests/db/session-privacy/processHarness.ts",
+        "tests/db/session-privacy/twoProcess.test.ts",
+        "tests/perf/session-privacy/sessions.perf.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "groups": [
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR14.5",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/db/session-privacy/sizes.test.ts"
+      ],
+      "groups": [
+        "1"
+      ]
+    },
+    {
+      "id": "NFR14.6",
+      "status": "PARTIAL",
+      "target": "see groups",
+      "tests": [
+        "tests/db/session-privacy/service.test.ts"
+      ],
+      "note": "two tabs writing at the same moment pass; a back-to-back hot loop from two tabs exhausts the 3 tries (Group 2)",
+      "groups": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "id": "NFR14.7",
+      "status": "OK",
+      "target": ".github/workflows/checks.yml, scripts/session-privacy/config-check.ts, scripts/session-privacy/test-pooler.mjs",
+      "tests": [
+        "tests/db/session-privacy/statementGuard.test.ts",
+        "tests/db/session-privacy/statementGuard.ts",
+        "tests/perf/session-privacy/sessions.perf.test.ts",
+        "tests/unit/session-privacy/architecture/eslintBoundaries.test.ts"
+      ],
+      "groups": [
+        "1",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR18.1",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, scripts/session-privacy/check-alerts.ts, units/session-privacy/service/routeCounts.ts, units/session-privacy/sweep/counters.ts",
+      "tests": [
+        "tests/unit/session-privacy/telemetry/counters.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "NFR18.2",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/alerts/alerts.test.ts"
+      ],
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR18.3",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml",
+      "tests": [
+        "tests/unit/session-privacy/alerts/alerts.test.ts"
+      ],
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR18.4",
+      "status": "OK",
+      "target": "monitoring/alerts/session-privacy.yml, scripts/session-privacy/check-alerts.ts, units/session-privacy/sweep/counters.ts",
+      "tests": [
+        "tests/unit/session-privacy/telemetry/counters.test.ts"
+      ],
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR18.5",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/release-gate/postDeploy.test.ts",
+        "tests/unit/session-privacy/release-gate/releaseGate.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR19.1",
+      "status": "OK",
+      "target": "units/session-privacy/README.md",
+      "tests": [],
+      "note": "no third party is called; checked by the hosting decision (one PostgreSQL provider on data-processing terms), not by a test",
+      "groups": []
+    },
+    {
+      "id": "NFR20.1",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "npx jest tests/unit/session-privacy --coverage (unit-only floor 80%)"
+      ],
+      "tests_via": "named",
+      "groups": []
+    },
+    {
+      "id": "NFR20.2",
+      "status": "OK",
+      "target": "units/session-privacy/settings.ts",
+      "tests": [
+        "tests/db/session-privacy/markerTwoProcess.test.ts",
+        "tests/unit/session-privacy/marker/marker.test.ts"
+      ],
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "NFR21.1",
+      "status": "OK",
+      "target": "units/session-privacy/config.ts",
+      "tests": [
+        "tests/unit/session-privacy/architecture/eslintBoundaries.test.ts"
+      ],
+      "groups": [
+        "1",
+        "3"
+      ]
+    },
+    {
+      "id": "NFR4",
+      "status": "N/A",
+      "target": "This unit reads no bill and makes no finding; reading and check accuracy belong to bill-analysis (U4) and are measured on the Labelled Test Set",
+      "groups": []
+    },
+    {
+      "id": "NFR5",
+      "status": "N/A",
+      "target": "This unit writes no finding; source page, rule ID and reference-data version are carried by bill-analysis and findings-report",
+      "groups": []
+    },
+    {
+      "id": "NFR6",
+      "status": "N/A",
+      "target": "This unit produces no findings or report, so there is nothing to reproduce; the rule version per session is pinned by case-processing (its NFR6.1)",
+      "groups": []
+    },
+    {
+      "id": "NFR11",
+      "status": "N/A",
+      "target": "This unit runs on the server and has no screens or scripts in the browser; the keep-alive and status calls are sent by family-ui (U8), and their small answers are covered by NFR1.2 and NFR1.3",
+      "groups": []
+    },
+    {
+      "id": "NFR12",
+      "status": "N/A",
+      "target": "This unit has no screens; the accessibility of the start, warning and ended screens belongs to family-ui (U8)",
+      "groups": []
+    },
+    {
+      "id": "NFR15",
+      "status": "N/A",
+      "target": "This unit changes no rule in the rule library; rule changes and approvals belong to rules-access (U9)",
+      "groups": []
+    },
+    {
+      "id": "NFR16",
+      "status": "N/A",
+      "target": "This unit uses no prompt or model; reader and model changes are measured by bill-analysis and accuracy-runner",
+      "groups": []
+    },
+    {
+      "id": "NFR17",
+      "status": "N/A",
+      "target": "This unit writes no report, letter or finding text; it records only text version IDs, and the notice, consent and declaration wording lives in the text catalogue, approved by the founder or counsel (FR1.12)",
+      "groups": []
+    },
+    {
+      "id": "CN-SP1",
+      "status": "PARTIAL",
+      "target": "contracts/server/routes/boundary.ts, units/session-privacy/service/resolveSession.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "note": "report route passes patientDeceased; the letter route is still notBuilt (family-ui, U8)",
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP2",
+      "status": "OK",
+      "target": "contracts/server/routes/boundary.ts, units/session-privacy/model/gates.ts, units/session-privacy/service/context.ts, units/session-privacy/service/resolveSession.ts",
+      "tests": [
+        "tests/unit/session-privacy/boundary/boundary.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP3",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts, contracts/server/schemas/requests.ts, units/session-privacy/model/declarations.ts, units/session-privacy/service/declaration.ts, units/session-privacy/store/store.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/screens/startAndEnd.test.tsx",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP4",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts, contracts/server/schemas/requests.ts, units/session-privacy/index.ts, units/session-privacy/service/consent.ts, units/session-privacy/service/context.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/screens/startAndEnd.test.tsx"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP5",
+      "status": "OK",
+      "target": "contracts/server/errors/registry.ts, units/session-privacy/service/consent.ts, units/session-privacy/service/declaration.ts",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/screens/startAndEnd.test.tsx"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP6",
+      "status": "OK",
+      "target": "contracts/server/routes/boundary.ts, contracts/server/schemas/operations.ts, units/session-privacy/model/gates.ts, units/session-privacy/service/lockAnswers.ts",
+      "tests": [
+        "tests/e2e/session-privacy/gates.spec.ts",
+        "tests/unit/session-privacy/boundary/boundary.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP7",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts, contracts/server/schemas/requests.ts, units/session-privacy/index.ts, units/session-privacy/service/betaConsent.ts, units/session-privacy/service/context.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/service/answers.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP8",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts, units/session-privacy/service/storageConsent.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/storageLookups.test.ts"
+      ],
+      "groups": [
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP9",
+      "status": "OK",
+      "target": "units/session-privacy/service/activity.ts, units/session-privacy/service/idleStatus.ts",
+      "tests": [
+        "tests/unit/session-privacy/service/activityIdle.test.ts"
+      ],
+      "groups": [
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP10",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts, units/session-privacy/model/idle.ts, units/session-privacy/service/idleStatus.ts, units/session-privacy/settings.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/service/activityIdle.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP11",
+      "status": "OK",
+      "target": "contracts/server/schemas/operations.ts, contracts/server/schemas/requests.ts, units/session-privacy/ending/endRequests.ts, units/session-privacy/service/startSession.ts, units/session-privacy/settings.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/routes/routes.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP12",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endRequests.ts, units/session-privacy/ending/endingRunner.ts, units/session-privacy/model/ending.ts",
+      "tests": [
+        "tests/e2e/session-privacy/endings.spec.ts",
+        "tests/unit/session-privacy/screens/startAndEnd.test.tsx"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP13",
+      "status": "OK",
+      "target": "contracts/server/log/events.ts, contracts/server/log/logger.ts",
+      "tests": [
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP14",
+      "status": "OK",
+      "target": "units/session-privacy/service/idleCheck.ts, units/session-privacy/service/resolveSession.ts",
+      "tests": [
+        "tests/db/session-privacy/service.test.ts",
+        "tests/unit/session-privacy/scenarios/service.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "groups": [
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP15",
+      "status": "OK",
+      "target": "contracts/server/routes/boundary.ts, contracts/server/schemas/operations.ts, units/session-privacy/ending/endRequests.ts, units/session-privacy/service/resolveSession.ts",
+      "tests": [
+        "tests/unit/session-privacy/boundary/boundary.test.ts",
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+        "tests/unit/session-privacy/routes/routes.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP16",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/case-processing/worker/startup.test.ts",
+        "tests/unit/contracts/standins/caseProcessing.test.ts",
+        "tests/unit/contracts/standins/container.test.ts",
+        "tests/unit/session-privacy/model/declarations.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/model/idle.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "1",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP17",
+      "status": "OK",
+      "target": "contracts/server/store/ownerSchemaTemplate.ts, contracts/server/store/pgGuardedSessionStore.ts, infra/session-privacy/bootstrap.sql, migrations/session-feedback-insights/0001_owner_schema.sql, units/session-privacy/sweep/housekeeping.ts",
+      "tests": [
+        "tests/db/session-privacy/guardedStore.test.ts",
+        "tests/unit/session-privacy/store/pgParts.test.ts"
+      ],
+      "groups": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP18",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/document-intake/uploads/check.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP19",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/ending/endings.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP20",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/store/storeContract.ts",
+        "tests/unit/session-privacy/telemetry/counters.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP21",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/scenarios/ending.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP22",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/contracts/model/registries.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP23",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/contracts/deadline.test.ts",
+        "tests/unit/session-privacy/contracts/afterResponse.test.ts",
+        "tests/unit/session-privacy/contracts/contractAdditions.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP24",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/db/session-privacy/pgStore.test.ts",
+        "tests/db/session-privacy/statementGuard.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP25",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP26",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/store/storeContract.ts",
+        "tests/unit/session-privacy/telemetry/counters.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP27",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/store/storeContract.ts",
+        "tests/unit/session-privacy/telemetry/counters.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP28",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/contracts/openapi/openapi.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP29",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/db/session-privacy/guardedStore.test.ts",
+        "tests/db/session-privacy/lateWrites.test.ts"
+      ],
+      "tests_via": "named",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP30",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/session-privacy/config-check/configCheck.test.ts",
+        "tests/unit/session-privacy/config/config.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "4"
+      ]
+    },
+    {
+      "id": "CN-SP31",
+      "status": "OK",
+      "target": "see groups",
+      "tests": [
+        "tests/unit/contracts/model/registries.test.ts",
+        "tests/unit/session-privacy/contracts/c7Behaviour.test.ts"
+      ],
+      "tests_via": "the tests of the steps that built it",
+      "groups": [
+        "4"
+      ]
+    }
+  ],
+  "known_gaps": {
+    "BR6.5": "late writes proven for feedback-insights only; document-intake, bill-analysis, case-processing and findings-report have no shared-store closed marker yet, so their late-write tests are it.todo in tests/db/session-privacy/lateWrites.test.ts (Build and Test)",
+    "NFR7.8": "as BR6.5"
+  },
+  "without_test_reference": [
+    "NFR19.1"
+  ],
   "groups": {
     "1": {
       "steps": "1 to 16",
@@ -890,6 +3479,264 @@
         "S16",
         "S25"
       ]
+    },
+    "4": {
+      "steps": "43 to 57",
+      "ids": [
+        "BR6.7",
+        "BR10.1",
+        "BR11.1",
+        "CN-SP1",
+        "CN-SP2",
+        "CN-SP3",
+        "CN-SP4",
+        "CN-SP5",
+        "CN-SP6",
+        "CN-SP7",
+        "CN-SP8",
+        "CN-SP9",
+        "CN-SP10",
+        "CN-SP11",
+        "CN-SP12",
+        "CN-SP13",
+        "CN-SP14",
+        "CN-SP15",
+        "CN-SP16",
+        "CN-SP17",
+        "CN-SP18",
+        "CN-SP19",
+        "CN-SP20",
+        "CN-SP21",
+        "CN-SP22",
+        "CN-SP23",
+        "CN-SP24",
+        "CN-SP25",
+        "CN-SP26",
+        "CN-SP27",
+        "CN-SP28",
+        "CN-SP29",
+        "CN-SP30",
+        "CN-SP31",
+        "NFR1.1",
+        "NFR1.2",
+        "NFR1.3",
+        "NFR1.4",
+        "NFR1.5",
+        "NFR1.6",
+        "NFR2.1",
+        "NFR3.1",
+        "NFR3.3",
+        "NFR3.5",
+        "NFR7.1",
+        "NFR7.2",
+        "NFR7.3",
+        "NFR7.10",
+        "NFR8.2",
+        "NFR8.3",
+        "NFR14.1",
+        "NFR14.2",
+        "NFR14.3",
+        "NFR14.4",
+        "NFR14.7",
+        "NFR18.1",
+        "NFR18.2",
+        "NFR18.3",
+        "NFR18.4",
+        "NFR18.5",
+        "NFR20.2",
+        "Q3 A",
+        "R-01",
+        "R-04",
+        "R-05",
+        "R-06",
+        "R-08",
+        "R-09",
+        "R-10",
+        "R-11"
+      ],
+      "partial": {
+        "NFR3.7": "marking with preparationStatus slowed to 3 s ends by the run budget at 1/10; the timing at scale 1 in Build and Test",
+        "NFR1.1": "p95 targets met at 1/10 on the local throwaway server (tests/perf); the same tests against the test environment in Build and Test",
+        "BR6.5": "unchanged from Group 3: four owners have no shared-store closed marker (it.todo)",
+        "NFR7.8": "as BR6.5"
+      },
+      "scenarios": [],
+      "by_step": {
+        "43": [
+          "NFR3.1",
+          "NFR7.3",
+          "NFR18.1",
+          "NFR18.4",
+          "R-10",
+          "CN-SP13",
+          "CN-SP26",
+          "CN-SP27",
+          "BR6.7",
+          "BR11.1"
+        ],
+        "44": [
+          "NFR18.1",
+          "R-04"
+        ],
+        "45": [
+          "NFR18.2",
+          "NFR18.3",
+          "BR6.7",
+          "CN-SP13"
+        ],
+        "46": [
+          "NFR18.2",
+          "NFR18.3"
+        ],
+        "47": [
+          "NFR7.1",
+          "NFR8.2",
+          "NFR8.3",
+          "NFR14.7",
+          "R-01",
+          "R-08",
+          "R-11",
+          "CN-SP17",
+          "CN-SP30"
+        ],
+        "48": [
+          "NFR8.3",
+          "NFR7.2"
+        ],
+        "49": [
+          "R-05",
+          "R-06",
+          "NFR14.3"
+        ],
+        "50": [
+          "R-06",
+          "R-09",
+          "NFR18.5"
+        ],
+        "51": [
+          "R-05",
+          "R-06",
+          "R-09"
+        ],
+        "52": [
+          "NFR1.1",
+          "NFR1.2",
+          "NFR1.3",
+          "NFR1.4",
+          "NFR1.5",
+          "NFR1.6",
+          "NFR2.1",
+          "NFR14.1",
+          "NFR14.2",
+          "NFR14.3",
+          "NFR14.4",
+          "NFR14.7",
+          "NFR3.5"
+        ],
+        "53": [
+          "NFR8.2",
+          "NFR7.10",
+          "NFR20.2"
+        ],
+        "54": [
+          "NFR3.3",
+          "R-11"
+        ],
+        "55": [
+          "Q3 A",
+          "CN-SP31",
+          "BR10.1"
+        ],
+        "56": [
+          "CN-SP1",
+          "CN-SP2",
+          "CN-SP3",
+          "CN-SP4",
+          "CN-SP5",
+          "CN-SP6",
+          "CN-SP7",
+          "CN-SP8",
+          "CN-SP9",
+          "CN-SP10",
+          "CN-SP11",
+          "CN-SP12",
+          "CN-SP13",
+          "CN-SP14",
+          "CN-SP15",
+          "CN-SP16",
+          "CN-SP17",
+          "CN-SP18",
+          "CN-SP19",
+          "CN-SP20",
+          "CN-SP21",
+          "CN-SP22",
+          "CN-SP23",
+          "CN-SP24",
+          "CN-SP25",
+          "CN-SP26",
+          "CN-SP27",
+          "CN-SP28",
+          "CN-SP29",
+          "CN-SP30",
+          "CN-SP31"
+        ],
+        "57": []
+      },
+      "tests_by_step": {
+        "43": [
+          "tests/unit/session-privacy/telemetry/counters.test.ts",
+          "tests/unit/session-privacy/store/storeContract.ts"
+        ],
+        "44": [
+          "tests/unit/session-privacy/telemetry/counters.test.ts",
+          "tests/unit/session-privacy/telemetry/boundaryCounts.test.ts"
+        ],
+        "45": [
+          "tests/unit/session-privacy/alerts/alerts.test.ts"
+        ],
+        "46": [
+          "tests/unit/session-privacy/alerts/alerts.test.ts"
+        ],
+        "47": [
+          "tests/unit/session-privacy/config-check/configCheck.test.ts",
+          "tests/unit/session-privacy/config/config.test.ts"
+        ],
+        "48": [
+          "tests/unit/session-privacy/config-check/configCheck.test.ts",
+          "tests/db/session-privacy/configCheck.test.ts",
+          "tests/db/session-privacy/serverLog.test.ts"
+        ],
+        "49": [
+          "tests/unit/session-privacy/release-gate/deployGate.test.ts",
+          "tests/db/session-privacy/postDeploy.test.ts"
+        ],
+        "50": [
+          "tests/unit/session-privacy/release-gate/postDeploy.test.ts",
+          "tests/unit/session-privacy/release-gate/releaseGate.test.ts"
+        ],
+        "51": [
+          "tests/unit/session-privacy/release-gate/deployGate.test.ts",
+          "tests/unit/session-privacy/release-gate/postDeploy.test.ts",
+          "tests/unit/session-privacy/release-gate/releaseGate.test.ts",
+          "tests/db/session-privacy/postDeploy.test.ts"
+        ],
+        "52": [
+          "tests/perf/session-privacy/sessions.perf.test.ts"
+        ],
+        "53": [
+          "tests/unit/session-privacy/marker/marker.test.ts",
+          "tests/db/session-privacy/markerTwoProcess.test.ts"
+        ],
+        "54": [
+          "tests/db/session-privacy/restoreDrill.test.ts"
+        ],
+        "55": [
+          "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+          "tests/unit/contracts/model/registries.test.ts"
+        ],
+        "56": [],
+        "57": []
+      }
     }
   }
 }

@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "unit": "session-privacy",
+  "notice": "Alert definitions (a) to (l) of session-privacy infrastructure-design monitoring-design.md, Alerts (NFR3.1, NFR3.5, NFR3.7, NFR3.9, NFR3.10, NFR7.3, NFR8.4, NFR18.1 to NFR18.4; code-generation Step 45; Infrastructure Design R-10). Written in the JSON-compatible subset of YAML, so scripts/session-privacy/check-alerts.ts (the shared evaluator in scripts/lib/check-alerts.ts) reads it with JSON.parse. Rules (a) to (e) are conditions the logging service evaluates over the sweep's events and gauges; (f) to (l) are alerts the unit raises in code, paged as they arrive. Every rule reads event names, counts, durations and codes only, never a session ID, a beta consent ID, a declaration value or a request header. The session server's connection count is not a gauge of this unit: it is read from the server product's own view of connections (pg_stat_activity or the product's console), as the unit README says. Where alerts are sent, and the runbook entry of each, are set with hosting and at Observability Setup.",
+  "rules": [
+    {
+      "id": "a",
+      "alerts": ["alert.session-privacy.sweep-not-running"],
+      "description": "Sweep not running: no session.sweep event for 3 minutes (NFR3.4, NFR18.3). The health metric: with no sweep there is no idle end and no continued ending. First check: case-processing's worker alerts and restart log.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service (absence rule)",
+      "windowMinutes": 3,
+      "conditions": [
+        {
+          "kind": "absent",
+          "source": "session.sweep"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "alerts": ["alert.session-privacy.first-attempt-late"],
+      "description": "First attempt late: the latest session-privacy.ending gauge has durationMs (the age of the oldest ending no runner has attempted) over 120,000 ms (NFR3.5: a new ending is attempted within 2 minutes). The gauge is sent each run; a sample older than 2 minutes no longer counts. First check: the sweep's run duration and the stuck backlog.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 2,
+      "conditions": [
+        {
+          "kind": "gauge",
+          "source": "session-privacy.ending",
+          "field": "durationMs",
+          "above": 120000
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "alerts": ["alert.session-privacy.call-failures"],
+      "description": "Session call failures (slow burn): the failed calls summed over 60 minutes are over 1% of all calls, with at least 200 calls (twice the month's 0.5% budget rate; NFR3.1, NFR18.1). Read from the session-privacy.calls lines, one per finished minute, counted in the store by the route boundary's outcome hook. First check: the session server's latency and connection count.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "sum-ratio",
+          "source": "session-privacy.calls",
+          "of": "session-privacy.calls",
+          "field": "failed",
+          "ofField": "count",
+          "above": 0.01,
+          "minTotal": 200
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "alerts": ["alert.session-privacy.call-failures"],
+      "description": "Session call failures (fast burn): 10 or more failed calls in 10 minutes, at any call count (NFR3.1). The same alert as (c), for low traffic. First check: the session server's latency and connection count.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 10,
+      "conditions": [
+        {
+          "kind": "sum",
+          "source": "session-privacy.calls",
+          "field": "failed",
+          "atLeast": 10
+        }
+      ]
+    },
+    {
+      "id": "e",
+      "alerts": ["alert.session-privacy.expired-rows-failing"],
+      "description": "Expired-row removal failing: session-privacy.expired-rows has failed above 0 in 5 consecutive sweep runs, so expired owner rows outlive NFR7.3's 5 minutes (Infrastructure Design R-10). First check: which owner schema's remove_expired() fails (the worker's unit.failure codes) and the session server's health.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "logging service",
+      "windowMinutes": 2,
+      "conditions": [
+        {
+          "kind": "consecutive",
+          "source": "session-privacy.expired-rows",
+          "badWhen": {
+            "field": "failed",
+            "notIn": ["0"]
+          },
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": "f",
+      "alerts": ["alert.session-privacy.deletion-pending"],
+      "description": "An end route answered deleted false (NFR3.10). Raised by the route each time; not raised when a waiting request finds the session row gone (R-15). First check: whether owner failures or a slow store came first.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "session-privacy end routes",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.session-privacy.deletion-pending"
+        }
+      ]
+    },
+    {
+      "id": "g",
+      "alerts": ["alert.session-privacy.ending-stuck"],
+      "description": "Any session ENDING for 1 hour or more, with the count only (BR6.7, NFR3.9). Raised by each sweep run while it holds. First check: which owner is failing; fix it, then continue-endings from the worker shell within 1 day.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "session-privacy idle sweep",
+      "windowMinutes": 5,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.session-privacy.ending-stuck"
+        }
+      ]
+    },
+    {
+      "id": "h",
+      "alerts": ["alert.session-privacy.preparation-unknown"],
+      "description": "Sessions skipped by the idle marking because preparationStatus failed or timed out, with the count only (BR5.6, NFR3.7). First check: case-processing's preparationStatus errors.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "session-privacy idle sweep",
+      "windowMinutes": 5,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.session-privacy.preparation-unknown"
+        }
+      ]
+    },
+    {
+      "id": "i",
+      "alerts": ["alert.session-privacy.start-surge"],
+      "description": "More than 300 non-probe starts in the last 10 minutes, raised at most once per 10 minutes through alert_state (NFR18.4). First check: the host's request logs for a flood.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "session-privacy idle sweep",
+      "windowMinutes": 10,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.session-privacy.start-surge"
+        }
+      ]
+    },
+    {
+      "id": "j",
+      "alerts": ["alert.owner-delete-failed"],
+      "description": "An owner's sixth counted deletion attempt for one ending failed; raised once per owner per ending, in the write that adds the owner to owners_alerted (R-14; NFR3.9). First check: the failing owner named in the alert.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "session-privacy ending runner",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.owner-delete-failed"
+        }
+      ]
+    },
+    {
+      "id": "k",
+      "alerts": ["alert.job-cancel-failed"],
+      "description": "case-processing's job cancel failed for an ending; raised once per ending, when cancel_alerted goes from false to true. First check: case-processing's health and its cancel answers.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "session-privacy ending runner",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.job-cancel-failed"
+        }
+      ]
+    },
+    {
+      "id": "l",
+      "alerts": ["alert.consented-record-dropped"],
+      "description": "The fourth counted consented-record attempt failed; the record is dropped and deletion goes ahead (NFR8.4). First check: feedback-insights' record store.",
+      "severity": "page",
+      "route": "builder",
+      "raisedBy": "session-privacy ending runner",
+      "windowMinutes": 60,
+      "conditions": [
+        {
+          "kind": "event",
+          "source": "alert.consented-record-dropped"
+        }
+      ]
+    }
+  ]
+}

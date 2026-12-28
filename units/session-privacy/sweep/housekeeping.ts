@@ -11,8 +11,10 @@
 // - when the marking pass skipped sessions because `preparationStatus` failed,
 //   `alert.session-privacy.preparation-unknown` is raised with the count only (BR5.6).
 //
-// The counters and gauges (the call minutes, the start surge and `session-privacy.*`) are added to
-// this step by code-generation Step 43. No session ID is ever logged here.
+// Then the counters and gauges of Step 43 (`counters.ts`): the finished call minutes, the start
+// surge, the start-row clean-up and the `session-privacy.*` gauges, including
+// `session-privacy.expired-rows` with this run's removed and failed counts (R-10). No session ID is
+// ever logged here.
 import "@/units/session-privacy/boundary";
 import type { ErrorCode, Result } from "@/contracts/types/errors";
 import type { Deadline } from "@/contracts/server/deadline";
@@ -21,6 +23,7 @@ import { log } from "@/contracts/server/log/logger";
 import { checkOwnerSchema } from "@/contracts/server/store/ownerSchemaTemplate";
 import { storeCall, type ServiceContext } from "@/units/session-privacy/service/context";
 import type { SessionCounts, StoreCall } from "@/units/session-privacy/store/store";
+import { runCounters, type CountersOutcome } from "@/units/session-privacy/sweep/counters";
 
 /**
  * The owner schemas on the session server (CN-SP17): feedback-insights first. Each later owner's
@@ -47,6 +50,8 @@ export interface HousekeepingOutcome {
   readonly expiredFailed: number;
   /** The session counts, when they could be read (for the gauges of Step 43). */
   readonly counts?: SessionCounts;
+  /** The counters and gauges of this run (Step 43). */
+  readonly counters: CountersOutcome;
   /** The code of a store failure, if any. */
   readonly failure?: ErrorCode;
 }
@@ -100,12 +105,27 @@ export async function housekeeping(
     context.clock.now() - ENDING_STUCK_AFTER_MS,
     call,
   );
+  let counts: SessionCounts | undefined;
   if (!counted.ok) {
     log("unit.failure", { step: "session-idle-sweep", code: counted.error.code });
-    return { expiredRemoved, expiredFailed, failure: counted.error.code };
+  } else {
+    counts = counted.value;
+    if (counts.endingOverHour > 0) {
+      raiseAlert("alert.session-privacy.ending-stuck", { count: counts.endingOverHour });
+    }
   }
-  if (counted.value.endingOverHour > 0) {
-    raiseAlert("alert.session-privacy.ending-stuck", { count: counted.value.endingOverHour });
-  }
-  return { expiredRemoved, expiredFailed, counts: counted.value };
+  const counters = await runCounters(context, {
+    call,
+    ...(counts ? { counts } : {}),
+    expiredRemoved,
+    expiredFailed,
+  });
+  const failure = counted.ok ? counters.failure : counted.error.code;
+  return {
+    expiredRemoved,
+    expiredFailed,
+    ...(counts ? { counts } : {}),
+    counters,
+    ...(failure ? { failure } : {}),
+  };
 }

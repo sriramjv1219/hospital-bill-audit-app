@@ -453,14 +453,20 @@ export class InMemorySessionStore implements SessionStore {
   countSessions(endingSince: Millis, call?: StoreCall): Promise<Result<SessionCounts>> {
     return this.run("countSessions", call, () => {
       const counts = { active: 0, ending: 0, endingOverHour: 0 };
+      let oldest: Millis | undefined;
       for (const { session } of this.sessions.values()) {
-        if (session.state === "ACTIVE") counts.active += 1;
-        else {
+        if (session.state === "ACTIVE") {
+          if (!session.isProbe) counts.active += 1;
+        } else {
           counts.ending += 1;
-          if ((session.ending?.endingSince ?? Infinity) <= endingSince) counts.endingOverHour += 1;
+          const since = session.ending?.endingSince ?? Infinity;
+          if (since <= endingSince) counts.endingOverHour += 1;
+          if (session.ending && session.ending.lastAttemptAt === undefined) {
+            oldest = oldest === undefined ? since : Math.min(oldest, since);
+          }
         }
       }
-      return ok(counts);
+      return ok(oldest === undefined ? counts : { ...counts, oldestNeverAttemptedSince: oldest });
     });
   }
 
