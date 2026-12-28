@@ -20,20 +20,42 @@ stores, the bootstrap, the first migration and the roles, the shared PostgreSQL
 `GuardedSessionStore` with the owner-schema template and feedback-insights' first owner migration,
 the database tests and the database job step in CI.
 
-The service, the ending runner and the routes come in Group 2. Until then the container still wires
-the contracts stand-in `contracts/standins/sessionPrivacy.ts` as C7; `createSessionPrivacy` in
-`index.ts` composes the store and settings only.
+Group 2 (Steps 17 to 32) is built: the C7 operations (`service/`), the ending runner, the end
+requests and the owner wait (`ending/`), the facade and the container wiring, the routes, the
+skeleton screens, the cross-unit additions (case-processing `preparationStatus`, document-intake
+`checkChunk`, feedback-insights' owner-schema store and its closed-marker check) and their tests.
+The container now wires this unit as C7 (`contracts/standins/container.ts`): the in-memory session
+store in `test`, `skeleton` and `reader-test`; `launch` refuses it. The contracts stand-ins
+(`contracts/standins/sessionPrivacy.ts`, `betaConsentLookup.ts`, `sessionLiveness.ts`) stay, used
+only by their own old tests, until Group 4 deletes them (Step 55).
 
-| Part                                                                                           | Folder             |
-| ---------------------------------------------------------------------------------------------- | ------------------ |
-| Configuration: process kinds, the database URLs, beta switch, time scale, the refusals         | `config.ts`        |
-| The clock and sleep the unit runs on (server only)                                             | `boundary.ts`      |
-| Durations, waits, counts and idle limits, scaled by the test time scale                        | `settings.ts`      |
-| Pure model: gates, declarations, idle and ceiling, back-off, the ending steps                  | `model/`           |
-| Store port with its row types, the in-memory store                                             | `store/`           |
-| PostgreSQL store: the pools, the deadline transaction, the app and worker clients, the queries | `store/pg/`        |
-| The migration plan                                                                             | `store/migrate.ts` |
-| The composition point `createSessionPrivacy`                                                   | `index.ts`         |
+The idle sweep, the operator commands and the worker composition come in Group 3.
+
+### Interim without the sweep (until Step 33)
+
+`idleSweep` exists on the facade, as C7 requires, but it is registered nowhere and its run answers
+`NOT_IMPLEMENTED`. Until Step 33 registers the real sweep:
+
+- an idle session is ended at 30:00 on its next request: `resolveSession` and `POST /session` make
+  the ENDING write (no claim) and answer `SESSION_INVALID` or a new session (CN-SP14);
+- an ENDING session is continued only by a family end request (Discard, "I'm done", "Start a new
+  check"), which takes the claim when it is free or expired;
+- a session that is never requested again is not ended, and an ending left unfinished is not
+  resumed. Nothing is deployed until hosting is decided, so this interim never reaches a family.
+
+| Part                                                                                           | Folder              |
+| ---------------------------------------------------------------------------------------------- | ------------------- |
+| Configuration: process kinds, the database URLs, beta switch, time scale, the refusals         | `config.ts`         |
+| The clock and sleep the unit runs on (server only)                                             | `boundary.ts`       |
+| Durations, waits, counts and idle limits, scaled by the test time scale                        | `settings.ts`       |
+| Pure model: gates, declarations, idle and ceiling, back-off, the ending steps                  | `model/`            |
+| Store port with its row types, the in-memory store                                             | `store/`            |
+| PostgreSQL store: the pools, the deadline transaction, the app and worker clients, the queries | `store/pg/`         |
+| The migration plan                                                                             | `store/migrate.ts`  |
+| The C7 operations, the idle check, the lookups and the route counts                            | `service/`          |
+| The ending runner, the end requests and the owner wait                                         | `ending/`           |
+| The store a process uses, by profile (Q3 A)                                                    | `store/storeFor.ts` |
+| The composition point `createSessionPrivacy`                                                   | `index.ts`          |
 
 Shared contracts code added for this unit (used by other units too):
 
@@ -45,6 +67,63 @@ Shared contracts code added for this unit (used by other units too):
 | The deadline transaction wrapper for PostgreSQL (R-05, R-17)                 | `contracts/server/store/pgTransaction.ts`         |
 | The PostgreSQL `GuardedSessionStore` for owner schemas                       | `contracts/server/store/pgGuardedSessionStore.ts` |
 | The owner-schema template (roles, tables, `remove_expired()`)                | `contracts/server/store/ownerSchemaTemplate.ts`   |
+
+## The operations (C7)
+
+Each operation checks its input against its strict schema, runs through the store port with the
+request's deadline when one is given, and logs a failure by its code only. Every family write is
+one conditional write on the session's `revision`, decided again at most 3 times, then
+`STORE_UNAVAILABLE` (`writeWithRedecide`).
+
+| Operation                                                     | What it does                                                                                                                                                                                         |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `startSession`                                                | Keeps a live cookie session (no activity); an over-idle one gets the ENDING write only and a new session; `probe` is marked, not counted; `replaceExisting` ends the old one as discarded first      |
+| `resolveSession`                                              | Gates, `answersLocked`, `patientDeceased`; ENDING is `SESSION_INVALID` unless the purpose is `discard` or `finish`; at 30:00 the ENDING write, then `SESSION_INVALID`; never live on a store failure |
+| `recordConsent`, `recordDeclaration`, `recordBetaConsent`     | Version IDs checked against the catalogue's lookup (injected as `isKnownText`); `ANSWERS_LOCKED` after the lock; the beta only with the switch on                                                    |
+| `lockAnswers`                                                 | Every gate checked and `answersLockedAt` set in one write; safe to repeat                                                                                                                            |
+| `touchActivity`, `idleStatus`                                 | Activity clears the warning and the skip mark; the status records the first warning time without touching activity                                                                                   |
+| `recordStorageConsent`                                        | Only once case-processing's `progress` answers `reportReady`                                                                                                                                         |
+| `endSession`, `discardEverything`                             | The end requests below; both take an optional request deadline                                                                                                                                       |
+| `isLive`, `betaConsentFor` (for document-intake, W16 and W17) | `isLive` is always a success: `unavailable` on any doubt                                                                                                                                             |
+
+The text catalogue is never imported here (the unit's import rule): the container injects
+`isKnownTextVersion` from `text/catalogue.ts`, and the unit records only the IDs.
+
+## The end routes
+
+`DELETE /api/session` (Discard), `POST /api/session/finish` ("I'm done") and `POST /api/session`
+with `replaceExisting` ("Start a new check") run under a 10 s request deadline:
+
+1. one conditional write: the ENDING write of an ACTIVE session, taking the free claim in the same
+   write, or for a Discard on an ENDING session the BR7.1 override (reason `discarded`,
+   `discardRequestedAt`). Not committed by the deadline (7 s for "Start a new check"): 503 and
+   nothing changed. When a consented-record attempt may be in flight, feedback-insights is asked to
+   delete at once, so its closed marker refuses that attempt's write;
+2. the claim, only when it is free or expired; with it the ending runs (cancel, the consented
+   record, every owner in parallel, the own entries); without it the request waits for the holder,
+   re-reading every 500 ms and making no attempt;
+3. the answer by 9.5 s (7 s for "Start a new check"): `{ "deleted": true }` only when every owner
+   confirmed. `false` raises `alert.session-privacy.deletion-pending`. A session row found gone
+   means the ending finished: `true`, with no alert (R-15).
+
+The end routes and the five other state-changing routes share the call limit: 60 a minute per
+session. `POST /consent`, `/declaration`, `/beta-consent`, `/storage-consent` and
+`/session/keep-alive` answer `429 RATE_LIMITED` from the 61st call; Discard and "I'm done" count
+but are never refused. Every one of the nine route operations adds to `session_call_count` through
+the boundary's outcome hook, `failed` for `INTERNAL` and `STORE_UNAVAILABLE`.
+
+**The chunk route** (`PATCH /api/uploads/{fileId}`), while the answers are unlocked, runs
+document-intake's `checkChunk`, then `lockAnswers`, and only then `appendChunk`; once locked, only
+`appendChunk`. The complete and password routes need gate level `upload` (answers locked).
+
+### Attempts after the answer (R-02)
+
+An attempt that started before the answer runs to its own limit after it, and the claim is released
+in the write that records the last of them:
+
+- `available`: the unfinished run is handed to Next.js `after()`, so the host keeps it alive;
+- `unavailable`: `after()` is never called; the run is started and not awaited. If the host stops
+  the process first, the claim expires after 2 minutes and the sweep (Step 33) continues the work.
 
 ## Processes, profiles and environment
 
@@ -200,11 +279,12 @@ schema; each later move re-checks the total.
 
 ## Tests
 
-| Command                                                                                                                                                     | Runs                                                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `npx jest tests/unit/session-privacy`                                                                                                                       | The unit tests                                                     |
-| `npm run test:db:up`, then `APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy` | Migrations, roles, the PostgreSQL stores, the guarded store, sizes |
-| `npm run test:db:down`                                                                                                                                      | Removes the throwaway server                                       |
+| Command                                                                                                                                                     | Runs                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `npx jest tests/unit/session-privacy`                                                                                                                       | The unit tests                                                                                                         |
+| `npm run test:db:up`, then `APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy` | Migrations, roles, the PostgreSQL stores, the guarded store, sizes, the C7 operations and the two-tab concurrency test |
+| `npx playwright test tests/e2e/session-privacy tests/e2e/skeleton`                                                                                          | The gates, the lock and the endings end to end, phone and desktop                                                      |
+| `npm run test:db:down`                                                                                                                                      | Removes the throwaway server                                                                                           |
 
 In CI the database job runs `tests/db/session-privacy` in its own step when one of its paths
 changed (R-07), and nightly.

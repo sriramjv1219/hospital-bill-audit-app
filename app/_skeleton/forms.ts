@@ -20,18 +20,46 @@ export interface ConsentAnswers {
   readonly processingConsent: boolean;
 }
 
+/** The three adult declarations (session-privacy BR3.5, CN-SP3), one tick box each. */
+export const ADULT_DECLARATIONS = [
+  "patient-agrees",
+  "patient-cannot-decide",
+  "patient-has-passed-away",
+] as const;
+
+export type AdultDeclaration = (typeof ADULT_DECLARATIONS)[number];
+
 export interface DeclarationAnswers {
   readonly relationship: Relationship;
   readonly authorisedToShare: boolean;
   readonly patientIsMinor: boolean;
   readonly guardianDeclared: boolean;
-  readonly patientDeceased: boolean;
-  readonly adultConsentOrAuthorityDeclared: boolean;
+  /** The adult tick boxes ticked; exactly one is sent (BR3.5). */
+  readonly adultDeclaration: readonly AdultDeclaration[];
 }
 
-/** True when the user must declare the adult patient's consent or their own authority. */
-export function needsAdultConsent(d: DeclarationAnswers): boolean {
-  return d.relationship !== "self" && !d.patientIsMinor && !d.patientDeceased;
+/** True when the user must tick one adult declaration: someone else's bill, patient 18 or over. */
+export function needsAdultDeclaration(d: DeclarationAnswers): boolean {
+  return d.relationship !== "self" && !d.patientIsMinor;
+}
+
+/** The answers with `value` ticked or cleared. */
+export function withAdultDeclaration(
+  d: DeclarationAnswers,
+  value: AdultDeclaration,
+  ticked: boolean,
+): DeclarationAnswers {
+  const rest = d.adultDeclaration.filter((v) => v !== value);
+  return { ...d, adultDeclaration: ticked ? [...rest, value] : rest };
+}
+
+/** The catalogue key of an adult declaration's label; the passed-away one names the relationship. */
+export function adultDeclarationLabel(
+  value: AdultDeclaration,
+  relationship: Relationship,
+): TextKey {
+  if (value === "patient-has-passed-away") return `start.adult.passed-away.${relationship}`;
+  return `start.adult.${value}`;
 }
 
 /** What is missing from the consent answers, as catalogue keys (empty when complete). */
@@ -46,9 +74,12 @@ export function consentProblems(c: ConsentAnswers): TextKey[] {
 export function declarationProblems(d: DeclarationAnswers): TextKey[] {
   const problems: TextKey[] = [];
   if (!d.authorisedToShare) problems.push("start.need-authorised");
-  if (d.patientIsMinor && !d.guardianDeclared) problems.push("start.need-guardian");
-  if (needsAdultConsent(d) && !d.adultConsentOrAuthorityDeclared) {
-    problems.push("start.need-adult-consent");
+  if (d.patientIsMinor && d.relationship !== "self" && !d.guardianDeclared) {
+    problems.push("start.need-guardian");
+  }
+  if (needsAdultDeclaration(d)) {
+    if (d.adultDeclaration.length === 0) problems.push("start.need-adult-declaration");
+    if (d.adultDeclaration.length > 1) problems.push("start.one-adult-declaration");
   }
   return problems;
 }
@@ -56,8 +87,7 @@ export function declarationProblems(d: DeclarationAnswers): TextKey[] {
 /**
  * The `POST /api/declaration` body (CN-SP3): only the fields of the chosen path are sent.
  * `Mine` sends no age answer; a minor sends the guardian declaration; an adult sends exactly
- * one `adultDeclaration` (the passed-away tick box, else the patient-agrees tick box). The
- * three adult tick boxes come with family-ui's screens (plan Step 27).
+ * one `adultDeclaration`, the one tick box ticked (the form refuses zero or two first).
  */
 export function declarationBody(d: DeclarationAnswers): Record<string, unknown> {
   const body: Record<string, unknown> = {
@@ -68,10 +98,8 @@ export function declarationBody(d: DeclarationAnswers): Record<string, unknown> 
   body.patientIsMinor = d.patientIsMinor;
   if (d.patientIsMinor) {
     body.guardianDeclared = d.guardianDeclared;
-  } else if (d.patientDeceased) {
-    body.adultDeclaration = "patient-has-passed-away";
-  } else if (d.adultConsentOrAuthorityDeclared) {
-    body.adultDeclaration = "patient-agrees";
+  } else if (d.adultDeclaration.length === 1) {
+    body.adultDeclaration = d.adultDeclaration[0];
   }
   return body;
 }

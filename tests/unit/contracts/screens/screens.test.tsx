@@ -106,19 +106,22 @@ describe("StartScreen", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("asks for adult consent when the patient is someone else, and a guardian for a minor", async () => {
+  it("offers the three adult declarations for someone else 18 or over, and a guardian for a minor", async () => {
     fakeFetch({ "POST /api/session": { status: 201 } });
     render(<StartScreen />);
-    expect(screen.queryByTestId("start-adult-consent")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("start-adult")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(TEXT["start.relationship"]), {
       target: { value: "parent" },
     });
     expect(screen.getByTestId("start-adult-consent")).toBeInTheDocument();
+    expect(screen.getByTestId("start-adult-cannot-decide")).toBeInTheDocument();
+    expect(screen.getByLabelText(TEXT["start.adult.passed-away.parent"])).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("start-minor"));
     expect(screen.getByTestId("start-guardian")).toBeInTheDocument();
-    expect(screen.queryByTestId("start-adult-consent")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("start-adult")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("start-minor"));
     fireEvent.click(screen.getByTestId("start-deceased"));
-    expect(screen.getByLabelText(TEXT["start.patient-deceased"])).toBeChecked();
+    expect(screen.getByLabelText(TEXT["start.adult.passed-away.parent"])).toBeChecked();
   });
 
   it("records consent and declarations, then goes to the upload screen", async () => {
@@ -364,7 +367,7 @@ describe("ReportScreen", () => {
   it("discards everything with DELETE /api/session and shows that it is deleted", async () => {
     const { calls } = fakeFetch({
       "GET /api/report": { status: 200, body: REPORT },
-      "DELETE /api/session": { status: 202 },
+      "DELETE /api/session": { status: 202, body: { deleted: true } },
     });
     render(<ReportScreen />);
     await screen.findByTestId("report-content");
@@ -372,6 +375,7 @@ describe("ReportScreen", () => {
       fireEvent.click(screen.getByTestId("report-discard"));
     });
     expect(await screen.findByTestId("report-ended")).toHaveTextContent(TEXT["report.ended"]);
+    expect(screen.getByTestId("report-ended-deletion")).toHaveTextContent(TEXT["report.deleted"]);
     expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/session" });
   });
 

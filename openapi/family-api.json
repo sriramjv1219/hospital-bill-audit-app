@@ -52,6 +52,7 @@
               "FILE_DAMAGED",
               "REPLACEMENT_NOT_ONE_PAGE",
               "PASSWORD_ATTEMPTS_USED",
+              "ANSWERS_LOCKED",
               "INTERNAL"
             ]
           },
@@ -75,7 +76,7 @@
   "paths": {
     "/session": {
       "post": {
-        "summary": "Start a session (sets the cookie). Idempotent for an existing live session.",
+        "summary": "Start a session (sets the cookie). Keeps an existing live session; with `replaceExisting` (\"Start a new check\") the old session is discarded first (CN-SP11).",
         "operationId": "postSession",
         "x-skeleton": "implemented",
         "security": [],
@@ -85,7 +86,11 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "replaceExisting": {
+                    "type": "boolean"
+                  }
+                },
                 "additionalProperties": false
               }
             }
@@ -93,7 +98,23 @@
         },
         "responses": {
           "201": {
-            "description": "session started (200 when an existing live session is kept)",
+            "description": "session started (200 when an existing live session is kept); with `replaceExisting`, `previousDeleted` says whether the old session's deletion was confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "previousDeleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "previousDeleted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
             "headers": {
               "Set-Cookie": {
                 "description": "hbc_session; HttpOnly, Secure, SameSite=Lax, path /",
@@ -146,12 +167,28 @@
         }
       },
       "delete": {
-        "summary": "Discard everything (FR1.8): endSession with reason discarded; the cookie is cleared.",
+        "summary": "Discard everything (FR1.8; BR7.1): ends the session as discarded, also an over-idle or ending one; the cookie is cleared. `deleted` says whether every owner confirmed by the answer.",
         "operationId": "deleteSession",
         "x-skeleton": "implemented",
         "responses": {
           "202": {
             "description": "deletion started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
             "headers": {
               "Set-Cookie": {
                 "description": "cleared",
@@ -216,12 +253,28 @@
     },
     "/session/finish": {
       "post": {
-        "summary": "The \"I'm done\" step: endSession with reason finished; the cookie is cleared (D-CD13).",
+        "summary": "The \"I'm done\" step (D-CD13): ends the session as finished; the cookie is cleared. A repeat answers the current state. `deleted` says whether every owner confirmed by the answer.",
         "operationId": "postSessionFinish",
         "x-skeleton": "implemented",
         "responses": {
           "202": {
             "description": "session ending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
             "headers": {
               "Set-Cookie": {
                 "description": "cleared",
@@ -286,12 +339,12 @@
     },
     "/session/keep-alive": {
       "post": {
-        "summary": "The \"Keep going\" button at 25 minutes; resets the idle timer (FR2.8).",
+        "summary": "The \"Keep going\" button at 25 minutes and real interaction: resets the idle timer (FR2.8; CN-SP9).",
         "operationId": "postSessionKeepAlive",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "idle timer reset"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -315,6 +368,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -348,12 +411,38 @@
     },
     "/session/status": {
       "get": {
-        "summary": "Idle state for the warning; read-only and not activity.",
+        "summary": "Idle state for the warning (CN-SP9, CN-SP10): paused while a report is prepared; read-only and not activity.",
         "operationId": "getSessionStatus",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "responses": {
           "200": {
-            "description": "not in the skeleton"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "idleSeconds": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "warn": {
+                      "type": "boolean"
+                    },
+                    "paused": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "idleSeconds",
+                    "warn",
+                    "paused"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -400,7 +489,7 @@
     },
     "/consent": {
       "post": {
-        "summary": "Record notice shown and processing consent, or decline (FR1.2, FR1.3, FR1.11).",
+        "summary": "Record notice shown and processing consent, or decline, with the version IDs of the texts shown (FR1.2, FR1.3, FR1.11; CN-SP4). Refused once the answers are locked (CN-SP5).",
         "operationId": "postConsent",
         "x-skeleton": "implemented",
         "requestBody": {
@@ -464,8 +553,28 @@
               }
             }
           },
+          "409": {
+            "description": "ANSWERS_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -499,7 +608,7 @@
     },
     "/declaration": {
       "post": {
-        "summary": "Relationship and authority declarations (FR1.5 to FR1.7).",
+        "summary": "Relationship and authority declarations for the chosen path (FR1.5 to FR1.7; CN-SP3). Refused once the answers are locked (CN-SP5).",
         "operationId": "postDeclaration",
         "x-skeleton": "implemented",
         "requestBody": {
@@ -572,8 +681,136 @@
               }
             }
           },
+          "409": {
+            "description": "ANSWERS_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/beta-consent": {
+      "post": {
+        "summary": "The closed-beta answer, agree or decline, with the beta text's version ID (CN-SP7; BR9.2). Only while the beta switch is on; refused once the answers are locked.",
+        "operationId": "postBetaConsent",
+        "x-skeleton": "implemented",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agree": {
+                    "type": "boolean"
+                  },
+                  "betaTextVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9._-]+$"
+                  }
+                },
+                "required": [
+                  "agree",
+                  "betaTextVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "recorded"
+          },
+          "401": {
+            "description": "SESSION_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ANSWERS_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -607,9 +844,9 @@
     },
     "/storage-consent": {
       "post": {
-        "summary": "The optional storage choice after the report (FR1.4).",
+        "summary": "The optional storage choice after the report (FR1.4; CN-SP8): accepted only once the full report is ready; the latest answer counts.",
         "operationId": "postStorageConsent",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -631,7 +868,7 @@
         },
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "recorded"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -644,7 +881,7 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
             "content": {
               "application/json": {
                 "schema": {
@@ -655,6 +892,16 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {

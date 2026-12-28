@@ -421,6 +421,41 @@ export function storeContract(make: () => Promise<StoreUnderTest>): void {
       });
     });
 
+    it("counts a consented-record attempt only while no discard is asked and attempts are left", async () => {
+      const { sessionId, claim } = await ending(T0, T0 + 2 * MIN);
+      const count = (now: number) =>
+        store.countRecordAttempt(claim!, { now, renewUntil: now + 2 * MIN, maxAttempts: 2 });
+      expect(await count(T0 + S)).toEqual({ ok: true, value: { attempts: 1 } });
+      expect(await count(T0 + 2 * S)).toEqual({ ok: true, value: { attempts: 2 } });
+      expect(await count(T0 + 3 * S)).toEqual({ ok: true, value: "exhausted" });
+      let v = await view(sessionId);
+      expect(v?.session.ending).toMatchObject({
+        consentedRecordAttempts: 2,
+        consentedRecordAttemptAt: T0 + 2 * S,
+        lastAttemptAt: T0 + 2 * S,
+      });
+      expect(v?.session.claimUntil).toBe(T0 + 2 * S + 2 * MIN);
+      // A discard re-checked in the same write: no attempt is counted (W11 step 3; BR7.1).
+      const other = await ending(T0, T0 + 2 * MIN);
+      await store.requestDiscard(other.sessionId, T0 + S);
+      expect(
+        await store.countRecordAttempt(other.claim!, {
+          now: T0 + 2 * S,
+          renewUntil: T0 + 3 * MIN,
+          maxAttempts: 4,
+        }),
+      ).toEqual({ ok: true, value: "discarded" });
+      v = await view(other.sessionId);
+      expect(v?.session.ending?.consentedRecordAttempts).toBe(0);
+      // A moved claim is fenced.
+      expect(
+        await store.countRecordAttempt(
+          { sessionId, token: claim!.token + 5 },
+          { now: T0 + 4 * S, renewUntil: T0 + 3 * MIN, maxAttempts: 4 },
+        ),
+      ).toEqual({ ok: true, value: "fenced" });
+    });
+
     it("deletes the session and everything of it under the claim", async () => {
       const { sessionId, claim } = await ending(T0, T0 + 2 * MIN);
       await store.countRate(sessionId, minuteStartOf(T0));

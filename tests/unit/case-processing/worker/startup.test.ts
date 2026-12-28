@@ -158,9 +158,10 @@ describe("the composition and the registrations (W11 step 1; BR7.1, BR7.2)", () 
       expect(compositionComplete(loaded.value).ok).toBe(true);
       const jobs = await loaded.value.scheduledJobs();
       const names = jobs.ok ? jobs.value.map((j) => j.name) : [];
-      expect(names).toEqual(
-        expect.arrayContaining(["session-idle-sweep", "document-intake-sweep"]),
-      );
+      // session-privacy's idle sweep joins again with its Step 33 (Group 3); until then it is
+      // registered nowhere (session-privacy README, "Interim without the sweep").
+      expect(names).toEqual(expect.arrayContaining(["document-intake-sweep"]));
+      expect(names).not.toContain("session-idle-sweep");
       await loaded.value.close?.();
     } finally {
       process.env = { ...saved };

@@ -247,7 +247,17 @@ describe("error codes and their statuses (BR2.5)", () => {
 
   it("CHECKSUM_MISMATCH: 422 for a completion before every byte arrived", async () => {
     const cookie = await ready();
-    const fileId = await announced(cookie, syntheticFile("pdf", 500));
+    const bytes = syntheticFile("pdf", CHUNK_SIZE + 500);
+    const fileId = await announced(cookie, bytes);
+    // Completion needs the answers locked (gate level upload since session-privacy Step 26), which
+    // the first accepted chunk does; the rest of the file never arrives.
+    const first = await call(uploadFileRoute.PATCH, "PATCH", `/uploads/${fileId}`, {
+      cookie,
+      params: { fileId },
+      bytes: bytes.subarray(0, CHUNK_SIZE),
+      headers: { "Upload-Offset": "0" },
+    });
+    expect(first.status).toBe(204);
     const response = await call(completeRoute.POST, "POST", `/uploads/${fileId}/complete`, {
       cookie,
       params: { fileId },

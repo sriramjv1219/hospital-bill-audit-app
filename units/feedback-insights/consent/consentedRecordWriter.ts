@@ -30,7 +30,9 @@ import type { FeedbackReasonCode } from "@/units/feedback-insights/telemetry/lab
  *   - the three reads run in parallel with a 5 s limit each and no retry; a late answer is dropped;
  *   - every store call has its own 8 s limit; no call starts once the attempt has answered;
  *   - the one record ID is the session's token, saved with insert-if-absent, so retries and
- *     overlapping attempts write one record (BR5.9).
+ *     overlapping attempts write one record (BR5.9);
+ *   - the closed marker is read as the last step before the record write, so a deletion that
+ *     started after the token write stores nothing (session-privacy security-design section 7).
  * A success logs nothing (BR8.2); a failure logs `unit.failure` with step `consented-record` and
  * its reason code (`clock-out-of-bounds` when the store refuses a time value, R-18), and answers
  * STORE_FAILED. The only retries are session-privacy's.
@@ -148,7 +150,17 @@ export function createConsentedRecordWriter(
     const record = { ...built.value.record, recordId };
     const groups = built.value.groups.map((row) => ({ ...row, recordId }));
 
-    // 5. The record, insert-if-absent on the record ID: a stored ID is not written again.
+    // 5. The closed marker, read as the last step before the record write (session-privacy
+    // security-design section 7): a deletion that started after the token write stores nothing.
+    // The writer role's own 4 s server limit bounds a record write already under way (R-11).
+    const closed = await store(() =>
+      sessions.store.isClosed(sessionId, { deadlineMs: STORE_CALL_LIMIT_MS }),
+    );
+    if (closed === TIMED_OUT || !closed.ok || closed.value) {
+      return new AttemptFailure("write-failed");
+    }
+
+    // 6. The record, insert-if-absent on the record ID: a stored ID is not written again.
     const stored = await store(() => writer.storeRecord(record, groups));
     if (stored === TIMED_OUT) return new AttemptFailure("write-failed");
     // A refused time value is logged under its own code, so the store-clock alert fires (R-18).

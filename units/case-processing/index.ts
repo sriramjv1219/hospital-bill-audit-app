@@ -29,6 +29,7 @@ import { guarded } from "@/units/case-processing/operations/common";
 import type { OperationsContext } from "@/units/case-processing/operations/context";
 import { deleteSessionData } from "@/units/case-processing/operations/deleteSessionData";
 import { isPreparing } from "@/units/case-processing/operations/isPreparing";
+import { preparationStatus } from "@/units/case-processing/operations/preparationStatus";
 import { progress } from "@/units/case-processing/operations/progress";
 import { checkRate } from "@/units/case-processing/operations/rateCount";
 import { retryJob } from "@/units/case-processing/operations/retryJob";
@@ -142,6 +143,9 @@ export function createCaseProcessing(deps: CaseProcessingDeps = {}): CaseProcess
     retryJob: callCounts.counted((sessionId: SessionId) => retryJob(context, sessionId)),
     progress: callCounts.counted((sessionId: SessionId) => progress(context, sessionId)),
     isPreparing: callCounts.counted((sessionId: SessionId) => isPreparing(context, sessionId)),
+    preparationStatus: callCounts.counted((sessionId: SessionId) =>
+      preparationStatus(context, sessionId),
+    ),
     cancel: callCounts.counted((sessionId: SessionId) => cancel(context, sessionId)),
     deleteSessionData: callCounts.counted((sessionId: SessionId) =>
       deleteSessionData(context, sessionId),

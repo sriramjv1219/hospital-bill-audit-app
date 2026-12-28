@@ -91,6 +91,17 @@ export const TEXT_VERSIONS = {
   beta: "beta-2026-12-27",
 } as const;
 
+/** The texts whose version IDs session-privacy records (CN-SP4, CN-SP7). */
+export type RecordedTextKind = "notice" | "consentWording" | "beta";
+
+/**
+ * True when `versionId` is the current version ID of the `kind` text: the lookup session-privacy
+ * checks every recorded ID against (code-generation Step 27). An old or made-up ID is refused.
+ */
+export function isKnownTextVersion(kind: RecordedTextKind, versionId: string): boolean {
+  return TEXT_VERSIONS[kind] === versionId;
+}
+
 /** Labels and sentences on the skeleton screens and around the report's own wording. */
 const SCREEN_TEXT = {
   "app.title": "Hospital Bill Check",
@@ -114,15 +125,28 @@ const SCREEN_TEXT = {
   "start.authorised-to-share": "I am allowed to share these documents",
   "start.patient-is-minor": "The patient is under 18",
   "start.guardian-declared": "I am the patient's parent or legal guardian",
-  "start.patient-deceased": "The patient has passed away",
-  "start.adult-consent": "The patient agrees, or I have the authority to act for them",
+  // The three adult declarations (session-privacy BR3.5, CN-SP3): exactly one is ticked. The
+  // passed-away wording names the relationship and avoids the words BR3.6 bans.
+  "start.adult-heading": "Tick the one statement that applies",
+  "start.adult.patient-agrees": "The patient agrees to me sharing these documents",
+  "start.adult.patient-cannot-decide":
+    "The patient cannot decide and I have authority to act for them",
+  "start.adult.passed-away.self": "The patient has passed away and I have authority to act",
+  "start.adult.passed-away.spouse": "My spouse has passed away and I have authority to act",
+  "start.adult.passed-away.parent": "My parent has passed away and I have authority to act",
+  "start.adult.passed-away.child": "My child has passed away and I have authority to act",
+  "start.adult.passed-away.other-family":
+    "My family member has passed away and I have authority to act",
+  "start.adult.passed-away.authorised-representative":
+    "The person I represent has passed away and I have authority to act",
+  "start.adult.passed-away.professional": "The patient has passed away and I have authority to act",
   "start.continue": "Continue",
   "start.need-notice": "Please confirm you have read the notice.",
   "start.need-consent": "Please agree to your documents being read, or close this page.",
   "start.need-authorised": "Please confirm you are allowed to share these documents.",
   "start.need-guardian": "For a patient under 18, a parent or legal guardian must confirm.",
-  "start.need-adult-consent":
-    "Please confirm the patient agrees, or that you have the authority to act for them.",
+  "start.need-adult-declaration": "Please tick the statement that applies to the patient.",
+  "start.one-adult-declaration": "Please tick only one of the statements about the patient.",
   "upload.heading": "Upload the bill",
   "upload.choose": "Choose bill files (PDF or photo)",
   "upload.hint": "Up to 20 files, each 25 MB or smaller.",
@@ -168,6 +192,9 @@ const SCREEN_TEXT = {
   "report.discard": "Discard everything",
   "report.finish": "I'm done",
   "report.ended": "Everything from this check has been deleted.",
+  // The end routes' two answers (session-privacy CN-SP12; BR7.4).
+  "report.deleted": "Your documents were deleted.",
+  "report.deletion-pending": "Your documents can no longer be opened and are being deleted.",
   "report.start-again": "Start a new check",
   "common.loading": "Loading…",
   "common.back-to-start": "Back to the first screen",

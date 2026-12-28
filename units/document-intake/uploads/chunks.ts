@@ -97,6 +97,86 @@ interface Started {
   readonly file: IntakeFile;
 }
 
+/** The chunk the step-1 checks look at: where it goes and how long it is, never its bytes. */
+export interface ChunkPlace {
+  readonly fileId: AppendChunkInput["fileId"];
+  readonly offset: number;
+  readonly size: number;
+}
+
+/**
+ * The step-1 checks of a chunk, under the session lock and in this order: deletion started, file
+ * present, file receiving, offset, another chunk being written, past the announced size, chunk
+ * size. Shared by `appendChunk` and `checkChunk` (session-privacy R-12), so the two can never
+ * answer differently. Answers the file when every check passes; writes nothing.
+ */
+export async function chunkChecks(
+  tx: IntakeTx,
+  chunk: ChunkPlace,
+  now: number,
+): Promise<Result<IntakeFile>> {
+  const checklist = await tx.checklist();
+  if (checklist?.deletionStartedAt !== undefined) {
+    return fail("SESSION_INVALID", "the session's deletion has started");
+  }
+  const file = await tx.file(chunk.fileId);
+  if (!file || file.uploadState === "removed") return fail("NOT_FOUND", "no such file");
+  if (!RECEIVING_STATES.includes(file.uploadState)) return mismatch("file is not receiving");
+  if (chunk.offset !== file.receivedBytes) return mismatch("offset is not the received bytes");
+  const writing = file.chunkWriteStartedAt;
+  if (writing !== undefined && now - writing < CHUNK_ABANDONED_MS) {
+    return mismatch("another chunk of this file is being written");
+  }
+  if (chunk.offset + chunk.size > file.sizeBytes) {
+    return fail("VALIDATION_FAILED", "chunk runs past the announced size");
+  }
+  const index = chunk.offset / file.chunkSize;
+  const last = chunk.offset + chunk.size === file.sizeBytes;
+  if (!Number.isInteger(index) || (!last && chunk.size !== file.chunkSize)) {
+    return fail("VALIDATION_FAILED", "chunk does not match the announced chunk size");
+  }
+  return ok(file);
+}
+
+/**
+ * The first chunk of a file with an unsupported format: the file is marked `refused` with
+ * `UNSUPPORTED_FORMAT` (BR2.2). Answers the refused file, or a mismatch when the file changed.
+ */
+export async function refuseFormat(
+  tx: IntakeTx,
+  file: IntakeFile,
+  now: number,
+): Promise<Result<IntakeFile>> {
+  const refused = await tx.updateFile(
+    file.fileId,
+    { uploadState: "refused", refusalCode: "UNSUPPORTED_FORMAT", lastWriteAt: now },
+    { states: RECEIVING_STATES, splitAttempt: file.splitAttempt },
+  );
+  return refused ? ok(refused) : mismatch("file changed");
+}
+
+/** The answer to an unsupported format, once any key an abandoned earlier write left is deleted. */
+export async function unsupportedFormat(
+  deps: IntakeDeps,
+  file: IntakeFile,
+): Promise<Result<never>> {
+  // The chunk is not written; any key an abandoned earlier write left is deleted too (BR8.2).
+  // The refusal stands even if that delete must be retried by the clean-up job.
+  await deleteKeys(deps, keysOfFile(file), "refusal");
+  return fail("UNSUPPORTED_FORMAT", "only PDF, JPEG, PNG, WebP and HEIC files are accepted");
+}
+
+/**
+ * True when the file can be placed without a write: it has a document already, it is no
+ * replacement, or the page it replaces is in a document (the read-only half of `place`).
+ */
+export async function placeable(tx: IntakeTx, file: IntakeFile): Promise<boolean> {
+  if (file.documentId || !file.replacesPageId) return true;
+  const page = (await tx.pages()).find((p) => p.pageId === file.replacesPageId);
+  const owner = page ? await tx.file(page.fileId) : undefined;
+  return owner?.documentId !== undefined;
+}
+
 /** `appendChunk` (W3). */
 export async function appendChunk(
   deps: IntakeDeps,
@@ -106,37 +186,19 @@ export async function appendChunk(
   const bytes = input.bytes;
   // Step 1, under the lock: the checks, the format on the first chunk, and the mark.
   const started = await deps.store.withSessionLock<Started>(input.sessionId, {}, async (tx) => {
-    const checklist = await tx.checklist();
-    if (checklist?.deletionStartedAt !== undefined) {
-      return fail("SESSION_INVALID", "the session's deletion has started");
-    }
-    const file = await tx.file(input.fileId);
-    if (!file || file.uploadState === "removed") return fail("NOT_FOUND", "no such file");
-    if (!RECEIVING_STATES.includes(file.uploadState)) return mismatch("file is not receiving");
-    if (input.offset !== file.receivedBytes) return mismatch("offset is not the received bytes");
-    const writing = file.chunkWriteStartedAt;
-    if (writing !== undefined && now - writing < CHUNK_ABANDONED_MS) {
-      return mismatch("another chunk of this file is being written");
-    }
-    if (input.offset + bytes.byteLength > file.sizeBytes) {
-      return fail("VALIDATION_FAILED", "chunk runs past the announced size");
-    }
-    const index = input.offset / file.chunkSize;
-    const last = input.offset + bytes.byteLength === file.sizeBytes;
-    if (!Number.isInteger(index) || (!last && bytes.byteLength !== file.chunkSize)) {
-      return fail("VALIDATION_FAILED", "chunk does not match the announced chunk size");
-    }
+    const checked = await chunkChecks(
+      tx,
+      { fileId: input.fileId, offset: input.offset, size: bytes.byteLength },
+      now,
+    );
+    if (!checked.ok) return checked;
+    const file = checked.value;
     const patch: Partial<IntakeFile> = { chunkWriteStartedAt: now };
     if (input.offset === 0) {
       const format = detectFormat(bytes.subarray(0, FORMAT_PROBE_BYTES));
       if (!format) {
-        const refused = await tx.updateFile(
-          file.fileId,
-          { uploadState: "refused", refusalCode: "UNSUPPORTED_FORMAT", lastWriteAt: now },
-          { states: RECEIVING_STATES, splitAttempt: file.splitAttempt },
-        );
-        if (!refused) return mismatch("file changed");
-        return ok({ kind: "refused", file: refused });
+        const refused = await refuseFormat(tx, file, now);
+        return refused.ok ? ok({ kind: "refused", file: refused.value }) : refused;
       }
       const documentId = await place(tx, file, format);
       if (!documentId) return fail("VALIDATION_FAILED", "the replaced page is not in a document");
@@ -151,12 +213,7 @@ export async function appendChunk(
     return ok({ kind: "write", file: marked });
   });
   if (!started.ok) return started;
-  if (started.value.kind === "refused") {
-    // The chunk is not written; any key an abandoned earlier write left is deleted too (BR8.2).
-    // The refusal stands even if that delete must be retried by the clean-up job.
-    await deleteKeys(deps, keysOfFile(started.value.file), "refusal");
-    return fail("UNSUPPORTED_FORMAT", "only PDF, JPEG, PNG, WebP and HEIC files are accepted");
-  }
+  if (started.value.kind === "refused") return unsupportedFormat(deps, started.value.file);
   const file = started.value.file;
   const key = chunkKey(file.sessionId, file.fileId, input.offset / file.chunkSize, file.chunkCount);
 

@@ -13,6 +13,8 @@ import type { MethodNames } from "./shapeSuite";
 
 type Exhaustive<All, Listed> = [Exclude<All, Listed>] extends [never] ? true : never;
 
+// The real session-privacy unit (its code-generation Step 25) replaced its stand-in as the
+// container's C7: none of its operations returns the stand-in's NOT_IMPLEMENTED.
 export const SESSION_PRIVACY = {
   startSession: false,
   resolveSession: false,
@@ -20,9 +22,9 @@ export const SESSION_PRIVACY = {
   recordDeclaration: false,
   recordBetaConsent: false,
   lockAnswers: false,
-  recordStorageConsent: true,
+  recordStorageConsent: false,
   touchActivity: false,
-  idleStatus: true,
+  idleStatus: false,
   endSession: false,
   discardEverything: false,
 } as const satisfies Record<MethodNames<SessionPrivacy>, boolean>;
@@ -35,6 +37,7 @@ export const DOCUMENT_INTAKE = {
   removeFile: false,
   receivedOffset: false,
   appendChunk: false,
+  checkChunk: false,
   completeFile: false,
   unlockPdf: false,
   setDocumentType: false,
@@ -83,6 +86,7 @@ export const CASE_PROCESSING = {
   retryJob: false,
   progress: false,
   isPreparing: false,
+  preparationStatus: false,
   cancel: false,
   registerScheduledJob: false,
   deleteSessionData: false,

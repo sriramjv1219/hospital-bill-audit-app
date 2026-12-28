@@ -2,17 +2,65 @@
 // upload gate; the idle clock; the one way a session ends, with every owner's deletion; and the store
 // that holds all of it (unit-of-work.md U2). This is the unit's composition point. It imports only
 // contracts and its own modules; case-processing, feedback-insights and every owner arrive through
-// the contracts interfaces, injected by the container or the worker composition.
+// the contracts interfaces, injected by the container or the worker composition (NFR7.2).
 //
-// Group 1 of the code-generation plan (Steps 1 to 16) builds the foundations behind this facade: the
-// configuration, the settings, the pure model, the store port with its in-memory and PostgreSQL
-// stores, and the migrations. The C7 operations, the ending runner and the routes come in Group 2,
-// where Step 25 makes this facade answer the C7 interface, `SessionLiveness`, `BetaConsentLookup`
-// and the `idleSweep` factory, and the container wires it in place of the three stand-ins. Until
-// then nothing outside the unit's own tests builds it.
+// `createSessionPrivacy` gives the C7 facade, `SessionLiveness` and `BetaConsentLookup` for
+// document-intake (W16, W17), and the `idleSweep` scheduled job of C7 (code-generation Step 25).
 import "@/units/session-privacy/boundary";
-import { systemClock, type SessionClock } from "@/units/session-privacy/boundary";
+import type { Result } from "@/contracts/types/errors";
+import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
+import type {
+  BetaConsentLookup,
+  ScheduledJob,
+  SessionLiveness,
+  SessionLivenessAnswer,
+} from "@/contracts/types/interfaces/c6";
+import type {
+  EndSessionInput,
+  RecordBetaConsentInput,
+  RecordConsentInput,
+  RecordDeclarationInput,
+  RecordStorageConsentInput,
+  ResolveSessionInput,
+  SessionPrivacy,
+  StartSessionInput,
+} from "@/contracts/types/interfaces/units";
+import type { Deadline } from "@/contracts/server/deadline";
+import { notImplemented, ok } from "@/contracts/server/errors/result";
+import { EndSessionInput as EndSessionSchema } from "@/contracts/server/schemas/operations";
+import { ids } from "@/contracts/server/schemas/primitives";
+import type { AfterOptions } from "@/contracts/server/routes/afterResponse";
+import {
+  realSleep,
+  systemClock,
+  type SessionClock,
+  type Sleep,
+} from "@/units/session-privacy/boundary";
 import type { SessionPrivacyConfig } from "@/units/session-privacy/config";
+import { EndingRunner } from "@/units/session-privacy/ending/endingRunner";
+import { EndRequests } from "@/units/session-privacy/ending/endRequests";
+import { touchActivity } from "@/units/session-privacy/service/activity";
+import { recordBetaConsent } from "@/units/session-privacy/service/betaConsent";
+import { recordConsent } from "@/units/session-privacy/service/consent";
+import {
+  guarded,
+  type ServiceContext,
+  type SessionPrivacyPeers,
+  type TextVersionCheck,
+} from "@/units/session-privacy/service/context";
+import { recordDeclaration } from "@/units/session-privacy/service/declaration";
+import { idleStatus } from "@/units/session-privacy/service/idleStatus";
+import { lockAnswers } from "@/units/session-privacy/service/lockAnswers";
+import { betaConsentFor, isLive } from "@/units/session-privacy/service/lookups";
+import { resolveSession } from "@/units/session-privacy/service/resolveSession";
+import { startSession } from "@/units/session-privacy/service/startSession";
+import {
+  countCall,
+  recordOutcome,
+  type CallOutcome,
+  type RateMode,
+} from "@/units/session-privacy/service/routeCounts";
+import { recordStorageConsent } from "@/units/session-privacy/service/storageConsent";
 import {
   sessionPrivacySettings,
   type SessionPrivacySettings,
@@ -27,28 +75,85 @@ export {
   type ProcessKind,
   type SessionPrivacyConfig,
 } from "@/units/session-privacy/config";
+export {
+  IN_MEMORY_PROFILES,
+  sessionStoreFor,
+  usesInMemoryStore,
+} from "@/units/session-privacy/store/storeFor";
+export type { CallOutcome, RateMode } from "@/units/session-privacy/service/routeCounts";
+export type {
+  SessionPrivacyPeers,
+  TextKind,
+  TextVersionCheck,
+} from "@/units/session-privacy/service/context";
 
 /** What the unit is built with. */
 export interface SessionPrivacyDeps {
   readonly config: SessionPrivacyConfig;
+  /** case-processing, feedback-insights and every owner, through their contracts interfaces. */
+  readonly peers: SessionPrivacyPeers;
+  /** The text catalogue's version-ID lookup (CN-SP4, CN-SP7), injected by the composition point. */
+  readonly isKnownText: TextVersionCheck;
   /** The store; the in-memory store when absent (the test, skeleton and reader-test profiles, Q3 A). */
   readonly store?: SessionStore;
   readonly clock?: SessionClock;
+  readonly sleep?: Sleep;
+  /** How work after the answer is handed to the host (R-02); the config's mode when absent. */
+  readonly after?: AfterOptions;
 }
 
-/** The unit's parts. Step 25 adds the C7 facade, the two lookups and the sweep factory. */
+/** The C7 facade with the end operations' optional request deadline (the end routes pass theirs). */
+export interface SessionPrivacyService extends SessionPrivacy {
+  endSession(input: EndSessionInput, deadline?: Deadline): ReturnType<SessionPrivacy["endSession"]>;
+  discardEverything(
+    sessionId: SessionId,
+    deadline?: Deadline,
+  ): ReturnType<SessionPrivacy["discardEverything"]>;
+}
+
+/** What this unit's routes count (NFR7.7, NFR3.1): the call limit and the call count. */
+export interface SessionPrivacyRouteCounts {
+  /** Counts a call against the session's 60 a minute; RATE_LIMITED only for a refusable route. */
+  countCall(sessionId: SessionId, mode: RateMode, deadline?: Deadline): Promise<Result<void>>;
+  /** Adds the request's outcome to the minute's call count. */
+  recordOutcome(outcome: CallOutcome): Promise<Result<void>>;
+}
+
+/** The unit's parts. */
 export interface SessionPrivacyUnit {
   readonly config: SessionPrivacyConfig;
   readonly settings: SessionPrivacySettings;
   readonly store: SessionStore;
   readonly clock: SessionClock;
+  /** C7. */
+  readonly service: SessionPrivacyService;
+  /** For document-intake's clean-up job (W16). */
+  readonly liveness: SessionLiveness;
+  /** For document-intake's beta hand-over (W17). */
+  readonly betaConsent: BetaConsentLookup;
+  /** The route counts (Step 26). */
+  readonly routes: SessionPrivacyRouteCounts;
+  /** The ending runner the end requests, and in Group 3 the sweep and operator commands, share. */
+  readonly runner: EndingRunner;
+  readonly endings: EndRequests;
 }
 
 /**
- * Builds the unit's parts. `launch` refuses the in-memory store (Q3 A): there the PostgreSQL store
- * must be given. TODO(Step 25): answer the C7 operations, `isLive`, `betaConsentFor` and the
- * `idleSweep` factory once Group 2 builds them; until then this facade carries only the parts
- * Group 1 built, so no route can reach a half-built operation.
+ * The C7 `idleSweep` until code-generation Step 33 builds the sweep (W10). TODO(Step 33): replace
+ * with the sweep factory; until then it is registered nowhere, and idle sessions are ended at 30:00
+ * by `resolveSession` and `POST /session` (CN-SP14), as the README records. Its run answers
+ * NOT_IMPLEMENTED rather than pretending to have processed anything.
+ */
+const SWEEP_NOT_BUILT: ScheduledJob = Object.freeze({
+  name: "session-idle-sweep",
+  schedule: "every minute",
+  intervalSeconds: 60,
+  run: async () => notImplemented(),
+});
+
+/**
+ * Builds the unit. `launch` refuses the in-memory store (Q3 A): there the PostgreSQL store must be
+ * given.
  */
 export function createSessionPrivacy(deps: SessionPrivacyDeps): SessionPrivacyUnit {
   const clock = deps.clock ?? systemClock;
@@ -57,5 +162,69 @@ export function createSessionPrivacy(deps: SessionPrivacyDeps): SessionPrivacyUn
   }
   const settings = sessionPrivacySettings(deps.config.timeScale);
   const store = deps.store ?? new InMemorySessionStore({ clock, settings });
-  return { config: deps.config, settings, store, clock };
+  const context: ServiceContext = {
+    store,
+    settings,
+    clock,
+    sleep: deps.sleep ?? realSleep,
+    betaEnabled: deps.config.betaEnabled,
+    isKnownText: deps.isKnownText,
+    peers: deps.peers,
+    after: deps.after ?? { mode: deps.config.afterResponse },
+  };
+  const runner = new EndingRunner(context);
+  const endings = new EndRequests(context, runner);
+  // Not frozen: route tests spy on single operations of the wired facade.
+  const service: SessionPrivacyService = {
+    startSession: (input?: StartSessionInput, deadline?: Deadline) =>
+      startSession(context, endings, input, deadline),
+    resolveSession: (input: ResolveSessionInput, deadline?: Deadline) =>
+      resolveSession(context, input, deadline),
+    recordConsent: (input: RecordConsentInput) => recordConsent(context, input),
+    recordDeclaration: (input: RecordDeclarationInput) => recordDeclaration(context, input),
+    recordBetaConsent: (input: RecordBetaConsentInput) => recordBetaConsent(context, input),
+    lockAnswers: (sessionId: SessionId) => lockAnswers(context, sessionId),
+    recordStorageConsent: (input: RecordStorageConsentInput) =>
+      recordStorageConsent(context, input),
+    touchActivity: (sessionId: SessionId, deadline?: Deadline) =>
+      touchActivity(context, sessionId, deadline),
+    idleStatus: (sessionId: SessionId) => idleStatus(context, sessionId),
+    endSession: (input: EndSessionInput, deadline?: Deadline) =>
+      guarded(EndSessionSchema, input, async (i) => {
+        const kind = i.reason === "discarded" ? "discard" : "finish";
+        const ended = await endings.end(i.sessionId, kind, deadline, i.reason);
+        return ended.ok ? ok({ ending: true as const, ...ended.value }) : ended;
+      }),
+    discardEverything: (sessionId: SessionId, deadline?: Deadline) =>
+      guarded(ids.SessionId, sessionId, async (sid) => {
+        const ended = await endings.end(sid, "discard", deadline);
+        return ended.ok ? ok({ deletionStarted: true as const, ...ended.value }) : ended;
+      }),
+    idleSweep: SWEEP_NOT_BUILT,
+  };
+  const liveness: SessionLiveness = Object.freeze({
+    isLive: (sessionId: SessionId): Promise<Result<SessionLivenessAnswer>> =>
+      isLive(context, sessionId),
+  });
+  const betaConsent: BetaConsentLookup = Object.freeze({
+    betaConsentFor: (sessionId: SessionId): Promise<Result<BetaConsentId | null>> =>
+      betaConsentFor(context, sessionId),
+  });
+  const routes: SessionPrivacyRouteCounts = Object.freeze({
+    countCall: (sessionId: SessionId, mode: RateMode, deadline?: Deadline) =>
+      countCall(context, sessionId, mode, deadline),
+    recordOutcome: (outcome: CallOutcome) => recordOutcome(context, outcome),
+  });
+  return {
+    config: deps.config,
+    settings,
+    store,
+    clock,
+    service,
+    liveness,
+    betaConsent,
+    routes,
+    runner,
+    endings,
+  };
 }

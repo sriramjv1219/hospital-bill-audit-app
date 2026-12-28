@@ -1,8 +1,18 @@
 import "@/units/feedback-insights/boundary";
-import type {
-  GuardedEntity,
-  GuardedSessionStore,
+import type { Result } from "@/contracts/types/errors";
+import { fail, ok } from "@/contracts/server/errors/result";
+import {
+  InMemoryGuardedSessionStore,
+  type GuardedEntity,
+  type GuardedSessionStore,
+  type GuardedStoreDelay,
+  type GuardedStoreFault,
 } from "@/contracts/server/store/guardedSessionStore";
+import { PgGuardedSessionStore } from "@/contracts/server/store/pgGuardedSessionStore";
+import type { PgPoolLike } from "@/contracts/server/store/pgTransaction";
+import type { FeedbackClock } from "@/units/feedback-insights/boundary";
+import type { FeedbackSessionConfig } from "@/units/feedback-insights/session/sessionStoreConfig";
+import { createFeedbackSessionPool } from "@/units/feedback-insights/store/pg/pool";
 import {
   FeedbackRateCount,
   FindingRating,
@@ -49,4 +59,58 @@ export function createSessionFeedbackStore(store: GuardedSessionStore): SessionF
     token: store.entity("RecordWriteToken", RecordWriteToken),
     rateCount: store.entity("FeedbackRateCount", FeedbackRateCount.shape.count),
   });
+}
+
+/*
+ * feedback-insights' GuardedSessionStore, chosen by profile (session-privacy security-design
+ * section 3; Q3 A; code-generation Step 19): the in-memory store in `test`, `skeleton` and
+ * `reader-test`, and the shared PostgreSQL library on the owner schema `session_feedback_insights`
+ * elsewhere. The migration process builds no store.
+ */
+
+/** feedback-insights' owner schema on the session server. */
+export const FI_OWNER_SCHEMA = "session_feedback_insights";
+
+/** What the store is built with. */
+export interface FeedbackSessionStoreOptions {
+  readonly config: FeedbackSessionConfig;
+  readonly clock: FeedbackClock;
+  /** Test hooks of the in-memory store. */
+  readonly fault?: GuardedStoreFault;
+  readonly delay?: GuardedStoreDelay;
+  /** A pool already built (tests); otherwise one is built from the configuration. */
+  readonly pool?: PgPoolLike;
+}
+
+/** The store for this process's profile. */
+export function feedbackSessionStore(
+  options: FeedbackSessionStoreOptions,
+): Result<GuardedSessionStore> {
+  const { config } = options;
+  if (config.inMemory) {
+    return ok(
+      new InMemoryGuardedSessionStore("feedback-insights", {
+        clock: options.clock,
+        ...(options.fault ? { fault: options.fault } : {}),
+        ...(options.delay ? { delay: options.delay } : {}),
+      }),
+    );
+  }
+  if (config.process === "migration") {
+    return fail("VALIDATION_FAILED", "the migration step builds no session store");
+  }
+  let pool = options.pool;
+  if (!pool) {
+    if (!config.databaseUrl) return fail("VALIDATION_FAILED", "no owner-schema credential");
+    const made = createFeedbackSessionPool({
+      process: config.process,
+      connectionString: config.databaseUrl,
+      profile: config.profile,
+    });
+    if (!made.ok) return made;
+    pool = made.value;
+  }
+  return ok(
+    new PgGuardedSessionStore({ owner: "feedback-insights", schema: FI_OWNER_SCHEMA, pool }),
+  );
 }

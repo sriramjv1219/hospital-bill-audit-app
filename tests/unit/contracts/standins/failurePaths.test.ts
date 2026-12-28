@@ -14,6 +14,7 @@ import {
   processAll,
   readFixture,
   reportOf,
+  sessionStateOf,
   testContainer,
   upload,
   type TestContainer,
@@ -100,7 +101,7 @@ describe("Bolt 1 failure paths", () => {
     await discarding;
     expect(bytesStore.keysOf(sessionId)).toEqual([]);
     expect(await env.leftovers()).toEqual([]);
-    expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDED");
+    expect(await sessionStateOf(env.c, sessionId)).toBe("ENDED");
     // Once the deletion finished the unit holds no record of the session (its W15 deletes the
     // checklist row last), so a later chunk finds no file and nothing is written.
     const later = await env.c.documentIntake.appendChunk({
@@ -131,24 +132,26 @@ describe("Bolt 1 failure paths", () => {
     await new Promise((r) => setTimeout(r, 10));
     const discarding = env.c.sessionPrivacy.discardEverything(sessionId);
     await new Promise((r) => setTimeout(r, 10));
-    expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDING");
+    expect(await sessionStateOf(env.c, sessionId)).toBe("ENDING");
     release();
     expect(code(await chunk)).toBe("SESSION_INVALID");
     expect(await discarding).toEqual(ok({ deletionStarted: true, deletionConfirmed: true }));
     expect(bytesStore.keysOf(sessionId)).toEqual([]);
     expect(await env.leftovers()).toEqual([]);
-    expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDED");
+    expect(await sessionStateOf(env.c, sessionId)).toBe("ENDED");
   });
 
-  it("3. an owner fails its first delete: ENDING with an alert; one sweep run ends it, asking only that owner again", async () => {
+  // Since session-privacy Step 25 the container's C7 is the real unit: an end request makes the
+  // attempts that fit its answer time, and the ending runner (which the idle sweep calls from
+  // Step 33) continues the rest, asking only the owner still unconfirmed.
+  it("3. an owner fails its first deletes: ENDING with deletion-pending; the runner ends it, asking only that owner again", async () => {
     const calls: Partial<Record<DeletionOwner, number>> = {};
-    let failuresLeft = 6; // every attempt of the first endSession: 1 + 5 retries
+    let failing = true;
     const wrapOwner = (unit: DeletionOwner, owner: SessionDataOwner): SessionDataOwner => ({
       listSessionKeyedEntities: () => owner.listSessionKeyedEntities(),
       deleteSessionData: async (sessionId) => {
         calls[unit] = (calls[unit] ?? 0) + 1;
-        if (unit === "findings-report" && failuresLeft > 0) {
-          failuresLeft -= 1;
+        if (unit === "findings-report" && failing) {
           return fail("STORE_UNAVAILABLE", "synthetic store outage");
         }
         return owner.deleteSessionData(sessionId);
@@ -159,25 +162,38 @@ describe("Bolt 1 failure paths", () => {
     await upload(env.c, sessionId, await readFixture("skeleton-bill.pdf"));
     await processAll(env.c, sessionId);
 
-    await env.c.sessionPrivacy.endSession({ sessionId, reason: "finished" });
-    expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDING");
+    const ended = await env.c.sessionPrivacy.endSession({ sessionId, reason: "finished" });
+    expect(ended).toEqual(ok({ ending: true, deletionConfirmed: false }));
+    expect(await sessionStateOf(env.c, sessionId)).toBe("ENDING");
     expect(logs.alerts()).toEqual([
-      expect.objectContaining({
-        event: "alert.owner-delete-failed",
-        step: "delete-findings-report",
-      }),
+      expect.objectContaining({ event: "alert.session-privacy.deletion-pending" }),
     ]);
     expect(code(await env.c.sessionPrivacy.resolveSession({ cookieValue: sessionId }))).toBe(
       "SESSION_INVALID",
     );
+    const firstAttempts = calls["findings-report"] ?? 0;
+    expect(firstAttempts).toBeGreaterThanOrEqual(1);
 
-    expect(await env.c.sessionPrivacy.idleSweep.run()).toEqual(ok({ processed: 1 }));
-    expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDED");
+    failing = false;
+    // The claim of the request is released once its last attempt is recorded (at most 1 s, scaled).
+    await new Promise((r) => setTimeout(r, 1_200));
+    const unit = env.c.sessionPrivacyUnit;
+    const claimed = await unit.store.claimForRequest(sessionId, {
+      now: Date.now(),
+      until: Date.now() + unit.settings.durations.claim,
+    });
+    if (!claimed.ok || claimed.value.kind !== "claimed") throw new Error("claim");
+    const outcome = await unit.runner.run(claimed.value.claim, {
+      startBy: Number.POSITIVE_INFINITY,
+      limitBy: Number.POSITIVE_INFINITY,
+    });
+    expect(outcome).toEqual({ stop: "deleted", deleted: true });
+    expect(await sessionStateOf(env.c, sessionId)).toBe("ENDED");
     expect(calls).toEqual({
       "document-intake": 1,
       "bill-analysis": 1,
       "case-processing": 1,
-      "findings-report": 7,
+      "findings-report": firstAttempts + 1,
       "feedback-insights": 1,
     });
     expect(await env.leftovers()).toEqual([]);
@@ -226,7 +242,7 @@ describe("Bolt 1 failure paths", () => {
     releaseRead();
     await ending;
     await env.c.caseProcessing.jobSettled(sessionId);
-    expect(env.c.sessionPrivacy.sessionState(sessionId)).toBe("ENDED");
+    expect(await sessionStateOf(env.c, sessionId)).toBe("ENDED");
     expect(code(await env.c.billAnalysis.viewCase(sessionId))).toBe("NOT_FOUND");
     expect(code(await reportOf(env.c, sessionId))).toBe("NOT_FOUND");
     expect(code(await env.c.caseProcessing.progress(sessionId))).toBe("NOT_FOUND");

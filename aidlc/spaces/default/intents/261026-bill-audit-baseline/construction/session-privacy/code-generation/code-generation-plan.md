@@ -557,10 +557,10 @@ The Infrastructure Design review points come first, as Q1 A orders.
 
 #### Cross-unit changes
 
-- [ ] **Step 17. case-processing `preparationStatus` (implement, then test).** (CN-SP10; BR5.3, BR5.6)
+- [x] **Step 17. case-processing `preparationStatus` (implement, then test).** (CN-SP10; BR5.3, BR5.6)
   - `units/case-processing/operations/preparationStatus.ts`: `preparing` as `isPreparing`, and `preparationEndedAt` from `SessionProcessing.idleSince`; writes nothing. Added to its facade and both stores.
   - At least 6 tests in `tests/unit/case-processing/operations/preparationStatus.test.ts`: queued, running, held, none ever, ended at a time, and a store failure.
-- [ ] **Step 18. document-intake `checkChunk` (implement, then test).** (NFR7.9; NFR Requirements R-12; security-design section 6)
+- [x] **Step 18. document-intake `checkChunk` (implement, then test).** (NFR7.9; NFR Requirements R-12; security-design section 6)
   - `units/document-intake/uploads/check.ts`:
     - the step-1 checks of `appendChunk`, under the same session lock and in the same order;
     - `detectFormat` on `firstBytes` at offset 0;
@@ -568,7 +568,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - stores no bytes; every other refusal changes nothing.
   - Added to the C8 facade.
   - At least 10 tests in `tests/unit/document-intake/uploads/check.test.ts`: each code; no bytes stored; the unsupported-format marking; it agrees with `appendChunk` on every refusal case.
-- [ ] **Step 19. feedback-insights' owner schema (implement, then test).** (NFR7.3, NFR8.5; security-design sections 3 and 7)
+- [x] **Step 19. feedback-insights' owner schema (implement, then test).** (NFR7.3, NFR8.5; security-design sections 3 and 7)
   - `units/feedback-insights/` takes its `GuardedSessionStore` from the container by profile: in memory in `test`, `skeleton` and `reader-test`, and the PostgreSQL library on `session_feedback_insights` elsewhere.
   - Its configuration reads the three owner credentials and refuses the ones the process does not need.
   - `consent/consentedRecordWriter.ts` checks `isClosed` as its last step before the record write. The writer role's existing 4 s limit is kept, with no override.
@@ -577,7 +577,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
 
 #### Service and ending
 
-- [ ] **Step 20. The C7 operations (implement).** (W1 to W9, W15 to W17; BR1.1 to BR5.6, BR8.1 to BR10.1; CN-SP1 to CN-SP9, CN-SP14, CN-SP15; the NFR Design notes)
+- [x] **Step 20. The C7 operations (implement).** (W1 to W9, W15 to W17; BR1.1 to BR5.6, BR8.1 to BR10.1; CN-SP1 to CN-SP9, CN-SP14, CN-SP15; the NFR Design notes)
   - `service/` builds the following, each through the store port, with the deadline when given:
     - `startSession`: a kept session without moving activity; an over-idle one gets the ENDING write only, with no claim, then a new session; `probe` sets `is_probe` and is not counted; non-probe starts add to `session_start_count`. `replaceExisting` is delegated to Step 23.
     - `resolveSession`: the purposes `discard` and `finish`, with no idle check; ENDING gives `SESSION_INVALID`; at 30:00 the ENDING write only, then `SESSION_INVALID` (CN-SP14); a failed `preparationStatus` below the ceiling serves the request; it never answers live on a store failure.
@@ -589,13 +589,13 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - `isLive`: always a success `Result`.
     - `betaConsentFor`.
   - Every family write is one conditional write, decided again at most 3 times.
-- [ ] **Step 21. Service tests.** At least 15 tests per operation group, in `tests/unit/session-privacy/service/` and `scenarios/`, with the in-memory store, the fake clock and stub case-processing and feedback-insights:
+- [x] **Step 21. Service tests.** At least 15 tests per operation group, in `tests/unit/session-privacy/service/` and `scenarios/`, with the in-memory store, the fake clock and stub case-processing and feedback-insights:
   - BR1 to BR5 and BR8 to BR10, each with a happy path and at least two edge or error cases;
   - scenarios S1 to S14, S20, S22 and S26 to S28, one named test each;
   - two writes racing on one session;
   - a write racing the ENDING write;
   - a store failure never answering live.
-- [ ] **Step 22. The ending runner (implement).** (W11, W14 steps 1 and 2; BR6.1 to BR6.6; NFR3.5, NFR3.6, NFR3.8 to NFR3.10, NFR8.4 to NFR8.6; R-14, R-15, R-16; Infrastructure Design R-02)
+- [x] **Step 22. The ending runner (implement).** (W11, W14 steps 1 and 2; BR6.1 to BR6.6; NFR3.5, NFR3.6, NFR3.8 to NFR3.10, NFR8.4 to NFR8.6; R-14, R-15, R-16; Infrastructure Design R-02)
   - `ending/endingRunner.ts` continues W11 from recorded progress under a claim. Each step's attempt starts only if its full limit fits both budgets it is given. Every write is fenced on the token, and a refused write stops the runner at once. The steps:
     - **Cancel:** 5 s. On failure, `cancel_attempts` + 1 and `next_attempt_at`, `alert.job-cancel-failed` only when `cancel_alerted` flips, then the claim is released.
     - **Record step:** counted attempts, each re-checking the reason and `discardRequestedAt`; `dropped` with `alert.consented-record-dropped` after the 4th.
@@ -605,7 +605,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - re-reads `owners_confirmed` every 500 ms (scaled) until all owners confirm or the wait ends;
     - a missing session row, or an override or claim write that finds it gone, answers `deletionConfirmed` true with no alert (R-15).
   - **After the answer:** in `available` mode, in-flight attempts finish in `afterOrDetach`'s `after()` branch, are recorded, and the claim is released in the write that records the last of them. In `unavailable` mode they are detached unregistered and the claim expires if the process stops (R-02). No new attempt starts after the answer.
-- [ ] **Step 23. Discard, "I'm done" and "Start a new check" (implement).** (W3, W12, W13; BR7.1 to BR7.4; NFR1.5; CN-SP11, CN-SP12, CN-SP15; performance-design section 3)
+- [x] **Step 23. Discard, "I'm done" and "Start a new check" (implement).** (W3, W12, W13; BR7.1 to BR7.4; NFR1.5; CN-SP11, CN-SP12, CN-SP15; performance-design section 3)
   - `ending/endRequests.ts`:
     - **Discard:**
       - the ENDING write, or the BR7.1 override on an ENDING session, in one conditional write; if it has not committed by the deadline, 503 and nothing changed;
@@ -614,7 +614,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
       - answer `deleted` by 9.5 s; `alert.session-privacy.deletion-pending` each time it is false.
     - **"I'm done":** the same with reason `finished`, purpose `finish`; a retry answers 202 with the current state.
     - **"Start a new check":** Discard's steps on the old session, with the override committed by 7 s and the owner wait stopped at 7 s, then the new session in the time left; `previousDeleted`.
-- [ ] **Step 24. Ending tests.** At least 15 tests in `tests/unit/session-privacy/ending/` and `scenarios/`, with the in-memory store, a deadline clock and stub owners that can hang, fail or succeed:
+- [x] **Step 24. Ending tests.** At least 15 tests in `tests/unit/session-privacy/ending/` and `scenarios/`, with the in-memory store, a deadline clock and stub owners that can hang, fail or succeed:
   - BR6 and BR7, each with a happy path and at least two edge or error cases;
   - scenarios S15 to S19, S21 and S23 to S25;
   - 503 before the ENDING write, with the session still ACTIVE;
@@ -630,7 +630,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
 
 #### Wiring, routes and screens
 
-- [ ] **Step 25. Facade and container wiring (implement).** (Q3 A; W16, W17)
+- [x] **Step 25. Facade and container wiring (implement).** (Q3 A; W16, W17)
   - `units/session-privacy/index.ts`: `createSessionPrivacy` gives the C7 facade, `SessionLiveness`, `BetaConsentLookup` and the `idleSweep` factory (built in Step 33).
   - `contracts/standins/container.ts`:
     - wires the real unit in place of the three stand-ins;
@@ -638,7 +638,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - `launch` refuses the in-memory stores;
     - document-intake gets `isLive` and `betaConsentFor` from this unit.
   - The stand-in files stay until Step 55, used only by their own old tests. Until Step 33 registers the sweep, idle sessions are ended at 30:00 by `resolveSession` and by `POST /session` (CN-SP14). This interim is recorded in the README and the code summary.
-- [ ] **Step 26. The routes (implement).** (C1; functional-spec section 12.1; NFR1.5, NFR3.1, NFR7.4 to NFR7.8, NFR13.1; CN-SP1 to CN-SP12; the NFR Design notes)
+- [x] **Step 26. The routes (implement).** (C1; functional-spec section 12.1; NFR1.5, NFR3.1, NFR7.4 to NFR7.8, NFR13.1; CN-SP1 to CN-SP12; the NFR Design notes)
   - `contracts/standins/familyApi.ts`, per table 12.1:
     - `POST /session`: the `replaceExisting` body, 200 or 201, `previousDeleted`.
     - `DELETE /session`: purpose `discard`, `deadlineMs: 10_000`, 202 `{ deleted }`, cookie cleared.
@@ -654,7 +654,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
   - `onOutcome` on the nine route operations adds to `session_call_count`, with `failed` for `INTERNAL` and `STORE_UNAVAILABLE`.
   - The end routes and `POST /session` with `replaceExisting` declare `activity: false` where the design says.
   - OpenAPI documents regenerated with `scripts/generate-openapi.ts`.
-- [ ] **Step 27. The skeleton consumers (implement).** (CN-SP3, CN-SP4, CN-SP5, CN-SP12; NFR13.1)
+- [x] **Step 27. The skeleton consumers (implement).** (CN-SP3, CN-SP4, CN-SP5, CN-SP12; NFR13.1)
   - `app/_skeleton/forms.ts`: `DeclarationAnswers` with `adultDeclaration`, `declarationProblems`, `declarationBody`.
   - `app/_skeleton/screens/StartScreen.tsx`:
     - three adult tick boxes, exactly one;
@@ -662,7 +662,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - shows `ANSWERS_LOCKED` and the two discard and finish messages.
   - `text/catalogue.ts`: version IDs for the notice, consent wording, declaration texts and beta text; the lookup that checks them; entries for the new codes and messages. The declaration texts avoid the banned words (BR3.6).
   - `requests.ts` joins the CN-SP3 and CN-SP4 list. Every `data-testid` is kept, and new interactive elements get one.
-- [ ] **Step 28. Route and screen tests.** At least 15 route tests in `tests/unit/session-privacy/routes/`, and at least 10 screen and form tests in `tests/unit/session-privacy/screens/`, with the existing family API, forms and catalogue tests updated:
+- [x] **Step 28. Route and screen tests.** At least 15 route tests in `tests/unit/session-privacy/routes/`, and at least 10 screen and form tests in `tests/unit/session-privacy/screens/`, with the existing family API, forms and catalogue tests updated:
   - each route's documented codes;
   - 429 after 60 calls a minute on each refusable route, and never on Discard or finish;
   - the chunk route's four rows of security-design section 6;
@@ -673,17 +673,17 @@ The Infrastructure Design review points come first, as Q1 A orders.
   - the adult path refusing zero or two declarations;
   - unknown version IDs refused;
   - the lock message shown.
-- [ ] **Step 29. End-to-end checks.** Playwright, on phone and desktop projects, with the in-memory stores (`skeleton`):
+- [x] **Step 29. End-to-end checks.** Playwright, on phone and desktop projects, with the in-memory stores (`skeleton`):
   - `tests/e2e/skeleton/journey.spec.ts` and `accessibility.spec.ts` are updated to the new shapes;
   - `tests/e2e/session-privacy/gates.spec.ts`: a direct upload without consent refused; decline then consent; the lock after the first chunk; a change after the lock refused;
   - `tests/e2e/session-privacy/endings.spec.ts`: Discard showing "Your documents were deleted.", "I'm done", two tabs (BR1.3), and the idle end at 30:00 with a mocked clock (CN-SP14).
   - Every spec under `tests/e2e/**` is searched for the old consent and declaration shapes, and none remain.
-- [ ] **Step 30. Cross-unit regression run.** The Jest suites of contracts, document-intake, case-processing, feedback-insights and findings-report, the OpenAPI check and the full Playwright suite pass on the new shapes. Any failure is fixed in this group, never skipped.
-- [ ] **Step 31. Database tests for the service.** `tests/db/session-privacy/service.test.ts`:
+- [x] **Step 30. Cross-unit regression run.** The Jest suites of contracts, document-intake, case-processing, feedback-insights and findings-report, the OpenAPI check and the full Playwright suite pass on the new shapes. Any failure is fixed in this group, never skipped.
+- [x] **Step 31. Database tests for the service.** `tests/db/session-privacy/service.test.ts`:
   - the C7 operations against PostgreSQL;
   - the concurrency test (50 sessions × 10 writes from two "tabs"), with no lost write and at most 3 re-decisions each (NFR14.6);
   - `isLive` answering `unavailable` with the store stopped.
-- [ ] **Step 32. Documentation and traceability for Group 2.**
+- [x] **Step 32. Documentation and traceability for Group 2.**
   - README: the operations, the end routes, the R-02 modes and the interim without the sweep.
   - The part of `traceability.json` for Group 2's IDs.
   - A run of every Group 2 command in `unit-test-instructions.md`.

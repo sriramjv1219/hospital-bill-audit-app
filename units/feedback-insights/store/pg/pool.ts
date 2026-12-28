@@ -171,3 +171,60 @@ export function createRecordPool(role: RecordRole, options: RecordPoolOptions): 
     },
   });
 }
+
+// ---------- The owner-schema pool on the session server (session-privacy Step 19) ----------
+
+/*
+ * The pool of feedback-insights' owner-schema role on the session server (session-privacy
+ * security-design section 11: pools of 2 per app process and 5 in the worker; code-generation
+ * Step 19). Each process connects only as its own role (`session_feedback_insights_app` or
+ * `_worker`), with the connection string its configuration read; outside `test` it must ask for
+ * verified TLS (NFR7.1). The role's server-side limits (5 s statement, 2 s lock, 10 s idle in
+ * transaction) are set by the owner migration; the store's transaction wrapper caps every call by
+ * its deadline (R-05). Statements are unnamed (R-17).
+ */
+
+/** Pool sizes per process (session-privacy security-design section 11). */
+export const FI_SESSION_POOL_SIZES = Object.freeze({ app: 2, worker: 5 } as const);
+
+/** Getting a connection waits at most 1 s, inside the 5 s call limit. */
+export const FI_SESSION_CONNECT_WAIT_MS = 1_000;
+
+/** What the pool is built with. */
+export interface FeedbackSessionPoolOptions {
+  readonly process: keyof typeof FI_SESSION_POOL_SIZES;
+  readonly connectionString: string;
+  readonly profile: BuildProfile;
+  /** Tests on the throwaway server may wait longer for a connection. */
+  readonly connectWaitMs?: number;
+}
+
+/** Builds the owner-schema pool, refusing a connection without verified TLS outside `test`. */
+export function createFeedbackSessionPool(options: FeedbackSessionPoolOptions): Result<Pool> {
+  let url: URL;
+  try {
+    url = new URL(options.connectionString);
+  } catch {
+    return fail("VALIDATION_FAILED", "the owner-schema connection string is not a URL");
+  }
+  if (!["postgres:", "postgresql:"].includes(url.protocol)) {
+    return fail("VALIDATION_FAILED", "the owner-schema connection string is not PostgreSQL");
+  }
+  const verified = url.searchParams.get("sslmode") === "verify-full";
+  if (options.profile !== "test" && !verified) {
+    return fail("VALIDATION_FAILED", "the owner-schema connection must use sslmode=verify-full");
+  }
+  const max = FI_SESSION_POOL_SIZES[options.process];
+  if (max === undefined) return fail("VALIDATION_FAILED", "the process must be app or worker");
+  const pool = new Pool({
+    connectionString: options.connectionString,
+    max,
+    connectionTimeoutMillis: options.connectWaitMs ?? FI_SESSION_CONNECT_WAIT_MS,
+    idleTimeoutMillis: 10 * 60 * 1000,
+    maxLifetimeSeconds: 30 * 60,
+    ...(verified ? { ssl: { rejectUnauthorized: true } } : {}),
+  });
+  // An error on an idle connection must not end the process; the next call reconnects.
+  pool.on("error", () => undefined);
+  return ok(pool);
+}

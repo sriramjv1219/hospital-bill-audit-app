@@ -25,7 +25,8 @@ describe("route wrapper coverage", () => {
   const files = routeFiles();
 
   it("finds the route files", () => {
-    expect(files.length).toBe(32);
+    // 33 since session-privacy Step 26 added POST /api/beta-consent (CN-SP7).
+    expect(files.length).toBe(33);
   });
 
   it.each(files.map((file) => [path.relative(APP_API, file), file]))(

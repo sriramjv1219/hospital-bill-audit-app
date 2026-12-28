@@ -23,6 +23,7 @@ import type {
   FamilyWriteAnswer,
   IdleCandidate,
   MarkEndingAnswer,
+  RecordAttemptAnswer,
   RequestClaimAnswer,
   SessionCounts,
   SessionRow,
@@ -430,6 +431,35 @@ export class PgSessionStore implements SessionStore {
         values,
       );
       return rows.length === 1 ? "written" : "fenced";
+    });
+  }
+
+  countRecordAttempt(
+    claim: Claim,
+    input: { now: Millis; renewUntil: Millis; maxAttempts: number },
+    call?: StoreCall,
+  ): Promise<Result<RecordAttemptAnswer>> {
+    return this.tx(call, async (tx): Promise<RecordAttemptAnswer> => {
+      const rows = await tx.query(
+        `UPDATE ${T}.session SET consented_record_attempts = consented_record_attempts + 1,
+           consented_record_attempt_at = $3::timestamptz, last_attempt_at = $3::timestamptz,
+           ending_claim_until = $4::timestamptz
+         WHERE session_id = $1 AND state = 'ENDING' AND ending_claim_token = $2
+           AND ending_reason <> 'discarded' AND discard_requested_at IS NULL
+           AND consented_record_step = 'pending' AND consented_record_attempts < $5
+         RETURNING consented_record_attempts`,
+        [claim.sessionId, claim.token, at(input.now), at(input.renewUntil), input.maxAttempts],
+      );
+      if (rows[0]) return { attempts: num(rows[0].consented_record_attempts) };
+      const found = await tx.query<{ held: boolean; discarded: boolean }>(
+        `SELECT (state = 'ENDING' AND ending_claim_token = $2) AS held,
+           (ending_reason = 'discarded' OR discard_requested_at IS NOT NULL) AS discarded
+         FROM ${T}.session WHERE session_id = $1`,
+        [claim.sessionId, claim.token],
+      );
+      const row = found[0];
+      if (!row || !row.held) return "fenced";
+      return row.discarded ? "discarded" : "exhausted";
     });
   }
 

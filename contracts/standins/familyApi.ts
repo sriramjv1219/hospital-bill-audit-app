@@ -11,12 +11,15 @@ import {
   routeInput,
   type BoundaryHandler,
   type GateLevel,
+  type RouteOutcome,
 } from "@/contracts/server/routes/boundary";
+import type { Deadline } from "@/contracts/server/deadline";
 import { clearSessionCookieHeader, sessionCookieHeader } from "@/contracts/server/routes/cookie";
 import { afterResponse } from "@/contracts/server/routes/afterResponse";
 import { takePassword } from "@/contracts/server/routes/passwordBody";
 import {
   BetaReferenceCodes,
+  CHECK_CHUNK_FIRST_BYTES,
   CHUNK_SIZE,
   FileListing,
   LetterType,
@@ -27,6 +30,7 @@ import { ids } from "@/contracts/server/schemas/primitives";
 import {
   AnnounceUploadBody,
   BetaCodesShownBody,
+  BetaConsentBody,
   BillStageBody,
   CaseConfirmationBody,
   ConsentBody,
@@ -52,6 +56,7 @@ import {
 import type { StandInContainer } from "@/contracts/standins/container";
 import { checkRate, probeTokenMatches } from "@/units/document-intake";
 import type { RateGroup } from "@/units/case-processing";
+import type { RateMode } from "@/units/session-privacy";
 import { TEXT_VERSIONS } from "@/text/catalogue";
 
 /*
@@ -312,18 +317,53 @@ const insuranceInterest: FamilyRoute = {
   ),
 };
 
-// ---------- Session, consent and declarations ----------
+// ---------- Session, consent and declarations (session-privacy U2; code-generation Step 26) ----------
+
+/** The end routes' overall deadline (session-privacy NFR1.5; performance-design section 3). */
+const END_ROUTE_DEADLINE_MS = 10_000;
+
+/** `POST /api/session` with `replaceExisting`: whether the old session's deletion was confirmed. */
+const StartedResponse = z.strictObject({ previousDeleted: z.boolean() });
+
+/** The end routes' answer (CN-SP12): whether every owner confirmed its deletion by the answer. */
+const EndedResponse = z.strictObject({ deleted: z.boolean() });
+
+/** `GET /api/session/status` (CN-SP9): the idle seconds, the warning and the pause. */
+const IdleStatusResponse = z.strictObject({
+  idleSeconds: z.int().min(0),
+  warn: z.boolean(),
+  paused: z.boolean(),
+});
+
+/**
+ * session-privacy's call limit (NFR7.7): 60 calls a minute per session across its seven
+ * state-changing routes. The five refusable routes answer `429 RATE_LIMITED` from the 61st call;
+ * Discard and "I'm done" are counted and never refused (BR1.2).
+ */
+const sessionRate =
+  (mode: RateMode) => (sessionId: SessionId, container: StandInContainer, deadline?: Deadline) =>
+    container.sessionPrivacyUnit.routes.countCall(sessionId, mode, deadline);
+
+/** Adds the request's outcome to session-privacy's call count (NFR3.1, NFR18.1; R-16). */
+const countOutcome = async (outcome: RouteOutcome, container: StandInContainer | undefined) =>
+  container ? container.sessionPrivacyUnit.routes.recordOutcome(outcome) : undefined;
+
+const SESSION_RATE_ERRORS: readonly ErrorCode[] = ["RATE_LIMITED"];
 
 const startSession: FamilyRoute = {
   doc: {
-    summary: "Start a session (sets the cookie). Idempotent for an existing live session.",
+    summary:
+      'Start a session (sets the cookie). Keeps an existing live session; with `replaceExisting` ("Start a new check") the old session is discarded first (CN-SP11).',
     implemented: true,
     security: "none",
     changesState: true,
     gates: "none",
     success: {
       status: 201,
-      description: "session started (200 when an existing live session is kept)",
+      description:
+        "session started (200 when an existing live session is kept); with `replaceExisting`, " +
+        "`previousDeleted` says whether the old session's deletion was confirmed",
+      schema: StartedResponse,
       headers: { "Set-Cookie": "hbc_session; HttpOnly, Secure, SameSite=Lax, path /" },
     },
     errors: [],
@@ -335,34 +375,65 @@ const startSession: FamilyRoute = {
       changesState: true,
       session: "none",
       body: "json",
+      deadlineMs: END_ROUTE_DEADLINE_MS,
+      activity: false,
+      onOutcome: countOutcome,
       input: routeInput({ body: StartSessionBody.optional() }),
     },
-    async ({ cookieValue, container }) => {
+    async ({ cookieValue, input, container, deadline }) => {
+      const replaceExisting = input.body?.replaceExisting === true;
       const started = await container.sessionPrivacy.startSession(
-        cookieValue ? { cookieValue } : undefined,
+        {
+          ...(cookieValue ? { cookieValue } : {}),
+          ...(replaceExisting ? { replaceExisting: true } : {}),
+        },
+        deadline,
       );
       if (!started.ok) return started;
       if (!started.value.isNew) return ok(replyEmpty(200));
-      return ok(replyEmpty(201, { "Set-Cookie": sessionCookieHeader(started.value.sessionId) }));
+      const cookie = { "Set-Cookie": sessionCookieHeader(started.value.sessionId) };
+      const previousDeleted = started.value.previousDeleted;
+      return ok(
+        previousDeleted === undefined
+          ? replyEmpty(201, cookie)
+          : replyJson(201, { previousDeleted }, cookie),
+      );
     },
   ),
 };
 
 const discardSession: FamilyRoute = {
   doc: {
-    summary: "Discard everything (FR1.8): endSession with reason discarded; the cookie is cleared.",
+    summary:
+      "Discard everything (FR1.8; BR7.1): ends the session as discarded, also an over-idle or ending one; the cookie is cleared. `deleted` says whether every owner confirmed by the answer.",
     implemented: true,
     security: "session",
     changesState: true,
     gates: "none",
-    success: { status: 202, description: "deletion started", headers: { "Set-Cookie": "cleared" } },
+    success: {
+      status: 202,
+      description: "deletion started",
+      schema: EndedResponse,
+      headers: { "Set-Cookie": "cleared" },
+    },
     errors: [],
   },
   handler: boundary(
-    { changesState: true, session: "required", input: routeInput() },
-    async ({ sessionId, container }) => {
-      const discarded = await container.sessionPrivacy.discardEverything(sessionId);
-      return discarded.ok ? ok(replyEmpty(202, clearCookie)) : discarded;
+    {
+      changesState: true,
+      session: "required",
+      resolvePurpose: "discard",
+      deadlineMs: END_ROUTE_DEADLINE_MS,
+      activity: false,
+      rateLimit: sessionRate("never-refused"),
+      onOutcome: countOutcome,
+      input: routeInput(),
+    },
+    async ({ sessionId, container, deadline }) => {
+      const discarded = await container.sessionPrivacy.discardEverything(sessionId, deadline);
+      return discarded.ok
+        ? ok(replyJson(202, { deleted: discarded.value.deletionConfirmed }, clearCookie))
+        : discarded;
     },
   ),
 };
@@ -370,32 +441,106 @@ const discardSession: FamilyRoute = {
 const finishSession: FamilyRoute = {
   doc: {
     summary:
-      'The "I\'m done" step: endSession with reason finished; the cookie is cleared (D-CD13).',
+      'The "I\'m done" step (D-CD13): ends the session as finished; the cookie is cleared. A repeat answers the current state. `deleted` says whether every owner confirmed by the answer.',
     implemented: true,
     security: "session",
     changesState: true,
     gates: "none",
-    success: { status: 202, description: "session ending", headers: { "Set-Cookie": "cleared" } },
+    success: {
+      status: 202,
+      description: "session ending",
+      schema: EndedResponse,
+      headers: { "Set-Cookie": "cleared" },
+    },
     errors: [],
   },
   handler: boundary(
-    { changesState: true, session: "required", input: routeInput() },
+    {
+      changesState: true,
+      session: "required",
+      resolvePurpose: "finish",
+      deadlineMs: END_ROUTE_DEADLINE_MS,
+      activity: false,
+      rateLimit: sessionRate("never-refused"),
+      onOutcome: countOutcome,
+      input: routeInput(),
+    },
+    async ({ sessionId, container, deadline }) => {
+      const ended = await container.sessionPrivacy.endSession(
+        { sessionId, reason: "finished" },
+        deadline,
+      );
+      return ended.ok
+        ? ok(replyJson(202, { deleted: ended.value.deletionConfirmed }, clearCookie))
+        : ended;
+    },
+  ),
+};
+
+const keepAlive: FamilyRoute = {
+  doc: {
+    summary:
+      'The "Keep going" button at 25 minutes and real interaction: resets the idle timer (FR2.8; CN-SP9).',
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "none",
+    success: { status: 204, description: "idle timer reset" },
+    errors: SESSION_RATE_ERRORS,
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      // The call itself is the activity, answered with its own result.
+      activity: false,
+      rateLimit: sessionRate("refusable"),
+      onOutcome: countOutcome,
+      input: routeInput(),
+    },
     async ({ sessionId, container }) => {
-      const ended = await container.sessionPrivacy.endSession({ sessionId, reason: "finished" });
-      return ended.ok ? ok(replyEmpty(202, clearCookie)) : ended;
+      const touched = await container.sessionPrivacy.touchActivity(sessionId);
+      return touched.ok ? ok(replyEmpty(204)) : touched;
+    },
+  ),
+};
+
+const sessionStatus: FamilyRoute = {
+  doc: {
+    summary:
+      "Idle state for the warning (CN-SP9, CN-SP10): paused while a report is prepared; read-only and not activity.",
+    implemented: true,
+    security: "session",
+    changesState: false,
+    gates: "none",
+    success: { status: 200, description: "OK", schema: IdleStatusResponse },
+    errors: [],
+  },
+  handler: boundary(
+    {
+      changesState: false,
+      session: "required",
+      activity: false,
+      onOutcome: countOutcome,
+      input: routeInput(),
+    },
+    async ({ sessionId, container }) => {
+      const status = await container.sessionPrivacy.idleStatus(sessionId);
+      return status.ok ? ok(replyJson(200, status.value)) : status;
     },
   ),
 };
 
 const consent: FamilyRoute = {
   doc: {
-    summary: "Record notice shown and processing consent, or decline (FR1.2, FR1.3, FR1.11).",
+    summary:
+      "Record notice shown and processing consent, or decline, with the version IDs of the texts shown (FR1.2, FR1.3, FR1.11; CN-SP4). Refused once the answers are locked (CN-SP5).",
     implemented: true,
     security: "session",
     changesState: true,
     gates: "none",
     success: { status: 204, description: "recorded" },
-    errors: [],
+    errors: ["ANSWERS_LOCKED", ...SESSION_RATE_ERRORS],
     body: ConsentBody,
     bodyType: "json",
   },
@@ -404,6 +549,8 @@ const consent: FamilyRoute = {
       changesState: true,
       session: "required",
       body: "json",
+      rateLimit: sessionRate("refusable"),
+      onOutcome: countOutcome,
       input: routeInput({ body: ConsentBody }),
     },
     async ({ sessionId, input, container }) => {
@@ -415,13 +562,14 @@ const consent: FamilyRoute = {
 
 const declaration: FamilyRoute = {
   doc: {
-    summary: "Relationship and authority declarations (FR1.5 to FR1.7).",
+    summary:
+      "Relationship and authority declarations for the chosen path (FR1.5 to FR1.7; CN-SP3). Refused once the answers are locked (CN-SP5).",
     implemented: true,
     security: "session",
     changesState: true,
     gates: "consent",
     success: { status: 204, description: "recorded" },
-    errors: ["DECLARATION_INCOMPLETE"],
+    errors: ["DECLARATION_INCOMPLETE", "ANSWERS_LOCKED", ...SESSION_RATE_ERRORS],
     body: DeclarationBody,
     bodyType: "json",
   },
@@ -431,12 +579,80 @@ const declaration: FamilyRoute = {
       session: "required",
       gates: "consent",
       body: "json",
+      rateLimit: sessionRate("refusable"),
+      onOutcome: countOutcome,
       input: routeInput({ body: DeclarationBody }),
     },
     async ({ sessionId, input, container }) => {
       const recorded = await container.sessionPrivacy.recordDeclaration({
         sessionId,
         ...input.body,
+      });
+      return recorded.ok ? ok(replyEmpty(204)) : recorded;
+    },
+  ),
+};
+
+const betaConsent: FamilyRoute = {
+  doc: {
+    summary:
+      "The closed-beta answer, agree or decline, with the beta text's version ID (CN-SP7; BR9.2). Only while the beta switch is on; refused once the answers are locked.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "consent",
+    success: { status: 204, description: "recorded" },
+    errors: ["ANSWERS_LOCKED", ...SESSION_RATE_ERRORS],
+    body: BetaConsentBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "consent",
+      body: "json",
+      rateLimit: sessionRate("refusable"),
+      onOutcome: countOutcome,
+      input: routeInput({ body: BetaConsentBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const recorded = await container.sessionPrivacy.recordBetaConsent({
+        sessionId,
+        ...input.body,
+      });
+      return recorded.ok ? ok(replyEmpty(204)) : recorded;
+    },
+  ),
+};
+
+const storageConsent: FamilyRoute = {
+  doc: {
+    summary:
+      "The optional storage choice after the report (FR1.4; CN-SP8): accepted only once the full report is ready; the latest answer counts.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "recorded" },
+    errors: SESSION_RATE_ERRORS,
+    body: StorageConsentBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      rateLimit: sessionRate("refusable"),
+      onOutcome: countOutcome,
+      input: routeInput({ body: StorageConsentBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const recorded = await container.sessionPrivacy.recordStorageConsent({
+        sessionId,
+        keep: input.body.keep,
       });
       return recorded.ok ? ok(replyEmpty(204)) : recorded;
     },
@@ -616,7 +832,13 @@ const appendChunk: FamilyRoute = {
     changesState: true,
     gates: "all",
     success: { status: 204, description: "chunk stored" },
-    errors: ["UPLOAD_OFFSET_MISMATCH", "UNSUPPORTED_FORMAT", "NOT_FOUND", "RATE_LIMITED"],
+    errors: [
+      "UPLOAD_OFFSET_MISMATCH",
+      "UNSUPPORTED_FORMAT",
+      "NOT_FOUND",
+      "RATE_LIMITED",
+      "GATE_NOT_PASSED",
+    ],
     params: fileParams,
     bodyType: "bytes",
     requestHeaders: { "Upload-Offset": "the byte offset of this chunk" },
@@ -634,11 +856,27 @@ const appendChunk: FamilyRoute = {
         headers: uploadOffsetHeader,
       }),
     },
-    async ({ sessionId, input, container }) => {
+    async ({ sessionId, session, input, container }) => {
+      const fileId = input.params.fileId;
+      const offset = input.headers["upload-offset"];
+      // W6 (security-design section 6): while the answers are unlocked, the chunk is checked as
+      // appendChunk would check it, then the answers are locked, and only then is it passed on.
+      if (!session.answersLocked) {
+        const checked = await container.documentIntake.checkChunk({
+          sessionId,
+          fileId,
+          offset,
+          firstBytes: input.body.subarray(0, CHECK_CHUNK_FIRST_BYTES),
+          size: input.body.byteLength,
+        });
+        if (!checked.ok) return checked;
+        const locked = await container.sessionPrivacy.lockAnswers(sessionId);
+        if (!locked.ok) return locked;
+      }
       const appended = await container.documentIntake.appendChunk({
         sessionId,
-        fileId: input.params.fileId,
-        offset: input.headers["upload-offset"],
+        fileId,
+        offset,
         bytes: input.body,
       });
       return appended.ok ? ok(replyEmpty(204)) : appended;
@@ -749,7 +987,7 @@ const completeFile: FamilyRoute = {
     implemented: true,
     security: "session",
     changesState: true,
-    gates: "all",
+    gates: "upload",
     success: { status: 200, description: "file accepted" },
     errors: [
       "CHECKSUM_MISMATCH",
@@ -767,7 +1005,7 @@ const completeFile: FamilyRoute = {
     {
       changesState: true,
       session: "required",
-      gates: "all",
+      gates: "upload",
       flowPoint: "complete",
       rateLimit: intakeRateLimit,
       input: routeInput({ params: fileParams }),
@@ -799,7 +1037,7 @@ const unlockPdf: FamilyRoute = {
     implemented: true,
     security: "session",
     changesState: true,
-    gates: "all",
+    gates: "upload",
     success: { status: 204, description: "unlocked" },
     errors: [
       "PASSWORD_WRONG",
@@ -817,7 +1055,7 @@ const unlockPdf: FamilyRoute = {
     {
       changesState: true,
       session: "required",
-      gates: "all",
+      gates: "upload",
       flowPoint: "complete",
       rateLimit: intakeRateLimit,
       // Raw bytes, so the password is taken out before anything is decoded (security-design
@@ -988,7 +1226,7 @@ const probeSession: FamilyRoute = {
       if (!probeTokenMatches(container.intakeProbeToken, input.headers[PROBE_TOKEN_HEADER])) {
         return fail("NOT_FOUND", "no such route");
       }
-      const started = await container.sessionPrivacy.startSession();
+      const started = await container.sessionPrivacy.startSession({ probe: true });
       if (!started.ok) return started;
       const sessionId = started.value.sessionId;
       const steps: (() => Promise<Result<void>>)[] = [
@@ -1099,8 +1337,8 @@ const progress = sessionRead(
 const reportQuery = z.strictObject({ disputePack: z.literal("true").optional() });
 
 /**
- * The report (findings-report W4; CN-19). Built on every call, never cached. The audience is
- * `patientDeceased: false` until family-ui and session-privacy supply the real one (plan Q2 A).
+ * The report (findings-report W4; CN-19). Built on every call, never cached. The audience's
+ * `patientDeceased` comes from `resolveSession` (session-privacy CN-SP1, BR3.7).
  * No revision yet gives NOT_FOUND, answered as 409 JOB_RUNNING while the session's job runs.
  */
 const report: FamilyRoute = {
@@ -1123,10 +1361,10 @@ const report: FamilyRoute = {
       input: routeInput({ query: reportQuery }),
       activity: false,
     },
-    async ({ sessionId, input, container }) => {
+    async ({ sessionId, session, input, container }) => {
       const content = await container.findingsReport.reportContent({
         sessionId,
-        audience: { patientDeceased: false },
+        audience: { patientDeceased: session.patientDeceased },
         includeDisputePack: input.query.disputePack === "true",
       });
       if (content.ok) return ok(replyJson(200, content.value));
@@ -1202,24 +1440,12 @@ const retryProcessing: FamilyRoute = {
 export const FAMILY_API = {
   "/session": { POST: startSession, DELETE: discardSession },
   "/session/finish": { POST: finishSession },
-  "/session/keep-alive": {
-    POST: notBuilt('The "Keep going" button at 25 minutes; resets the idle timer (FR2.8).', {
-      changesState: true,
-    }),
-  },
-  "/session/status": {
-    GET: notBuilt("Idle state for the warning; read-only and not activity.", {
-      changesState: false,
-    }),
-  },
+  "/session/keep-alive": { POST: keepAlive },
+  "/session/status": { GET: sessionStatus },
   "/consent": { POST: consent },
   "/declaration": { POST: declaration },
-  "/storage-consent": {
-    POST: notBuilt("The optional storage choice after the report (FR1.4).", {
-      changesState: true,
-      body: StorageConsentBody,
-    }),
-  },
+  "/beta-consent": { POST: betaConsent },
+  "/storage-consent": { POST: storageConsent },
   "/case/bill-stage": { PUT: billStage },
   "/uploads": { GET: listUploads, POST: announce },
   "/uploads/{fileId}": { HEAD: uploadOffset, PATCH: appendChunk, DELETE: removeFile },

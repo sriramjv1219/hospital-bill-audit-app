@@ -150,6 +150,10 @@ export type RequestClaimAnswer =
 /** What the discard override answers (BR7.1, W12 step 3). */
 export type DiscardOverrideAnswer = "overridden" | "not-pending" | "active" | "missing";
 
+/** What counting a consented-record attempt answers. */
+export type RecordAttemptAnswer =
+  { readonly attempts: number } | "discarded" | "exhausted" | "fenced";
+
 /** A change to an ending, written under the claim. `null` clears `nextAttemptAt`. */
 export interface EndingPatch {
   readonly reason?: EndReason;
@@ -258,6 +262,18 @@ export interface SessionStore {
     renewal: ClaimRenewal,
     call?: StoreCall,
   ): Promise<Result<"written" | "fenced">>;
+  /**
+   * Counts one consented-record attempt before it is made (W11 step 3; BR6.3): in one claim-token
+   * write that re-checks the reason and `discardRequestedAt`, raises `consentedRecordAttempts`
+   * (refused at `maxAttempts`), sets `consentedRecordAttemptAt` and renews the claim. Answers
+   * `discarded` when a discard arrived, `exhausted` when no attempt is left or the step is no
+   * longer pending, `fenced` when the claim moved.
+   */
+  countRecordAttempt(
+    claim: Claim,
+    input: { readonly now: Millis; readonly renewUntil: Millis; readonly maxAttempts: number },
+    call?: StoreCall,
+  ): Promise<Result<RecordAttemptAnswer>>;
   /** Raises one owner's attempt count and renews the claim, before the attempt is made (BR6.4). */
   countOwnerAttempt(
     claim: Claim,

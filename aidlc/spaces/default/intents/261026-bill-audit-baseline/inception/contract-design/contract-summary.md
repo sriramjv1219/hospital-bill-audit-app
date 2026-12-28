@@ -299,6 +299,12 @@ paths:
       requestBody:
         content: { application/json: { schema: { type: object, required: [keep], properties: { keep: { type: boolean } } } } }
       responses: { '204': { description: recorded } }
+  /beta-consent:
+    post:
+      summary: The closed-beta answer, agree or decline, with the beta text's version ID; only while the beta switch is on (session-privacy change note CN-SP7)
+      requestBody:
+        content: { application/json: { schema: { type: object, required: [agree, betaTextVersion], properties: { agree: { type: boolean }, betaTextVersion: { type: string } } } } }
+      responses: { '204': { description: recorded }, '409': { description: ANSWERS_LOCKED }, '422': { description: VALIDATION_FAILED } }
   /case/bill-stage:
     put:
       summary: Answer "When are you checking?" (US2.11)

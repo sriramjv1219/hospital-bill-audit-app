@@ -201,7 +201,7 @@ export type SkipReuploadInput = In<typeof Ops.SkipReuploadInput>;
  * Input of `checkChunk` (C8 document-intake; session-privacy NFR Requirements R-12), derived from
  * its schema (NFR7.1). The operation answers as `appendChunk` would and stores no bytes. Errors:
  * SESSION_INVALID, NOT_FOUND, UPLOAD_OFFSET_MISMATCH, VALIDATION_FAILED, UNSUPPORTED_FORMAT,
- * STORE_UNAVAILABLE. It joins `DocumentIntake` with its provider in code-generation Step 18.
+ * STORE_UNAVAILABLE.
  */
 export type CheckChunkInput = In<typeof Ops.CheckChunkInput>;
 
@@ -261,6 +261,13 @@ export interface DocumentIntake extends SessionDataOwner {
   receivedOffset(input: FileRefInput): Promise<Result<{ offset: number }>>;
   /** Errors: UPLOAD_OFFSET_MISMATCH. */
   appendChunk(input: AppendChunkInput): Promise<Result<void>>;
+  /**
+   * Answers as `appendChunk` would for a chunk with these first bytes and this length, storing no
+   * bytes: the chunk route asks it before `lockAnswers` (session-privacy R-12). An unsupported
+   * format marks the file refused, as `appendChunk` does. Errors: SESSION_INVALID, NOT_FOUND,
+   * UPLOAD_OFFSET_MISMATCH, VALIDATION_FAILED, UNSUPPORTED_FORMAT, STORE_UNAVAILABLE.
+   */
+  checkChunk(input: CheckChunkInput): Promise<Result<void>>;
   /** Errors: CHECKSUM_MISMATCH, LIMIT_PAGES, PASSWORD_REQUIRED. */
   completeFile(input: FileRefInput): Promise<Result<void>>;
   /**
@@ -322,8 +329,7 @@ export interface DocumentIntake extends SessionDataOwner {
 export type StartJobInput = In<typeof Ops.StartJobInput>;
 /**
  * What `preparationStatus` answers (C9 case-processing; session-privacy CN-SP10), derived from its
- * schema (NFR7.1): `preparing` as `isPreparing`, and when preparation last ended. It joins
- * `CaseProcessing` with its provider in code-generation Step 17.
+ * schema (NFR7.1): `preparing` as `isPreparing`, and when preparation last ended.
  */
 export type PreparationStatus = z.output<typeof Ops.PreparationStatus>;
 
@@ -346,6 +352,13 @@ export interface CaseProcessing extends SessionDataOwner {
   progress(sessionId: SessionId): Promise<Result<Progress>>;
   /** Pauses the idle timer while a report is being prepared (D-US13). */
   isPreparing(sessionId: SessionId): Promise<Result<boolean>>;
+  /**
+   * `preparing` as `isPreparing`, and when preparation last ended (`SessionProcessing.idleSince`),
+   * absent while preparing or when no job ever ran; writes nothing (session-privacy CN-SP10).
+   * session-privacy's idle clock uses it instead of `isPreparing`. Errors: VALIDATION_FAILED,
+   * STORE_UNAVAILABLE, INTERNAL.
+   */
+  preparationStatus(sessionId: SessionId): Promise<Result<PreparationStatus>>;
   cancel(sessionId: SessionId): Promise<Result<void>>;
   /** Worker start-up wiring (D-CD9); refuses a bad interval or a duplicate name (BR6.1). */
   registerScheduledJob(job: ScheduledJob): Promise<Result<void>>;

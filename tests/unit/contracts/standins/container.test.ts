@@ -82,7 +82,8 @@ describe("createContainer", () => {
   it("registers the scheduled jobs with the worker, rules-access's relay and retention and test-set-quality's five among them (D-CD9)", () => {
     const c = createContainer(config("test"));
     expect(c.caseProcessing.runner.names()).toEqual([
-      "session-idle-sweep",
+      // session-privacy's idle sweep is registered again by its Step 33 (Group 3); until then
+      // idle sessions end at 30:00 on their next request (CN-SP14).
       "consented-record-deletion",
       "access-log-relay",
       "access-log-retention",

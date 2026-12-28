@@ -165,6 +165,16 @@ describe("the deadline wrapper (R-05)", () => {
     expect(logs.raw()).not.toContain("permission denied");
     expect(isUnavailable(Object.assign(new Error("x"), { code: "08006" }))).toBe(true);
     expect(isUnavailable(Object.assign(new Error("x"), { code: "23505" }))).toBe(false);
+    // A Node network error's own code is not a SQLSTATE: a refused connection is unavailable.
+    const econnrefused = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:1"), {
+      code: "ECONNREFUSED",
+    });
+    expect(isUnavailable(econnrefused)).toBe(true);
+    // An error from another realm (not `instanceof Error` here) is read by its message too.
+    expect(
+      isUnavailable({ message: "connect ECONNREFUSED 127.0.0.1:1", code: "ECONNREFUSED" }),
+    ).toBe(true);
+    expect(isUnavailable(Object.assign(new Error("boom"), { code: "ERR_ASSERTION" }))).toBe(false);
   });
 
   it("lets the caller map a database error, and answers at once past the deadline", async () => {
