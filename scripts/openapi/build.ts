@@ -47,6 +47,8 @@ export const C1_ERROR_CODES: readonly BrowserErrorCode[] = [
   "REPLACEMENT_NOT_ONE_PAGE",
   // document-intake Group 3: the password route (CN-DI2; code-generation Step 48).
   "PASSWORD_ATTEMPTS_USED",
+  // session-privacy: the answers lock once the first chunk is accepted (CN-SP5; Step 26).
+  "ANSWERS_LOCKED",
   "INTERNAL",
 ];
 

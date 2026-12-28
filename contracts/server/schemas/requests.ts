@@ -34,8 +34,11 @@ export const Relationship = z.enum([
   "professional",
 ]);
 
-/** `POST /api/session`: no fields; an empty object or no body. */
-export const StartSessionBody = z.strictObject({});
+/**
+ * `POST /api/session` (session-privacy CN-SP11): an empty object or no body; `replaceExisting` true
+ * for "Start a new check", which discards the cookie's session first.
+ */
+export const StartSessionBody = z.strictObject({ replaceExisting: z.boolean().optional() });
 
 /**
  * `POST /api/consent` (FR1.2, FR1.3, FR1.11; session-privacy CN-SP4): the notice and the processing

@@ -27,7 +27,10 @@ export function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** The owner-deletion policy with the same retry count and tiny waits, for real-timer tests. */
+/**
+ * The owner-deletion policy with the same retry count and tiny waits, for the session-privacy
+ * stand-in's own tests (the container wires the real unit since session-privacy Step 25).
+ */
 export const FAST_OWNER_POLICY: RetryPolicy = {
   ...OWNER_DELETION_POLICY,
   backoffMs: [1, 1, 1, 1, 1],
@@ -50,13 +53,24 @@ export async function testContainer(overrides: ContainerOverrides = {}): Promise
     tmpRoot: root,
     betaEnabled: false,
   };
-  const c = createContainer(config, { ownerDeletionPolicy: FAST_OWNER_POLICY, ...overrides });
+  // The real session-privacy unit at the test time scale (0.1), so its ending waits stay short.
+  const c = createContainer(config, { sessionPrivacyTimeScale: 0.1, ...overrides });
   return {
     c,
     root,
     leftovers: async () => (await readdir(root, { recursive: true })).map(String),
     cleanup: () => rm(root, { recursive: true, force: true }),
   };
+}
+
+/** A session's state as the session store holds it: ENDED once its row is gone. */
+export async function sessionStateOf(
+  c: StandInContainer,
+  sessionId: SessionId,
+): Promise<"ACTIVE" | "ENDING" | "ENDED"> {
+  const read = await c.sessionPrivacyUnit.store.readSession(sessionId);
+  if (!read.ok) throw new Error(`session read failed: ${read.error.code}`);
+  return read.value ? read.value.session.state : "ENDED";
 }
 
 /** Starts a session and passes both gates. */

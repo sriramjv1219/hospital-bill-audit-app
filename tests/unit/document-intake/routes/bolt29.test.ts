@@ -156,6 +156,9 @@ describe("the boundary on the Group 3 routes (D-CD8)", () => {
     const noSession = await sendPassword(undefined, UNKNOWN_FILE, { json: { password: RIGHT } });
     expect(noSession.status).toBe(401);
     const cookie = await ready();
+    // The password route needs the answers locked (gate level upload since session-privacy
+    // Step 26), as the first accepted chunk of any file does.
+    expect((await getContainer().sessionPrivacy.lockAnswers(cookie as SessionId)).ok).toBe(true);
     const file = await sendPassword(cookie, UNKNOWN_FILE, { json: { password: RIGHT } });
     const page = await skip(cookie, UNKNOWN_PAGE);
     expect([file.status, page.status]).toEqual([404, 404]);

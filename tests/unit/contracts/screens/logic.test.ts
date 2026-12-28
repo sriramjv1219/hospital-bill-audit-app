@@ -7,7 +7,9 @@ import {
   consentProblems,
   declarationBody,
   declarationProblems,
-  needsAdultConsent,
+  needsAdultDeclaration,
+  withAdultDeclaration,
+  adultDeclarationLabel,
   type DeclarationAnswers,
 } from "@/app/_skeleton/forms";
 import { isFinished, startPolling, type ProgressView } from "@/app/_skeleton/progress";
@@ -103,8 +105,7 @@ describe("start-screen checks", () => {
     authorisedToShare: true,
     patientIsMinor: false,
     guardianDeclared: false,
-    patientDeceased: false,
-    adultConsentOrAuthorityDeclared: false,
+    adultDeclaration: [],
   };
 
   it("needs both the notice and the processing consent", () => {
@@ -115,18 +116,23 @@ describe("start-screen checks", () => {
     expect(consentProblems({ noticeShown: true, processingConsent: true })).toEqual([]);
   });
 
-  it("needs authority to share, a guardian for a minor, and adult consent for someone else", () => {
+  it("needs authority to share, a guardian for a minor, and exactly one adult declaration for someone else", () => {
     expect(declarationProblems(base)).toEqual([]);
     expect(declarationProblems({ ...base, authorisedToShare: false })).toEqual([
       "start.need-authorised",
     ]);
-    expect(declarationProblems({ ...base, patientIsMinor: true })).toEqual(["start.need-guardian"]);
-    expect(declarationProblems({ ...base, relationship: "parent" })).toEqual([
-      "start.need-adult-consent",
+    // "Mine" never asks the age or the guardian (BR3.2).
+    expect(declarationProblems({ ...base, patientIsMinor: true })).toEqual([]);
+    expect(declarationProblems({ ...base, relationship: "parent", patientIsMinor: true })).toEqual([
+      "start.need-guardian",
     ]);
-    expect(declarationProblems({ ...base, relationship: "parent", patientDeceased: true })).toEqual(
-      [],
-    );
+    const parent = { ...base, relationship: "parent" as const };
+    expect(declarationProblems(parent)).toEqual(["start.need-adult-declaration"]);
+    const one = withAdultDeclaration(parent, "patient-has-passed-away", true);
+    expect(declarationProblems(one)).toEqual([]);
+    const two = withAdultDeclaration(one, "patient-agrees", true);
+    expect(declarationProblems(two)).toEqual(["start.one-adult-declaration"]);
+    expect(declarationProblems(withAdultDeclaration(two, "patient-agrees", false))).toEqual([]);
   });
 
   it("sends only the fields of the chosen declaration path (CN-SP3)", () => {
@@ -137,6 +143,7 @@ describe("start-screen checks", () => {
         relationship: "parent",
         patientIsMinor: true,
         guardianDeclared: true,
+        adultDeclaration: ["patient-agrees"],
       }),
     ).toEqual({
       relationship: "parent",
@@ -144,26 +151,34 @@ describe("start-screen checks", () => {
       patientIsMinor: true,
       guardianDeclared: true,
     });
-    const spouse = {
-      ...base,
-      relationship: "spouse" as const,
-      adultConsentOrAuthorityDeclared: true,
-    };
-    expect(needsAdultConsent(spouse)).toBe(true);
+    const spouse = withAdultDeclaration(
+      { ...base, relationship: "spouse" as const },
+      "patient-agrees",
+      true,
+    );
+    expect(needsAdultDeclaration(spouse)).toBe(true);
     expect(declarationBody(spouse)).toEqual({
       relationship: "spouse",
       authorisedToShare: true,
       patientIsMinor: false,
       adultDeclaration: "patient-agrees",
     });
-    expect(declarationBody({ ...spouse, patientDeceased: true }).adultDeclaration).toBe(
-      "patient-has-passed-away",
-    );
+    for (const value of ["patient-cannot-decide", "patient-has-passed-away"] as const) {
+      const chosen = withAdultDeclaration({ ...spouse, adultDeclaration: [] }, value, true);
+      expect(declarationBody(chosen).adultDeclaration).toBe(value);
+    }
     expect(declarationBody({ ...base, relationship: "parent" })).toEqual({
       relationship: "parent",
       authorisedToShare: true,
       patientIsMinor: false,
     });
+  });
+
+  it("labels the passed-away declaration with the relationship and none of the banned words (BR3.6)", () => {
+    expect(adultDeclarationLabel("patient-has-passed-away", "parent")).toBe(
+      "start.adult.passed-away.parent",
+    );
+    expect(adultDeclarationLabel("patient-agrees", "parent")).toBe("start.adult.patient-agrees");
   });
 
   it("sends the consent answers with the version IDs of the texts shown (CN-SP4)", () => {

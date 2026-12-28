@@ -87,7 +87,10 @@ export function sqlStateOf(error: unknown): string | undefined {
  */
 export function isUnavailable(error: unknown): boolean {
   const state = sqlStateOf(error);
-  if (state !== undefined) {
+  // Only a five-character SQLSTATE is read as one. A Node network error carries its own `code`
+  // (`ECONNREFUSED`, `ETIMEDOUT`), which falls through to the message check below, so a stopped
+  // server answers STORE_UNAVAILABLE rather than INTERNAL (session-privacy Step 31; BR10.1).
+  if (state !== undefined && /^[0-9A-Z]{5}$/.test(state)) {
     return (
       state === "57014" || // query_canceled (statement_timeout, transaction_timeout)
       state === "55P03" || // lock_not_available (lock_timeout)
@@ -99,7 +102,10 @@ export function isUnavailable(error: unknown): boolean {
       state === "53300" // too many connections
     );
   }
-  const message = error instanceof Error ? error.message : "";
+  // Read as a field, not through `instanceof Error`: a socket error can come from another realm
+  // (the Jest environment), where `instanceof` is false although the error is a real one.
+  const raw = (error as { message?: unknown } | null)?.message;
+  const message = typeof raw === "string" ? raw : "";
   return /timeout|ECONNREFUSED|ECONNRESET|Connection terminated|connect/i.test(message);
 }
 

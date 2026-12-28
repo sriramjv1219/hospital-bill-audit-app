@@ -1,6 +1,6 @@
 import "server-only";
 import type { ErrorCode, Result } from "@/contracts/types/errors";
-import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
+import type { SessionId } from "@/contracts/types/ids";
 import type {
   BillAnalysis,
   DocumentIntake,
@@ -10,10 +10,12 @@ import type {
 } from "@/contracts/types/interfaces/units";
 import type { BillStage, RuleSnapshot } from "@/contracts/types/shapes";
 import type {
+  BetaConsentLookup,
   BetaHandoverSink,
   BillReaderAdapter,
   ScheduledJob,
   SessionDataOwner,
+  SessionLiveness,
 } from "@/contracts/types/interfaces/c6";
 import {
   isAdapterAllowed,
@@ -28,19 +30,22 @@ import {
 import type { DeletionOwner } from "@/contracts/server/registry/sessionKeyed";
 import { checkWiring } from "@/contracts/server/registry/wiring";
 import type { RetryPolicy } from "@/contracts/server/retry/policies";
-import { InMemoryGuardedSessionStore } from "@/contracts/server/store/guardedSessionStore";
 import { LateWriteGuard } from "@/contracts/server/guard/lateWriteGuard";
 import { TempFileStore } from "@/contracts/server/store/tempFileStore";
 import { PROBE_TOKEN_PATTERN } from "@/contracts/server/routes/probe";
 import { fail, ok } from "@/contracts/server/errors/result";
 import { bindFindingClassifier } from "@/contracts/standins/findingClassifier";
 import { STUB_RULE_SNAPSHOT } from "@/contracts/standins/stubSnapshot";
-import { SessionPrivacyStandIn } from "@/contracts/standins/sessionPrivacy";
-import { BetaConsentLookupStandIn } from "@/contracts/standins/betaConsentLookup";
 import {
-  SessionLivenessStandIn,
-  type SessionStateReader,
-} from "@/contracts/standins/sessionLiveness";
+  createSessionPrivacy,
+  readSessionPrivacyConfig,
+  sessionStoreFor,
+  type SessionPrivacyService,
+  type SessionPrivacyUnit,
+} from "@/units/session-privacy";
+import { sessionPrivacySettings, type TimeScale } from "@/units/session-privacy/settings";
+import type { StoreFault } from "@/units/session-privacy/store/store";
+import { isKnownTextVersion } from "@/text/catalogue";
 import {
   createBillAnalysis,
   parseLabelledBill,
@@ -96,6 +101,8 @@ import {
   type FindingsReportUnit,
 } from "@/units/findings-report";
 import { InMemoryRulesAccessStore } from "@/units/rules-access/store/memoryStore";
+import { readFeedbackSessionConfig } from "@/units/feedback-insights/session/sessionStoreConfig";
+import { feedbackSessionStore } from "@/units/feedback-insights/session/sessionFeedbackStore";
 import { readStaffAuthSettings } from "@/units/rules-access/auth/config";
 import { InternalAccess, type ProviderFetch } from "@/units/rules-access/auth/internalAccess";
 import { readSkeletonAccounts } from "@/units/rules-access/setup/skeletonAccounts";
@@ -121,7 +128,10 @@ export interface StandInContainer {
   /** The bill-reader adapter case-processing passes to `readPage`: the unit's reader gateway. */
   readonly adapter: BillReaderAdapter;
   readonly tempFiles: TempFileStore;
-  readonly sessionPrivacy: SessionPrivacyStandIn;
+  /** C7: the real session-privacy unit's facade (code-generation Step 25; Q3 A). */
+  readonly sessionPrivacy: SessionPrivacyService;
+  /** The composed session-privacy unit: its store, runner and lookups (tests, routes). */
+  readonly sessionPrivacyUnit: SessionPrivacyUnit;
   /**
    * C8: the document-intake unit in its dev and E2E profile (in-memory stores, child-process
    * renderer), the default since code-generation Step 50.
@@ -177,12 +187,14 @@ export interface ContainerOverrides {
   readonly betaEnabled?: boolean;
   /**
    * document-intake's beta hand-over (Step 56): the sink, else test-set-quality's own
-   * `acceptBetaOriginal`, and the consent source behind the `BetaConsentLookup` stand-in. Wired
+   * `acceptBetaOriginal`. The consent comes from session-privacy's `betaConsentFor` (W17). Wired
    * only when the beta is on.
    */
   readonly betaSink?: BetaHandoverSink;
-  readonly betaConsentFor?: (sessionId: SessionId) => BetaConsentId | undefined;
-  readonly ownerDeletionPolicy?: RetryPolicy;
+  /** Test hook: the session store answers the code this returns for an operation, applying nothing. */
+  readonly sessionStoreFault?: StoreFault;
+  /** session-privacy's time scale in the `test` profile (tests; otherwise its configured scale). */
+  readonly sessionPrivacyTimeScale?: TimeScale;
   readonly readerPolicy?: RetryPolicy;
   /** The snapshot case-processing pins (tests run the real checks with the fixture snapshot). */
   readonly snapshot?: RuleSnapshot;
@@ -428,29 +440,33 @@ export function createContainer(
       : Promise.resolve(fail("SERVICE_UNAVAILABLE", "ratings are not wired yet")),
   );
   // C8 is the document-intake unit (code-generation Steps 50 and 64). Its beta hand-over (Step 56)
-  // goes to test-set-quality's sink, with consent from the BetaConsentLookup stand-in (CN-DI4);
-  // its clean-up job asks the SessionLiveness stand-in, which reads session-privacy's stand-in,
-  // set once that is built below (until then every session is `unavailable`).
+  // goes to test-set-quality's sink, with consent from session-privacy's `betaConsentFor` (W17);
+  // its clean-up job asks session-privacy's `isLive` (W16). Both are read through `sessionPrivacyRef`,
+  // set once the unit is built below; until then `isLive` answers `unavailable`, so nothing is
+  // deleted by mistake.
   intakeWiringFor(overrides);
+  const sessionPrivacyRef: { unit?: SessionPrivacyUnit } = {};
+  const liveness: SessionLiveness = {
+    isLive: (sessionId) =>
+      sessionPrivacyRef.unit
+        ? sessionPrivacyRef.unit.liveness.isLive(sessionId)
+        : Promise.resolve(ok("unavailable")),
+  };
+  const betaConsent: BetaConsentLookup = {
+    betaConsentFor: (sessionId) =>
+      sessionPrivacyRef.unit
+        ? sessionPrivacyRef.unit.betaConsent.betaConsentFor(sessionId)
+        : Promise.resolve(fail("SERVICE_UNAVAILABLE", "session-privacy is not wired yet")),
+  };
   const intakeBeta: BetaWiring = betaEnabled
-    ? {
-        enabled: true,
-        sink: overrides.betaSink ?? testSetQuality,
-        consent: new BetaConsentLookupStandIn(overrides.betaConsentFor),
-      }
+    ? { enabled: true, sink: overrides.betaSink ?? testSetQuality, consent: betaConsent }
     : BETA_OFF;
   const launchBeta = checkLaunchBeta(config.profile, intakeBeta);
   if (!launchBeta.ok)
     throw new StartupRefused(`document-intake refused: ${launchBeta.error.reason}`);
-  const sessionStates: { reader?: SessionStateReader } = {};
   const intakeUnit = createDocumentIntake({
     beta: intakeBeta,
-    liveness: new SessionLivenessStandIn({
-      sessionState: (sessionId) => {
-        if (!sessionStates.reader) throw new Error("session-privacy is not wired yet");
-        return sessionStates.reader.sessionState(sessionId);
-      },
-    }),
+    liveness,
     ...overrides.intake,
   });
   const documentIntake: DocumentIntake = intakeUnit.service;
@@ -479,15 +495,25 @@ export function createContainer(
   });
   const findingClassifier = bindFindingClassifier();
   // feedback-insights sees bill-analysis and findings-report only through their C10 and C11 types.
-  const feedbackSessionStore = new InMemoryGuardedSessionStore("feedback-insights", {
+  // feedback-insights' guarded store by profile: in memory here (Q3 A; session-privacy Step 19).
+  const feedbackSessionConfig = readFeedbackSessionConfig(process.env, config.profile, "app");
+  if (!feedbackSessionConfig.ok) {
+    throw new StartupRefused(`feedback-insights refused: ${feedbackSessionConfig.error.reason}`);
+  }
+  const feedbackSessionMade = feedbackSessionStore({
+    config: feedbackSessionConfig.value,
     clock: systemClock,
-    fault: overrides.feedbackStoreFault,
-    delay: overrides.feedbackStoreDelay,
+    ...(overrides.feedbackStoreFault ? { fault: overrides.feedbackStoreFault } : {}),
+    ...(overrides.feedbackStoreDelay ? { delay: overrides.feedbackStoreDelay } : {}),
   });
+  if (!feedbackSessionMade.ok) {
+    throw new StartupRefused(`feedback-insights refused: ${feedbackSessionMade.error.reason}`);
+  }
+  const feedbackSessionStoreMade = feedbackSessionMade.value;
   const caseReader: BillAnalysis = billAnalysis;
   const findingsReader: FindingsReport = findingsReport;
   const feedbackInsights = createFeedbackInsights({
-    sessionStore: feedbackSessionStore,
+    sessionStore: feedbackSessionStoreMade,
     guard: new LateWriteGuard(),
     records: new InMemoryRecordStore({ clock: systemClock, fault: overrides.feedbackStoreFault }),
     caseReader,
@@ -496,7 +522,7 @@ export function createContainer(
   });
   ratingsSource.groupedRatings = () => feedbackInsights.groupedRatings();
   const feedbackRateLimiter = createFeedbackRateLimiter({
-    sessionStore: feedbackSessionStore,
+    sessionStore: feedbackSessionStoreMade,
     clock: systemClock,
   });
   const processing = readCaseProcessingConfig(process.env, config.profile);
@@ -534,15 +560,40 @@ export function createContainer(
     throw new StartupRefused(
       `session data owners are not wired correctly (BR5.8): ${wiring.error.reason}`,
     );
-  const sessionPrivacy = new SessionPrivacyStandIn({
-    caseProcessing,
-    owners,
-    ownerDeletionPolicy: overrides.ownerDeletionPolicy,
+  // C7 is the session-privacy unit (code-generation Step 25; Q3 A): the in-memory session store in
+  // this container's profiles (`test`, `skeleton`, `reader-test`); `launch` never reaches here.
+  const sessionConfig = readSessionPrivacyConfig(process.env, config.profile, "app");
+  if (!sessionConfig.ok) {
+    throw new StartupRefused(`session-privacy refused: ${sessionConfig.error.reason}`);
+  }
+  const sessionPrivacyConfig = {
+    ...sessionConfig.value,
+    betaEnabled,
+    ...(config.profile === "test" && overrides.sessionPrivacyTimeScale !== undefined
+      ? { timeScale: overrides.sessionPrivacyTimeScale }
+      : {}),
+  };
+  const sessionStore = sessionStoreFor(sessionPrivacyConfig, {
+    clock: systemClock,
+    settings: sessionPrivacySettings(sessionPrivacyConfig.timeScale),
+    ...(overrides.sessionStoreFault ? { fault: overrides.sessionStoreFault } : {}),
   });
-  sessionStates.reader = sessionPrivacy;
+  if (!sessionStore.ok) {
+    throw new StartupRefused(`session-privacy refused: ${sessionStore.error.reason}`);
+  }
+  const sessionPrivacyUnit = createSessionPrivacy({
+    config: sessionPrivacyConfig,
+    peers: { caseProcessing, feedbackInsights, owners },
+    isKnownText: isKnownTextVersion,
+    store: sessionStore.value,
+    clock: systemClock,
+  });
+  sessionPrivacyRef.unit = sessionPrivacyUnit;
+  const sessionPrivacy = sessionPrivacyUnit.service;
   const probeToken = intakeProbeTokenFor(overrides);
+  // session-privacy's idle sweep is registered once it is built (Step 33). Until then idle sessions
+  // are ended at 30:00 by `resolveSession` and `POST /session` (CN-SP14; README).
   const scheduledJobs: readonly ScheduledJob[] = [
-    sessionPrivacy.idleSweep,
     feedbackInsights.deletionJob,
     rulesAccess.access.relay,
     rulesAccess.access.retention,
@@ -561,6 +612,7 @@ export function createContainer(
     adapter,
     tempFiles,
     sessionPrivacy,
+    sessionPrivacyUnit,
     documentIntake,
     intakeUnit,
     ...(probeToken !== undefined ? { intakeProbeToken: probeToken } : {}),

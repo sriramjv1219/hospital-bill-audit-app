@@ -18,6 +18,7 @@ import type {
   FamilyWriteAnswer,
   IdleCandidate,
   MarkEndingAnswer,
+  RecordAttemptAnswer,
   RequestClaimAnswer,
   SessionCounts,
   SessionRow,
@@ -273,6 +274,27 @@ export class InMemorySessionStore implements SessionStore {
       else if (patch.nextAttemptAt !== undefined) e.nextAttemptAt = patch.nextAttemptAt;
       renew(s, renewal);
       return ok("written");
+    });
+  }
+
+  countRecordAttempt(
+    claim: Claim,
+    input: { now: Millis; renewUntil: Millis; maxAttempts: number },
+    call?: StoreCall,
+  ): Promise<Result<RecordAttemptAnswer>> {
+    return this.run("countRecordAttempt", call, (): Result<RecordAttemptAnswer> => {
+      const s = this.fenced(claim);
+      if (!s?.ending) return ok("fenced");
+      const e = s.ending as Mutable<EndingRow>;
+      if (e.reason === "discarded" || s.discardRequestedAt !== undefined) return ok("discarded");
+      if (e.consentedRecordStep !== "pending" || e.consentedRecordAttempts >= input.maxAttempts) {
+        return ok("exhausted");
+      }
+      e.consentedRecordAttempts += 1;
+      e.consentedRecordAttemptAt = input.now;
+      e.lastAttemptAt = input.now;
+      s.claimUntil = input.renewUntil;
+      return ok({ attempts: e.consentedRecordAttempts });
     });
   }
 

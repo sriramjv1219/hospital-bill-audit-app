@@ -29,6 +29,7 @@ import {
 } from "@/units/document-intake/telemetry/events";
 import { announceFile, checklistOf, setBillStage } from "@/units/document-intake/uploads/announce";
 import { appendChunk, receivedOffset } from "@/units/document-intake/uploads/chunks";
+import { checkChunk } from "@/units/document-intake/uploads/check";
 import { completeFile } from "@/units/document-intake/uploads/complete";
 import { NameMatches, type IntakeDeps } from "@/units/document-intake/uploads/context";
 import { listFiles } from "@/units/document-intake/uploads/list";
@@ -135,6 +136,13 @@ export class IntakeService implements DocumentIntake {
   receivedOffset(input: unknown): Promise<Result<{ offset: number }>> {
     return this.call("receivedOffset", Ops.FileRefInput, input, async (i) =>
       answered(await receivedOffset(this.deps, i)),
+    );
+  }
+
+  /** Answers as `appendChunk` would, storing no bytes (session-privacy R-12). */
+  checkChunk(input: unknown): Promise<Result<void>> {
+    return this.call("checkChunk", Ops.CheckChunkInput, input, async (i) =>
+      answered(await checkChunk(this.deps, i)),
     );
   }
 

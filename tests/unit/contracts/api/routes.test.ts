@@ -16,6 +16,7 @@ import { STUB_RULE_LIBRARY_VERSION } from "@/contracts/standins/stubSnapshot";
 import { apiEnv, call, cookieFrom, FOREIGN, jsonOf, settle, type ApiEnv } from "./helpers";
 import { giveConsent, openSession, startSession, uploadFile } from "./journey";
 import { TEXT_VERSIONS } from "@/text/catalogue";
+import { sessionStateOf } from "../harness/standIns";
 
 const CONSENT_VERSIONS = {
   noticeVersion: TEXT_VERSIONS.notice,
@@ -91,7 +92,7 @@ describe("POST and DELETE /api/session, POST /api/session/finish", () => {
     const response = await call(finishRoute.POST, "POST", "/session/finish", { cookie });
     expect(response.status).toBe(202);
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
-    expect(getContainer().sessionPrivacy.sessionState(cookie as never)).toBe("ENDED");
+    expect(await sessionStateOf(getContainer(), cookie as never)).toBe("ENDED");
   });
 });
 
@@ -297,11 +298,12 @@ describe("routes outside the skeleton (BR10.6)", () => {
       .map(([method, route]) => ({ routePath, method, route })),
   );
 
-  it("lists the nine C1 paths the skeleton does not build", () => {
+  it("lists the six C1 paths the skeleton does not build", () => {
     // feedback-insights built its three paths (rating, plan, insurance interest) in its plan Step 11;
     // document-intake built the bill stage in its plan Step 21, the type route in Step 35 and the
-    // password route in Step 48; case-processing built /processing/retry in its plan Step 27.
-    expect(new Set(notBuilt.map((r) => r.routePath)).size).toBe(9);
+    // password route in Step 48; case-processing built /processing/retry in its plan Step 27;
+    // session-privacy built keep-alive, status and storage-consent in its plan Step 26.
+    expect(new Set(notBuilt.map((r) => r.routePath)).size).toBe(6);
   });
 
   it.each(notBuilt.map((r) => [`${r.method} ${r.routePath}`, r] as const))(

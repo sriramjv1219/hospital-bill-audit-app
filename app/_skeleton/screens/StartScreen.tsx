@@ -1,18 +1,24 @@
 "use client";
 
 // Start screen (journey J1): starts the session, shows the notice with the processing
-// consent choice, and takes the relationship and authority declarations (US1.4 to US1.7).
+// consent choice, and takes the relationship and authority declarations (US1.4 to US1.7). It
+// sends the version IDs of the texts it shows (session-privacy CN-SP4), offers the three adult
+// declarations of which exactly one is ticked (CN-SP3), and shows ANSWERS_LOCKED by its catalogue
+// text when the answers can no longer be changed (CN-SP5).
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { t } from "@/text/catalogue";
 import { api } from "../api";
 import {
+  ADULT_DECLARATIONS,
+  adultDeclarationLabel,
   consentBody,
   consentProblems,
   declarationBody,
   declarationProblems,
-  needsAdultConsent,
+  needsAdultDeclaration,
   RELATIONSHIPS,
+  withAdultDeclaration,
   type DeclarationAnswers,
   type Relationship,
 } from "../forms";
@@ -39,13 +45,19 @@ function Check(props: {
   );
 }
 
+/** The adult tick boxes' test IDs: the two earlier tick boxes keep theirs (plan Step 27). */
+const ADULT_TEST_IDS: Readonly<Record<(typeof ADULT_DECLARATIONS)[number], string>> = {
+  "patient-agrees": "start-adult-consent",
+  "patient-cannot-decide": "start-adult-cannot-decide",
+  "patient-has-passed-away": "start-deceased",
+};
+
 const INITIAL: DeclarationAnswers = {
   relationship: "self",
   authorisedToShare: false,
   patientIsMinor: false,
   guardianDeclared: false,
-  patientDeceased: false,
-  adultConsentOrAuthorityDeclared: false,
+  adultDeclaration: [],
 };
 
 export function StartScreen() {
@@ -132,13 +144,15 @@ export function StartScreen() {
           checked={d.authorisedToShare}
           onChange={(v) => update({ authorisedToShare: v })}
         />
-        <Check
-          id="start-minor"
-          label={t("start.patient-is-minor")}
-          checked={d.patientIsMinor}
-          onChange={(v) => update({ patientIsMinor: v })}
-        />
-        {d.patientIsMinor && (
+        {d.relationship !== "self" && (
+          <Check
+            id="start-minor"
+            label={t("start.patient-is-minor")}
+            checked={d.patientIsMinor}
+            onChange={(v) => update({ patientIsMinor: v })}
+          />
+        )}
+        {d.relationship !== "self" && d.patientIsMinor && (
           <Check
             id="start-guardian"
             label={t("start.guardian-declared")}
@@ -146,21 +160,19 @@ export function StartScreen() {
             onChange={(v) => update({ guardianDeclared: v })}
           />
         )}
-        {d.relationship !== "self" && (
-          <Check
-            id="start-deceased"
-            label={t("start.patient-deceased")}
-            checked={d.patientDeceased}
-            onChange={(v) => update({ patientDeceased: v })}
-          />
-        )}
-        {needsAdultConsent(d) && (
-          <Check
-            id="start-adult-consent"
-            label={t("start.adult-consent")}
-            checked={d.adultConsentOrAuthorityDeclared}
-            onChange={(v) => update({ adultConsentOrAuthorityDeclared: v })}
-          />
+        {needsAdultDeclaration(d) && (
+          <fieldset className="flex flex-col gap-3" data-testid="start-adult">
+            <legend className="font-semibold">{t("start.adult-heading")}</legend>
+            {ADULT_DECLARATIONS.map((value) => (
+              <Check
+                key={value}
+                id={ADULT_TEST_IDS[value]}
+                label={t(adultDeclarationLabel(value, d.relationship))}
+                checked={d.adultDeclaration.includes(value)}
+                onChange={(v) => setD((prev) => withAdultDeclaration(prev, value, v))}
+              />
+            ))}
+          </fieldset>
         )}
       </fieldset>
       <button

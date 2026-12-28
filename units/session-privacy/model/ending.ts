@@ -24,13 +24,18 @@ export function deletionOwners(): DeletionOwner[] {
   return deletionList();
 }
 
+/** What the confirmed-owner checks read: the owners confirmed so far. */
+export interface ConfirmedOwners {
+  readonly ownersConfirmed: readonly string[];
+}
+
 /** The owners not yet confirmed, in the registry's order. */
-export function pendingOwners(progress: Pick<EndingProgress, "ownersConfirmed">): DeletionOwner[] {
+export function pendingOwners(progress: ConfirmedOwners): DeletionOwner[] {
   return deletionOwners().filter((owner) => !progress.ownersConfirmed.includes(owner));
 }
 
 /** True only when every owner on the deletion list has confirmed (CN-SP12 `deletionConfirmed`). */
-export function deleted(progress: Pick<EndingProgress, "ownersConfirmed">): boolean {
+export function deleted(progress: ConfirmedOwners): boolean {
   return pendingOwners(progress).length === 0;
 }
 

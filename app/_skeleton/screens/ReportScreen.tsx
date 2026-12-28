@@ -41,7 +41,8 @@ export function ReportScreen() {
   const [report, setReport] = useState<ReportView | undefined>();
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | undefined>();
-  const [ended, setEnded] = useState(false);
+  // How the session ended: undefined while it is open; then whether deletion was confirmed (CN-SP12).
+  const [ended, setEnded] = useState<{ readonly deleted: boolean } | undefined>();
 
   useEffect(() => {
     let live = true;
@@ -64,10 +65,10 @@ export function ReportScreen() {
   }
 
   async function end(method: "DELETE" | "POST", path: string) {
-    const result = await api(method, path);
+    const result = await api<{ deleted?: unknown }>(method, path);
     if (!result.ok) return setErrors([result.message]);
     setReport(undefined);
-    setEnded(true);
+    setEnded({ deleted: result.data?.deleted === true });
   }
 
   if (ended) {
@@ -80,6 +81,9 @@ export function ReportScreen() {
         <h1 id="report-ended" className="text-2xl font-semibold">
           {t("report.ended")}
         </h1>
+        <p data-testid="report-ended-deletion" role="status">
+          {t(ended.deleted ? "report.deleted" : "report.deletion-pending")}
+        </p>
         <Link href="/" className="btn btn-primary" data-testid="report-start-again">
           {t("report.start-again")}
         </Link>

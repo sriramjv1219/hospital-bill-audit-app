@@ -36,6 +36,7 @@ export const INTAKE_OPERATIONS = [
   "betaReferenceCodes",
   "confirmBetaReferenceCodesShown",
   "markProbeSession",
+  "checkChunk",
 ] as const;
 /** An operation a call line names. */
 export type IntakeOperation = (typeof INTAKE_OPERATIONS)[number];

@@ -102,6 +102,11 @@ export interface BoundarySpec<S extends z.ZodType, M extends SessionMode> {
 export interface RouteCall<I, M extends SessionMode> {
   readonly input: I;
   readonly sessionId: M extends "required" ? SessionId : undefined;
+  /**
+   * The resolved session (session-privacy CN-SP1): its gates, `answersLocked` and
+   * `patientDeceased`, as `resolveSession` answered for this request. Undefined without a session.
+   */
+  readonly session: M extends "required" ? ResolvedSession : undefined;
   /** The raw `hbc_session` value, for `POST /api/session` to keep a live session. */
   readonly cookieValue: string | undefined;
   readonly container: StandInContainer;
@@ -274,6 +279,7 @@ export function boundary<S extends z.ZodType, M extends SessionMode>(
         }
         // 3. Session and gates
         let sessionId: SessionId | undefined;
+        let session: ResolvedSession | undefined;
         if (spec.session === "required") {
           if (!cookieValue) return failWith("SESSION_INVALID", "no session cookie");
           const resolveInput =
@@ -293,6 +299,7 @@ export function boundary<S extends z.ZodType, M extends SessionMode>(
             return failWith("GATE_NOT_PASSED", "gates not passed");
           }
           sessionId = resolved.value.sessionId;
+          session = resolved.value;
           // 3a. Rate limit (CN-37): before the body is read, so every call counts.
           if (spec.rateLimit) {
             const allowed = await within(spec.rateLimit(sessionId, c, deadline), deadline);
@@ -322,6 +329,7 @@ export function boundary<S extends z.ZodType, M extends SessionMode>(
           result = await call({
             input: input.value,
             sessionId: sessionId as RouteCall<z.output<S>, M>["sessionId"],
+            session: session as RouteCall<z.output<S>, M>["session"],
             cookieValue,
             container: c,
             deadline,

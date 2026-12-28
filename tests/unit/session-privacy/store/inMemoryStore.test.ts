@@ -7,6 +7,9 @@ import { InMemorySessionStore } from "@/units/session-privacy/store/inMemoryStor
 import { newId } from "@/contracts/server/ids/newId";
 import { Deadline } from "@/contracts/server/deadline";
 import { storeContract, T0 } from "./storeContract";
+import { stubPeers } from "../service/harness";
+
+const deps = { peers: stubPeers().peers, isKnownText: () => true };
 
 const settings = sessionPrivacySettings(1);
 
@@ -45,10 +48,10 @@ describe("the in-memory session store", () => {
       "app",
     );
     if (!launch.ok) throw new Error("config");
-    expect(() => createSessionPrivacy({ config: launch.value })).toThrow("launch");
+    expect(() => createSessionPrivacy({ config: launch.value, ...deps })).toThrow("launch");
     const test = readSessionPrivacyConfig({ CASE_PROCESSING_TIME_SCALE: "0.1" }, "test", "app");
     if (!test.ok) throw new Error("config");
-    const unit = createSessionPrivacy({ config: test.value });
+    const unit = createSessionPrivacy({ config: test.value, ...deps });
     expect(unit.store).toBeInstanceOf(InMemorySessionStore);
     expect(unit.settings.durations.claim).toBe(12_000);
   });
