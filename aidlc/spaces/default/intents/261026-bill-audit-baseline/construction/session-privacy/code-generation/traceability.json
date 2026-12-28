@@ -1,7 +1,7 @@
 {
   "stage": "code-generation",
   "unit": "session-privacy",
-  "note": "Group 1 part (Steps 1 to 16) and Group 2 part (Steps 17 to 32): the unit skeleton and import rules, the contract additions, the request deadline and boundary additions with the R-02 guard, the settings and pure model, the store port with the in-memory and PostgreSQL stores, the bootstrap, the first migration and roles, the PostgreSQL GuardedSessionStore with the owner-schema template and feedback-insights' first owner migration, the database tests and the database job step. IDs under 'partial' are started here and finished by the later steps named. Groups 3 and 4 add their parts at Steps 42 and 57; the last group writes the full file.",
+  "note": "Group 1 part (Steps 1 to 16) Group 2 part (Steps 17 to 32) and Group 3 part (Steps 33 to 42, the idle sweep, the operator commands, the two-process and late-write tests, the pooler pass and the architecture checks): the unit skeleton and import rules, the contract additions, the request deadline and boundary additions with the R-02 guard, the settings and pure model, the store port with the in-memory and PostgreSQL stores, the bootstrap, the first migration and roles, the PostgreSQL GuardedSessionStore with the owner-schema template and feedback-insights' first owner migration, the database tests and the database job step. IDs under 'partial' are started here and finished by the later steps named. Group 4 adds its part at Step 57; the last group writes the full file.",
   "groups": {
     "1": {
       "steps": "1 to 16",
@@ -701,6 +701,195 @@
           "tests/unit/session-privacy/store/pgParts.test.ts"
         ]
       }
+    },
+    "3": {
+      "steps": "33 to 42",
+      "ids": [
+        "BR5.5",
+        "BR5.6",
+        "BR5.7",
+        "BR6.4",
+        "BR6.6",
+        "BR6.7",
+        "NFR1.6",
+        "NFR3.4",
+        "NFR3.5",
+        "NFR3.6",
+        "NFR3.7",
+        "NFR3.13",
+        "NFR14.3",
+        "NFR14.4",
+        "R-16",
+        "R-01",
+        "R-10",
+        "R-15",
+        "CN-SP14",
+        "CN-SP16",
+        "W10",
+        "W14",
+        "BR6.8",
+        "NFR3.9",
+        "NFR7.10",
+        "NFR10.1",
+        "R-09",
+        "R-17",
+        "NFR14.7",
+        "BR6.5",
+        "NFR7.8",
+        "NFR7.2",
+        "NFR21.1"
+      ],
+      "partial": {
+        "BR6.7": "the sweep resumes unfinished endings and raises alert.session-privacy.ending-stuck at 1 hour; the page wiring and gauges in Step 43",
+        "CN-SP13": "the sweep raises ending-stuck and preparation-unknown and logs session.sweep; counters and gauges in Step 43",
+        "BR6.5": "late writes proven for feedback-insights (owner schema); document-intake, bill-analysis, case-processing and findings-report have no shared-store closed marker yet (it.todo, carried to Build and Test)",
+        "NFR7.8": "as BR6.5: feedback-insights proven; four owners carried as known gaps",
+        "NFR3.7": "marking with preparationStatus slowed to 3 s ends by the run budget in the unit test; the timing at scale 1 in Build and Test",
+        "NFR14.3": "unit and two-process tests at 1/10; the nightly run at scale 1 in Group 4 CI",
+        "W14": "steps 1 to 4 built (sweep resume, alert, operator commands); the runbook text in Group 4"
+      },
+      "scenarios": [
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14",
+        "S16",
+        "S25"
+      ],
+      "by_step": {
+        "33": [
+          "BR5.5",
+          "BR5.6",
+          "BR5.7",
+          "BR6.4",
+          "BR6.6",
+          "BR6.7",
+          "NFR1.6",
+          "NFR3.4",
+          "NFR3.5",
+          "NFR3.6",
+          "NFR3.7",
+          "NFR3.13",
+          "NFR14.3",
+          "NFR14.4",
+          "R-16",
+          "R-01",
+          "R-10",
+          "R-15",
+          "CN-SP14",
+          "CN-SP16",
+          "W10",
+          "W14"
+        ],
+        "34": [
+          "S10",
+          "S11",
+          "S12",
+          "S13",
+          "S14",
+          "S16",
+          "BR5.6",
+          "BR5.7",
+          "R-01",
+          "R-10",
+          "R-16"
+        ],
+        "35": [
+          "BR6.8",
+          "NFR3.9",
+          "NFR7.10",
+          "NFR10.1",
+          "R-09",
+          "W14"
+        ],
+        "36": [
+          "BR6.8",
+          "NFR7.10",
+          "R-09"
+        ],
+        "37": [
+          "NFR14.4",
+          "S25"
+        ],
+        "38": [
+          "S25",
+          "R-15",
+          "R-16",
+          "R-01",
+          "NFR14.3",
+          "NFR14.4",
+          "NFR3.5",
+          "BR6.7"
+        ],
+        "39": [
+          "R-17",
+          "NFR14.7"
+        ],
+        "40": [
+          "BR6.4",
+          "BR6.5",
+          "NFR7.8"
+        ],
+        "41": [
+          "NFR7.2",
+          "NFR7.10",
+          "NFR21.1",
+          "R-17",
+          "NFR14.7"
+        ],
+        "42": []
+      },
+      "tests_by_step": {
+        "33": [
+          "tests/unit/session-privacy/sweep/sweep.test.ts",
+          "tests/unit/contracts/standins/container.test.ts",
+          "tests/unit/contracts/standins/caseProcessing.test.ts",
+          "tests/unit/case-processing/worker/startup.test.ts"
+        ],
+        "34": [
+          "tests/unit/session-privacy/sweep/sweep.test.ts"
+        ],
+        "35": [
+          "tests/unit/session-privacy/operator/operator.test.ts",
+          "tests/unit/session-privacy/store/storeContract.ts",
+          "tests/db/session-privacy/pgStore.test.ts"
+        ],
+        "36": [
+          "tests/unit/session-privacy/operator/operator.test.ts"
+        ],
+        "37": [
+          "tests/db/session-privacy/processHarness.ts",
+          "tests/db/session-privacy/spChild.ts"
+        ],
+        "38": [
+          "tests/db/session-privacy/twoProcess.test.ts"
+        ],
+        "39": [
+          "tests/db/session-privacy/statementGuard.test.ts",
+          "tests/db/session-privacy/pgStore.test.ts",
+          "tests/db/session-privacy/guardedStore.test.ts"
+        ],
+        "40": [
+          "tests/unit/session-privacy/ending/owners.test.ts",
+          "tests/db/session-privacy/lateWrites.test.ts"
+        ],
+        "41": [
+          "tests/unit/session-privacy/architecture/eslintBoundaries.test.ts"
+        ],
+        "42": []
+      },
+      "completes": [
+        "BR5.5",
+        "BR5.7",
+        "BR6.8",
+        "CN-SP14",
+        "S10",
+        "S12",
+        "S14",
+        "S16",
+        "S25"
+      ]
     }
   }
 }

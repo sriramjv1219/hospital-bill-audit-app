@@ -4,7 +4,7 @@
 // then `migrations/session-feedback-insights/` under its own migration login, dropped afterwards.
 // Synthetic data only. Roles are cluster-wide, so every login gets a password made inside this run,
 // on this throwaway server only, never from a file (R-04).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
 import { dropTestDatabase, quietPool } from "../dropTestDatabase";
@@ -22,6 +22,7 @@ import {
 } from "@/units/session-privacy/store/migrate";
 import { createSessionPool, type SessionRole } from "@/units/session-privacy/store/pg/pool";
 import { PgSessionStore } from "@/units/session-privacy/store/pg/pgStore";
+import { armStatementGuard, VIA_POOLER } from "./statementGuard";
 
 export { adminUrl, describeDb } from "../rules-access/dbHarness";
 
@@ -71,6 +72,32 @@ export interface SpTestDatabase {
   /** A PostgreSQL session store on one runtime role's pool. */
   store(role: SessionRole, max?: number): Promise<PgSessionStore>;
   drop(): Promise<void>;
+}
+
+/** The throwaway pooler's address file (scripts/session-privacy/test-pooler.mjs). */
+const POOLER_FILE = path.join(process.cwd(), ".session-privacy-test-pooler.json");
+
+/**
+ * The pooler pass (Step 39; R-17): with `SESSION_PRIVACY_TEST_VIA_POOLER=1` the role pools and
+ * stores connect through the transaction-mode pooler, with the statement guard armed. Set-up, the
+ * administrator and migrations stay direct, as they would in production.
+ */
+function throughPooler(connectionString: string): string {
+  if (!VIA_POOLER) return connectionString;
+  if (!existsSync(POOLER_FILE)) {
+    throw new Error(
+      "the pooler pass needs `node scripts/session-privacy/test-pooler.mjs up` first",
+    );
+  }
+  const pooler = JSON.parse(readFileSync(POOLER_FILE, "utf8")) as { host: string; port: number };
+  const url = new URL(connectionString);
+  url.hostname = pooler.host;
+  url.port = String(pooler.port);
+  return url.toString();
+}
+
+function guarded<P extends Pool>(pool: P): P {
+  return VIA_POOLER ? armStatementGuard(pool) : pool;
 }
 
 const passwords = new Map<SpLogin, Promise<string>>();
@@ -128,7 +155,8 @@ export async function createSpTestDatabase(
       return roleUrl.toString();
     },
     async as(login, max = 1) {
-      return track(new Pool({ connectionString: await db.urlFor(login), max }));
+      const connectionString = throughPooler(await db.urlFor(login));
+      return guarded(track(new Pool({ connectionString, max })));
     },
     async migrate() {
       return applySessionMigrations(await db.urlFor("session_privacy_migrate"));
@@ -143,14 +171,14 @@ export async function createSpTestDatabase(
     runAsAdmin,
     async store(role, max) {
       const made = createSessionPool(role, {
-        connectionString: await db.urlFor(role),
+        connectionString: throughPooler(await db.urlFor(role)),
         max,
         allowPlainConnection: true,
         // The throwaway server is shared with the test run itself; the 50 ms wait is for production.
         connectWaitMs: 5_000,
       });
       if (!made.ok) throw new Error(made.error.reason);
-      track(made.value.pool);
+      guarded(track(made.value.pool));
       return new PgSessionStore({ pool: made.value });
     },
     async drop() {

@@ -1,0 +1,12 @@
+// Fixture: a correct session-privacy store file: contracts, its own modules and unnamed statements.
+import type { Pool } from "pg";
+import { ok } from "@/contracts/server/errors/result";
+import type { Result } from "@/contracts/types/errors";
+
+export async function count(pool: Pool): Promise<Result<number>> {
+  const { rows } = await pool.query<{ n: number }>({
+    text: "SELECT count(*)::int AS n FROM session_privacy.session WHERE state = $1",
+    values: ["ENDING"],
+  });
+  return ok(rows[0]?.n ?? 0);
+}

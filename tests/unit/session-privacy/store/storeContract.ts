@@ -517,6 +517,28 @@ export function storeContract(make: () => Promise<StoreUnderTest>): void {
         value: { active: 2, ending: 2, endingOverHour: 1 },
       });
     });
+
+    it("lists ENDING sessions of an hour or more, oldest first, with their attempt counts (Step 35)", async () => {
+      await start(T0 - 3 * 60 * MIN); // ACTIVE: never listed
+      const newer = await ending(T0 - 90 * MIN, T0 + 2 * MIN);
+      const oldest = await ending(T0 - 2 * 60 * MIN);
+      await ending(T0 - 10 * MIN); // ENDING, but not for an hour
+      await store.countOwnerAttempt(newer.claim!, "findings-report", {
+        now: T0,
+        renewUntil: T0 + 2 * MIN,
+      });
+      await store.confirmOwner(newer.sessionId, "bill-analysis");
+      const listed = await store.listStuckEndings({ endingSince: T0 - 60 * MIN, limit: 10 });
+      if (!listed.ok) throw new Error(listed.error.code);
+      expect(listed.value.map((s) => s.sessionId)).toEqual([oldest.sessionId, newer.sessionId]);
+      expect(listed.value[1]).toMatchObject({
+        ending: { reason: "idle", ownersConfirmed: ["bill-analysis"], cancelAttempts: 0 },
+        ownerAttempts: { "findings-report": 1 },
+      });
+      expect(listed.value[0]!.ownerAttempts).toEqual({});
+      const one = await store.listStuckEndings({ endingSince: T0 - 60 * MIN, limit: 1 });
+      expect(one.ok && one.value.map((s) => s.sessionId)).toEqual([oldest.sessionId]);
+    });
   });
 }
 

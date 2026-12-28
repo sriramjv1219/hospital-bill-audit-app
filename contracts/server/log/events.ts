@@ -180,6 +180,9 @@ export const LOG_EVENTS = {
   "session.storage-answer": "info",
   "session.discard-override": "info",
   "session.sweep": "info",
+  // session-privacy code-generation Step 35 (BR6.8; NFR7.10): one line per operator command run,
+  // with its step and counts only, never a session ID.
+  "session.operator-command": "info",
   "session-privacy.active": "info",
   "session-privacy.ending": "info",
   "session-privacy.ending-over-1h": "info",
@@ -266,6 +269,9 @@ export const LOG_STEPS = [
   "document-intake-cut",
   // session-privacy (code-generation Step 4, R-02): work after the answer, such as the outcome hook.
   "after-response",
+  // session-privacy (code-generation Step 35; BR6.8): the two operator commands.
+  "stuck-endings",
+  "continue-endings",
 ] as const;
 
 /** A step name a log line may carry (NFR8.1). */

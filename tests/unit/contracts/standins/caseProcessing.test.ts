@@ -161,8 +161,7 @@ describe("case-processing stand-in", () => {
 
   it("registers scheduled jobs with the BR6.1 checks", async () => {
     expect(env.c.caseProcessing.runner.names()).toEqual([
-      // session-privacy's idle sweep is registered again by its Step 33 (Group 3); until then
-      // idle sessions end at 30:00 on their next request (CN-SP14).
+      "session-idle-sweep",
       "consented-record-deletion",
       "access-log-relay",
       "access-log-retention",
