@@ -1,0 +1,10 @@
+// Fixture: a named pg statement (R-17), which a transaction-mode pooler cannot keep.
+import type { Pool } from "pg";
+
+export async function count(pool: Pool): Promise<number> {
+  const { rows } = await pool.query<{ n: number }>({
+    name: "count-sessions",
+    text: "SELECT count(*)::int AS n FROM session_privacy.session",
+  });
+  return rows[0]?.n ?? 0;
+}

@@ -1,0 +1,8 @@
+// Fixture: a named pg statement built as a config object first (R-17).
+import type { Pool } from "pg";
+
+const statement = { name: "count-sessions", text: "SELECT 1 AS n", values: [] };
+
+export async function count(pool: Pool): Promise<unknown> {
+  return pool.query(statement);
+}

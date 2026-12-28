@@ -701,8 +701,9 @@ jobs:
       # under its migration login, the role matrix of security-design section 2, the shared store
       # suite on PostgreSQL, SKIP LOCKED claims, the cascading rate count, the deadline wrapper, the
       # PostgreSQL GuardedSessionStore and the store-size check (NFR3.2, NFR7.2, NFR7.3, NFR7.7,
-      # NFR14.5, NFR14.6). In band, at the 1/10 time scale. Later groups add the two-process tests,
-      # the configuration check and the pooler run to the same folder.
+      # NFR14.5, NFR14.6), the two-process tests with the idle sweep and the operator paths (S25,
+      # R-15, R-16; NFR5.9, NFR8.10) and the late-write test. In band, at the 1/10 time scale. A later
+      # group adds the configuration check to the same folder.
       - name: session-privacy migrations, roles, store, two-process tests and configuration check
         if: steps.paths.outputs.sessions == 'true'
         timeout-minutes: 8
@@ -711,6 +712,33 @@ jobs:
           APP_BUILD_PROFILE: test
           CASE_PROCESSING_TIME_SCALE: "0.1"
         run: npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy
+
+      # The pooler pass (session-privacy Step 39; NFR Design R-17; NFR14.7): after the direct pass,
+      # the stores' suites again through a throwaway PgBouncer pinned by digest, in transaction mode
+      # with no prepared statements, with the statement guard failing any named statement or
+      # session-scoped feature.
+      - name: Start the throwaway pooler
+        if: steps.paths.outputs.sessions == 'true'
+        timeout-minutes: 3
+        run: node scripts/session-privacy/test-pooler.mjs up
+
+      - name: session-privacy stores through a transaction-mode pooler
+        if: steps.paths.outputs.sessions == 'true'
+        timeout-minutes: 5
+        env:
+          CI: "true"
+          APP_BUILD_PROFILE: test
+          CASE_PROCESSING_TIME_SCALE: "0.1"
+          SESSION_PRIVACY_TEST_VIA_POOLER: "1"
+        run: >-
+          npx jest --config jest.db.config.ts --runInBand
+          tests/db/session-privacy/pgStore.test.ts
+          tests/db/session-privacy/guardedStore.test.ts
+          tests/db/session-privacy/statementGuard.test.ts
+
+      - name: Remove the throwaway pooler
+        if: always() && steps.paths.outputs.sessions == 'true'
+        run: node scripts/session-privacy/test-pooler.mjs down
 
       - name: Record-store timing, heavy full form (nightly only)
         if: github.event_name == 'schedule' && steps.paths.outputs.run == 'true'

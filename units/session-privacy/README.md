@@ -29,19 +29,11 @@ store in `test`, `skeleton` and `reader-test`; `launch` refuses it. The contract
 (`contracts/standins/sessionPrivacy.ts`, `betaConsentLookup.ts`, `sessionLiveness.ts`) stay, used
 only by their own old tests, until Group 4 deletes them (Step 55).
 
-The idle sweep, the operator commands and the worker composition come in Group 3.
-
-### Interim without the sweep (until Step 33)
-
-`idleSweep` exists on the facade, as C7 requires, but it is registered nowhere and its run answers
-`NOT_IMPLEMENTED`. Until Step 33 registers the real sweep:
-
-- an idle session is ended at 30:00 on its next request: `resolveSession` and `POST /session` make
-  the ENDING write (no claim) and answer `SESSION_INVALID` or a new session (CN-SP14);
-- an ENDING session is continued only by a family end request (Discard, "I'm done", "Start a new
-  check"), which takes the claim when it is free or expired;
-- a session that is never requested again is not ended, and an ending left unfinished is not
-  resumed. Nothing is deployed until hosting is decided, so this interim never reaches a family.
+Group 3 (Steps 33 to 42) is built: the idle sweep (`sweep/`), registered as C7's `idleSweep` in
+the container's scheduled jobs and in the worker; the worker composition
+(`sweep/workerParts.ts`); the two operator commands; the two-process harness and its tests; the
+late-write test; the pooler pass; and the architecture checks. Counters, gauges and the start surge
+come in Group 4 (Step 43); until then the sweep writes one `session.sweep` line per run.
 
 | Part                                                                                           | Folder              |
 | ---------------------------------------------------------------------------------------------- | ------------------- |
@@ -55,6 +47,7 @@ The idle sweep, the operator commands and the worker composition come in Group 3
 | The C7 operations, the idle check, the lookups and the route counts                            | `service/`          |
 | The ending runner, the end requests and the owner wait                                         | `ending/`           |
 | The store a process uses, by profile (Q3 A)                                                    | `store/storeFor.ts` |
+| The idle sweep: marking, ending slots, housekeeping, the worker composition                    | `sweep/`            |
 | The composition point `createSessionPrivacy`                                                   | `index.ts`          |
 
 Shared contracts code added for this unit (used by other units too):
@@ -123,7 +116,82 @@ in the write that records the last of them:
 
 - `available`: the unfinished run is handed to Next.js `after()`, so the host keeps it alive;
 - `unavailable`: `after()` is never called; the run is started and not awaited. If the host stops
-  the process first, the claim expires after 2 minutes and the sweep (Step 33) continues the work.
+  the process first, the claim expires after 2 minutes and the idle sweep continues the work.
+
+## The idle sweep (W10, W14)
+
+`session-idle-sweep` runs every 60 s under case-processing's run lock, one run at a time across
+workers, within the sweep budget (55 s, 5.5 s at the 1/10 test scale). Each run has three parts, in
+this order, all sharing the run's deadline:
+
+1. **Marking** (`sweep/marking.ts`; BR5.5, BR5.6, R-10). Up to 200 ACTIVE sessions idle for 30:00
+   or more, the ones never skipped first, across 10 lanes. A session past the 2-hour ceiling is due
+   without asking. Otherwise case-processing's `preparationStatus` is asked (capped at 2 s and the
+   deadline): `paused` or `unknown` skips the session and stamps `idle_skipped_at`, so the next run
+   reaches the others; anything else marks it ENDING (`reason: idle`, no claim) and logs
+   `session.ending`.
+2. **Ending slots** (`sweep/slots.ts`; BR5.7, NFR Design R-01, R-15, R-16). 10 slots, 5 of them
+   reserved for sessions never attempted, each claiming with `SKIP LOCKED`, the 5 s due tolerance and
+   the run's own worked set, so a run visits a session at most once. A slot runs the ending runner
+   with `startBy` = the earlier of its start plus the per-session budget and the run start plus 45 s,
+   and `limitBy` = the earlier of its start plus the per-session budget and the run start plus 55 s.
+   At least 30 starts fit a run; claims are always released.
+3. **Housekeeping** (`sweep/housekeeping.ts`; BR6.6, BR6.7). Each owner schema's
+   `remove_expired()` once (`OWNER_SCHEMAS`: `session_feedback_insights`); the
+   `preparation-unknown` alert when marking skipped sessions as `unknown`; the `ending-stuck` alert
+   when a session has been ENDING for an hour or more.
+
+A worker stop signal aborts the run between steps and before each sleep (the job runner aborts only
+on a lost run lock). A failing store answers the run with its code and logs no session ID.
+
+**Where it runs.** In `test`, `skeleton` and `reader-test` the container registers it on the
+in-memory store with no owner schema. In the worker, `createWorkerSessionPrivacy` builds the worker
+pool (`session_privacy_worker`), the PostgreSQL store and one `remove_expired()` caller per owner
+schema; it refuses the app process. `launch` wiring comes with the hosting composition (OQ2).
+
+**Settings** (`settings.ts`, scaled by `CASE_PROCESSING_TIME_SCALE` except the idle limits):
+
+| Setting                       | At scale 1                  | At 0.1                |
+| ----------------------------- | --------------------------- | --------------------- |
+| Interval                      | 60 s                        | 60 s (the job runner) |
+| Run budget                    | 55 s                        | 5.5 s                 |
+| Start window                  | 45 s                        | 4.5 s                 |
+| Per-session budget            | 15 s                        | 1.5 s                 |
+| Claim                         | 2 min                       | 12 s                  |
+| Back-off after a failed owner | 1, 2, 4, 8, 16 s, then 60 s | one tenth             |
+| Due tolerance                 | 5 s                         | 0.5 s                 |
+| Idle, idle warning, ceiling   | 1,800 s, 1,500 s, 7,200 s   | never scaled          |
+| Marking batch, lanes, slots   | 200, 10, 10 (5 reserved)    | the same              |
+
+## Operator commands (W14 step 4; BR6.8; Infrastructure Design R-09)
+
+Both run on the worker host with `SESSION_PRIVACY_WORKER_DATABASE_URL` only (process kind
+`operator`); the app and every other credential are refused, and both write one
+`session.operator-command` log line with counts only.
+
+| Command                                                    | Does                                                                                                                     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `npm run session-privacy:stuck-endings -- --count-only`    | Prints how many sessions have been ENDING for an hour or more                                                            |
+| `npm run session-privacy:stuck-endings`                    | Lists them, oldest first (ID, since, reason, unconfirmed owners, cancel and record steps, owner attempts); terminal only |
+| `npm run session-privacy:continue-endings -- <session-id>` | Continues one ENDING session now, within the per-session budget; refuses an ACTIVE one                                   |
+| `npm run session-privacy:continue-endings -- --all`        | Continues every due ENDING session once, as a sweep's slots would                                                        |
+
+**The terminal rule.** The listing prints session IDs, so it runs by hand only, at a terminal: without
+one it refuses (exit 2) and reads nothing. Scripts, alerts and CI use `--count-only`. Neither command
+ever prints a cookie, a credential or another unit's reason text. `continue-endings` waits rather than
+racing: a session held by another claim or not yet due by its back-off is reported and left. Until
+hosting is decided, `continue-endings` refuses `launch`.
+
+## The pooler (R-17; NFR14.7)
+
+The stores use unnamed statements only and no session-scoped feature (no session `SET`, session
+advisory lock, `LISTEN`/`NOTIFY`, temporary table, `PREPARE` or `WITH HOLD` cursor), so they work
+through a transaction-mode pooler. ESLint refuses a `name` on a `pg` query in this unit and in
+`contracts/server/store/`. The pooler pass runs the stores' database suites again through a
+throwaway PgBouncer 1.24.1 (`edoburu/pgbouncer`, pinned by digest in `scripts/session-privacy/test-pooler.mjs`)
+in transaction mode with `max_prepared_statements = 0`, each role signing in with its own password
+(`auth_query` as the throwaway administrator); a statement guard fails any named statement or
+session-scoped feature before it reaches the server.
 
 ## Processes, profiles and environment
 
@@ -132,9 +200,9 @@ point; it is never read from the environment:
 
 - `app`: the Next.js app; holds `SESSION_PRIVACY_APP_DATABASE_URL`, refuses the worker, migration
   and check credentials;
-- `worker`: the long-lived sweep process (Group 3); holds `SESSION_PRIVACY_WORKER_DATABASE_URL`,
+- `worker`: the long-lived sweep process; holds `SESSION_PRIVACY_WORKER_DATABASE_URL`,
   refuses the app, migration and check credentials;
-- `operator`: the operator commands (Group 3); hold the worker credential, refuse the others.
+- `operator`: the operator commands; hold the worker credential, refuse the others.
 
 The migration step and the configuration check read only their own credential and refuse every
 other session-privacy credential. A refusal names the variable, never its value.
@@ -279,12 +347,19 @@ schema; each later move re-checks the total.
 
 ## Tests
 
-| Command                                                                                                                                                     | Runs                                                                                                                   |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `npx jest tests/unit/session-privacy`                                                                                                                       | The unit tests                                                                                                         |
-| `npm run test:db:up`, then `APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy` | Migrations, roles, the PostgreSQL stores, the guarded store, sizes, the C7 operations and the two-tab concurrency test |
-| `npx playwright test tests/e2e/session-privacy tests/e2e/skeleton`                                                                                          | The gates, the lock and the endings end to end, phone and desktop                                                      |
-| `npm run test:db:down`                                                                                                                                      | Removes the throwaway server                                                                                           |
+| Command                                                                                                                                                                                                                                                                                                                                                                                            | Runs                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npx jest tests/unit/session-privacy`                                                                                                                                                                                                                                                                                                                                                              | The unit tests, including the sweep, the operator commands, the owner list and the architecture checks                                                                                                                                     |
+| `npm run test:db:up`, then `APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy`                                                                                                                                                                                                                                        | Migrations, roles, the PostgreSQL stores, the guarded store, sizes, the C7 operations, the two-tab concurrency test, the two-process tests (app and workers as separate Node processes, kill points, the run lock) and the late-write test |
+| `node scripts/session-privacy/test-pooler.mjs up`, then `SESSION_PRIVACY_TEST_VIA_POOLER=1 APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy/pgStore.test.ts tests/db/session-privacy/guardedStore.test.ts tests/db/session-privacy/statementGuard.test.ts`, then `node scripts/session-privacy/test-pooler.mjs down` | The pooler pass                                                                                                                                                                                                                            |
+| `npx playwright test tests/e2e/session-privacy tests/e2e/skeleton`                                                                                                                                                                                                                                                                                                                                 | The gates, the lock and the endings end to end, phone and desktop                                                                                                                                                                          |
+| `npm run test:db:down`                                                                                                                                                                                                                                                                                                                                                                             | Removes the throwaway server                                                                                                                                                                                                               |
 
 In CI the database job runs `tests/db/session-privacy` in its own step when one of its paths
-changed (R-07), and nightly.
+changed (R-07), and nightly, then the pooler pass.
+
+**Known gaps (Step 40).** The late-write test proves that a session deleted while a feedback-insights
+write is under way leaves no row in its owner schema. document-intake, bill-analysis,
+case-processing and findings-report have no shared-store closed marker yet, so their late-write
+tests are written as `it.todo` in `tests/db/session-privacy/lateWrites.test.ts` and carried to Build
+and Test.

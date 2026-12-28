@@ -691,7 +691,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
 
 ### Group 3 — Idle sweep, operator commands and reliability. Stop for your review after Step 42.
 
-- [ ] **Step 33. The idle sweep (implement).** (W10, W14; BR5.5 to BR5.7, BR6.4, BR6.6, BR6.7; NFR1.6, NFR3.4 to NFR3.7, NFR3.13, NFR14.3, NFR14.4; R-16; NFR Design R-01, R-10, R-15)
+- [x] **Step 33. The idle sweep (implement).** (W10, W14; BR5.5 to BR5.7, BR6.4, BR6.6, BR6.7; NFR1.6, NFR3.4 to NFR3.7, NFR3.13, NFR14.3, NFR14.4; R-16; NFR Design R-01, R-10, R-15)
   - `sweep/marking.ts`: up to 200 ACTIVE sessions idle 30 minutes or more, in `idle_skipped_at NULLS FIRST, last_activity_at` order. `preparationStatus` is asked 10 at a time at 2 s, and a failure counts as paused. Due sessions get the ENDING write with no claim. Skipped ones get `idle_skipped_at`.
   - `sweep/housekeeping.ts`: each registered owner schema's `remove_expired()` once per run; the stuck count with `alert.session-privacy.ending-stuck`; the preparation-unknown count with its alert. The counters and gauges are added in Step 43.
   - `sweep/slots.ts`:
@@ -702,7 +702,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - in-flight attempts finished and recorded before the claim is released;
     - the abort signal starts nothing new.
   - `sweep/idleSweep.ts`: the `ScheduledJob` `session-idle-sweep`, 60 s, with `run(signal?)`. It is registered with case-processing's worker through `contracts/standins/workerComposition.ts` and `units/case-processing/worker/registrations.ts`, so it runs under the run lock. It answers `{ processed }`.
-- [ ] **Step 34. Sweep tests.** At least 15 tests in `tests/unit/session-privacy/sweep/`, with the in-memory store, the fake clock and stub owners:
+- [x] **Step 34. Sweep tests.** At least 15 tests in `tests/unit/session-privacy/sweep/`, with the in-memory store, the fake clock and stub owners:
   - scenarios S10 to S14 and S16, and BR5.6 and BR5.7;
   - the marking order (R-10): 200 paused sessions plus one newly due, the due one marked in the first run, and every paused one re-checked within a few runs;
   - the slot arithmetic: 30 starts a run and the reserved slots;
@@ -711,7 +711,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
   - the abort signal;
   - `preparationStatus` slowed to 3 s, with every call stopped at 2 s and the run ending by 55 s;
   - `remove_expired()` called once per owner per run.
-- [ ] **Step 35. The operator commands (implement).** (W14 step 4; BR6.8; NFR3.9, NFR7.10, NFR10.1; Infrastructure Design R-09)
+- [x] **Step 35. The operator commands (implement).** (W14 step 4; BR6.8; NFR3.9, NFR7.10, NFR10.1; Infrastructure Design R-09)
   - `scripts/session-privacy/stuck-endings.ts`, as the worker role:
     - lists ENDING sessions of 1 hour or more with `endingSince`, reason, unconfirmed owners and attempt counts, on standard output only;
     - refuses to run when standard output is not a terminal, unless `--count-only`, which prints only the count.
@@ -720,14 +720,14 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - its own worked set, and it respects `next_attempt_at`;
     - refuses a session that is not ENDING.
   - Both log only counts and outcomes, and both are safe to repeat. Neither has an HTTP route.
-- [ ] **Step 36. Operator command tests.** At least 10 tests in `tests/unit/session-privacy/operator/`:
+- [x] **Step 36. Operator command tests.** At least 10 tests in `tests/unit/session-privacy/operator/`:
   - the listing on a terminal, and the refusal without one;
   - `--count-only` prints only a number;
   - `continue-endings` on one, on `--all`, and on a non-ENDING session (refused);
   - one visit per invocation;
   - logs carry no session ID (log capture).
-- [ ] **Step 37. The two-process harness (implement).** `tests/db/session-privacy/processHarness.ts` starts the app side (the C7 facade and end routes) and one or more workers (the sweep under the run lock) as separate Node processes on the throwaway store. Each process has stub owners, a stub case-processing and a stub feedback-insights, each of which can pause at a named point, plus a kill switch per process.
-- [ ] **Step 38. Two-process and store-level reliability tests.** In the database job at 1/10, one file at a time (`tests/db/session-privacy/twoProcess.test.ts`):
+- [x] **Step 37. The two-process harness (implement).** `tests/db/session-privacy/processHarness.ts` starts the app side (the C7 facade and end routes) and one or more workers (the sweep under the run lock) as separate Node processes on the throwaway store. Each process has stub owners, a stub case-processing and a stub feedback-insights, each of which can pause at a named point, plus a kill switch per process.
+- [x] **Step 38. Two-process and store-level reliability tests.** In the database job at 1/10, one file at a time (`tests/db/session-privacy/twoProcess.test.ts`):
   - a sweep slot holds the claim with a slow owner attempt in flight, and a Discard, a retried "I'm done" and a "Start a new check" arrive from the app process. Only the holder calls the owner, the discard reason is carried, and each answers truthfully within its wait;
   - R-15: the holder finishes during the wait, and between the request's resolve and its override write. Each answers `deleted` true with no alert;
   - R-16: a Discard on a backing-off session nobody holds takes the claim and makes its attempts; after a failed cancel and after a 6th owner attempt, the next run takes the session;
@@ -735,22 +735,22 @@ The Infrastructure Design review points come first, as Q1 A orders.
   - one visit per run with a failing cancel and a failing owner, and fencing with two runners racing;
   - the worker's stop signal during a run: nothing new started, attempts recorded, claims released;
   - two workers: the sweep runs once per interval under the run lock, and no session has two runners (NFR14.4).
-- [ ] **Step 39. The pooler run (implement, then run).** (R-17; NFR14.7)
+- [x] **Step 39. The pooler run (implement, then run).** (R-17; NFR14.7)
   - `scripts/session-privacy/test-pooler.mjs` starts a throwaway PgBouncer, pinned by digest, in transaction mode with `max_prepared_statements = 0`, in front of the job's PostgreSQL, connecting as each role.
   - `pgStore.test.ts` and `guardedStore.test.ts` run again through it (`SESSION_PRIVACY_TEST_VIA_POOLER=1`).
   - A test fails if a named statement or a session-scoped feature is used.
   - The database step runs the pooler pass after the direct pass.
-- [ ] **Step 40. The owner list and late writes (verify).** (BR6.4, BR6.5; NFR7.8)
+- [x] **Step 40. The owner list and late writes (verify).** (BR6.4, BR6.5; NFR7.8)
   - The deletion list from the registry is every owner unit other than session-privacy.
   - Each owner's `deleteSessionData` is safe to repeat.
   - With the app and the worker as two processes, a session deleted while an owner write is under way leaves no row in feedback-insights' owner schema.
   - Where another owner has no shared-store marker yet, the test is written, marked as a known gap with its reason, and reported for Build and Test. No other unit's store is built here.
-- [ ] **Step 41. Architecture checks.** `tests/unit/session-privacy/architecture/`: the ESLint blocks of Step 1 refuse each fixture under `tests/fixtures/lint/session-privacy/` and allow a correct file. The fixtures are:
+- [x] **Step 41. Architecture checks.** `tests/unit/session-privacy/architecture/`: the ESLint blocks of Step 1 refuse each fixture under `tests/fixtures/lint/session-privacy/` and allow a correct file. The fixtures are:
   - the worker client imported from outside the sweep;
   - the sweep imported from `app/`;
   - a `pg` query with a `name` in `units/session-privacy/` or `contracts/server/store/`;
   - a usage-reporting package.
-- [ ] **Step 42. Documentation and traceability for Group 3.**
+- [x] **Step 42. Documentation and traceability for Group 3.**
   - README: the sweep, its settings, the operator commands and their terminal rule, the pooler.
   - The part of `traceability.json` for Group 3's IDs.
   - A run of every Group 3 command in `unit-test-instructions.md`.

@@ -15,6 +15,8 @@ import type { AfterOptions } from "@/contracts/server/routes/afterResponse";
 import { readSessionPrivacyConfig } from "@/units/session-privacy/config";
 import {
   createSessionPrivacy,
+  type ExpiredRowRemover,
+  type SweepRunReport,
   type SessionPrivacyPeers,
   type SessionPrivacyUnit,
   type TextKind,
@@ -129,6 +131,12 @@ export interface HarnessOptions {
   /** Wraps the store, to delay or race its operations. */
   readonly wrap?: (store: InMemorySessionStore) => SessionStore;
   readonly after?: AfterOptions;
+  /** The sweep's owner-schema removers (Step 33). */
+  readonly removers?: readonly ExpiredRowRemover[];
+  /** The worker's stop signal (Step 33). */
+  readonly stopSignal?: AbortSignal;
+  /** Each sweep run's report (Step 34). */
+  readonly onSweepReport?: (report: SweepRunReport) => void;
 }
 
 /** One test's world. */
@@ -175,6 +183,9 @@ export function harness(options: HarnessOptions = {}): Harness {
     store: options.wrap ? options.wrap(memory) : memory,
     clock,
     after: options.after ?? { mode: "unavailable" },
+    ...(options.removers ? { removers: options.removers } : {}),
+    ...(options.stopSignal ? { stopSignal: options.stopSignal } : {}),
+    ...(options.onSweepReport ? { onSweepReport: options.onSweepReport } : {}),
   });
   const service = unit.service;
   const start = async () => {

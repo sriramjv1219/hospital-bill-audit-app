@@ -1,0 +1,4 @@
+// Fixture: the session-privacy sweep imported from the app (logical-components section 4).
+import { createIdleSweep } from "@/units/session-privacy/sweep/idleSweep";
+
+export const made = createIdleSweep;

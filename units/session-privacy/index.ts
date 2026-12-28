@@ -5,13 +5,13 @@
 // the contracts interfaces, injected by the container or the worker composition (NFR7.2).
 //
 // `createSessionPrivacy` gives the C7 facade, `SessionLiveness` and `BetaConsentLookup` for
-// document-intake (W16, W17), and the `idleSweep` scheduled job of C7 (code-generation Step 25).
+// document-intake (W16, W17), and the `idleSweep` scheduled job of C7 (code-generation Steps 25 and
+// 33). The worker's PostgreSQL parts are built by `sweep/workerParts.ts`, which the app never imports.
 import "@/units/session-privacy/boundary";
 import type { Result } from "@/contracts/types/errors";
 import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
 import type {
   BetaConsentLookup,
-  ScheduledJob,
   SessionLiveness,
   SessionLivenessAnswer,
 } from "@/contracts/types/interfaces/c6";
@@ -26,7 +26,7 @@ import type {
   StartSessionInput,
 } from "@/contracts/types/interfaces/units";
 import type { Deadline } from "@/contracts/server/deadline";
-import { notImplemented, ok } from "@/contracts/server/errors/result";
+import { ok } from "@/contracts/server/errors/result";
 import { EndSessionInput as EndSessionSchema } from "@/contracts/server/schemas/operations";
 import { ids } from "@/contracts/server/schemas/primitives";
 import type { AfterOptions } from "@/contracts/server/routes/afterResponse";
@@ -67,6 +67,8 @@ import {
 } from "@/units/session-privacy/settings";
 import { InMemorySessionStore } from "@/units/session-privacy/store/inMemoryStore";
 import type { SessionStore } from "@/units/session-privacy/store/store";
+import type { ExpiredRowRemover } from "@/units/session-privacy/sweep/housekeeping";
+import { createIdleSweep, type SweepRunReport } from "@/units/session-privacy/sweep/idleSweep";
 
 export {
   PROCESS_KINDS,
@@ -86,6 +88,12 @@ export type {
   TextKind,
   TextVersionCheck,
 } from "@/units/session-privacy/service/context";
+export {
+  IDLE_SWEEP_INTERVAL_S,
+  IDLE_SWEEP_NAME,
+  type SweepRunReport,
+} from "@/units/session-privacy/sweep/idleSweep";
+export { OWNER_SCHEMAS, type ExpiredRowRemover } from "@/units/session-privacy/sweep/housekeeping";
 
 /** What the unit is built with. */
 export interface SessionPrivacyDeps {
@@ -100,6 +108,15 @@ export interface SessionPrivacyDeps {
   readonly sleep?: Sleep;
   /** How work after the answer is handed to the host (R-02); the config's mode when absent. */
   readonly after?: AfterOptions;
+  /**
+   * Each owner schema's `remove_expired()` for the sweep's housekeeping, built from the worker's
+   * pool by `sweep/workerParts.ts` (none with the in-memory stores).
+   */
+  readonly removers?: readonly ExpiredRowRemover[];
+  /** The worker's own stop signal (the host's stop), which the sweep honours (NFR3.13). */
+  readonly stopSignal?: AbortSignal;
+  /** Called with each sweep run's report (tests; Step 43). */
+  readonly onSweepReport?: (report: SweepRunReport) => void;
 }
 
 /** The C7 facade with the end operations' optional request deadline (the end routes pass theirs). */
@@ -133,23 +150,10 @@ export interface SessionPrivacyUnit {
   readonly betaConsent: BetaConsentLookup;
   /** The route counts (Step 26). */
   readonly routes: SessionPrivacyRouteCounts;
-  /** The ending runner the end requests, and in Group 3 the sweep and operator commands, share. */
+  /** The ending runner the end requests, the sweep and the operator commands share. */
   readonly runner: EndingRunner;
   readonly endings: EndRequests;
 }
-
-/**
- * The C7 `idleSweep` until code-generation Step 33 builds the sweep (W10). TODO(Step 33): replace
- * with the sweep factory; until then it is registered nowhere, and idle sessions are ended at 30:00
- * by `resolveSession` and `POST /session` (CN-SP14), as the README records. Its run answers
- * NOT_IMPLEMENTED rather than pretending to have processed anything.
- */
-const SWEEP_NOT_BUILT: ScheduledJob = Object.freeze({
-  name: "session-idle-sweep",
-  schedule: "every minute",
-  intervalSeconds: 60,
-  run: async () => notImplemented(),
-});
 
 /**
  * Builds the unit. `launch` refuses the in-memory store (Q3 A): there the PostgreSQL store must be
@@ -174,6 +178,13 @@ export function createSessionPrivacy(deps: SessionPrivacyDeps): SessionPrivacyUn
   };
   const runner = new EndingRunner(context);
   const endings = new EndRequests(context, runner);
+  const idleSweep = createIdleSweep({
+    context,
+    runner,
+    ...(deps.removers ? { removers: deps.removers } : {}),
+    ...(deps.stopSignal ? { stopSignal: deps.stopSignal } : {}),
+    ...(deps.onSweepReport ? { onReport: deps.onSweepReport } : {}),
+  });
   // Not frozen: route tests spy on single operations of the wired facade.
   const service: SessionPrivacyService = {
     startSession: (input?: StartSessionInput, deadline?: Deadline) =>
@@ -200,7 +211,7 @@ export function createSessionPrivacy(deps: SessionPrivacyDeps): SessionPrivacyUn
         const ended = await endings.end(sid, "discard", deadline);
         return ended.ok ? ok({ deletionStarted: true as const, ...ended.value }) : ended;
       }),
-    idleSweep: SWEEP_NOT_BUILT,
+    idleSweep,
   };
   const liveness: SessionLiveness = Object.freeze({
     isLive: (sessionId: SessionId): Promise<Result<SessionLivenessAnswer>> =>

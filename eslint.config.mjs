@@ -255,6 +255,19 @@ const groupedRatingsSyntax = {
   selector: "ImportSpecifier[imported.name='groupedRatings']",
   message: "Only test-set-quality may import groupedRatings, after its staff check (NFR7.8).",
 };
+/** A `pg` query config with a `name`: a named (prepared) statement (R-17). */
+const namedQueryMessage =
+  "No named pg statement in the session stores: a transaction-mode pooler cannot keep it (R-17).";
+const namedQuerySyntax = [
+  {
+    // An object passed straight to `.query(...)`, or any object with a `text` (a config built first);
+    // one selector, so a node matching both is reported once.
+    selector:
+      "CallExpression[callee.property.name='query'] > ObjectExpression > Property[key.name='name'], " +
+      "ObjectExpression:has(> Property[key.name='text']) > Property[key.name='name']",
+    message: namedQueryMessage,
+  },
+];
 /** The record-store clients named by `names` (a regex alternation), imported outside the unit. */
 function recordClientSyntax(names) {
   const source = `/feedback-insights\\/store\\/pg\\/(${names})(\\.[jt]sx?)?$/`;
@@ -721,6 +734,21 @@ const eslintConfig = defineConfig([
         setCheckLiveSyntax,
         groupedRatingsSyntax,
         recordClientSyntax("writerClient|readerClient|deletionClient|totalClient"),
+      ],
+    },
+  },
+  {
+    // Statements are unnamed in the session stores (session-privacy NFR Design R-17; NFR14.7;
+    // code-generation Step 41): a named `pg` statement is prepared on one server connection, which a
+    // transaction-mode pooler does not keep. The global rule's parts still apply to these files.
+    files: ["units/session-privacy/**", "contracts/server/store/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        setCheckLiveSyntax,
+        groupedRatingsSyntax,
+        recordClientSyntax("writerClient|readerClient|deletionClient|totalClient"),
+        ...namedQuerySyntax,
       ],
     },
   },

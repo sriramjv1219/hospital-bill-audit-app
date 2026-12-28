@@ -1,0 +1,4 @@
+// Fixture: the session_privacy_worker client imported outside units/session-privacy/sweep (NFR7.2).
+import { createWorkerSessionPool } from "@/units/session-privacy/store/pg/workerClient";
+
+export const made = createWorkerSessionPool;

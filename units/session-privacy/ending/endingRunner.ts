@@ -58,6 +58,11 @@ export interface RunWindow {
   readonly startBy: Millis;
   /** Every attempt's full limit must end by this instant (`Infinity` for a family request). */
   readonly limitBy: Millis;
+  /**
+   * The sweep's stop signal (W10 step 7; NFR3.13): once it fires no new attempt or wait starts,
+   * and an attempt in flight still runs to its limit and is recorded.
+   */
+  readonly signal?: AbortSignal;
 }
 
 /** Why a run stopped. */
@@ -102,6 +107,7 @@ export class EndingRunner {
 
   /** True when an attempt of `limitMs` may start now within `window`. */
   private fits(window: RunWindow, limitMs: number, waitMs = 0): boolean {
+    if (window.signal?.aborted) return false;
     const now = this.now();
     return now + waitMs < window.startBy && now + waitMs + limitMs <= window.limitBy;
   }
@@ -282,7 +288,7 @@ export class EndingRunner {
         const released = await this.release(claim, { nextAttemptAt: this.now() + wait });
         return released ? "window" : "fenced";
       }
-      await this.context.sleep(wait);
+      await this.context.sleep(wait, window.signal);
     }
   }
 
@@ -333,7 +339,7 @@ export class EndingRunner {
       if (!this.fits(window, this.durations.ownerAttempt, wait)) {
         return { kind: "waiting", nextAttemptAt: now + wait };
       }
-      await this.context.sleep(wait);
+      await this.context.sleep(wait, window.signal);
     }
   }
 }

@@ -591,9 +591,10 @@ export function createContainer(
   sessionPrivacyRef.unit = sessionPrivacyUnit;
   const sessionPrivacy = sessionPrivacyUnit.service;
   const probeToken = intakeProbeTokenFor(overrides);
-  // session-privacy's idle sweep is registered once it is built (Step 33). Until then idle sessions
-  // are ended at 30:00 by `resolveSession` and `POST /session` (CN-SP14; README).
+  // session-privacy's idle sweep (its code-generation Step 33; W10) comes first, as C7's
+  // `idleSweep`: in these profiles it runs on the in-memory session store with no owner schema.
   const scheduledJobs: readonly ScheduledJob[] = [
+    sessionPrivacy.idleSweep,
     feedbackInsights.deletionJob,
     rulesAccess.access.relay,
     rulesAccess.access.retention,

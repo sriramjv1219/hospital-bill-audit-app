@@ -193,6 +193,17 @@ export interface SessionCounts {
   readonly endingOverHour: number;
 }
 
+/**
+ * One ENDING session for the operator's `stuck-endings` listing (W14 step 4; BR6.8): its ID, how far
+ * the ending got and the attempt counts. Printed to the operator's terminal only, never logged.
+ */
+export interface StuckEnding {
+  readonly sessionId: SessionId;
+  readonly ending: EndingRow;
+  /** Deletion attempts per owner in this ending. */
+  readonly ownerAttempts: Readonly<Record<string, number>>;
+}
+
 /** Per-call options: the request's or run's deadline, which caps the call (R-05). */
 export interface StoreCall {
   readonly deadline?: Deadline;
@@ -322,6 +333,14 @@ export interface SessionStore {
   ): Promise<Result<boolean>>;
   /** ACTIVE, ENDING and ENDING since at or before `endingSince` (BR11.1, BR6.7). */
   countSessions(endingSince: Millis, call?: StoreCall): Promise<Result<SessionCounts>>;
+  /**
+   * The ENDING sessions with `endingSince` at or before `endingSince`, oldest first, at most `limit`
+   * (index `session_ending_since`): the operator's `stuck-endings` listing (W14 step 4; BR6.8).
+   */
+  listStuckEndings(
+    input: { readonly endingSince: Millis; readonly limit: number },
+    call?: StoreCall,
+  ): Promise<Result<StuckEnding[]>>;
 }
 
 /** A family write is decided again at most this many times after a conflict (NFR3.11). */

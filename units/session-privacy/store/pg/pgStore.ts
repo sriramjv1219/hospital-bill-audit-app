@@ -30,6 +30,7 @@ import type {
   SessionStore,
   SessionView,
   StoreCall,
+  StuckEnding,
 } from "@/units/session-privacy/store/store";
 
 /*
@@ -679,6 +680,29 @@ export class PgSessionStore implements SessionStore {
       );
       const r = rows[0]!;
       return { active: num(r.active), ending: num(r.ending), endingOverHour: num(r.over) };
+    });
+  }
+
+  listStuckEndings(
+    input: { endingSince: Millis; limit: number },
+    call?: StoreCall,
+  ): Promise<Result<StuckEnding[]>> {
+    return this.tx(call, async (tx) => {
+      const rows = await tx.query(
+        `SELECT ${SESSION_COLUMNS},
+           COALESCE((SELECT jsonb_object_agg(a.owner, a.attempts) FROM ${T}.owner_attempt a
+                     WHERE a.session_id = s.session_id), '{}'::jsonb) AS owner_attempts
+         FROM ${T}.session s
+         WHERE s.state = 'ENDING' AND s.ending_since <= $1::timestamptz
+         ORDER BY s.ending_since
+         LIMIT $2`,
+        [at(input.endingSince), input.limit],
+      );
+      return rows.map((r) => ({
+        sessionId: r.session_id as SessionId,
+        ending: sessionFrom(r).ending!,
+        ownerAttempts: r.owner_attempts as Record<string, number>,
+      }));
     });
   }
 

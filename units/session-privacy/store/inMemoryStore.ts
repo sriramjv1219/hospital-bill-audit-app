@@ -26,6 +26,7 @@ import type {
   SessionView,
   StoreCall,
   StoreFault,
+  StuckEnding,
 } from "@/units/session-privacy/store/store";
 
 /*
@@ -460,6 +461,31 @@ export class InMemorySessionStore implements SessionStore {
         }
       }
       return ok(counts);
+    });
+  }
+
+  listStuckEndings(
+    input: { endingSince: Millis; limit: number },
+    call?: StoreCall,
+  ): Promise<Result<StuckEnding[]>> {
+    return this.run("listStuckEndings", call, () => {
+      const stuck = [...this.sessions.values()]
+        .filter(
+          (e) =>
+            e.session.state === "ENDING" &&
+            e.session.ending !== undefined &&
+            e.session.ending.endingSince <= input.endingSince,
+        )
+        .sort((a, b) => a.session.ending!.endingSince - b.session.ending!.endingSince)
+        .slice(0, input.limit)
+        .map((e) =>
+          copy({
+            sessionId: e.session.sessionId,
+            ending: e.session.ending!,
+            ownerAttempts: Object.fromEntries(e.ownerAttempts),
+          }),
+        );
+      return ok(stuck);
     });
   }
 
