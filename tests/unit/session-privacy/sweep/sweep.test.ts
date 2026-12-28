@@ -284,6 +284,32 @@ describe("the idle sweep (W10)", () => {
     expect(worked.filter((id) => id === cancelFails)).toHaveLength(1);
   });
 
+  it("R-01: a claim still in flight when another slot's session is released never takes that session again", async () => {
+    // As on a slow CI runner: every claim after the first waits 2 s before it reaches the store,
+    // which is long enough for the first slot's fast-failing cancel to release its claim.
+    let claims = 0;
+    const slowClaims = (memory: InMemorySessionStore): SessionStore =>
+      new Proxy(memory, {
+        get(target, prop, receiver) {
+          const value = Reflect.get(target, prop, receiver) as unknown;
+          if (prop !== "claimNextForSweep" || typeof value !== "function") {
+            return typeof value === "function" ? value.bind(target) : value;
+          }
+          return async (input: Parameters<SessionStore["claimNextForSweep"]>[0]) => {
+            claims += 1;
+            if (claims > 1) await new Promise((resolve) => setTimeout(resolve, 2 * S));
+            return memory.claimNextForSweep(input);
+          };
+        },
+      });
+    w = world({ wrap: slowClaims });
+    const cancelFails = await endingSession(w.h);
+    w.h.stubs.cancel.behaviour = "fail";
+    await w.run();
+    expect(w.lastReport().slots.worked).toEqual([cancelFails]);
+    expect(w.h.stubs.cancel.calls).toBe(1);
+  });
+
   it("R-16: the 5 s due tolerance takes a 60 s wait on the next run; a later one waits", async () => {
     w = world();
     const soon = await endingSession(w.h);

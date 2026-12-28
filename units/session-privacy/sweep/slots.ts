@@ -10,7 +10,8 @@
 //   plain order only when none is waiting, so idle marking or a backlog of stuck sessions never
 //   starves a new ending (NFR3.5, R-15).
 // - **One visit per session per run (R-01).** The run's worked set, kept in memory only and never
-//   logged, is passed to every claim; a session released part-way waits for the next run.
+//   logged, is passed to every claim; a session released part-way waits for the next run. The
+//   slots take their claims one at a time, so every claim carries every session claimed before it.
 // - **Budgets.** A session gets at most 15 s of the run, no attempt or wait starts after 45 s, and
 //   every attempt's full limit ends by 55 s (all scaled), so the run ends inside its 60 s interval.
 //   The runner waits for its attempts in flight, records them, and releases the claim in that same
@@ -104,12 +105,26 @@ export async function runEndingSlots(
     return claimed.value;
   };
 
-  const slot = async (reserved: boolean) => {
-    while (open()) {
+  // Claims are taken one at a time, and each claimed session joins the worked set before the next
+  // claim is sent. Otherwise a claim still waiting for a connection carries an older worked set,
+  // and can take again a session another slot claimed and already released (R-01).
+  let claiming: Promise<unknown> = Promise.resolve();
+  const claimInTurn = (reserved: boolean): Promise<Claim | undefined | "failed"> => {
+    const turn = claiming.then(async () => {
+      if (!open()) return undefined;
       let claim = reserved ? await claimNext(true) : undefined;
       if (claim === undefined) claim = await claimNext(false);
+      if (claim !== undefined && claim !== "failed") worked.push(claim.sessionId);
+      return claim;
+    });
+    claiming = turn.catch(() => undefined);
+    return turn;
+  };
+
+  const slot = async (reserved: boolean) => {
+    while (open()) {
+      const claim = await claimInTurn(reserved);
       if (claim === undefined || claim === "failed") return;
-      worked.push(claim.sessionId);
       const sessionStart = now();
       const sessionEnd = sessionStart + durations.perSessionBudget;
       const outcome: RunOutcome = await runner.run(claim, {
