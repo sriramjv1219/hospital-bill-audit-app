@@ -8,6 +8,12 @@
 # no cancel-in-progress, so a push to main can never cancel a 90-minute run. It uses only what
 # GitHub provides (the runner's `gh` command and GITHUB_TOKEN). Synthetic data only.
 # Every third-party action is pinned to a full commit SHA, as in checks.yml.
+#
+# session-privacy (code-generation Step 49; session-privacy cicd-pipeline section 2, stage 5;
+# Infrastructure Design R-06) adds `session-privacy-endings-nightly`: its two-process tests at scale 1
+# on a throwaway PostgreSQL of its own, with its own failure job and its own issue, "session-privacy
+# nightly real-timing run failed"; scripts/session-privacy/release-gate.ts reads this job's last
+# successful run through `gh api`.
 name: case-processing nightly
 
 on:
@@ -91,3 +97,71 @@ jobs:
           else
             gh issue create --title "$TITLE" --body "$body"
           fi
+
+  # session-privacy's two-process tests at the real time scale (about 45 minutes: each scenario waits
+  # for a 2-minute claim or a 60 s sweep), with a 30-minute Jest timeout for these files only and a
+  # throwaway PostgreSQL of its own. Not a required pull-request check: a failure opens or updates its
+  # own issue (the job below) and blocks the next release tag for session-privacy paths.
+  session-privacy-endings-nightly:
+    name: session-privacy endings at real timings
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the committed lockfile
+        run: npm ci
+
+      - name: Start a throwaway PostgreSQL (pinned image, password made in this run)
+        run: npm run test:db:up
+
+      - name: session-privacy two-process tests at the real time scale
+        env:
+          CI: "true"
+          APP_BUILD_PROFILE: test
+          CASE_PROCESSING_TIME_SCALE: "1"
+        run: >-
+          npx jest --config jest.db.config.ts --runInBand --testTimeout=1800000
+          tests/db/session-privacy/twoProcess.test.ts
+          tests/db/session-privacy/markerTwoProcess.test.ts
+
+      - name: Remove the throwaway PostgreSQL
+        if: always()
+        run: npm run test:db:down
+
+  # session-privacy's own failure step (R-06), in a job of its own because GitHub grants permissions
+  # per job: the only one with `issues: write`. It checks out the repository for the issue script
+  # only (no install, no credentials kept) and uses the runner's `gh` with GITHUB_TOKEN.
+  report-session-privacy-failure:
+    name: open or update the session-privacy failure issue
+    needs: session-privacy-endings-nightly
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out (the issue script only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open the issue, or comment on it while it is still open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/session-privacy/nightly-issue.mjs

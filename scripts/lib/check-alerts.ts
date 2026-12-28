@@ -46,6 +46,11 @@
  *                `source` sample, and every one has its numeric `field` below `below`;
  * and a numeric `above` in `failed` (an event is failed when that field is above the value), so
  * `low-volume` can express "with fewer than 10 events, any one over 5 minutes".
+ *
+ * session-privacy (code-generation Step 45; its monitoring-design.md, Alerts) adds, again without
+ * changing any earlier form, an optional `ofField` on `sum-ratio`: the `of` sum then reads that
+ * field instead of `field`, so one gauge carrying both counts (`session-privacy.calls` with `failed`
+ * and `count`) can be a ratio of its own fields.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -153,6 +158,8 @@ export const AlertCondition = z.discriminatedUnion("kind", [
     source,
     of: source,
     field: z.string().min(1),
+    /** The field the `of` sum reads; `field` when absent. */
+    ofField: z.string().min(1).optional(),
     above: z.number().min(0),
     minTotal: z.number().min(1),
   }),
@@ -377,7 +384,7 @@ function holds(
       const total = sum(
         numbers(
           recent.filter((i) => i.name === condition.of),
-          condition.field,
+          condition.ofField ?? condition.field,
         ),
       );
       if (total < condition.minTotal) return false;

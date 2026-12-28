@@ -514,8 +514,26 @@ export function storeContract(make: () => Promise<StoreUnderTest>): void {
       await ending(T0);
       expect(await store.countSessions(T0 - 60 * MIN)).toEqual({
         ok: true,
-        value: { active: 2, ending: 2, endingOverHour: 1 },
+        value: {
+          active: 2,
+          ending: 2,
+          endingOverHour: 1,
+          oldestNeverAttemptedSince: T0 - 2 * 60 * MIN,
+        },
       });
+    });
+
+    it("leaves probe sessions out of ACTIVE and attempted endings out of the never-attempted age (Step 43)", async () => {
+      await start(T0, true);
+      await start();
+      await ending(T0 - 3 * 60 * MIN, T0 + 2 * MIN); // claimed at the ENDING write: attempted
+      expect(await store.countSessions(T0 - 60 * MIN)).toEqual({
+        ok: true,
+        value: { active: 1, ending: 1, endingOverHour: 1 },
+      });
+      await ending(T0 - 5 * MIN);
+      const counts = await store.countSessions(T0 - 60 * MIN);
+      expect(counts.ok && counts.value.oldestNeverAttemptedSince).toBe(T0 - 5 * MIN);
     });
 
     it("lists ENDING sessions of an hour or more, oldest first, with their attempt counts (Step 35)", async () => {

@@ -42,6 +42,7 @@ import { createSessionPool } from "@/units/session-privacy/store/pg/pool";
 import { PgSessionStore } from "@/units/session-privacy/store/pg/pgStore";
 import { createWorkerSessionPrivacy } from "@/units/session-privacy/sweep/workerParts";
 import { continueEndings } from "../../../scripts/session-privacy/continue-endings";
+import { stuckEndings } from "../../../scripts/session-privacy/stuck-endings";
 
 /** What the parent passes as the child's one argument (JSON). */
 export interface SpChildSpec {
@@ -240,6 +241,50 @@ async function main() {
       });
       if (!consent.ok || !declared.ok) throw new Error("answers");
       return sessionId;
+    },
+    /** A session with consent and the declaration given (the marker test, Step 53). */
+    readyAs: async (declaration: Record<string, unknown>) => {
+      const started = await unit.service.startSession();
+      if (!started.ok) throw new Error(started.error.code);
+      const sessionId = started.value.sessionId;
+      const consent = await unit.service.recordConsent({
+        sessionId,
+        noticeShown: true,
+        processingConsent: true,
+        noticeVersion: KNOWN.notice,
+        consentWordingVersion: KNOWN.consentWording,
+      });
+      const declared = await unit.service.recordDeclaration({
+        sessionId,
+        ...declaration,
+      } as Parameters<typeof unit.service.recordDeclaration>[0]);
+      if (!consent.ok || !declared.ok) throw new Error("answers");
+      return sessionId;
+    },
+    /** Any service answer of a session, as the routes would get it (the marker test). */
+    resolve: async (sessionId: SessionId) =>
+      unit.service.resolveSession({ cookieValue: sessionId }),
+    /** The operator's stuck-endings listing on a terminal, with its captured output. */
+    stuckListing: async () => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await stuckEndings([], {
+        store: unit.store,
+        now: () => unit.clock.now(),
+        streams: { out: (t) => out.push(t), err: (t) => err.push(t) },
+        isTTY: true,
+      });
+      return { code, out: out.join(""), err: err.join("") };
+    },
+    /** continue-endings for one session ID, with its captured output. */
+    continueOne: async (sessionId: string) => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await continueEndings([sessionId], {
+        unit,
+        streams: { out: (t) => out.push(t), err: (t) => err.push(t) },
+      });
+      return { code, out: out.join(""), err: err.join("") };
     },
     storageYes: async (sessionId: SessionId) =>
       unit.service.recordStorageConsent({ sessionId, keep: true }),

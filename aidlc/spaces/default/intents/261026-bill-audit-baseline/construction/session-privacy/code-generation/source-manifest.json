@@ -1,0 +1,804 @@
+{
+  "stage": "code-generation",
+  "unit": "session-privacy",
+  "version": 1,
+  "note": "Every application path created, modified or deleted by session-privacy Code Generation, Groups 1 to 4 (Steps 1 to 57): git diff --name-status 49d93fb (the commit before Group 1) plus the untracked files of Group 4. The aidlc/ records and an untracked .claude/launch.json this build did not write are left out.",
+  "writes": [
+    {
+      "path": ".github/workflows/case-processing-nightly.yml",
+      "change": "modified"
+    },
+    {
+      "path": ".github/workflows/checks.yml",
+      "change": "modified"
+    },
+    {
+      "path": ".gitignore",
+      "change": "modified"
+    },
+    {
+      "path": "app/_skeleton/forms.ts",
+      "change": "modified"
+    },
+    {
+      "path": "app/_skeleton/screens/ReportScreen.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "app/_skeleton/screens/StartScreen.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "app/api/beta-consent/route.ts",
+      "change": "created"
+    },
+    {
+      "path": "contracts/server/config/afterResponseMode.ts",
+      "change": "created"
+    },
+    {
+      "path": "contracts/server/config/processingConfig.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/deadline.ts",
+      "change": "created"
+    },
+    {
+      "path": "contracts/server/errors/registry.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/log/events.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/log/logger.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/registry/sessionKeyed.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/registry/standIns.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/routes/afterResponse.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/routes/boundary.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/schemas/operations.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/schemas/requests.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/server/store/ownerSchemaTemplate.ts",
+      "change": "created"
+    },
+    {
+      "path": "contracts/server/store/pgGuardedSessionStore.ts",
+      "change": "created"
+    },
+    {
+      "path": "contracts/server/store/pgTransaction.ts",
+      "change": "created"
+    },
+    {
+      "path": "contracts/standins/betaConsentLookup.ts",
+      "change": "deleted"
+    },
+    {
+      "path": "contracts/standins/container.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/standins/familyApi.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/standins/sessionLiveness.ts",
+      "change": "deleted"
+    },
+    {
+      "path": "contracts/standins/sessionPrivacy.ts",
+      "change": "deleted"
+    },
+    {
+      "path": "contracts/types/errors.ts",
+      "change": "modified"
+    },
+    {
+      "path": "contracts/types/interfaces/units.ts",
+      "change": "modified"
+    },
+    {
+      "path": "eslint.config.mjs",
+      "change": "modified"
+    },
+    {
+      "path": "infra/session-privacy/bootstrap.sql",
+      "change": "created"
+    },
+    {
+      "path": "jest.session-privacy-perf.config.ts",
+      "change": "created"
+    },
+    {
+      "path": "migrations/session-feedback-insights/0001_owner_schema.sql",
+      "change": "created"
+    },
+    {
+      "path": "migrations/session-privacy/0001_tables_roles_grants.sql",
+      "change": "created"
+    },
+    {
+      "path": "monitoring/alerts/session-privacy.yml",
+      "change": "created"
+    },
+    {
+      "path": "openapi/family-api.json",
+      "change": "modified"
+    },
+    {
+      "path": "package.json",
+      "change": "modified"
+    },
+    {
+      "path": "scripts/lib/check-alerts.ts",
+      "change": "modified"
+    },
+    {
+      "path": "scripts/openapi/build.ts",
+      "change": "modified"
+    },
+    {
+      "path": "scripts/rules-access/test-db.mjs",
+      "change": "modified"
+    },
+    {
+      "path": "scripts/session-privacy/check-alerts.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/ci-config-check.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/config-check.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/continue-endings.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/deploy-gate.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/migrate.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/nightly-issue.mjs",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/operator.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/owner-migration.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/post-deploy-check.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/release-gate.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/restore-drill.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/stuck-endings.ts",
+      "change": "created"
+    },
+    {
+      "path": "scripts/session-privacy/test-pooler.mjs",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/feedback-insights/ownerSchema.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/configCheck.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/guardedStore.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/lateWrites.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/markerTwoProcess.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/migrations.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/pgStore.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/postDeploy.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/processHarness.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/restoreDrill.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/roles.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/runner-smoke.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/serverLog.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/service.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/sizes.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/spChild.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/spDbHarness.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/statementGuard.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/statementGuard.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/db/session-privacy/twoProcess.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/e2e/document-intake/bolt27.spec.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/e2e/document-intake/bolt28.spec.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/e2e/document-intake/bolt29.spec.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/e2e/document-intake/bolt30.spec.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/e2e/session-privacy/.gitkeep",
+      "change": "created"
+    },
+    {
+      "path": "tests/e2e/session-privacy/endings.spec.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/e2e/session-privacy/gates.spec.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/e2e/skeleton/journey.spec.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/fixtures/lint/session-privacy/allowed.ts.txt",
+      "change": "created"
+    },
+    {
+      "path": "tests/fixtures/lint/session-privacy/import-sweep.ts.txt",
+      "change": "created"
+    },
+    {
+      "path": "tests/fixtures/lint/session-privacy/import-usage-reporting.ts.txt",
+      "change": "created"
+    },
+    {
+      "path": "tests/fixtures/lint/session-privacy/import-worker-client.ts.txt",
+      "change": "created"
+    },
+    {
+      "path": "tests/fixtures/lint/session-privacy/named-query-config.ts.txt",
+      "change": "created"
+    },
+    {
+      "path": "tests/fixtures/lint/session-privacy/named-query.ts.txt",
+      "change": "created"
+    },
+    {
+      "path": "tests/perf/session-privacy/sessions.perf.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/case-processing/operations/preparationStatus.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/contracts/api/coverage.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/api/journey.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/api/routes.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/harness/operationTables.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/harness/standIns.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/model/errors.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/model/registries.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/model/shapes.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/openapi/openapi.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/screens/logic.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/screens/screens.test.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/standins/failurePaths.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/contracts/standins/sessionPrivacy.test.ts",
+      "change": "deleted"
+    },
+    {
+      "path": "tests/unit/document-intake/contracts/contracts.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/document-intake/routes/bolt29.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/document-intake/routes/routes.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/unit/document-intake/uploads/check.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/feedback-insights/session/ownerSchemaStore.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/alerts/alerts.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/architecture/eslintBoundaries.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/boundary/boundary.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/config-check/configCheck.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/config/config.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/contracts/afterResponse.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/contracts/contractAdditions.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/contracts/deadline.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/ending/endings.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/ending/owners.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/marker/marker.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/model/declarations.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/model/idle.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/operator/operator.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/release-gate/deployGate.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/release-gate/postDeploy.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/release-gate/releaseGate.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/routes/routes.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/runner-smoke.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/scenarios/ending.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/scenarios/service.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/screens/startAndEnd.test.tsx",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/service/activityIdle.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/service/answers.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/service/harness.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/service/sessions.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/service/storageLookups.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/settings/settings.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/store/inMemoryStore.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/store/migrationFiles.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/store/pgParts.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/store/roleClients.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/store/storeContract.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/store/storeFor.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/sweep/sweep.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/telemetry/boundaryCounts.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "tests/unit/session-privacy/telemetry/counters.test.ts",
+      "change": "created"
+    },
+    {
+      "path": "text/catalogue.ts",
+      "change": "modified"
+    },
+    {
+      "path": "units/case-processing/index.ts",
+      "change": "modified"
+    },
+    {
+      "path": "units/case-processing/operations/preparationStatus.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/document-intake/telemetry/events.ts",
+      "change": "modified"
+    },
+    {
+      "path": "units/document-intake/uploads/check.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/document-intake/uploads/chunks.ts",
+      "change": "modified"
+    },
+    {
+      "path": "units/document-intake/uploads/service.ts",
+      "change": "modified"
+    },
+    {
+      "path": "units/feedback-insights/consent/consentedRecordWriter.ts",
+      "change": "modified"
+    },
+    {
+      "path": "units/feedback-insights/session/sessionFeedbackStore.ts",
+      "change": "modified"
+    },
+    {
+      "path": "units/feedback-insights/session/sessionStoreConfig.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/feedback-insights/store/pg/pool.ts",
+      "change": "modified"
+    },
+    {
+      "path": "units/session-privacy/README.md",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/boundary.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/config.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/ending/endRequests.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/ending/endingRunner.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/ending/waitForOwners.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/index.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/model/backoff.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/model/declarations.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/model/ending.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/model/gates.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/model/idle.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/activity.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/betaConsent.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/consent.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/context.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/declaration.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/idleCheck.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/idleStatus.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/lockAnswers.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/lookups.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/resolveSession.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/routeCounts.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/startSession.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/service/storageConsent.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/settings.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/inMemoryStore.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/migrate.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/pg/appClient.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/pg/pgStore.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/pg/pool.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/pg/transaction.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/pg/workerClient.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/store.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/store/storeFor.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/sweep/counters.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/sweep/housekeeping.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/sweep/idleSweep.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/sweep/marking.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/sweep/slots.ts",
+      "change": "created"
+    },
+    {
+      "path": "units/session-privacy/sweep/workerParts.ts",
+      "change": "created"
+    }
+  ]
+}

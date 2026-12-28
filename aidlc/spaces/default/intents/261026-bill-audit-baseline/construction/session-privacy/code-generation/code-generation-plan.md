@@ -758,7 +758,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
 
 ### Group 4 — Observability, configuration check, CI and closing. Stop for your review after Step 57.
 
-- [ ] **Step 43. Counters, gauges and the start surge (implement).** (NFR3.1, NFR7.3, NFR18.1, NFR18.4; observability-design sections 2 and 3; Infrastructure Design R-10)
+- [x] **Step 43. Counters, gauges and the start surge (implement).** (NFR3.1, NFR7.3, NFR18.1, NFR18.4; observability-design sections 2 and 3; Infrastructure Design R-10)
   - `sweep/counters.ts`, in housekeeping:
     - finished call minutes read and deleted in one statement, then one `session-privacy.calls` line per minute after commit;
     - the start sum of the last ten minutes, with `alert.session-privacy.start-surge` at more than 300, at most once per 10 minutes through `alert_state`;
@@ -766,22 +766,22 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - the gauges `session-privacy.active` (probe sessions excluded), `.ending` (with the oldest never-attempted age as `durationMs`) and `.ending-over-1h`;
     - `session-privacy.expired-rows`, with `count` removed and `failed` owner calls (R-10).
   - `session.sweep` carries `processed` and `durationMs`.
-- [ ] **Step 44. Telemetry tests.** At least 12 tests in `tests/unit/session-privacy/telemetry/`:
+- [x] **Step 44. Telemetry tests.** At least 12 tests in `tests/unit/session-privacy/telemetry/`:
   - the counter test: 100 calls with 3 failures across processes that stop early give one gauge of 100 with 3 failed;
   - a skipped run followed by one emitting both minutes, and a repeated run emitting nothing twice;
   - boundary failures each counted once, with a resolve `STORE_UNAVAILABLE` in `failed`;
   - the surge test: 301 starts across a 10-minute edge raise one alert, 300 raise none, probe starts are not counted, and no second alert within 10 minutes;
   - the expired-rows gauge with a failing owner;
   - no line carries a session ID (log capture).
-- [ ] **Step 45. Alert definitions (implement).** `monitoring/alerts/session-privacy.yml`, checked by `scripts/session-privacy/check-alerts.ts` on the shared evaluator `scripts/lib/check-alerts.ts`:
+- [x] **Step 45. Alert definitions (implement).** `monitoring/alerts/session-privacy.yml`, checked by `scripts/session-privacy/check-alerts.ts` on the shared evaluator `scripts/lib/check-alerts.ts`:
   - sweep not running: no `session.sweep` for 3 minutes;
   - first attempt late: `session-privacy.ending` `durationMs` over 120,000;
   - session call failures: `failed` over 1% of `count` over 60 minutes with at least 200 calls, or 10 or more failed in 10 minutes;
   - expired-row removal failing: `failed` above 0 in 5 consecutive runs (R-10).
 
   The monitoring README notes that the connection count is read from the server product's own view (R-10).
-- [ ] **Step 46. Alert tests.** `tests/unit/session-privacy/alerts/`: each rule fires on its breach and stays quiet just below it. The call-failure rule fires on 10 failures in 10 minutes below 200 calls. The alert tests run in the stage 1 Jest job.
-- [ ] **Step 47. The configuration check (implement).** (NFR7.1, NFR8.2, NFR8.3, NFR14.7; security-design section 4; Infrastructure Design R-01, R-08, R-11)
+- [x] **Step 46. Alert tests.** `tests/unit/session-privacy/alerts/`: each rule fires on its breach and stays quiet just below it. The call-failure rule fires on 10 failures in 10 minutes below 200 calls. The alert tests run in the stage 1 Jest job.
+- [x] **Step 47. The configuration check (implement).** (NFR7.1, NFR8.2, NFR8.3, NFR14.7; security-design section 4; Infrastructure Design R-01, R-08, R-11)
   - `scripts/session-privacy/config-check.ts`, logging in as `session_privacy_check`, with `--profile ci | launch` and `--phase pre-migration | post-migration`.
   - **Pre-migration** reads:
     - `log_statement`, `log_min_duration_statement`, `log_duration`, `log_error_verbosity`, `log_min_error_statement`, `log_lock_waits`, `log_min_duration_sample` and `log_transaction_sample_rate` (R-11);
@@ -798,7 +798,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - `remove_expired()` is executable only by `session_privacy_worker`;
     - a missing or wrong item fails, and an extra grant is reported by name and passes.
   - It prints setting names and values only, never a row.
-- [ ] **Step 48. Configuration-check tests.** At least 12 tests in `tests/unit/session-privacy/config-check/` (each rule against fake catalogue answers) and `tests/db/session-privacy/configCheck.test.ts` and `serverLog.test.ts`:
+- [x] **Step 48. Configuration-check tests.** At least 12 tests in `tests/unit/session-privacy/config-check/` (each rule against fake catalogue answers) and `tests/db/session-privacy/configCheck.test.ts` and `serverLog.test.ts`:
   - **R-01, first deploy:** the pre-migration phase passes on a bootstrapped server with no migrations, and the post-migration phase then passes after them.
   - **R-01, rollback:** an extra grant left by a "later release" passes with a note; a missing grant fails.
   - A role-level `log_statement = 'all'` fails.
@@ -806,7 +806,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
   - Each R-11 setting wrong fails.
   - `--profile ci` passes on the CI server.
   - **The NFR8.3 log test:** a forced duplicate-key error and a cancelled statement, then the server's log searched for the session ID, which is absent.
-- [ ] **Step 49. The deploy gate and the CI changes (implement).** (cicd-pipeline sections 2 to 4; Infrastructure Design R-05, R-06)
+- [x] **Step 49. The deploy gate and the CI changes (implement).** (cicd-pipeline sections 2 to 4; Infrastructure Design R-05, R-06)
   - `scripts/session-privacy/deploy-gate.ts` is the one entry for the staging and production deploy jobs (R-05). It runs, in order:
     1. the pre-migration check;
     2. the shared migration step: document-intake, case-processing, `session-privacy`, then each owner sequence;
@@ -817,7 +817,7 @@ The Infrastructure Design review points come first, as Q1 A orders.
   - `.github/workflows/case-processing-nightly.yml` gains the job `session-privacy-endings-nightly`:
     - its own throwaway PostgreSQL, the two-process files at scale 1 with `--testTimeout=1800000`, and a 60-minute timeout;
     - its own failure step with `permissions: issues: write`, which opens or updates one issue titled "session-privacy nightly real-timing run failed" with `gh` and `GITHUB_TOKEN` (R-06).
-- [ ] **Step 50. Post-deploy and release-gate checks (implement).** (cicd-pipeline sections 3 and 6; Infrastructure Design R-06, R-09)
+- [x] **Step 50. Post-deploy and release-gate checks (implement).** (cicd-pipeline sections 3 and 6; Infrastructure Design R-06, R-09)
   - `scripts/session-privacy/post-deploy-check.ts`:
     - `POST /session` gives 403 to a foreign Origin;
     - `GET /session/status` gives 401 without a cookie;
@@ -834,12 +834,12 @@ The Infrastructure Design review points come first, as Q1 A orders.
     - the hand checklist record is present for this release;
     - the restore drill has a passing record from the last 12 months.
   - None of these runs against a real environment until hosting is decided.
-- [ ] **Step 51. Tests for Steps 49 and 50.** At least 12 tests in `tests/unit/session-privacy/release-gate/` and `tests/db/session-privacy/postDeploy.test.ts`:
+- [x] **Step 51. Tests for Steps 49 and 50.** At least 12 tests in `tests/unit/session-privacy/release-gate/` and `tests/db/session-privacy/postDeploy.test.ts`:
   - the deploy gate stops at each phase's failure, and never runs migrations after a failed pre-check;
   - each post-deploy and release-gate check passes and fails as stated;
   - the cookie value never appears in the output (output capture);
   - the release gate refuses when the nightly job's last success is older than the last session-privacy change, using a fixture `gh api` answer.
-- [ ] **Step 52. Speed and capacity tests (implement).** (NFR1.1 to NFR1.6, NFR2.1, NFR14.1 to NFR14.4, NFR14.7; cicd-pipeline stage 7) `tests/perf/session-privacy/` with `jest.session-privacy-perf.config.ts`, for Build and Test against a test environment with synthetic data:
+- [x] **Step 52. Speed and capacity tests (implement).** (NFR1.1 to NFR1.6, NFR2.1, NFR14.1 to NFR14.4, NFR14.7; cicd-pipeline stage 7) `tests/perf/session-privacy/` with `jest.session-privacy-perf.config.ts`, for Build and Test against a test environment with synthetic data:
   - route timings at twice the NFR14.1 rate, with 600 live and 100 ENDING sessions;
   - end routes within 10 s with healthy and with timing-out stub owners;
   - the sweep within budget with 200 due sessions;
@@ -847,10 +847,10 @@ The Infrastructure Design review points come first, as Q1 A orders.
   - the connection count against each role's limit.
 
   Here they are written and run once locally at 1/10 on the throwaway store to show they run. The real runs belong to Build and Test.
-- [ ] **Step 53. The marker test (implement, then run).** (NFR8.2, NFR7.10, NFR20.2; security-design section 8)
+- [x] **Step 53. The marker test (implement, then run).** (NFR8.2, NFR7.10, NFR20.2; security-design section 8)
   - A session's ID, a declaration value and a synthetic bill marker are tracked through start, consent, upload, discard, an idle end, a failed owner and the operator commands, in the in-memory and two-process forms.
   - Afterwards none of them is in any log line, gauge, alert or error, or in the server's own log. The session ID appears only on the operator terminal's captured output.
-- [ ] **Step 54. The restore drill script (implement).** (NFR3.3; infrastructure-specification "Restore runbook")
+- [x] **Step 54. The restore drill script (implement).** (NFR3.3; infrastructure-specification "Restore runbook")
   - `scripts/session-privacy/restore-drill.ts`, on a test environment with synthetic sessions only:
     1. drop the `session_privacy` and owner schemas with sessions live and ENDING;
     2. run the bootstrap, the migrations and the configuration check;
@@ -858,15 +858,15 @@ The Infrastructure Design review points come first, as Q1 A orders.
     4. check that a probe session starts and ends, that old cookies answer 401, and that feedback-insights keeps no row of the lost sessions.
   - `tests/db/session-privacy/restoreDrill.test.ts` runs it on the throwaway store.
   - A checklist for the yearly drill goes in the README, with the other owners' clean-up (R-11 founder item).
-- [ ] **Step 55. Remove the stand-ins.**
+- [x] **Step 55. Remove the stand-ins.**
   - Delete `contracts/standins/sessionPrivacy.ts`, `sessionLiveness.ts` and `betaConsentLookup.ts`, and remove `session-privacy` from `contracts/server/registry/standIns.ts`.
   - Move the remaining stand-in-only tests to `tests/unit/session-privacy/`, against the real unit.
   - The whole Jest suite, the database job and the end-to-end checks pass.
-- [ ] **Step 56. Change notes and traceability.**
+- [x] **Step 56. Change notes and traceability.**
   - Append CN-SP1 to CN-SP17 and the NFR Design change notes to `inception/contract-design/contract-summary.md` (the precedent of the earlier units), with R-08's 250 recorded in CN-SP17.
   - Write `traceability.json` with every AC, BR and NFR ID of this unit, using the N/A reasons of the design traceability for ACs owned by other units.
   - Other units' frozen design files are not edited.
-- [ ] **Step 57. Closing records.**
+- [x] **Step 57. Closing records.**
   - `code-summary.md`: files, decisions, coverage, deviations, the R-02 mode the hosting decision must set, and the gate items.
   - `source-manifest.json`, listing every created, modified and deleted path.
   - A final run of every command in `unit-test-instructions.md`.

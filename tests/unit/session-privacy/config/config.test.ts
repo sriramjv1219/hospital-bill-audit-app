@@ -5,8 +5,10 @@ import {
   APP_DATABASE_URL_ENV,
   BETA_ENABLED_ENV,
   CHECK_DATABASE_URL_ENV,
+  CHECK_REPLICA_URLS_ENV,
   MIGRATION_DATABASE_URL_ENV,
   readCheckDatabaseUrl,
+  readCheckReplicaUrls,
   readMigrationDatabaseUrl,
   readSessionPrivacyConfig,
   TIME_SCALE_ENV,
@@ -124,5 +126,42 @@ describe("the migration and check step credentials", () => {
       ),
     ).toContain(APP_DATABASE_URL_ENV);
     expect(reasonOf(readCheckDatabaseUrl({}))).toContain(CHECK_DATABASE_URL_ENV);
+  });
+});
+
+describe("the configuration check's replica list (Step 47)", () => {
+  it("reads none, one or several replicas, and refuses an entry that is not PostgreSQL", () => {
+    expect(readCheckReplicaUrls({})).toEqual({ ok: true, value: [] });
+    expect(readCheckReplicaUrls({ [CHECK_REPLICA_URLS_ENV]: `${url("a")}, ${url("b")}` })).toEqual({
+      ok: true,
+      value: [url("a"), url("b")],
+    });
+    expect(codeOf(readCheckReplicaUrls({ [CHECK_REPLICA_URLS_ENV]: "https://x.invalid" }))).toBe(
+      "VALIDATION_FAILED",
+    );
+    expect(codeOf(readCheckReplicaUrls({ [CHECK_REPLICA_URLS_ENV]: "not a url" }))).toBe(
+      "VALIDATION_FAILED",
+    );
+  });
+
+  it("is refused by every running process and by the migration step, but not by the check", () => {
+    for (const kind of ["app", "worker", "operator"] as ProcessKind[]) {
+      const read = readSessionPrivacyConfig({ [CHECK_REPLICA_URLS_ENV]: url("r") }, "test", kind);
+      expect(reasonOf(read)).toContain(CHECK_REPLICA_URLS_ENV);
+    }
+    expect(
+      reasonOf(
+        readMigrationDatabaseUrl({
+          [MIGRATION_DATABASE_URL_ENV]: url("m"),
+          [CHECK_REPLICA_URLS_ENV]: url("r"),
+        }),
+      ),
+    ).toContain(CHECK_REPLICA_URLS_ENV);
+    expect(
+      readCheckDatabaseUrl({
+        [CHECK_DATABASE_URL_ENV]: url("c"),
+        [CHECK_REPLICA_URLS_ENV]: url("r"),
+      }).ok,
+    ).toBe(true);
   });
 });

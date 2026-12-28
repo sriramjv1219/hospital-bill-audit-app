@@ -9,7 +9,8 @@
 // 2. the ending slots (`slots.ts`): ENDING sessions continued from their recorded progress, 10 at a
 //    time, 15 s each, no start after 45 s, every attempt ended by 55 s (scaled);
 // 3. housekeeping (`housekeeping.ts`): each owner schema's `remove_expired()`, the 1-hour stuck count
-//    and the preparation-unknown count with their alerts;
+//    and the preparation-unknown count with their alerts, then the counters (`counters.ts`: the
+//    per-minute calls, the start surge and the gauges, Step 43);
 // 4. `session.sweep` with `processed` (the sessions it ended or continued) and the duration.
 //
 // The run's stop signal is the job runner's (a lost run lock) together with the worker's own stop

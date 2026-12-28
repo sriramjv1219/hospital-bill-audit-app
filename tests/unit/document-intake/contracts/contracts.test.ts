@@ -39,9 +39,7 @@ import {
   type IntakeAnswerHeader,
   type IntakeRequest,
 } from "@/contracts/server/renderer/protocol";
-import { SessionLivenessStandIn } from "@/contracts/standins/sessionLiveness";
-import { BetaConsentLookupStandIn } from "@/contracts/standins/betaConsentLookup";
-import type { BetaConsentId, SessionId } from "@/contracts/types/ids";
+import type { SessionId } from "@/contracts/types/ids";
 
 const SESSION = `ses_${"A".repeat(22)}` as SessionId;
 const SHA = "a".repeat(64);
@@ -334,53 +332,6 @@ describe("renderer protocol (CN-DI5)", () => {
   });
 });
 
-describe("SessionLiveness stand-in (CN-DI4)", () => {
-  it("answers live for ACTIVE and ended only on a positive read of ENDING or ENDED", async () => {
-    const states = { ACTIVE: "live", ENDING: "ended", ENDED: "ended" } as const;
-    for (const [state, expected] of Object.entries(states)) {
-      const liveness = new SessionLivenessStandIn({
-        sessionState: () => state as keyof typeof states,
-      });
-      expect(await liveness.isLive(SESSION)).toEqual({ ok: true, value: expected });
-    }
-  });
-
-  it("answers unavailable on any error, a bad ID or no wiring", async () => {
-    const failing = new SessionLivenessStandIn({
-      sessionState: () => {
-        throw new Error("store down");
-      },
-    });
-    expect(await failing.isLive(SESSION)).toEqual({ ok: true, value: "unavailable" });
-    expect(await new SessionLivenessStandIn().isLive(SESSION)).toEqual({
-      ok: true,
-      value: "unavailable",
-    });
-    const odd = new SessionLivenessStandIn({ sessionState: () => "PAUSED" as never });
-    expect(await odd.isLive(SESSION)).toEqual({ ok: true, value: "unavailable" });
-    expect(
-      await new SessionLivenessStandIn({ sessionState: () => "ENDED" }).isLive("bad" as SessionId),
-    ).toEqual({ ok: true, value: "unavailable" });
-  });
-});
-
-describe("BetaConsentLookup stand-in (CN-DI4)", () => {
-  it("answers null with no source, and the source's consent when given", async () => {
-    expect(await new BetaConsentLookupStandIn().betaConsentFor(SESSION)).toEqual({
-      ok: true,
-      value: null,
-    });
-    const consent = `bcn_${"F".repeat(22)}` as BetaConsentId;
-    const lookup = new BetaConsentLookupStandIn((sid) => (sid === SESSION ? consent : undefined));
-    expect(await lookup.betaConsentFor(SESSION)).toEqual({ ok: true, value: consent });
-    expect(await lookup.betaConsentFor(`ses_${"G".repeat(22)}` as SessionId)).toEqual({
-      ok: true,
-      value: null,
-    });
-  });
-
-  it("refuses a malformed session ID", async () => {
-    const answer = await new BetaConsentLookupStandIn().betaConsentFor("x" as SessionId);
-    expect(answer.ok ? "OK" : answer.error.code).toBe("VALIDATION_FAILED");
-  });
-});
+// The SessionLiveness and BetaConsentLookup stand-in tests moved with the stand-ins' removal to
+// tests/unit/session-privacy/contracts/c7Behaviour.test.ts, against the real unit (session-privacy
+// code-generation Step 55).

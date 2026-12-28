@@ -702,8 +702,9 @@ jobs:
       # suite on PostgreSQL, SKIP LOCKED claims, the cascading rate count, the deadline wrapper, the
       # PostgreSQL GuardedSessionStore and the store-size check (NFR3.2, NFR7.2, NFR7.3, NFR7.7,
       # NFR14.5, NFR14.6), the two-process tests with the idle sweep and the operator paths (S25,
-      # R-15, R-16; NFR5.9, NFR8.10) and the late-write test. In band, at the 1/10 time scale. A later
-      # group adds the configuration check to the same folder.
+      # R-15, R-16; NFR5.9, NFR8.10), the late-write test, the configuration check against this
+      # server (R-01: first deploy and rollback), the NFR8.3 server-log test, the deploy gate, the
+      # post-deploy checks and the restore drill. In band, at the 1/10 time scale.
       - name: session-privacy migrations, roles, store, two-process tests and configuration check
         if: steps.paths.outputs.sessions == 'true'
         timeout-minutes: 8
@@ -739,6 +740,21 @@ jobs:
       - name: Remove the throwaway pooler
         if: always() && steps.paths.outputs.sessions == 'true'
         run: node scripts/session-privacy/test-pooler.mjs down
+
+      # The configuration check against this job's server (session-privacy Step 49; cicd-pipeline
+      # section 2; Infrastructure Design R-01, R-11): on a database of its own, the bootstrap, then
+      # the real deploy gate with `--profile ci`: `config-check --phase pre-migration` before
+      # migrations/session-privacy/ and migrations/session-feedback-insights/, and
+      # `config-check --phase post-migration` after them. Credentials are made in this run; it
+      # prints setting names and values only.
+      - name: session-privacy configuration check (ci, before and after the migrations)
+        if: steps.paths.outputs.sessions == 'true'
+        timeout-minutes: 3
+        env:
+          CI: "true"
+        run: >-
+          npx tsx --conditions=react-server --import ./scripts/lib/server-only-hook.mjs
+          scripts/session-privacy/ci-config-check.ts
 
       - name: Record-store timing, heavy full form (nightly only)
         if: github.event_name == 'schedule' && steps.paths.outputs.run == 'true'

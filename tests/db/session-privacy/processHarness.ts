@@ -77,6 +77,8 @@ export class StubWorld {
   readonly failing = new Map<CallName, ErrorCode | ErrorCode[]>();
   /** Fails a call chosen by session; checked before `failing`. */
   failWhen?: (name: CallName, sessionId: SessionId | undefined) => ErrorCode | undefined;
+  /** The reason a failed call carries (the marker test hands markers back here, Step 53). */
+  failReason?: (name: CallName, sessionId: SessionId | undefined) => string;
   readonly hang = new Set<CallName>();
   readonly delayMs: Partial<Record<CallName, number>> = {};
   /** Called when a call arrives, before any pause or delay (a test can act at that moment). */
@@ -90,6 +92,7 @@ export class StubWorld {
     this.hang.clear();
     for (const key of Object.keys(this.delayMs)) delete this.delayMs[key as CallName];
     delete this.failWhen;
+    delete this.failReason;
     delete this.onCall;
     delete this.afterSend;
     this.pauses = [];
@@ -146,7 +149,12 @@ export class StubWorld {
     const code = this.failWhen?.(name, sessionId) ?? this.nextFailure(name);
     record.answered = true;
     record.endedAt = Date.now();
-    if (code) return { record, result: fail(code, "synthetic failure") };
+    if (code) {
+      return {
+        record,
+        result: fail(code, this.failReason?.(name, sessionId) ?? "synthetic failure"),
+      };
+    }
     const result = this.apply(name, sessionId);
     record.succeeded = result.ok;
     return { record, result };

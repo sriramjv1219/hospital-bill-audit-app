@@ -186,11 +186,14 @@ export interface CallMinute {
   readonly failed: number;
 }
 
-/** The gauges' session counts (BR11.1). */
+/** The gauges' session counts (BR11.1; observability-design section 2). */
 export interface SessionCounts {
+  /** ACTIVE sessions, probe sessions excluded. */
   readonly active: number;
   readonly ending: number;
   readonly endingOverHour: number;
+  /** `endingSince` of the oldest ENDING session never attempted (`lastAttemptAt` unset), if any. */
+  readonly oldestNeverAttemptedSince?: Millis;
 }
 
 /**
@@ -331,7 +334,10 @@ export interface SessionStore {
     input: { readonly now: Millis; readonly minGapMs: number },
     call?: StoreCall,
   ): Promise<Result<boolean>>;
-  /** ACTIVE, ENDING and ENDING since at or before `endingSince` (BR11.1, BR6.7). */
+  /**
+   * ACTIVE (probe sessions excluded), ENDING, ENDING since at or before `endingSince`, and the
+   * oldest never-attempted ending (BR11.1, BR6.7; observability-design section 2).
+   */
   countSessions(endingSince: Millis, call?: StoreCall): Promise<Result<SessionCounts>>;
   /**
    * The ENDING sessions with `endingSince` at or before `endingSince`, oldest first, at most `limit`

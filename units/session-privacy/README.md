@@ -25,15 +25,20 @@ requests and the owner wait (`ending/`), the facade and the container wiring, th
 skeleton screens, the cross-unit additions (case-processing `preparationStatus`, document-intake
 `checkChunk`, feedback-insights' owner-schema store and its closed-marker check) and their tests.
 The container now wires this unit as C7 (`contracts/standins/container.ts`): the in-memory session
-store in `test`, `skeleton` and `reader-test`; `launch` refuses it. The contracts stand-ins
-(`contracts/standins/sessionPrivacy.ts`, `betaConsentLookup.ts`, `sessionLiveness.ts`) stay, used
-only by their own old tests, until Group 4 deletes them (Step 55).
+store in `test`, `skeleton` and `reader-test`; `launch` refuses it.
 
 Group 3 (Steps 33 to 42) is built: the idle sweep (`sweep/`), registered as C7's `idleSweep` in
 the container's scheduled jobs and in the worker; the worker composition
 (`sweep/workerParts.ts`); the two operator commands; the two-process harness and its tests; the
-late-write test; the pooler pass; and the architecture checks. Counters, gauges and the start surge
-come in Group 4 (Step 43); until then the sweep writes one `session.sweep` line per run.
+late-write test; the pooler pass; and the architecture checks.
+
+Group 4 (Steps 43 to 57) is built: the counters, gauges and start-surge alert of each sweep run
+(`sweep/counters.ts`), the alert definitions (`monitoring/alerts/session-privacy.yml`), the
+configuration check, the deploy gate and its CI step, the nightly real-timing job, the post-deploy
+check, the release gate, the speed and capacity tests, the marker test, the restore drill, and the
+removal of the contracts stand-ins (`contracts/standins/sessionPrivacy.ts`, `sessionLiveness.ts`,
+`betaConsentLookup.ts`, and `session-privacy` in `contracts/server/registry/standIns.ts`); their
+tests now run against this unit (`tests/unit/session-privacy/contracts/c7Behaviour.test.ts`).
 
 | Part                                                                                           | Folder              |
 | ---------------------------------------------------------------------------------------------- | ------------------- |
@@ -139,7 +144,8 @@ this order, all sharing the run's deadline:
 3. **Housekeeping** (`sweep/housekeeping.ts`; BR6.6, BR6.7). Each owner schema's
    `remove_expired()` once (`OWNER_SCHEMAS`: `session_feedback_insights`); the
    `preparation-unknown` alert when marking skipped sessions as `unknown`; the `ending-stuck` alert
-   when a session has been ENDING for an hour or more.
+   when a session has been ENDING for an hour or more; then the counters (below), which run even
+   when the session count failed.
 
 A worker stop signal aborts the run between steps and before each sleep (the job runner aborts only
 on a lost run lock). A failing store answers the run with its code and logs no session ID.
@@ -162,6 +168,25 @@ schema; it refuses the app process. `launch` wiring comes with the hosting compo
 | Due tolerance                 | 5 s                         | 0.5 s                 |
 | Idle, idle warning, ceiling   | 1,800 s, 1,500 s, 7,200 s   | never scaled          |
 | Marking batch, lanes, slots   | 200, 10, 10 (5 reserved)    | the same              |
+
+### Counters, gauges and alerts (Step 43; observability-design sections 2 to 7)
+
+`sweep/counters.ts`, at the end of each run, with no session ID in any line:
+
+- `session-privacy.calls` once per finished minute, `{ count, failed }`, from the route boundary's
+  outcome hook (a call the boundary refuses itself is counted once; a resolve `STORE_UNAVAILABLE`
+  counts as failed);
+- the start surge: more than 300 session starts in the last 10 minutes raises
+  `alert.session-privacy.start-surge` (at most once in 10 minutes); start rows older than 15 minutes
+  are removed;
+- the gauges `session-privacy.active` (probe sessions left out), `session-privacy.ending` (`count`,
+  and `durationMs` = the age of the oldest ending never yet attempted), `session-privacy.ending-over-1h`
+  and `session-privacy.expired-rows` (`count`, `failed`).
+
+The alert rules are in `monitoring/alerts/session-privacy.yml` (rules a to l), checked with
+`npx tsx scripts/session-privacy/check-alerts.ts`. The session server's connection count is read
+from the server product's own view (`pg_stat_activity` or the host's dashboard), not from this
+unit's logs (R-10).
 
 ## Operator commands (W14 step 4; BR6.8; Infrastructure Design R-09)
 
@@ -213,15 +238,16 @@ database credential, so the in-memory stores never run there.
 
 **Environment names**, all read in `config.ts` (or the contracts setting for R-02) and nowhere else:
 
-| Variable                                 | Values                                                           |
-| ---------------------------------------- | ---------------------------------------------------------------- |
-| `SESSION_PRIVACY_APP_DATABASE_URL`       | The app login's URL (see Credentials)                            |
-| `SESSION_PRIVACY_WORKER_DATABASE_URL`    | The worker login's URL                                           |
-| `SESSION_PRIVACY_MIGRATION_DATABASE_URL` | The migration login's URL                                        |
-| `SESSION_PRIVACY_CHECK_DATABASE_URL`     | The configuration-check login's URL                              |
-| `SESSION_PRIVACY_AFTER_RESPONSE`         | `available` (default) or `unavailable` (R-02, below)             |
-| `SESSION_PRIVACY_BETA_ENABLED`           | `true` only in `test`; fixed off elsewhere, so `true` is refused |
-| `CASE_PROCESSING_TIME_SCALE`             | `1`, or `0.1` in `test` only; shared with case-processing        |
+| Variable                                      | Values                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `SESSION_PRIVACY_APP_DATABASE_URL`            | The app login's URL (see Credentials)                                                                   |
+| `SESSION_PRIVACY_WORKER_DATABASE_URL`         | The worker login's URL                                                                                  |
+| `SESSION_PRIVACY_MIGRATION_DATABASE_URL`      | The migration login's URL                                                                               |
+| `SESSION_PRIVACY_CHECK_DATABASE_URL`          | The configuration-check login's URL                                                                     |
+| `SESSION_PRIVACY_CHECK_REPLICA_DATABASE_URLS` | The configuration check only, `launch`: comma list of each replica's check URL, to read its apply delay |
+| `SESSION_PRIVACY_AFTER_RESPONSE`              | `available` (default) or `unavailable` (R-02, below)                                                    |
+| `SESSION_PRIVACY_BETA_ENABLED`                | `true` only in `test`; fixed off elsewhere, so `true` is refused                                        |
+| `CASE_PROCESSING_TIME_SCALE`                  | `1`, or `0.1` in `test` only; shared with case-processing                                               |
 
 **Usage reporting.** `NEXT_TELEMETRY_DISABLED=1` is set on every developer machine, build server and
 host; no usage-reporting package may be imported (ESLint refuses it).
@@ -321,7 +347,7 @@ the database harness sets a password made in the run for each login it signs in 
 
 ### Server settings (R-03, R-08, R-11)
 
-The server must run with these settings; the configuration check (Group 4) refuses a server that
+The server must run with these settings; the configuration check (below) refuses a server that
 does not, and the throwaway test server (`npm run test:db:up`, `scripts/rules-access/test-db.mjs`)
 starts with them:
 
@@ -345,15 +371,72 @@ limits, plus about 10 reserved; two more owner schemas (bill-analysis and findin
 bring that to about 230, and 250 leaves headroom. This unit moves only feedback-insights to an owner
 schema; each later move re-checks the total.
 
+## Release checks (Steps 47 to 51; cicd-pipeline sections 2 to 6; R-01, R-05, R-07, R-09)
+
+Nothing is deployed until hosting is decided. Every script below runs today only against the
+throwaway PostgreSQL in tests and in CI.
+
+- **Configuration check** (`scripts/session-privacy/config-check.ts`,
+  `--profile ci|launch --phase pre-migration|post-migration`), under `session_privacy_check` only.
+  Before the migrations it reads the server settings above, the per-role and per-database
+  overrides, `max_connections`, query-capture extensions, replication slots and publications, and
+  in `launch` TLS (`sslmode=verify-full` required, plain connections refused) and each replica's
+  apply delay (`SESSION_PRIVACY_CHECK_REPLICA_DATABASE_URLS`). After them it also checks every role
+  attribute, connection limit, timeout and the 79 listed grants: an extra grant is a note (a
+  rollback leaves them), a missing one fails, and any right for `PUBLIC` or beyond `remove_expired()`
+  for the worker on an owner schema fails. It prints names and values only.
+- **Deploy gate** (`scripts/session-privacy/deploy-gate.ts`): the pre-migration check, the shared
+  migration step (document-intake, case-processing, `migrations/session-privacy/`, each owner
+  schema), then the post-migration check; each step gets only its own credential, and a failed
+  pre-check never migrates. In CI, `scripts/session-privacy/ci-config-check.ts` runs it with
+  `--profile ci` over session-privacy's sequences on a database of its own, in the `database` job.
+- **Nightly** (`.github/workflows/case-processing-nightly.yml`, job "session-privacy endings at real
+  timings"): the two-process and marker tests at scale 1 on `main`; a failure opens or comments on
+  one issue (`scripts/session-privacy/nightly-issue.mjs`).
+- **Post-deploy check** (`scripts/session-privacy/post-deploy-check.ts`): foreign Origin refused,
+  the eight cookie-less routes 401, the probe session (cookie attributes, ended with `deleted: true`),
+  the sweep and its gauges within 2 minutes, the configuration, and `stuck-endings --count-only`.
+  Its inputs are wired by the host once hosting is decided.
+- **Release gate** (`scripts/session-privacy/release-gate.ts`): a release touching the R-07 paths
+  needs a green nightly on the release commit or a later one, the timing evidence, the hand
+  checklist, the restore drill within a year and the hosting decision.
+
+## Restore drill (Step 54; NFR3.3; infrastructure-specification "Restore runbook")
+
+`scripts/session-privacy/restore-drill.ts` runs on a test environment only (it refuses unless
+`SESSION_PRIVACY_RESTORE_DRILL=test-environment`). With synthetic sessions live and ENDING it drops
+`session_privacy` and every owner schema, runs the bootstrap and the deploy gate (both checks and
+the migrations), times it against 2 hours, and checks that a probe session starts and ends, that
+the lost sessions' old cookies answer 401 and that feedback-insights keeps no row of them. It prints
+counts and times only. `tests/db/session-privacy/restoreDrill.test.ts` runs it on the throwaway
+server.
+
+**Yearly drill checklist** (on a test environment, synthetic sessions only; record the date for the
+release gate):
+
+1. Start synthetic sessions: some ACTIVE, some ENDING, one with a feedback-insights answer.
+2. Run the drill with the environment's administrator URL, the step credentials and the probe token.
+3. Point the app and the worker at the restored store (restart start-first) and check that
+   `session.sweep` arrives within 2 minutes (runbook step 4 and 5).
+4. Other owners' clean-up (runbook step 6, founder item R-11): document-intake through `isLive`
+   (`ended` for an unknown session) removes its rows and objects; bill-analysis, case-processing and
+   findings-report each show that they keep no row of the lost sessions; feedback-insights is
+   checked by the drill.
+5. Record the time taken and tell the founder how many sessions' families must start again (counts
+   only).
+6. Tick the drill on the release gate's evidence (`restoreDrill`).
+
 ## Tests
 
-| Command                                                                                                                                                                                                                                                                                                                                                                                            | Runs                                                                                                                                                                                                                                       |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npx jest tests/unit/session-privacy`                                                                                                                                                                                                                                                                                                                                                              | The unit tests, including the sweep, the operator commands, the owner list and the architecture checks                                                                                                                                     |
-| `npm run test:db:up`, then `APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy`                                                                                                                                                                                                                                        | Migrations, roles, the PostgreSQL stores, the guarded store, sizes, the C7 operations, the two-tab concurrency test, the two-process tests (app and workers as separate Node processes, kill points, the run lock) and the late-write test |
-| `node scripts/session-privacy/test-pooler.mjs up`, then `SESSION_PRIVACY_TEST_VIA_POOLER=1 APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy/pgStore.test.ts tests/db/session-privacy/guardedStore.test.ts tests/db/session-privacy/statementGuard.test.ts`, then `node scripts/session-privacy/test-pooler.mjs down` | The pooler pass                                                                                                                                                                                                                            |
-| `npx playwright test tests/e2e/session-privacy tests/e2e/skeleton`                                                                                                                                                                                                                                                                                                                                 | The gates, the lock and the endings end to end, phone and desktop                                                                                                                                                                          |
-| `npm run test:db:down`                                                                                                                                                                                                                                                                                                                                                                             | Removes the throwaway server                                                                                                                                                                                                               |
+| Command                                                                                                                                                                                                                                                                                                                                                                                            | Runs                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx jest tests/unit/session-privacy`                                                                                                                                                                                                                                                                                                                                                              | The unit tests, including the sweep, the operator commands, the owner list and the architecture checks                                                                                                                                                                                                                                   |
+| `npm run test:db:up`, then `APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy`                                                                                                                                                                                                                                        | Migrations, roles, the PostgreSQL stores, the guarded store, sizes, the C7 operations, the two-tab concurrency test, the two-process tests (app and workers as separate Node processes, kill points, the run lock), the late-write test, the configuration check, the server log, the deploy gate, the marker test and the restore drill |
+| `node scripts/session-privacy/test-pooler.mjs up`, then `SESSION_PRIVACY_TEST_VIA_POOLER=1 APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest --config jest.db.config.ts --runInBand tests/db/session-privacy/pgStore.test.ts tests/db/session-privacy/guardedStore.test.ts tests/db/session-privacy/statementGuard.test.ts`, then `node scripts/session-privacy/test-pooler.mjs down` | The pooler pass                                                                                                                                                                                                                                                                                                                          |
+| `npx tsx scripts/session-privacy/check-alerts.ts`                                                                                                                                                                                                                                                                                                                                                  | The alert definitions                                                                                                                                                                                                                                                                                                                    |
+| `npm run test:db:up`, then `APP_BUILD_PROFILE=test CASE_PROCESSING_TIME_SCALE=0.1 npx jest -c jest.session-privacy-perf.config.ts --runInBand tests/perf/session-privacy`                                                                                                                                                                                                                          | The speed and capacity tests (Step 52), on demand and before a release                                                                                                                                                                                                                                                                   |
+| `npx playwright test tests/e2e/session-privacy tests/e2e/skeleton`                                                                                                                                                                                                                                                                                                                                 | The gates, the lock and the endings end to end, phone and desktop                                                                                                                                                                                                                                                                        |
+| `npm run test:db:down`                                                                                                                                                                                                                                                                                                                                                                             | Removes the throwaway server                                                                                                                                                                                                                                                                                                             |
 
 In CI the database job runs `tests/db/session-privacy` in its own step when one of its paths
 changed (R-07), and nightly, then the pooler pass.

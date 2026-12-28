@@ -671,15 +671,20 @@ export class PgSessionStore implements SessionStore {
   countSessions(endingSince: Millis, call?: StoreCall): Promise<Result<SessionCounts>> {
     return this.tx(call, async (tx) => {
       const rows = await tx.query(
-        `SELECT count(*) FILTER (WHERE state = 'ACTIVE')::integer AS active,
+        `SELECT count(*) FILTER (WHERE state = 'ACTIVE' AND NOT is_probe)::integer AS active,
                 count(*) FILTER (WHERE state = 'ENDING')::integer AS ending,
                 count(*) FILTER (WHERE state = 'ENDING' AND ending_since <= $1::timestamptz)::integer
-                  AS over
+                  AS over,
+                min(ending_since) FILTER (WHERE state = 'ENDING' AND last_attempt_at IS NULL)
+                  AS oldest_never_attempted
          FROM ${T}.session`,
         [at(endingSince)],
       );
       const r = rows[0]!;
-      return { active: num(r.active), ending: num(r.ending), endingOverHour: num(r.over) };
+      const counts = { active: num(r.active), ending: num(r.ending), endingOverHour: num(r.over) };
+      return r.oldest_never_attempted === null || r.oldest_never_attempted === undefined
+        ? counts
+        : { ...counts, oldestNeverAttemptedSince: num(r.oldest_never_attempted) };
     });
   }
 
