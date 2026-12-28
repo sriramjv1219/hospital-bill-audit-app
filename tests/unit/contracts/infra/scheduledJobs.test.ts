@@ -110,6 +110,37 @@ describe("JobRunner", () => {
     expect(await runner.runOnce("session-idle-sweep")).toEqual({ status: "ran", processed: 0 });
   });
 
+  it("stopRunning() fires the stop signal of a run in progress only, and the run ends normally (NFR3.13)", async () => {
+    const runner = new JobRunner();
+    const signals: AbortSignal[] = [];
+    let release!: () => void;
+    runner.register(
+      job({
+        run: async (signal) => {
+          if (signal) signals.push(signal);
+          await new Promise<void>((resolve) => {
+            release = resolve;
+            signal?.addEventListener("abort", () => resolve(), { once: true });
+          });
+          return ok({ processed: signal?.aborted ? 0 : 1 });
+        },
+      }),
+    );
+    runner.stopRunning(); // nothing running: nothing to stop, and later runs are not affected
+    const running = runner.runOnce("session-idle-sweep");
+    await Promise.resolve();
+    expect(signals[0]?.aborted).toBe(false);
+    runner.stopRunning();
+    expect(signals[0]?.aborted).toBe(true);
+    expect(await running).toEqual({ status: "ran", processed: 0 });
+    // A run started afterwards gets a fresh signal (the scheduler stops starting runs itself).
+    const next = runner.runOnce("session-idle-sweep");
+    await Promise.resolve();
+    expect(signals[1]?.aborted).toBe(false);
+    release();
+    expect(await next).toEqual({ status: "ran", processed: 1 });
+  });
+
   it("answers NOT_FOUND for a job that is not registered", async () => {
     expect(await new JobRunner().runOnce("nothing")).toEqual({
       status: "failed",

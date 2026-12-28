@@ -97,10 +97,11 @@ export class EndRequests {
         return ok({ deletionConfirmed: true });
       }
     }
-    // 3. Run with the claim, or wait for its holder.
+    // 3. Run with the claim, or wait for its holder. Every read here is capped by the route's
+    // deadline: a slow store answers `deletionConfirmed` false in time (NFR1.5; review-01 R-05).
     const confirmed = claim
-      ? await this.runUntil(claim, until)
-      : await waitForOwners(this.context, sessionId, until);
+      ? await this.runUntil(claim, until, deadline)
+      : await waitForOwners(this.context, sessionId, until, deadline);
     if (!confirmed) raiseAlert("alert.session-privacy.deletion-pending");
     return ok({ deletionConfirmed: confirmed });
   }
@@ -143,9 +144,11 @@ export class EndRequests {
       if (!overridden.ok) return overridden;
       if (overridden.value === "missing") return ok({ kind: "gone" });
       if (overridden.value === "active") continue;
-      if (overridden.value === "overridden") {
+      if (typeof overridden.value === "object") {
         log("session.discard-override", { reason: "discarded" });
-        const attemptAt = view.session.ending?.consentedRecordAttemptAt;
+        // The attempt time from the override write itself, not from the read before it: a record
+        // attempt counted in between is seen (W12 step 3; BR7.1; review-01 R-04).
+        const attemptAt = overridden.value.consentedRecordAttemptAt;
         if (
           attemptAt !== undefined &&
           now - attemptAt < this.context.settings.durations.ownerAttempt
@@ -169,15 +172,18 @@ export class EndRequests {
       () => this.context.peers.feedbackInsights.deleteSessionData(sessionId),
       deadline,
     );
-    if (closed.ok) await this.context.store.confirmOwner(sessionId, "feedback-insights");
+    if (closed.ok) {
+      await this.context.store.confirmOwner(sessionId, "feedback-insights", { deadline });
+    }
   }
 
   /**
    * Runs the ending with the claim until it ends or `until` (the answer time). An unfinished run
    * goes on after the answer through `afterOrDetach` (R-02), starting no new attempt, so its claim
-   * is released only once its last attempt is recorded.
+   * is released only once its last attempt is recorded. The last read is capped by the route's
+   * `deadline`: one that does not answer in time answers false (review-01 R-05).
    */
-  private async runUntil(claim: Claim, until: Millis): Promise<boolean> {
+  private async runUntil(claim: Claim, until: Millis, deadline: Deadline): Promise<boolean> {
     const run = this.runner.run(claim, { startBy: until, limitBy: Number.POSITIVE_INFINITY });
     const stop = new AbortController();
     const settled = await Promise.race([
@@ -191,7 +197,7 @@ export class EndRequests {
     afterOrDetach(async () => {
       await run;
     }, this.context.after);
-    const read = await this.context.store.readSession(claim.sessionId);
+    const read = await deadline.race(this.context.store.readSession(claim.sessionId, { deadline }));
     if (!read.ok) return false;
     if (!read.value) return true;
     return read.value.session.ending ? deleted(read.value.session.ending) : false;

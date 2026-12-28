@@ -58,6 +58,26 @@ describe("startSession", () => {
     expect(view.ok && view.value?.session.claimUntil).toBeUndefined();
   });
 
+  it("R-01: keeps the cookie session when activity commits while preparationStatus is asked", async () => {
+    h = harness();
+    const old = await h.start();
+    h.jump(31 * MIN);
+    h.stubs.preparation.behaviour = async () => {
+      // "Keep going" from another tab commits between the idle verdict's read and the mark.
+      expect((await h.unit.service.touchActivity(old)).ok).toBe(true);
+      return { ok: true, value: { preparing: false } };
+    };
+    const started = await h.unit.service.startSession({ cookieValue: old });
+    expect(started.ok && started.value).toEqual({ sessionId: old, isNew: false });
+    expect(h.stubs.preparation.calls).toBe(1);
+    const view = await h.memory.readSession(old);
+    expect(view.ok && view.value?.session).toMatchObject({
+      state: "ACTIVE",
+      lastActivityAt: T0 + 31 * MIN,
+    });
+    expect(h.memory.size()).toBe(1);
+  });
+
   it("marks a probe session and does not count it", async () => {
     h = harness();
     const probe = await h.unit.service.startSession({ probe: true });
@@ -159,6 +179,39 @@ describe("resolveSession", () => {
     expect(view.ok && view.value?.session).toMatchObject({ state: "ENDING" });
     expect(view.ok && view.value?.session.claimUntil).toBeUndefined();
     expect(h.stubs.owners["document-intake"].calls).toBe(0);
+  });
+
+  it("R-01: serves the session when activity commits while preparationStatus is asked", async () => {
+    h = harness();
+    const sessionId = await h.ready();
+    h.jump(31 * MIN);
+    h.stubs.preparation.behaviour = async () => {
+      expect((await h.unit.service.touchActivity(sessionId)).ok).toBe(true);
+      return { ok: true, value: { preparing: false } };
+    };
+    const resolved = await h.unit.service.resolveSession({ cookieValue: sessionId });
+    expect(resolved.ok && resolved.value).toMatchObject({
+      sessionId,
+      gates: { processingConsent: true, declarationsComplete: true },
+    });
+    const view = await h.memory.readSession(sessionId);
+    expect(view.ok && view.value?.session.state).toBe("ACTIVE");
+    expect(view.ok && view.value?.session.ending).toBeUndefined();
+    expect(h.events()).not.toContain("session.ending");
+  });
+
+  it("R-01: a session that turned ENDING while preparationStatus was asked is still refused", async () => {
+    h = harness();
+    const sessionId = await h.start();
+    h.jump(31 * MIN);
+    h.stubs.preparation.behaviour = async () => {
+      await h.unit.service.touchActivity(sessionId);
+      await h.memory.markEnding(sessionId, { reason: "discarded", now: Date.now() });
+      return { ok: true, value: { preparing: false } };
+    };
+    expect(codeOf(await h.unit.service.resolveSession({ cookieValue: sessionId }))).toBe(
+      "SESSION_INVALID",
+    );
   });
 
   it("serves a session at 29:59 without asking case-processing", async () => {

@@ -75,8 +75,11 @@ export function startSession(
         if ((await checkIdleEnd(context, view.session, deadline)) === "not-due") {
           return ok({ sessionId: view.session.sessionId, isNew: false });
         }
-        const started = await startIdleEnd(context, view.session.sessionId, deadline);
+        const started = await startIdleEnd(context, view.session, deadline);
         if (!started.ok) return fail("STORE_UNAVAILABLE", "the idle end could not be written");
+        // Activity committed while the verdict was made keeps the session (review-01 R-01).
+        if (started.value === "kept")
+          return ok({ sessionId: view.session.sessionId, isNew: false });
       }
     }
     const made = await newSession(context, isProbe, deadline);

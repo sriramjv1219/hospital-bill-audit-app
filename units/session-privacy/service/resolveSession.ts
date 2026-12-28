@@ -50,11 +50,17 @@ export function resolveSession(
     if (input.purpose !== undefined) return ok(resolvedFrom(view, context.betaEnabled));
     // Step 3: an ENDING session no longer resolves.
     if (view.session.state !== "ACTIVE") return invalid();
-    // Step 4: past its idle end, the ENDING write only, then SESSION_INVALID (CN-SP14).
+    // Step 4: past its idle end, the ENDING write only, then SESSION_INVALID (CN-SP14). Activity
+    // committed while the verdict was made keeps the session open: it is read again and served
+    // from what the store now holds (review-01 R-01).
     if ((await checkIdleEnd(context, view.session, deadline)) === "due") {
-      const started = await startIdleEnd(context, view.session.sessionId, deadline);
+      const started = await startIdleEnd(context, view.session, deadline);
       if (!started.ok) return fail("STORE_UNAVAILABLE", "the idle end could not be written");
-      return invalid();
+      if (started.value === "ending") return invalid();
+      const again = await context.store.readSession(parsed.value, storeCall(deadline));
+      if (!again.ok) return fail("STORE_UNAVAILABLE", "read");
+      if (!again.value || again.value.session.state !== "ACTIVE") return invalid();
+      return ok(resolvedFrom(again.value, context.betaEnabled));
     }
     return ok(resolvedFrom(view, context.betaEnabled));
   });

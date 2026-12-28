@@ -167,7 +167,7 @@ export class InMemorySessionStore implements SessionStore {
 
   markEnding(
     sessionId: SessionId,
-    input: { reason: EndReason; now: Millis; claimUntil?: Millis },
+    input: { reason: EndReason; now: Millis; claimUntil?: Millis; ifLastActivityAt?: Millis },
     call?: StoreCall,
   ): Promise<Result<MarkEndingAnswer>> {
     return this.run("markEnding", call, (): Result<MarkEndingAnswer> => {
@@ -175,6 +175,10 @@ export class InMemorySessionStore implements SessionStore {
       if (!entry) return ok({ kind: "missing" });
       const s = entry.session;
       if (s.state !== "ACTIVE") return ok({ kind: "already-ending" });
+      // The idle end's guard (review-01 R-01): activity since the verdict keeps the session open.
+      if (input.ifLastActivityAt !== undefined && s.lastActivityAt !== input.ifLastActivityAt) {
+        return ok({ kind: "activity-moved" });
+      }
       s.state = "ENDING";
       s.revision += 1;
       const ending: Mutable<EndingRow> = {
@@ -368,7 +372,11 @@ export class InMemorySessionStore implements SessionStore {
       if (s.ending.consentedRecordStep !== "pending") return ok("not-pending");
       (s.ending as Mutable<EndingRow>).reason = "discarded";
       s.discardRequestedAt ??= now;
-      return ok("overridden");
+      const attemptAt = s.ending.consentedRecordAttemptAt;
+      return ok({
+        kind: "overridden",
+        ...(attemptAt === undefined ? {} : { consentedRecordAttemptAt: attemptAt }),
+      });
     });
   }
 

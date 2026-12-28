@@ -158,6 +158,35 @@ describe("the drain (NFR3.5)", () => {
     expect(runs).toHaveLength(1);
   });
 
+  it("fires the stop signal of a scheduled run in progress, which returns at once (session-privacy NFR3.13)", async () => {
+    const seen: { signal?: AbortSignal } = {};
+    let returnedAt = 0;
+    const watching: ScheduledJob = {
+      name: "session-idle-sweep",
+      schedule: "every minute",
+      intervalSeconds: 60,
+      run: async (signal?: AbortSignal) => {
+        seen.signal = signal;
+        // Starts new work every second until its stop signal fires, as the idle sweep does.
+        while (!signal?.aborted) await new Promise((r) => setTimeout(r, 1_000));
+        returnedAt = Date.now();
+        return ok({ processed: 0 });
+      },
+    };
+    const { worker, lock } = workerOf({ jobs: [watching] });
+    await worker.start();
+    await jest.advanceTimersByTimeAsync(10);
+    expect(seen.signal?.aborted).toBe(false);
+    const drainStartedAt = Date.now();
+    const draining = worker.drain();
+    expect(seen.signal?.aborted).toBe(true);
+    await jest.advanceTimersByTimeAsync(2_000);
+    expect(await draining).toBe("idle");
+    expect(returnedAt - drainStartedAt).toBeLessThanOrEqual(1_000);
+    // The run ended normally: its lock was finished, not left to expire.
+    expect(lock.holderOf("session-idle-sweep")).toBeUndefined();
+  });
+
   it("a second stop signal joins the drain already running", async () => {
     const { worker } = workerOf();
     await worker.start();

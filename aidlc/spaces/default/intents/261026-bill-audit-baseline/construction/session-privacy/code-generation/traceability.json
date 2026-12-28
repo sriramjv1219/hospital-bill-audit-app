@@ -1,7 +1,7 @@
 {
   "stage": "code-generation",
   "unit": "session-privacy",
-  "note": "Full file (Step 56, Groups 1 to 4, Steps 1 to 57). 'upstream_ids' lists every AC of this unit's stories (with the N/A ACs owned by other units), every BR of functional-design/rules.md, every NFR sub-ID of nfr-requirements, the parent NFR IDs that are N/A for this unit, and the change notes CN-SP1 to CN-SP31 entered in inception/contract-design/contract-summary.md. 'coverage' holds one final row per ID: status, the source files that cite it (target), the tests that cite it, a note where it is not fully done, and the groups that built it. N/A reasons are those of functional-design/traceability.json and nfr-requirements/traceability.json. 'groups' keeps each group's rows as written at its end; Group 4 is added here. Status values: OK built and tested; PARTIAL built, with real figures pending a test environment or scale-1 run (Build and Test); GAP a known gap carried to Build and Test; DEFERRED a hosting setting not decidable before OQ2; N/A owned by another unit or not a rule of this unit.",
+  "note": "Full file (Step 56, Groups 1 to 4, Steps 1 to 57). 'upstream_ids' lists every AC of this unit's stories (with the N/A ACs owned by other units), every BR of functional-design/rules.md, every NFR sub-ID of nfr-requirements, the parent NFR IDs that are N/A for this unit, and the change notes CN-SP1 to CN-SP31 entered in inception/contract-design/contract-summary.md. 'coverage' holds one final row per ID: status, the source files that cite it (target), the tests that cite it, a note where it is not fully done, and the groups that built it. N/A reasons are those of functional-design/traceability.json and nfr-requirements/traceability.json. 'groups' keeps each group's rows as written at its end; Group 4 is added here. Status values: OK built and tested; PARTIAL built, with real figures pending a test environment or scale-1 run (Build and Test); GAP a known gap carried to Build and Test; DEFERRED a hosting setting not decidable before OQ2; N/A owned by another unit or not a rule of this unit. Review fixes (code-generation review-01, R-01 to R-06): the final rows of BR5.2, BR5.5, BR6.4, BR6.5, BR7.1, NFR1.5, NFR3.2, NFR3.13 and NFR7.8 are updated and carry the group 'review-01'; the group snapshots are kept as written.",
   "upstream_ids": [
     "AC1.1.1",
     "AC1.1.2",
@@ -1061,14 +1061,19 @@
     {
       "id": "BR5.2",
       "status": "OK",
-      "target": "contracts/server/registry/sessionKeyed.ts, units/session-privacy/model/ending.ts, units/session-privacy/service/activity.ts, units/session-privacy/service/context.ts",
+      "target": "contracts/server/registry/sessionKeyed.ts, units/session-privacy/model/ending.ts, units/session-privacy/service/activity.ts, units/session-privacy/service/context.ts, units/session-privacy/service/idleCheck.ts, units/session-privacy/service/resolveSession.ts, units/session-privacy/service/startSession.ts, units/session-privacy/store/inMemoryStore.ts, units/session-privacy/store/pg/pgStore.ts, units/session-privacy/store/store.ts, units/session-privacy/sweep/marking.ts",
       "tests": [
+        "tests/db/session-privacy/pgStore.test.ts",
         "tests/unit/session-privacy/contracts/c7Behaviour.test.ts",
-        "tests/unit/session-privacy/ending/owners.test.ts"
+        "tests/unit/session-privacy/ending/owners.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
       ],
       "groups": [
         "1",
-        "2"
+        "2",
+        "review-01"
       ]
     },
     {
@@ -1099,15 +1104,20 @@
     {
       "id": "BR5.5",
       "status": "OK",
-      "target": "units/session-privacy/model/idle.ts, units/session-privacy/service/resolveSession.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/marking.ts",
+      "target": "units/session-privacy/model/idle.ts, units/session-privacy/service/idleCheck.ts, units/session-privacy/service/resolveSession.ts, units/session-privacy/service/startSession.ts, units/session-privacy/store/inMemoryStore.ts, units/session-privacy/store/pg/pgStore.ts, units/session-privacy/store/store.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/marking.ts",
       "tests": [
-        "tests/unit/session-privacy/service/sessions.test.ts"
+        "tests/db/session-privacy/pgStore.test.ts",
+        "tests/unit/session-privacy/service/sessions.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts"
       ],
       "groups": [
         "1",
         "2",
-        "3"
-      ]
+        "3",
+        "review-01"
+      ],
+      "note": "review-01 R-01: the idle ENDING write (sweep and requests) is conditional on the last_activity_at the idle verdict was computed from; activity committed while preparationStatus is asked keeps the session ACTIVE (both stores, the PostgreSQL store in the database suite)"
     },
     {
       "id": "BR5.6",
@@ -1196,7 +1206,7 @@
     },
     {
       "id": "BR6.4",
-      "status": "OK",
+      "status": "GAP",
       "target": "units/session-privacy/model/ending.ts, units/session-privacy/service/context.ts, units/session-privacy/store/store.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/slots.ts",
       "tests": [
         "tests/db/session-privacy/lateWrites.test.ts",
@@ -1206,22 +1216,29 @@
       "groups": [
         "1",
         "2",
-        "3"
-      ]
+        "3",
+        "review-01"
+      ],
+      "note": "the owner-side refusal of late writes (BR6.4: each owner records its closed marker and refuses late writes with SESSION_INVALID, CN-6; contracts BR5.9) is proven across two processes for feedback-insights only. document-intake, bill-analysis, case-processing and findings-report have no shared-store closed marker yet, so their four late-write tests are it.todo in tests/db/session-privacy/lateWrites.test.ts. Owner: Build and Test (session-privacy), each test written there once that owner's shared-store closed marker exists; the owner schemas themselves are each owner unit's own change. session-privacy's own part of BR6.4 (attempt counts, waits, alerts, ownersConfirmed) is built and tested (code-generation review-01 R-06: moved here from BR6.5)."
     },
     {
       "id": "BR6.5",
-      "status": "GAP",
-      "target": "see groups",
+      "status": "OK",
+      "target": "units/session-privacy/ending/endingRunner.ts, units/session-privacy/model/ending.ts, units/session-privacy/store/inMemoryStore.ts, units/session-privacy/store/pg/pgStore.ts, units/session-privacy/store/store.ts",
       "tests": [
-        "tests/db/session-privacy/lateWrites.test.ts",
-        "tests/unit/session-privacy/ending/owners.test.ts"
+        "tests/db/session-privacy/pgStore.test.ts",
+        "tests/unit/session-privacy/ending/endings.test.ts",
+        "tests/unit/session-privacy/model/gatesAndEnding.test.ts",
+        "tests/unit/session-privacy/scenarios/ending.test.ts",
+        "tests/unit/session-privacy/store/storeContract.ts",
+        "tests/unit/session-privacy/sweep/workerDrain.test.ts"
       ],
-      "note": "late writes proven for feedback-insights only; document-intake, bill-analysis, case-processing and findings-report have no shared-store closed marker yet, so their late-write tests are it.todo in tests/db/session-privacy/lateWrites.test.ts (Build and Test)",
+      "note": "own entries deleted last, in one statement under the claim, only once every owner confirmed: endings.test.ts (cancel, then every owner, then the own entries; the row gone afterwards), gatesAndEnding.test.ts (not deleted while one owner is unconfirmed), scenarios/ending.test.ts S16 (an owner down keeps the session ENDING), storeContract.ts on both stores (deleteOwnEntries fenced by the claim). The late-write gap filed here before was BR6.4's and moved there (code-generation review-01 R-06)",
       "groups": [
         "2",
         "3",
-        "4"
+        "4",
+        "review-01"
       ]
     },
     {
@@ -1271,6 +1288,7 @@
       "status": "OK",
       "target": "units/session-privacy/ending/endRequests.ts, units/session-privacy/service/startSession.ts, units/session-privacy/store/store.ts",
       "tests": [
+        "tests/db/session-privacy/pgStore.test.ts",
         "tests/db/session-privacy/twoProcess.test.ts",
         "tests/e2e/session-privacy/endings.spec.ts",
         "tests/unit/session-privacy/ending/endings.test.ts",
@@ -1278,8 +1296,10 @@
       ],
       "groups": [
         "1",
-        "2"
-      ]
+        "2",
+        "review-01"
+      ],
+      "note": "review-01 R-04: requestDiscard answers consentedRecordAttemptAt from the same UPDATE (RETURNING), and closeFeedbackNow is decided on it, so an attempt counted between the read and the override is seen"
     },
     {
       "id": "BR7.2",
@@ -1465,15 +1485,17 @@
     {
       "id": "NFR1.5",
       "status": "DEFERRED",
-      "target": "units/session-privacy/ending/endRequests.ts, units/session-privacy/settings.ts, units/session-privacy/store/pg/pool.ts",
+      "target": "units/session-privacy/ending/endRequests.ts, units/session-privacy/ending/waitForOwners.ts, units/session-privacy/settings.ts, units/session-privacy/store/pg/pool.ts",
       "tests": [
-        "tests/perf/session-privacy/sessions.perf.test.ts"
+        "tests/perf/session-privacy/sessions.perf.test.ts",
+        "tests/unit/session-privacy/ending/endings.test.ts"
       ],
-      "note": "the end-route deadline is built and tested in both R-02 modes; which mode runs is set by the hosting decision (SESSION_PRIVACY_AFTER_RESPONSE, OQ2)",
+      "note": "the end-route deadline is built and tested in both R-02 modes; which mode runs is set by the hosting decision (SESSION_PRIVACY_AFTER_RESPONSE, OQ2); review-01 R-05: the last reads of runUntil and waitForOwners are capped by the route deadline, so a slow store answers deletionConfirmed false within 10 s",
       "groups": [
         "1",
         "2",
-        "4"
+        "4",
+        "review-01"
       ]
     },
     {
@@ -1518,18 +1540,21 @@
     {
       "id": "NFR3.2",
       "status": "OK",
-      "target": "see groups",
+      "target": "see groups; review-01 fixes: contracts/server/deadline.ts, contracts/server/store/pgTransaction.ts, units/session-privacy/store/pg/transaction.ts, units/session-privacy/store/pg/pgStore.ts, units/session-privacy/store/pg/workerClient.ts",
       "tests": [
         "tests/db/session-privacy/pgStore.test.ts",
         "tests/unit/session-privacy/boundary/boundary.test.ts",
         "tests/unit/session-privacy/contracts/afterResponse.test.ts",
         "tests/unit/session-privacy/contracts/deadline.test.ts",
-        "tests/unit/session-privacy/store/pgParts.test.ts"
+        "tests/unit/session-privacy/store/pgParts.test.ts",
+        "tests/unit/session-privacy/store/storeRetry.test.ts"
       ],
       "tests_via": "the tests of the steps that built it",
       "groups": [
-        "1"
-      ]
+        "1",
+        "review-01"
+      ],
+      "note": "review-01 R-03: every PostgreSQL session-store call runs under STORE_POLICY (inRetriedDeadlineTransaction): 5 s per attempt capped by the caller's deadline (statement_timeout never above 5 s for one attempt), up to 3 retries at 100, 200 and 400 ms, each made only when its wait plus a full attempt fit. Once-only writes (counters, attempt counts, claims, the ENDING write, family writes, alert flags, deletion, takeCalls, remove_expired) are retried only after a failure known to be rolled back, never after a lost COMMIT answer; reads and fixed-value writes are repeat-safe. The in-memory store has no transient failure and is not retried"
     },
     {
       "id": "NFR3.3",
@@ -1658,16 +1683,20 @@
     {
       "id": "NFR3.13",
       "status": "OK",
-      "target": "units/session-privacy/ending/endingRunner.ts, units/session-privacy/index.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/slots.ts, units/session-privacy/sweep/workerParts.ts",
+      "target": "contracts/server/jobs/scheduledJobs.ts, contracts/types/interfaces/c6.ts, units/case-processing/worker/drain.ts, units/case-processing/worker/scheduledJobScheduler.ts, units/session-privacy/ending/endingRunner.ts, units/session-privacy/index.ts, units/session-privacy/sweep/idleSweep.ts, units/session-privacy/sweep/slots.ts, units/session-privacy/sweep/workerParts.ts",
       "tests": [
         "tests/db/session-privacy/processHarness.ts",
         "tests/db/session-privacy/spChild.ts",
         "tests/db/session-privacy/twoProcess.test.ts",
-        "tests/unit/session-privacy/sweep/sweep.test.ts"
+        "tests/unit/case-processing/worker/drain.test.ts",
+        "tests/unit/session-privacy/sweep/sweep.test.ts",
+        "tests/unit/session-privacy/sweep/workerDrain.test.ts"
       ],
       "groups": [
-        "3"
-      ]
+        "3",
+        "review-01"
+      ],
+      "note": "review-01 R-02: the real worker's drain (ProcessingWorker.drain(), as main.ts runs it on SIGTERM) fires the stop signal of every scheduled run in progress through JobRunner.stopRunning(); the sweep then claims no new session and starts no new attempt, its in-flight attempts are recorded and their claims released. Proven through ProcessingWorker.drain() with the real idle sweep (workerDrain.test.ts)"
     },
     {
       "id": "NFR7.1",
@@ -1766,11 +1795,12 @@
         "tests/unit/session-privacy/ending/owners.test.ts",
         "tests/unit/session-privacy/routes/routes.test.ts"
       ],
-      "note": "as BR6.5",
+      "note": "kept GAP with BR6.4: its Step 40 evidence includes tests/db/session-privacy/lateWrites.test.ts, whose four owner late-write tests are it.todo (owner: Build and Test, see BR6.4). The strict inputs, the 4 KB body limit and the safe answers themselves are built and tested (routes.test.ts, owners.test.ts)",
       "groups": [
         "2",
         "3",
-        "4"
+        "4",
+        "review-01"
       ]
     },
     {
@@ -2585,8 +2615,8 @@
     }
   ],
   "known_gaps": {
-    "BR6.5": "late writes proven for feedback-insights only; document-intake, bill-analysis, case-processing and findings-report have no shared-store closed marker yet, so their late-write tests are it.todo in tests/db/session-privacy/lateWrites.test.ts (Build and Test)",
-    "NFR7.8": "as BR6.5"
+    "BR6.4": "the owner-side refusal of late writes (BR6.4: each owner records its closed marker and refuses late writes with SESSION_INVALID, CN-6; contracts BR5.9) is proven across two processes for feedback-insights only. document-intake, bill-analysis, case-processing and findings-report have no shared-store closed marker yet, so their four late-write tests are it.todo in tests/db/session-privacy/lateWrites.test.ts. Owner: Build and Test (session-privacy), each test written there once that owner's shared-store closed marker exists; the owner schemas themselves are each owner unit's own change. session-privacy's own part of BR6.4 (attempt counts, waits, alerts, ownersConfirmed) is built and tested",
+    "NFR7.8": "as BR6.4 (the four it.todo owner late-write tests in tests/db/session-privacy/lateWrites.test.ts; owner: Build and Test)"
   },
   "without_test_reference": [
     "NFR19.1"

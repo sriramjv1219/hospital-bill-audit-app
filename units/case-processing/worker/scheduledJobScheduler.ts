@@ -6,8 +6,9 @@
 // tick, so a slow hourly job never holds back the one-minute jobs, and runs never wait for
 // processing jobs or the other way round (scheduled runs and the claimer share nothing).
 //
-// On the drain it stops starting runs; runs in progress keep renewing their locks (the runner's own
-// 15 s timer) until they end.
+// On the drain it stops starting runs and fires the stop signal of every run in progress, so each
+// starts no new work and returns (session-privacy NFR3.13; its code-generation review-01 R-02);
+// runs in progress keep renewing their locks (the runner's own 15 s timer) until they end.
 import "@/units/case-processing/boundary";
 import { systemClock, type ProcessingClock } from "@/units/case-processing/boundary";
 import type { ProcessingSettings } from "@/contracts/server/config/processingConfig";
@@ -77,8 +78,12 @@ export class ScheduledJobScheduler {
     this.driver.tick();
   }
 
-  /** Stops starting runs (the drain); runs in progress go on and keep their locks renewed. */
+  /**
+   * Stops starting runs (the drain) and tells the runs in progress to start no new work; they
+   * finish what is under way and keep their locks renewed until they end.
+   */
   stopStarting(): void {
+    this.runner.stopRunning();
     if (!this.driver) return;
     this.driver.stop();
     this.stoppedDriver = this.driver;

@@ -6,7 +6,11 @@ import { fail } from "@/contracts/server/errors/result";
 import { sqlStateOf, type PgPoolLike } from "@/contracts/server/store/pgTransaction";
 import type { Millis } from "@/units/session-privacy/boundary";
 import type { SessionPool } from "@/units/session-privacy/store/pg/pool";
-import { sessionTransaction, type PgTx } from "@/units/session-privacy/store/pg/transaction";
+import {
+  sessionTransaction,
+  type PgTx,
+  type RepeatKind,
+} from "@/units/session-privacy/store/pg/transaction";
 import type {
   AdultDeclarationValue,
   CallMinute,
@@ -173,6 +177,8 @@ function declarationFrom(r: Row): DeclarationRow | undefined {
 export interface PgSessionStoreOptions {
   /** The process's own role pool (`session_privacy_app` or `session_privacy_worker`). */
   readonly pool: SessionPool | { readonly role: SessionPool["role"]; readonly pool: PgPoolLike };
+  /** The wait before a store retry; a real timer by default (tests inject one). */
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 /** A unique violation (an ID already in use) or a foreign-key violation (the session is gone). */
@@ -182,9 +188,11 @@ const UNIQUE_VIOLATION = "23505";
 /** The session store on PostgreSQL. */
 export class PgSessionStore implements SessionStore {
   private readonly pool: PgPoolLike;
+  private readonly sleep: ((ms: number) => Promise<void>) | undefined;
 
   constructor(options: PgSessionStoreOptions) {
     this.pool = options.pool.pool as PgPoolLike;
+    this.sleep = options.sleep;
   }
 
   createSession(
@@ -193,6 +201,7 @@ export class PgSessionStore implements SessionStore {
   ): Promise<Result<void>> {
     return this.tx(
       call,
+      "once",
       async (tx) => {
         await tx.query(
           `INSERT INTO ${T}.session (session_id, created_at, last_activity_at, is_probe)
@@ -208,7 +217,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   readSession(sessionId: SessionId, call?: StoreCall): Promise<Result<SessionView | undefined>> {
-    return this.tx(call, async (tx) => this.read(tx, sessionId));
+    return this.tx(call, "repeat-safe", async (tx) => this.read(tx, sessionId));
   }
 
   familyWrite(
@@ -217,7 +226,7 @@ export class PgSessionStore implements SessionStore {
     patch: FamilyPatch,
     call?: StoreCall,
   ): Promise<Result<FamilyWriteAnswer>> {
-    return this.tx(call, async (tx): Promise<FamilyWriteAnswer> => {
+    return this.tx(call, "once", async (tx): Promise<FamilyWriteAnswer> => {
       const sets = ["revision = revision + 1"];
       const values: unknown[] = [sessionId, revision];
       const bind = (value: unknown) => {
@@ -255,7 +264,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   markIdleSkipped(sessionId: SessionId, now: Millis, call?: StoreCall): Promise<Result<void>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "repeat-safe", async (tx) => {
       await tx.query(
         `UPDATE ${T}.session SET idle_skipped_at = $2::timestamptz
          WHERE session_id = $1 AND state = 'ACTIVE'`,
@@ -268,7 +277,7 @@ export class PgSessionStore implements SessionStore {
     input: { activeBefore: Millis; limit: number },
     call?: StoreCall,
   ): Promise<Result<IdleCandidate[]>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "repeat-safe", async (tx) => {
       const rows = await tx.query(
         `SELECT session_id, last_activity_at, idle_skipped_at FROM ${T}.session
          WHERE state = 'ACTIVE' AND last_activity_at <= $1::timestamptz
@@ -287,11 +296,12 @@ export class PgSessionStore implements SessionStore {
 
   markEnding(
     sessionId: SessionId,
-    input: { reason: EndReason; now: Millis; claimUntil?: Millis },
+    input: { reason: EndReason; now: Millis; claimUntil?: Millis; ifLastActivityAt?: Millis },
     call?: StoreCall,
   ): Promise<Result<MarkEndingAnswer>> {
-    return this.tx(call, async (tx): Promise<MarkEndingAnswer> => {
+    return this.tx(call, "once", async (tx): Promise<MarkEndingAnswer> => {
       const claimed = input.claimUntil !== undefined;
+      const guarded = input.ifLastActivityAt !== undefined;
       const rows = await tx.query(
         `UPDATE ${T}.session SET
            state = 'ENDING', revision = revision + 1,
@@ -304,15 +314,30 @@ export class PgSessionStore implements SessionStore {
            ending_claim_token = ending_claim_token + CASE WHEN $4 THEN 1 ELSE 0 END,
            ending_claim_until = $5::timestamptz
          WHERE session_id = $1 AND state = 'ACTIVE'
+           AND ($6::timestamptz IS NULL OR last_activity_at = $6::timestamptz)
          RETURNING ending_claim_token`,
-        [sessionId, input.reason, at(input.now), claimed, atOrNull(input.claimUntil)],
+        [
+          sessionId,
+          input.reason,
+          at(input.now),
+          claimed,
+          atOrNull(input.claimUntil),
+          atOrNull(input.ifLastActivityAt),
+        ],
       );
       if (rows.length === 1) {
         if (!claimed) return { kind: "marked" };
         return { kind: "marked", claim: { sessionId, token: num(rows[0]!.ending_claim_token) } };
       }
-      const found = await tx.query(`SELECT 1 FROM ${T}.session WHERE session_id = $1`, [sessionId]);
-      return found.length === 0 ? { kind: "missing" } : { kind: "already-ending" };
+      const found = await tx.query<{ state: string }>(
+        `SELECT state FROM ${T}.session WHERE session_id = $1`,
+        [sessionId],
+      );
+      if (found.length === 0) return { kind: "missing" };
+      // ACTIVE with the guard given: activity moved since the idle verdict (review-01 R-01).
+      return found[0]!.state === "ACTIVE" && guarded
+        ? { kind: "activity-moved" }
+        : { kind: "already-ending" };
     });
   }
 
@@ -321,7 +346,7 @@ export class PgSessionStore implements SessionStore {
     input: { now: Millis; until: Millis },
     call?: StoreCall,
   ): Promise<Result<RequestClaimAnswer>> {
-    return this.tx(call, async (tx): Promise<RequestClaimAnswer> => {
+    return this.tx(call, "once", async (tx): Promise<RequestClaimAnswer> => {
       const rows = await tx.query(
         `UPDATE ${T}.session SET ending_claim_token = ending_claim_token + 1,
            ending_claim_until = $3::timestamptz, last_attempt_at = $2::timestamptz
@@ -352,7 +377,7 @@ export class PgSessionStore implements SessionStore {
     },
     call?: StoreCall,
   ): Promise<Result<Claim | undefined>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "once", async (tx) => {
       const rows = await tx.query(
         `UPDATE ${T}.session s
          SET ending_claim_token = s.ending_claim_token + 1,
@@ -389,7 +414,7 @@ export class PgSessionStore implements SessionStore {
     renewal: ClaimRenewal,
     call?: StoreCall,
   ): Promise<Result<"written" | "fenced">> {
-    return this.tx(call, async (tx): Promise<"written" | "fenced"> => {
+    return this.tx(call, "repeat-safe", async (tx): Promise<"written" | "fenced"> => {
       const sets: string[] = [];
       const values: unknown[] = [claim.sessionId, claim.token];
       const bind = (value: unknown) => {
@@ -440,7 +465,7 @@ export class PgSessionStore implements SessionStore {
     input: { now: Millis; renewUntil: Millis; maxAttempts: number },
     call?: StoreCall,
   ): Promise<Result<RecordAttemptAnswer>> {
-    return this.tx(call, async (tx): Promise<RecordAttemptAnswer> => {
+    return this.tx(call, "once", async (tx): Promise<RecordAttemptAnswer> => {
       const rows = await tx.query(
         `UPDATE ${T}.session SET consented_record_attempts = consented_record_attempts + 1,
            consented_record_attempt_at = $3::timestamptz, last_attempt_at = $3::timestamptz,
@@ -470,7 +495,7 @@ export class PgSessionStore implements SessionStore {
     input: { now: Millis; renewUntil: Millis },
     call?: StoreCall,
   ): Promise<Result<{ attempts: number } | "fenced">> {
-    return this.tx(call, async (tx): Promise<{ attempts: number } | "fenced"> => {
+    return this.tx(call, "once", async (tx): Promise<{ attempts: number } | "fenced"> => {
       const held = await tx.query(
         `UPDATE ${T}.session SET last_attempt_at = $3::timestamptz, ending_claim_until = $4::timestamptz
          WHERE session_id = $1 AND state = 'ENDING' AND ending_claim_token = $2 RETURNING 1`,
@@ -494,6 +519,7 @@ export class PgSessionStore implements SessionStore {
   ): Promise<Result<{ ownersConfirmed: readonly string[] } | "missing">> {
     return this.tx(
       call,
+      "repeat-safe",
       async (tx): Promise<{ ownersConfirmed: readonly string[] } | "missing"> => {
         const rows = await tx.query(
           `UPDATE ${T}.session SET owners_confirmed = CASE
@@ -513,7 +539,7 @@ export class PgSessionStore implements SessionStore {
     owner: string,
     call?: StoreCall,
   ): Promise<Result<boolean>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "once", async (tx) => {
       const rows = await tx.query(
         `UPDATE ${T}.session SET owners_alerted = array_append(owners_alerted, $2)
          WHERE session_id = $1 AND state = 'ENDING' AND NOT ($2 = ANY (owners_alerted))
@@ -525,7 +551,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   flagCancelAlerted(sessionId: SessionId, call?: StoreCall): Promise<Result<boolean>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "once", async (tx) => {
       const rows = await tx.query(
         `UPDATE ${T}.session SET cancel_alerted = true
          WHERE session_id = $1 AND state = 'ENDING' AND NOT cancel_alerted RETURNING 1`,
@@ -540,15 +566,21 @@ export class PgSessionStore implements SessionStore {
     now: Millis,
     call?: StoreCall,
   ): Promise<Result<DiscardOverrideAnswer>> {
-    return this.tx(call, async (tx): Promise<DiscardOverrideAnswer> => {
+    return this.tx(call, "repeat-safe", async (tx): Promise<DiscardOverrideAnswer> => {
       const rows = await tx.query(
         `UPDATE ${T}.session SET ending_reason = 'discarded',
            discard_requested_at = COALESCE(discard_requested_at, $2::timestamptz)
          WHERE session_id = $1 AND state = 'ENDING' AND consented_record_step = 'pending'
-         RETURNING 1`,
+         RETURNING consented_record_attempt_at`,
         [sessionId, at(now)],
       );
-      if (rows.length === 1) return "overridden";
+      // The attempt time as this same write found the row (review-01 R-04).
+      if (rows.length === 1) {
+        const attemptAt = opt<Millis>(rows[0]!.consented_record_attempt_at);
+        return attemptAt === undefined
+          ? { kind: "overridden" }
+          : { kind: "overridden", consentedRecordAttemptAt: attemptAt };
+      }
       const found = await tx.query<{ state: string }>(
         `SELECT state FROM ${T}.session WHERE session_id = $1`,
         [sessionId],
@@ -559,7 +591,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   deleteOwnEntries(claim: Claim, call?: StoreCall): Promise<Result<"deleted" | "fenced">> {
-    return this.tx(call, async (tx): Promise<"deleted" | "fenced"> => {
+    return this.tx(call, "once", async (tx): Promise<"deleted" | "fenced"> => {
       const rows = await tx.query(
         `DELETE FROM ${T}.session
          WHERE session_id = $1 AND state = 'ENDING' AND ending_claim_token = $2 RETURNING 1`,
@@ -572,6 +604,7 @@ export class PgSessionStore implements SessionStore {
   countRate(sessionId: SessionId, minuteStart: Millis, call?: StoreCall): Promise<Result<number>> {
     return this.tx(
       call,
+      "once",
       async (tx) => {
         const rows = await tx.query(
           `INSERT INTO ${T}.session_rate_count (session_id, minute_start, count)
@@ -589,7 +622,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   addCall(minuteStart: Millis, failed: boolean, call?: StoreCall): Promise<Result<void>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "once", async (tx) => {
       await tx.query(
         `INSERT INTO ${T}.session_call_count (minute_start, calls, failed)
          VALUES ($1::timestamptz, 1, $2)
@@ -601,7 +634,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   addStart(minuteStart: Millis, call?: StoreCall): Promise<Result<void>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "once", async (tx) => {
       await tx.query(
         `INSERT INTO ${T}.session_start_count (minute_start, count) VALUES ($1::timestamptz, 1)
          ON CONFLICT (minute_start) DO UPDATE SET count = session_start_count.count + 1`,
@@ -611,7 +644,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   takeCalls(before: Millis, call?: StoreCall): Promise<Result<CallMinute[]>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "once", async (tx) => {
       const rows = await tx.query(
         `DELETE FROM ${T}.session_call_count WHERE minute_start < $1::timestamptz
          RETURNING minute_start, calls, failed`,
@@ -628,7 +661,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   sumStarts(since: Millis, call?: StoreCall): Promise<Result<number>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "repeat-safe", async (tx) => {
       const rows = await tx.query(
         `SELECT COALESCE(sum(count), 0)::integer AS total FROM ${T}.session_start_count
          WHERE minute_start >= $1::timestamptz`,
@@ -639,7 +672,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   removeStartsBefore(before: Millis, call?: StoreCall): Promise<Result<number>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "once", async (tx) => {
       const rows = await tx.query(
         `WITH removed AS (DELETE FROM ${T}.session_start_count
            WHERE minute_start < $1::timestamptz RETURNING 1)
@@ -655,7 +688,7 @@ export class PgSessionStore implements SessionStore {
     input: { now: Millis; minGapMs: number },
     call?: StoreCall,
   ): Promise<Result<boolean>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "once", async (tx) => {
       const rows = await tx.query(
         `INSERT INTO ${T}.alert_state (alert_name, last_raised_at) VALUES ($1, $2::timestamptz)
          ON CONFLICT (alert_name) DO UPDATE SET last_raised_at = EXCLUDED.last_raised_at
@@ -669,7 +702,7 @@ export class PgSessionStore implements SessionStore {
   }
 
   countSessions(endingSince: Millis, call?: StoreCall): Promise<Result<SessionCounts>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "repeat-safe", async (tx) => {
       const rows = await tx.query(
         `SELECT count(*) FILTER (WHERE state = 'ACTIVE' AND NOT is_probe)::integer AS active,
                 count(*) FILTER (WHERE state = 'ENDING')::integer AS ending,
@@ -692,7 +725,7 @@ export class PgSessionStore implements SessionStore {
     input: { endingSince: Millis; limit: number },
     call?: StoreCall,
   ): Promise<Result<StuckEnding[]>> {
-    return this.tx(call, async (tx) => {
+    return this.tx(call, "repeat-safe", async (tx) => {
       const rows = await tx.query(
         `SELECT ${SESSION_COLUMNS},
            COALESCE((SELECT jsonb_object_agg(a.owner, a.attempts) FROM ${T}.owner_attempt a
@@ -713,12 +746,18 @@ export class PgSessionStore implements SessionStore {
 
   // ---------- internals ----------
 
+  /**
+   * One store call: a retried deadline transaction under `STORE_POLICY` (NFR3.2; review-01 R-03).
+   * `repeat` says whether the operation may be repeated after a lost `COMMIT` answer
+   * (store/pg/transaction.ts).
+   */
   private tx<T>(
     call: StoreCall | undefined,
+    repeat: RepeatKind,
     work: (tx: PgTx) => Promise<T>,
     mapError?: (error: unknown) => Result<never> | undefined,
   ): Promise<Result<T>> {
-    return sessionTransaction(this.pool, call, work, mapError);
+    return sessionTransaction(this.pool, call, repeat, work, mapError, this.sleep);
   }
 
   private async read(tx: PgTx, sessionId: SessionId): Promise<SessionView | undefined> {

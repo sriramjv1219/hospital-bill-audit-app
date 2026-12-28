@@ -222,6 +222,44 @@ export function storeContract(make: () => Promise<StoreUnderTest>): void {
       });
     });
 
+    it("R-01: the idle ENDING write applies only while last activity is still the value read", async () => {
+      const sessionId = await start(T0 - 31 * MIN);
+      const read = await view(sessionId);
+      const verdictFrom = read!.session.lastActivityAt;
+      // "Keep going" commits after the idle verdict was read.
+      expect(
+        await store.familyWrite(sessionId, read!.session.revision, { lastActivityAt: T0 }),
+      ).toEqual({ ok: true, value: "written" });
+      expect(
+        await store.markEnding(sessionId, {
+          reason: "idle",
+          now: T0,
+          ifLastActivityAt: verdictFrom,
+        }),
+      ).toEqual({ ok: true, value: { kind: "activity-moved" } });
+      const kept = await view(sessionId);
+      expect(kept?.session).toMatchObject({
+        state: "ACTIVE",
+        lastActivityAt: T0,
+        revision: read!.session.revision + 1,
+      });
+      expect(kept?.session.ending).toBeUndefined();
+      // With the value now held, the write applies.
+      expect(
+        await store.markEnding(sessionId, { reason: "idle", now: T0, ifLastActivityAt: T0 }),
+      ).toEqual({ ok: true, value: { kind: "marked" } });
+      expect(
+        await store.markEnding(sessionId, { reason: "idle", now: T0, ifLastActivityAt: T0 }),
+      ).toEqual({ ok: true, value: { kind: "already-ending" } });
+      expect(
+        await store.markEnding(newId("SessionId"), {
+          reason: "idle",
+          now: T0,
+          ifLastActivityAt: T0,
+        }),
+      ).toEqual({ ok: true, value: { kind: "missing" } });
+    });
+
     it("gives a family request the claim only when it is free or expired, whatever next_attempt_at says", async () => {
       const { sessionId, claim } = await ending(T0, T0 + 2 * MIN);
       await store.endingWrite(claim!, { nextAttemptAt: T0 + 10 * MIN }, {});
@@ -402,7 +440,7 @@ export function storeContract(make: () => Promise<StoreUnderTest>): void {
       const { sessionId, claim } = await ending(T0, T0 + 2 * MIN);
       expect(await store.requestDiscard(sessionId, T0 + S)).toEqual({
         ok: true,
-        value: "overridden",
+        value: { kind: "overridden" },
       });
       const v = await view(sessionId);
       expect([v?.session.ending?.reason, v?.session.discardRequestedAt]).toEqual([
@@ -419,6 +457,25 @@ export function storeContract(make: () => Promise<StoreUnderTest>): void {
         ok: true,
         value: "missing",
       });
+    });
+
+    it("R-04: the override answers the record attempt time from the same write, not an earlier read", async () => {
+      const { sessionId, claim } = await ending(T0, T0 + 2 * MIN);
+      // Read before the override: no attempt yet.
+      expect((await view(sessionId))?.session.ending?.consentedRecordAttemptAt).toBeUndefined();
+      // The sweep counts an attempt between that read and the override.
+      const counted = await store.countRecordAttempt(claim!, {
+        now: T0 + 2 * S,
+        renewUntil: T0 + 3 * MIN,
+        maxAttempts: 4,
+      });
+      expect(counted).toEqual({ ok: true, value: { attempts: 1 } });
+      expect(await store.requestDiscard(sessionId, T0 + 3 * S)).toEqual({
+        ok: true,
+        value: { kind: "overridden", consentedRecordAttemptAt: T0 + 2 * S },
+      });
+      // The override is not repeated with a new time.
+      expect((await view(sessionId))?.session.discardRequestedAt).toBe(T0 + 3 * S);
     });
 
     it("counts a consented-record attempt only while no discard is asked and attempts are left", async () => {

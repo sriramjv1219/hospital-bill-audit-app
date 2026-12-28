@@ -4,7 +4,9 @@
 // activity alone, case-processing's `preparationStatus` is asked (2 s, scaled, and never past the
 // request's deadline). A failed or timed-out answer counts as paused (BR5.6), so the request is
 // served. When the end is due the request makes only the ENDING write, with no claim, and the
-// sweep does the rest (R-13).
+// sweep does the rest (R-13). That write is conditional on the `lastActivityAt` the verdict was
+// computed from: activity committed while `preparationStatus` was asked keeps the session open
+// (code-generation review-01 R-01).
 import "@/units/session-privacy/boundary";
 import type { Result } from "@/contracts/types/errors";
 import type { SessionId } from "@/contracts/types/ids";
@@ -79,22 +81,28 @@ export async function checkIdleEnd(
   return idleFor(session, context.clock.now(), read).idleEndDue ? "due" : "not-due";
 }
 
+/** What starting the idle end did: the session is ending (or gone), or activity kept it open. */
+export type IdleEndStart = "ending" | "kept";
+
 /**
- * Starts the idle end of an over-idle session: the ENDING write only, with no claim (R-13). A
- * session already ENDING or gone needs nothing. A failed write is answered, so the caller never
+ * Starts the idle end of an over-idle session: the ENDING write only, with no claim (R-13),
+ * conditional on `session.lastActivityAt`, the value the verdict was computed from (R-01). A
+ * session already ENDING or gone needs nothing. Activity committed since the read answers `kept`:
+ * the session is live and nothing was written. A failed write is answered, so the caller never
  * serves the session as live after it.
  */
 export async function startIdleEnd(
   context: ServiceContext,
-  sessionId: SessionId,
+  session: Pick<SessionRow, "sessionId" | "lastActivityAt">,
   deadline?: Deadline,
-): Promise<Result<void>> {
+): Promise<Result<IdleEndStart>> {
   const marked = await context.store.markEnding(
-    sessionId,
-    { reason: "idle", now: context.clock.now() },
+    session.sessionId,
+    { reason: "idle", now: context.clock.now(), ifLastActivityAt: session.lastActivityAt },
     storeCall(deadline),
   );
   if (!marked.ok) return marked;
+  if (marked.value.kind === "activity-moved") return ok("kept");
   if (marked.value.kind === "marked") log("session.ending", { reason: "idle" });
-  return ok(undefined);
+  return ok("ending");
 }

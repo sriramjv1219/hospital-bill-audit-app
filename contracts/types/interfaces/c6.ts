@@ -32,8 +32,9 @@ export interface ScheduledJob {
   /**
    * Processes everything due at run time, not only what arrived since the last run (BR6.3). The
    * runner fires `signal` when its scheduled-job run lock was lost (case-processing TS-4,
-   * reliability-design section 6); a job that does not watch it simply finishes its run, which is
-   * safe because every scheduled job may be repeated.
+   * reliability-design section 6) and when the worker is stopping (its drain; session-privacy
+   * NFR3.13): the job then starts no new work and returns. A job that does not watch it simply
+   * finishes its run, which is safe because every scheduled job may be repeated.
    */
   run(signal?: AbortSignal): Promise<Result<{ processed: number }>>;
 }

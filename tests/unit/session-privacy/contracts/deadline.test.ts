@@ -30,6 +30,24 @@ let logs: CapturedLogs;
 beforeEach(() => (logs = captureLogs()));
 afterEach(() => logs.stop());
 
+describe("Deadline.cappedTo (one attempt's cap; NFR3.2, review-01 R-03)", () => {
+  it("ends at the smaller of now plus the limit and this deadline's end", () => {
+    const t = fakeTime();
+    const deadline = Deadline.after(10_000, t);
+    expect(deadline.cappedTo(5_000).msLeft()).toBe(5_000);
+    t.advance(7_000);
+    expect(deadline.cappedTo(5_000).msLeft()).toBe(3_000);
+    t.advance(3_000);
+    expect(deadline.cappedTo(5_000).expired()).toBe(true);
+  });
+
+  it("refuses a negative or non-finite limit", () => {
+    const deadline = Deadline.after(1_000, fakeTime());
+    expect(() => deadline.cappedTo(-1)).toThrow(RangeError);
+    expect(() => deadline.cappedTo(Number.NaN)).toThrow(RangeError);
+  });
+});
+
 describe("Deadline", () => {
   it("counts the time left down to 0 and reports expiry", () => {
     const t = fakeTime();

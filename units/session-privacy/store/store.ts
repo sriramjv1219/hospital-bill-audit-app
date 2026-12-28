@@ -134,10 +134,15 @@ export interface Claim {
   readonly token: number;
 }
 
-/** What the ENDING write answers. */
+/**
+ * What the ENDING write answers. `activity-moved` answers an idle end (`ifLastActivityAt` given)
+ * whose session is still ACTIVE but has had activity since the idle verdict was read: nothing is
+ * written and the session stays open (BR5.2, BR5.5; code-generation review-01 R-01).
+ */
 export type MarkEndingAnswer =
   | { readonly kind: "marked"; readonly claim?: Claim }
   | { readonly kind: "already-ending" }
+  | { readonly kind: "activity-moved" }
   | { readonly kind: "missing" };
 
 /** What a family request's claim answers. */
@@ -147,8 +152,16 @@ export type RequestClaimAnswer =
   | { readonly kind: "not-ending" }
   | { readonly kind: "missing" };
 
-/** What the discard override answers (BR7.1, W12 step 3). */
-export type DiscardOverrideAnswer = "overridden" | "not-pending" | "active" | "missing";
+/**
+ * What the discard override answers (BR7.1, W12 step 3). `overridden` carries the
+ * consented-record attempt time as the same write found it, so the caller decides whether a record
+ * attempt may be in flight on the row it overrode, never on an earlier read (review-01 R-04).
+ */
+export type DiscardOverrideAnswer =
+  | { readonly kind: "overridden"; readonly consentedRecordAttemptAt?: Millis }
+  | "not-pending"
+  | "active"
+  | "missing";
 
 /** What counting a consented-record attempt answers. */
 export type RecordAttemptAnswer =
@@ -240,11 +253,19 @@ export interface SessionStore {
   ): Promise<Result<IdleCandidate[]>>;
   /**
    * The ENDING write (W11 step 1): only from ACTIVE. With `claimUntil` the writer takes the claim
-   * (and counts as attempting); without it the session is left free for the sweep (R-13).
+   * (and counts as attempting); without it the session is left free for the sweep (R-13). With
+   * `ifLastActivityAt` (the idle end) the write applies only while `lastActivityAt` is still that
+   * value, the one the idle verdict was computed from; activity committed since answers
+   * `activity-moved` and writes nothing (review-01 R-01).
    */
   markEnding(
     sessionId: SessionId,
-    input: { readonly reason: EndReason; readonly now: Millis; readonly claimUntil?: Millis },
+    input: {
+      readonly reason: EndReason;
+      readonly now: Millis;
+      readonly claimUntil?: Millis;
+      readonly ifLastActivityAt?: Millis;
+    },
     call?: StoreCall,
   ): Promise<Result<MarkEndingAnswer>>;
   /** A family request's claim: free or expired, whatever `nextAttemptAt` says (R-02, R-16). */
