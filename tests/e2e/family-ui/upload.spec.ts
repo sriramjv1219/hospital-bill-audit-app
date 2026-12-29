@@ -9,6 +9,7 @@ import {
   BASE_URL,
   passStartScreen,
   READABLE_FIXTURE,
+  receivedRows,
   sessionFoldersLeft,
 } from "../skeleton/helpers";
 
@@ -50,6 +51,10 @@ test("S4: three photos in one choice and a PDF in another use two grouping keys"
     }
   });
   await page.getByTestId("upload-file-input").setInputFiles(PHOTOS);
+  // All three photos are received before the PDF is added: `addFile` counts the received rows
+  // first and waits for one more, so a count taken while the photos were still arriving (0 on a
+  // slow runner, then 2 at once) never equals its target.
+  await expect(receivedRows(page)).toHaveCount(3, { timeout: 30_000 });
   await addFile(page, READABLE_FIXTURE);
   const rows = page.locator('[data-testid="upload-row"]:visible');
   await expect(rows).toHaveCount(4);

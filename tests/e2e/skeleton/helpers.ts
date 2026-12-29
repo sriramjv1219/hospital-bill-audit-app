@@ -107,8 +107,8 @@ export async function passStartScreen(page: Page): Promise<void> {
   await passConsent(page);
 }
 
-/** The upload rows of the shown page (Next.js may keep a left page mounted but hidden). */
-function receivedRows(page: Page) {
+/** The received upload rows of the shown page (Next.js may keep a left page mounted but hidden). */
+export function receivedRows(page: Page) {
   return page.locator(
     '[data-testid="upload-row"]:visible:is([data-state="done"], [data-state="released"])',
   );
