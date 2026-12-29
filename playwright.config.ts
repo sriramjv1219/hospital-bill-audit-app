@@ -46,8 +46,9 @@ const DESKTOP_ONLY = [
 ];
 const PHONE_ONLY = [
   /internal-ui[\\/]layout\.spec\.ts$/,
-  // family-ui: the layout and shell checks and each screen's spec run on phone only.
-  /family-ui[\\/](layout|shell|start|consent|upload|progress|confirm|report|lines|desk|letters|finish|session)\.spec\.ts$/,
+  // family-ui: the layout and shell checks, each screen's spec and the Group 2 journey (code
+  // generation Step 30) run on phone only.
+  /family-ui[\\/](layout|shell|start|consent|upload|progress|confirm|report|lines|desk|letters|finish|session|journey-start)\.spec\.ts$/,
 ];
 
 /**

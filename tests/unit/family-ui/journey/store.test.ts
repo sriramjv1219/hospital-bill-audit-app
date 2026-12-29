@@ -156,6 +156,22 @@ describe("the store's actions", () => {
     expect(s.checkFileIds).toEqual(["fil_2"]);
   });
 
+  it("adds a file ID without touching the id state, and once only (Step 24)", () => {
+    let s = journeyReducer(INITIAL_STATE, { type: "id-state", value: "not-read" });
+    s = journeyReducer(s, { type: "file-id-added", fileId: "fil_9" });
+    expect(s.checkFileIds).toEqual(["fil_9"]);
+    expect(s.idState).toBe("not-read");
+    s = journeyReducer(s, { type: "file-id-added", fileId: "fil_9" });
+    expect(s.checkFileIds).toEqual(["fil_9"]);
+  });
+
+  it("clears details-needed when the case is submitted (Step 29)", () => {
+    let s = journeyReducer(INITIAL_STATE, { type: "details-needed", value: true });
+    s = journeyReducer(s, { type: "case-submitted" });
+    expect(s.caseSubmitted).toBe(true);
+    expect(s.detailsNeeded).toBe(false);
+  });
+
   it("records the id state and details-needed directly", () => {
     let s = journeyReducer(INITIAL_STATE, { type: "id-state", value: "not-read" });
     s = journeyReducer(s, { type: "details-needed", value: true });

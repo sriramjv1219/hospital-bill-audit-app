@@ -31,32 +31,60 @@ export async function sessionFoldersLeft(): Promise<string[]> {
 }
 
 /**
- * Opens the start screen, gives consent, declares, and arrives at the upload screen. Then answers
- * the bill stage, which document-intake (the container's C8 since its code-generation Step 50) asks
- * before any file; the skeleton's screens do not ask it yet, so the test does, as the screen will.
+ * Opens M1 and presses "Start my check", which starts the session, arriving at M2 (family-ui
+ * code-generation Step 23). M1 never starts a session on load, so a spec that needs a session
+ * without consent starts here.
  */
-export async function passStartScreen(page: Page): Promise<void> {
+export async function startSession(page: Page): Promise<void> {
   await page.goto("/");
-  await expect(page.getByTestId("start-continue")).toBeEnabled();
-  await page.getByTestId("start-notice-shown").check();
-  await page.getByTestId("start-processing-consent").check();
-  await page.getByTestId("start-authorised").check();
-  await page.getByTestId("start-continue").click();
-  await expect(page).toHaveURL(/\/upload$/);
-  const staged = await page.request.put("/api/case/bill-stage", {
-    headers: { Origin: BASE_URL },
-    data: { billStage: "at-discharge" },
-  });
-  expect(staged.status()).toBe(204);
+  await expect(page.getByTestId("start-start")).toBeEnabled();
+  await page.getByTestId("start-start").click();
+  await expect(page).toHaveURL(/\/consent$/);
 }
 
-/** Uploads one fixture and starts the check, arriving at the report screen. */
-export async function uploadAndCheck(page: Page, fixture: string): Promise<void> {
+/**
+ * On M2: "Mine", the authorisation and the consent, then Continue, arriving at M3. Then answers
+ * "When are you checking?" on M3, which document-intake asks before any file (its C8 since its
+ * code-generation Step 50).
+ */
+export async function passConsent(page: Page): Promise<void> {
+  await page.getByTestId("consent-whose-self").check();
+  await page.getByTestId("consent-authorised").check();
+  await page.getByTestId("consent-agree").check();
+  await page.getByTestId("consent-continue").click();
+  await expect(page).toHaveURL(/\/upload$/);
+  await page.getByTestId("upload-stage-at-discharge").check();
+  await expect(page.getByTestId("upload-choose-files")).not.toHaveAttribute("aria-disabled");
+}
+
+/**
+ * Opens the start screen, gives consent, declares, and arrives at the upload screen with the bill
+ * stage answered (family-ui Step 23: the same name and signature, on M1 and M2).
+ */
+export async function passStartScreen(page: Page): Promise<void> {
+  await startSession(page);
+  await passConsent(page);
+}
+
+/** The upload rows of the shown page (Next.js may keep a left page mounted but hidden). */
+function receivedRows(page: Page) {
+  return page.locator(
+    '[data-testid="upload-row"]:visible:is([data-state="done"], [data-state="released"])',
+  );
+}
+
+/** Adds one fixture on M3 and waits until the server has received it. */
+export async function addFile(page: Page, fixture: string): Promise<void> {
+  const before = await receivedRows(page).count();
   await page.getByTestId("upload-file-input").setInputFiles(fixture);
-  await page.getByTestId("upload-send").click();
-  await expect(page.getByTestId("upload-row-state")).toHaveText("Uploaded");
+  await expect(receivedRows(page)).toHaveCount(before + 1, { timeout: 30_000 });
+}
+
+/** Uploads one fixture and starts the check, arriving at the report screen through M4. */
+export async function uploadAndCheck(page: Page, fixture: string): Promise<void> {
+  await addFile(page, fixture);
   await page.getByTestId("upload-start-check").click();
-  await expect(page).toHaveURL(/\/report$/);
+  await expect(page).toHaveURL(/\/report$/, { timeout: 60_000 });
   await expect(page.getByTestId("report-content")).toBeVisible();
   await expect(page.getByTestId("report-part-summary")).toBeVisible();
 }

@@ -12,6 +12,7 @@ import {
   READABLE_FIXTURE,
   sessionCookie,
   sessionFoldersLeft,
+  startSession,
   uploadAndCheck,
 } from "./helpers";
 import { TEXT_VERSIONS } from "@/text/catalogue";
@@ -125,8 +126,7 @@ test("two browser contexts see only their own data", async ({ browser }) => {
 });
 
 test("a state-changing call from another site is refused", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByTestId("start-continue")).toBeEnabled();
+  await startSession(page);
   const response = await page.request.post("/api/consent", {
     headers: { Origin: "https://attacker.example" },
     data: { noticeShown: true, processingConsent: true, ...CONSENT_VERSIONS },

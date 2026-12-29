@@ -3,11 +3,13 @@
 import { expect, test } from "@playwright/test";
 import { TEXT, TEXT_VERSIONS } from "@/text/catalogue";
 import {
+  addFile,
   BASE_URL,
   passStartScreen,
   READABLE_FIXTURE,
   sessionCookie,
   sessionFoldersLeft,
+  startSession,
 } from "../skeleton/helpers";
 
 const CONSENT = {
@@ -34,8 +36,7 @@ test.afterEach(async ({ page }) => {
 test("S2: a direct upload without consent is refused with 403 GATE_NOT_PASSED", async ({
   page,
 }) => {
-  await page.goto("/");
-  await expect(page.getByTestId("start-continue")).toBeEnabled();
+  await startSession(page);
   await page.request.put("/api/case/bill-stage", {
     headers: ORIGIN,
     data: { billStage: "at-discharge" },
@@ -49,8 +50,7 @@ test("S2: a direct upload without consent is refused with 403 GATE_NOT_PASSED", 
 });
 
 test("S6: a decline keeps the gate closed; consenting afterwards opens it", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByTestId("start-continue")).toBeEnabled();
+  await startSession(page);
   const declined = await page.request.post("/api/consent", {
     headers: ORIGIN,
     data: { ...CONSENT, processingConsent: false },
@@ -75,9 +75,7 @@ test("S7: the first chunk locks the answers; a later change is refused with 409"
   page,
 }) => {
   await passStartScreen(page);
-  await page.getByTestId("upload-file-input").setInputFiles(READABLE_FIXTURE);
-  await page.getByTestId("upload-send").click();
-  await expect(page.getByTestId("upload-row-state")).toHaveText("Uploaded");
+  await addFile(page, READABLE_FIXTURE);
   const cookie = await sessionCookie(page);
   const changed = await page.request.post("/api/declaration", {
     headers: { ...ORIGIN, Cookie: `hbc_session=${cookie}` },
@@ -92,17 +90,17 @@ test("S7: the first chunk locks the answers; a later change is refused with 409"
   expect((await changed.json()).code).toBe("ANSWERS_LOCKED");
 });
 
+// Rewritten on M2 (family-ui code-generation Step 23, Q1) with the same assertion: the answers
+// screen is reached again with Back, as M2 is reached only from M1 in the same tab (BR1.9).
 test("a change on the start screen after the lock shows the lock message", async ({ page }) => {
   await passStartScreen(page);
-  await page.getByTestId("upload-file-input").setInputFiles(READABLE_FIXTURE);
-  await page.getByTestId("upload-send").click();
-  await expect(page.getByTestId("upload-row-state")).toHaveText("Uploaded");
-  await page.goto("/");
-  await expect(page.getByTestId("start-continue")).toBeEnabled();
-  await page.getByTestId("start-notice-shown").check();
-  await page.getByTestId("start-processing-consent").check();
-  await page.getByTestId("start-authorised").check();
-  await page.getByTestId("start-continue").click();
-  await expect(page.getByTestId("start-errors")).toContainText(TEXT["error.answers-locked"]);
+  await addFile(page, READABLE_FIXTURE);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/consent$/);
+  await page.getByTestId("consent-whose-self").check();
+  await page.getByTestId("consent-authorised").check();
+  await page.getByTestId("consent-agree").check();
+  await page.getByTestId("consent-continue").click();
+  await expect(page.getByTestId("consent-locked")).toContainText(TEXT["error.answers-locked"]);
   await expect(page).not.toHaveURL(/\/upload$/);
 });

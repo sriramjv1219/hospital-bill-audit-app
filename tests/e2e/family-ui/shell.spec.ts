@@ -13,8 +13,8 @@ import {
 } from "@/contracts/shared/security/pageAnswerRules";
 import { ROBOTS_HEADER_VALUE } from "@/units/internal-ui/policy/buildInternalPolicy";
 
-/** The family addresses the walking skeleton builds (the rest come with Groups 2 to 4). */
-const FAMILY_ADDRESSES = ["/", "/upload", "/progress", "/report"] as const;
+/** The family addresses built so far (Group 2 adds /consent and /confirm; the rest come later). */
+const FAMILY_ADDRESSES = ["/", "/consent", "/upload", "/progress", "/confirm", "/report"] as const;
 
 async function checked(response: Response | null) {
   expect(response).not.toBeNull();

@@ -8,37 +8,17 @@ import type {
   Progress,
   ReportContent,
 } from "@/contracts/types/shapes";
+import type { FileRowModel } from "@/units/family-ui/upload/fileStatus";
+
+export type { FileRowModel, FileStatus } from "@/units/family-ui/upload/fileStatus";
 
 /** What this tab knows of the session (BR1.8): none, live with no real progress, or live. */
 export type SessionKnown = "none" | "empty" | "live";
 
-/** The upload screen's file status (frontend-components M3; Step 24 drives it). */
-export type FileStatus =
-  | { readonly kind: "hashing" }
-  | { readonly kind: "sending"; readonly percent: number }
-  | { readonly kind: "paused" }
-  | { readonly kind: "unfinished" }
-  | { readonly kind: "splitting" }
-  | { readonly kind: "locked"; readonly attemptsLeft?: number }
-  | { readonly kind: "done"; readonly pages: number; readonly type: string }
-  | { readonly kind: "released"; readonly pages: number; readonly type: string }
-  | { readonly kind: "refused"; readonly code: string };
-
-/** One row of the upload list. `name` is held for this tab only and never sent in a log. */
-export interface FileRowModel {
-  readonly localKey: string;
-  readonly fileId?: string;
-  readonly name?: string;
-  readonly sizeBytes: number;
-  readonly mediaKind?: "photo" | "pdf";
-  readonly groupingKey?: string;
-  readonly status: FileStatus;
-}
-
 /** The upload engine's state (Step 24 fills it). */
 export interface UploadsState {
   readonly files: readonly FileRowModel[];
-  /** True once the tab has read the full listing, so it knows every file of the check. */
+  /** True while every file of the check was added from this tab (no reload since, BR4.2). */
   readonly knowsAllFiles: boolean;
 }
 
@@ -143,6 +123,7 @@ export type JourneyAction =
   | { readonly type: "notice"; readonly text?: string }
   | { readonly type: "saved"; readonly revision: number }
   | { readonly type: "check-file-ids"; readonly ids: readonly string[] }
+  | { readonly type: "file-id-added"; readonly fileId: string }
   | { readonly type: "file-id-removed"; readonly fileId: string }
   | { readonly type: "id-state"; readonly value: IdState }
   | { readonly type: "visible"; readonly value: boolean }
@@ -242,7 +223,9 @@ export function journeyReducer(state: JourneyState, action: JourneyAction): Jour
     case "details-needed":
       return { ...state, detailsNeeded: action.value };
     case "case-submitted":
-      return { ...state, caseSubmitted: true };
+      // `PUT /case` answered 202 (FD R-02): every later run is full, so the details are no longer
+      // needed (NFR Design section 11).
+      return { ...state, caseSubmitted: true, detailsNeeded: false };
     case "dispute-pack": {
       const next = { ...state };
       if (action.report) (next as { disputePack?: ReportContent }).disputePack = action.report;
@@ -281,6 +264,12 @@ export function journeyReducer(state: JourneyState, action: JourneyAction): Jour
       return { ...state, save: { savedRevision: action.revision } };
     case "check-file-ids":
       return { ...state, checkFileIds: [...new Set(action.ids)], idState: "read" };
+    case "file-id-added":
+      // A 201 on `POST /uploads` (Step 24): the file belongs to this tab's check. The rebuild state
+      // (`idState`) is not touched: only the listing read sets it (Infrastructure Design R-07).
+      return state.checkFileIds.includes(action.fileId)
+        ? state
+        : { ...state, checkFileIds: [...state.checkFileIds, action.fileId] };
     case "file-id-removed":
       return { ...state, checkFileIds: state.checkFileIds.filter((id) => id !== action.fileId) };
     case "id-state":

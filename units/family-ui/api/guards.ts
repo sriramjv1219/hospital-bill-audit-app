@@ -61,6 +61,30 @@ export const HELD_FIELDS = [
 ] as const;
 /** `CaseView.billStage` and `Checklist.billStage`. */
 export const BILL_STAGES = ["still-in-hospital", "at-discharge", "already-paid"] as const;
+/** `ListedFile.documentType`: the types the upload screen offers under "Change" (CN-DI2). */
+export const DOCUMENT_TYPES = [
+  "final-bill",
+  "interim-bill",
+  "summary-bill",
+  "pharmacy-bill",
+  "consumable-bill",
+  "unclassified-bill",
+  "implant-invoice",
+  "implant-sticker",
+  "estimate",
+  "package-letter",
+  "discharge-summary",
+  "payment-receipt",
+  "investigation-report",
+  "not-a-hospital-document",
+] as const;
+/** `Checklist.present`, `missing` and `optional`: the types plus three combined items. */
+export const CHECKLIST_ITEM_CODES = [
+  ...DOCUMENT_TYPES,
+  "itemised-bill",
+  "estimate-or-package-letter",
+  "implant-invoice-or-sticker",
+] as const;
 /** `GeneratedLetter.letterType`. */
 export const LETTER_TYPES = [
   "itemised-bill-request",
@@ -230,19 +254,41 @@ export function isLinesView(value: unknown): value is LinesView {
   );
 }
 
-/** One listed file: its ID and upload state. */
+/** One listed file: the fields the upload screen draws a row from (W7, BR4.7). */
 export interface GuardedFile {
   readonly fileId: string;
   readonly uploadState: (typeof UPLOAD_STATES)[number];
+  readonly sizeBytes: number;
+  readonly documentType: string;
+  readonly documentId?: string;
+  readonly pageCount?: number;
+  readonly attemptsLeft?: number;
+  readonly refusalCode?: string;
   readonly [field: string]: unknown;
 }
 
-/** `GET /uploads`: each file's ID and upload state. */
-export function isFileListing(value: unknown): value is { files: GuardedFile[] } {
+function isListedFile(f: unknown): boolean {
   return (
-    isObj(value) &&
-    arrayOf(value.files, (f) => isObj(f) && isStr(f.fileId) && oneOf(UPLOAD_STATES, f.uploadState))
+    isObj(f) &&
+    isStr(f.fileId) &&
+    oneOf(UPLOAD_STATES, f.uploadState) &&
+    isWhole(f.sizeBytes) &&
+    isStr(f.documentType) &&
+    optional(f.documentId, isStr) &&
+    optional(f.pageCount, isWhole) &&
+    optional(f.attemptsLeft, isWhole) &&
+    optional(f.refusalCode, isStr)
   );
+}
+
+/** `GET /uploads`: each file's ID, upload state, size, type, pages, attempts and refusal. */
+export function isFileListing(value: unknown): value is { files: GuardedFile[] } {
+  return isObj(value) && arrayOf(value.files, isListedFile);
+}
+
+/** `POST /uploads`: the file ID the server gave the announced file, and the chunk size. */
+export function isAnnounced(value: unknown): value is { fileId: string; chunkSize: number } {
+  return isObj(value) && isStr(value.fileId) && isWhole(value.chunkSize) && value.chunkSize > 0;
 }
 
 /** `GET /first-look`: the count and the topics. */

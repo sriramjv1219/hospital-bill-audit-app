@@ -29,6 +29,11 @@ export interface ApiOptions<T> {
   readonly headers?: Readonly<Record<string, string>>;
   /** Raw bytes for an upload chunk, sent as `application/octet-stream`. */
   readonly bytes?: Uint8Array;
+  /**
+   * True for the start screen's probe reads (W1 step 2, BR1.7, BR1.8): a 401 there means "no
+   * session yet", so the 401 hook is not run and the call simply fails with `SESSION_INVALID`.
+   */
+  readonly quiet401?: boolean;
 }
 
 let onUnauthorised: (() => void) | undefined;
@@ -113,10 +118,13 @@ export async function api<T = undefined>(
 
   if (!response.ok) {
     const code = (errorCodeOf(value) ?? "INTERNAL") as ErrorCode;
-    if (response.status === 401) onUnauthorised?.();
+    if (response.status === 401 && !options.quiet401) onUnauthorised?.();
     throw new FamilyError(response.status === 401 ? "SESSION_INVALID" : code, response.status);
   }
 
   if (options.guard && !options.guard(value)) throw new FamilyError("GUARD", response.status);
   return { status: response.status, value: value as T, headers: response.headers };
 }
+
+/** The type of `api()`, for the modules that take a fake call in tests. */
+export type ApiCall = typeof api;

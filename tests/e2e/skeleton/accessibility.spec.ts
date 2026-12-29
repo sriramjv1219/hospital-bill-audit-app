@@ -1,11 +1,14 @@
 // Automated accessibility check (WCAG 2.2 AA rules) on the four skeleton screens
 // (NFR12.1, TS-7). The progress screen is held in its running state by answering
-// /api/progress with a made-up running job, so the scan sees it before it moves on.
+// /api/progress with a made-up running job, so the scan sees it before it moves on. Since
+// family-ui code-generation Step 23 the start, answers, upload and progress screens are the
+// family screens M1 to M4; the report is still the skeleton's until Group 3.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
+import { TEXT } from "@/text/catalogue";
 import { expect, test, type Page } from "@playwright/test";
-import { passStartScreen, READABLE_FIXTURE, uploadAndCheck } from "./helpers";
+import { passConsent, READABLE_FIXTURE, startSession, uploadAndCheck } from "./helpers";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -18,12 +21,15 @@ test("the start, upload, progress and report screens have no WCAG 2.2 AA violati
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByTestId("start-continue")).toBeEnabled();
-  await page.getByTestId("start-continue").click(); // show the validation messages too
-  await expect(page.getByTestId("start-errors")).toBeVisible();
+  await expect(page.getByTestId("start-start")).toBeEnabled();
   await expectNoViolations(page);
 
-  await passStartScreen(page);
+  await startSession(page);
+  await page.getByTestId("consent-continue").click(); // show the validation messages too
+  await expect(page.getByTestId("consent-announce")).not.toBeEmpty();
+  await expectNoViolations(page);
+
+  await passConsent(page);
   await expectNoViolations(page);
 
   await page.route("**/api/progress", (route) =>
@@ -48,7 +54,9 @@ test("the start, upload, progress and report screens have no WCAG 2.2 AA violati
     }),
   );
   await page.goto("/progress");
-  await expect(page.getByTestId("progress-step-bill-model-state")).toHaveText("In progress");
+  await expect(page.getByTestId("progress-milestone-checks-state")).toHaveText(
+    TEXT["family.progress.state.current"],
+  );
   await expectNoViolations(page);
   await page.unroute("**/api/progress");
 
