@@ -166,6 +166,19 @@ describe("api()", () => {
     expect(hook).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves the 401 hook alone on a quiet read (the start screen's probe, Step 21)", async () => {
+    const hook = jest.fn();
+    const remove = setUnauthorisedHook(hook);
+    answer(401, { code: "SESSION_INVALID", message: "x" });
+    expect((await failure(api("GET", "/api/progress", { quiet401: true }))).code).toBe(
+      "SESSION_INVALID",
+    );
+    expect(hook).not.toHaveBeenCalled();
+    await failure(api("GET", "/api/progress"));
+    expect(hook).toHaveBeenCalledTimes(1);
+    remove();
+  });
+
   it("leaves a newer hook in place when an older one is removed", async () => {
     const first = jest.fn();
     const second = jest.fn();

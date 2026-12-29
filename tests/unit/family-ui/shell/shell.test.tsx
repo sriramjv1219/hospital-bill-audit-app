@@ -66,6 +66,11 @@ describe("FamilyFrame", () => {
     expect(stepOf(address)).toBe(step);
   });
 
+  it("keeps /upload at Report in adding mode (BR4.14)", () => {
+    expect(stepOf("/upload", true)).toBe("report");
+    expect(stepOf("/progress", true)).toBe("review");
+  });
+
   it("draws the Discard slot only when the screen gives one", () => {
     pathname = "/upload";
     const { rerender } = render(<FamilyFrame>x</FamilyFrame>);

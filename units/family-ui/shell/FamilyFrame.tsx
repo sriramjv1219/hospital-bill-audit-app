@@ -5,14 +5,18 @@
 // Report from /report on, and none on /, /consent and the full-screen desk summary (OQ-FU9).
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { useJourneyOptional } from "@/units/family-ui/journey/JourneyProvider";
 import type { Step } from "@/units/family-ui/parts/ProgressSteps";
 import { FamilyFooter } from "./FamilyFooter";
 import { FamilyHeader } from "./FamilyHeader";
 import { SkipLink } from "./SkipLink";
 
-/** The step shown for a family address, or none. */
-export function stepOf(pathname: string): Step | undefined {
-  if (pathname === "/upload") return "upload";
+/**
+ * The step shown for a family address, or none. `/upload` in adding mode (a full report exists,
+ * BR4.14) stays at Report.
+ */
+export function stepOf(pathname: string, adding = false): Step | undefined {
+  if (pathname === "/upload") return adding ? "report" : "upload";
   if (pathname === "/progress" || pathname === "/confirm") return "review";
   if (pathname === "/report/desk-summary") return undefined;
   if (pathname === "/report" || pathname.startsWith("/report/") || pathname === "/finish") {
@@ -31,10 +35,12 @@ export interface FamilyFrameProps {
 /** The frame around every family screen. */
 export function FamilyFrame({ children, discard, note }: FamilyFrameProps) {
   const pathname = usePathname();
+  const journey = useJourneyOptional();
+  const adding = journey?.state.job?.reportReady === true;
   return (
     <>
       <SkipLink />
-      <FamilyHeader step={stepOf(pathname)} discard={discard} note={note} />
+      <FamilyHeader step={stepOf(pathname, adding)} discard={discard} note={note} />
       <main
         id="content"
         tabIndex={-1}

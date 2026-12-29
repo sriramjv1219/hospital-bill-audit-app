@@ -5,7 +5,12 @@
 // fails. The server schemas are imported here only, for the test (never by units/family-ui/).
 import { z } from "zod";
 import { FAMILY_API } from "@/contracts/standins/familyApi";
-import { LINE_HELD_FIELDS, PAGE_PROMPT_KINDS } from "@/contracts/server/schemas/shapes";
+import {
+  CHECKLIST_ITEM_CODES,
+  DOCUMENT_TYPES,
+  LINE_HELD_FIELDS,
+  PAGE_PROMPT_KINDS,
+} from "@/contracts/server/schemas/shapes";
 import * as Shapes from "@/contracts/server/schemas/shapes";
 import { UPLOAD_STATES } from "@/contracts/server/schemas/operations";
 import {
@@ -160,6 +165,18 @@ const CASES: Record<string, Case> = {
       ],
       ["no fileId", (v) => ({ files: [{ ...(v.files as Json[])[0], fileId: 7 }] })],
       ["files not a list", () => ({ files: {} })],
+      ["no size", (v) => ({ files: [without((v.files as Json[])[0]!, "sizeBytes")] })],
+      ["pages not whole", (v) => ({ files: [{ ...(v.files as Json[])[0], pageCount: 1.5 }] })],
+      ["no document type", (v) => ({ files: [without((v.files as Json[])[0]!, "documentType")] })],
+    ],
+  },
+  isAnnounced: {
+    route: ["/uploads", "POST"],
+    guard: G.isAnnounced,
+    good: () => ({ fileId: FILE_ID, chunkSize: 4_194_304 }),
+    broken: [
+      ["no file ID", () => ({ chunkSize: 4_194_304 })],
+      ["a zero chunk size", (v) => ({ ...v, chunkSize: 0 })],
     ],
   },
   isChecklist: {
@@ -348,6 +365,8 @@ describe("the enum lists equal the server schemas' options", () => {
     ["BILL_STAGES", G.BILL_STAGES, Shapes.BillStage.options],
     ["LETTER_TYPES", G.LETTER_TYPES, LETTER_TYPES],
     ["PAGE_PROMPT_KINDS", G.PAGE_PROMPT_KINDS, PAGE_PROMPT_KINDS],
+    ["DOCUMENT_TYPES", G.DOCUMENT_TYPES, DOCUMENT_TYPES],
+    ["CHECKLIST_ITEM_CODES", G.CHECKLIST_ITEM_CODES, CHECKLIST_ITEM_CODES],
   ];
 
   it.each(enums)("%s equals the schema's options exactly", (_name, guardList, schemaList) => {

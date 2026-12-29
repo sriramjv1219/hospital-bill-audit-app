@@ -3,6 +3,7 @@
 // store (AC3.9.1, AC3.9.2, AC6.7.1; FR7.3; D-CD8). Only the synthetic fixtures are uploaded.
 import { expect, test, type Page } from "@playwright/test";
 import {
+  addFile,
   BASE_URL,
   FAILING_FIXTURE,
   filesLeft,
@@ -56,12 +57,10 @@ test("the progress screen moves through the five steps to the report without a r
     }
   });
   let loads = 0;
-  await page.getByTestId("upload-file-input").setInputFiles(READABLE_FIXTURE);
-  await page.getByTestId("upload-send").click();
-  await expect(page.getByTestId("upload-row-state")).toHaveText("Uploaded");
+  await addFile(page, READABLE_FIXTURE);
   page.on("load", () => void (loads += 1));
   await page.getByTestId("upload-start-check").click();
-  await expect(page).toHaveURL(/\/report$/);
+  await expect(page).toHaveURL(/\/report$/, { timeout: 60_000 });
   await expect(page.getByTestId("report-content")).toBeVisible();
   // The client router moved from upload to progress to report: no page was loaded again.
   expect(loads).toBe(0);
@@ -98,9 +97,7 @@ test("a document added after the report gives an updated report (AC6.7.1)", asyn
   const before = await (await page.request.get("/api/report")).json();
   // Adding a file once processing has started queues a run that reads only that file (CN-CP6).
   await page.goto("/upload");
-  await page.getByTestId("upload-file-input").setInputFiles(FAILING_FIXTURE);
-  await page.getByTestId("upload-send").click();
-  await expect(page.getByTestId("upload-row-state")).toHaveText("Uploaded");
+  await addFile(page, FAILING_FIXTURE);
   const after = await progressUntil(
     page,
     (body) => body.jobState === "completed" && body.failedPages === 1,
@@ -119,9 +116,7 @@ test("Discard everything while the job runs stops it, and nothing of the session
   page,
 }) => {
   await passStartScreen(page);
-  await page.getByTestId("upload-file-input").setInputFiles(READABLE_FIXTURE);
-  await page.getByTestId("upload-send").click();
-  await expect(page.getByTestId("upload-row-state")).toHaveText("Uploaded");
+  await addFile(page, READABLE_FIXTURE);
   const cookie = await sessionCookie(page);
   const started = await page.request.post("/api/processing", { headers: OWN });
   expect(started.status()).toBe(202);

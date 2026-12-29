@@ -4,7 +4,8 @@
 // its listeners keep running while Next.js keeps a page hidden. It wires the API client's 401 hook
 // to `endTab("ended")`, wipes bill data on `pagehide`, and offers the listener slots that Steps 43
 // to 46 fill (`pageshow`, `visibilitychange`, `online`). Nothing is written to browser storage and
-// our own history state is only `null` or `{ hbcPanel: true }`.
+// our own history state is only `null` or `{ hbcPanel: true }`. It also owns the tab's one upload
+// engine (Step 24) and its one progress poll (Step 26), so both keep going while a page is hidden.
 import {
   createContext,
   useCallback,
@@ -13,13 +14,17 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useState,
   type Dispatch,
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
 import { setUnauthorisedHook } from "@/units/family-ui/api/api";
-import { endTab, type EndView } from "./endTab";
+import { UploadEngine } from "@/units/family-ui/upload/UploadEngine";
+import { endTab, registerStopper, type EndView } from "./endTab";
+import { readProgress, type LoaderDeps } from "./loadReport";
 import { INITIAL_STATE, journeyReducer, type JourneyAction, type JourneyState } from "./store";
+import { useProgressPoll, type ProgressReader } from "./useProgressPoll";
 
 /** The page events the provider listens to; screens and later steps add handlers. */
 export const JOURNEY_EVENTS = ["pagehide", "pageshow", "visibilitychange", "online"] as const;
@@ -35,6 +40,12 @@ export interface JourneyContextValue {
   readonly end: (view: EndView | undefined) => void;
   /** Adds a handler to one page event; returns the function that removes it. */
   readonly listen: (event: JourneyEvent, handler: Handler) => () => void;
+  /** The tab's one upload engine (Step 24). */
+  readonly engine: UploadEngine;
+  /** What the loaders need: the current state, read at call time, and `dispatch` (Step 26). */
+  readonly loaders: LoaderDeps;
+  /** One `GET /progress` into the store; the poll then runs while the job is active. */
+  readonly readProgress: ProgressReader;
 }
 
 const JourneyContext = createContext<JourneyContextValue | null>(null);
@@ -68,6 +79,7 @@ export function JourneyProvider({ children, replace }: JourneyProviderProps) {
   const stateRef = useRef(state);
   const handlers = useRef(new Map<JourneyEvent, Set<Handler>>());
 
+  // The latest state for the loaders and the 401 hook, updated as each render commits.
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
@@ -87,7 +99,32 @@ export function JourneyProvider({ children, replace }: JourneyProviderProps) {
     };
   }, []);
 
-  const value = useMemo(() => ({ state, dispatch, end, listen }), [state, end, listen]);
+  const [engine] = useState(
+    () =>
+      new UploadEngine({
+        onChange: (files, knowsAllFiles) =>
+          dispatch({ type: "uploads", uploads: { files, knowsAllFiles } }),
+        onFileId: ({ added, removed }) => {
+          if (added) dispatch({ type: "file-id-added", fileId: added });
+          if (removed) dispatch({ type: "file-id-removed", fileId: removed });
+        },
+      }),
+  );
+  const loaders = useMemo<LoaderDeps>(() => ({ getState: () => stateRef.current, dispatch }), []);
+  const readProgressNow = useCallback(() => readProgress(loaders), [loaders]);
+
+  const value = useMemo(
+    () => ({
+      state,
+      dispatch,
+      end,
+      listen,
+      engine,
+      loaders,
+      readProgress: readProgressNow,
+    }),
+    [state, end, listen, engine, loaders, readProgressNow],
+  );
   const valueRef = useRef(value);
   useEffect(() => {
     valueRef.current = value;
@@ -107,7 +144,12 @@ export function JourneyProvider({ children, replace }: JourneyProviderProps) {
       end(stateRef.current.sessionKnown === "none" ? undefined : "ended"),
     );
     const run = (name: JourneyEvent) => (event: Event) => {
-      if (name === "pagehide") dispatch({ type: "pagehide" });
+      if (name === "pagehide") {
+        // In-flight sends stop with the wipe; the server keeps what it has (BR2.9).
+        engine.reset();
+        dispatch({ type: "pagehide" });
+      }
+      if (name === "online") engine.resumeAll();
       if (name === "visibilitychange" && document.visibilityState === "hidden") {
         dispatch({ type: "visible", value: false });
       }
@@ -119,11 +161,15 @@ export function JourneyProvider({ children, replace }: JourneyProviderProps) {
       target.addEventListener(name, listener);
       return () => target.removeEventListener(name, listener);
     });
+    const removeStopper = registerStopper(() => engine.reset());
     return () => {
       removeHook();
+      removeStopper();
       for (const unbind of bound) unbind();
     };
-  }, [end]);
+  }, [end, engine]);
+
+  useProgressPoll(state.job, readProgressNow, listen);
 
   return <JourneyContext.Provider value={value}>{children}</JourneyContext.Provider>;
 }
@@ -133,6 +179,11 @@ export function useJourney(): JourneyContextValue {
   const value = useContext(JourneyContext);
   if (!value) throw new Error("useJourney() must be used inside JourneyProvider");
   return value;
+}
+
+/** The store when inside the family layout, else null (the shell's parts render in tests alone). */
+export function useJourneyOptional(): JourneyContextValue | null {
+  return useContext(JourneyContext);
 }
 
 /** Adds a handler to a page event for as long as the calling component is mounted. */
