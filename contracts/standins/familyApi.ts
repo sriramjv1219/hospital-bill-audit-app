@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { ErrorCode, Result } from "@/contracts/types/errors";
 import type { FileId, SessionId } from "@/contracts/types/ids";
-import { fail, notImplemented, ok, okVoid } from "@/contracts/server/errors/result";
+import { fail, ok, okVoid } from "@/contracts/server/errors/result";
 import { log } from "@/contracts/server/log/logger";
 import {
   boundary,
@@ -62,10 +62,10 @@ import { TEXT_VERSIONS } from "@/text/catalogue";
 /*
  * The family-ui stand-in's C1 routes (functional-spec.md section 7, family-ui row; BR10.5).
  * Each entry pairs the handler, built with the shared boundary wrapper, with what the
- * OpenAPI generator documents about it, so the two cannot drift (TS-2). Routes outside the
- * skeleton answer `500 INTERNAL` through the registry's mapping of NOT_IMPLEMENTED
- * (BR10.6). No route returns an original file, accepts a PDF of the report, or carries a
- * session or case ID in its URL (ADR-007, US7.9).
+ * OpenAPI generator documents about it, so the two cannot drift (TS-2). Since family-ui W26
+ * (CN-FU2; code generation Step 10) every C1 route is built: the last seven are thin handlers
+ * that only call the owning unit and map its answer. No route returns an original file, accepts
+ * a PDF of the report, or carries a session or case ID in its URL (ADR-007, US7.9).
  */
 
 /** What the OpenAPI document says about one route. */
@@ -119,41 +119,6 @@ const AnnounceResponse = z.strictObject({
 });
 
 const clearCookie = { "Set-Cookie": clearSessionCookieHeader() };
-
-/**
- * A route outside the skeleton: the session is resolved, its path parameters are checked,
- * its body is never read (so a password sent to it is never touched), and it answers
- * NOT_IMPLEMENTED, which the registry maps to `500 INTERNAL` (BR10.6).
- */
-function notBuilt(
-  summary: string,
-  options: { changesState: boolean; params?: z.ZodObject; body?: z.ZodType; errors?: ErrorCode[] },
-): FamilyRoute {
-  const handler = boundary(
-    {
-      changesState: options.changesState,
-      session: "required",
-      input: routeInput({ params: options.params }),
-      activity: false,
-    },
-    async () => notImplemented(),
-  );
-  return {
-    handler,
-    doc: {
-      summary,
-      implemented: false,
-      security: "session",
-      changesState: options.changesState,
-      gates: "none",
-      success: { status: options.changesState ? 204 : 200, description: "not in the skeleton" },
-      errors: options.errors ?? [],
-      params: options.params,
-      body: options.body,
-      bodyType: options.body ? "json" : undefined,
-    },
-  };
-}
 
 // ---------- Feedback (feedback-insights U7; CN-26, CN-37, CN-38) ----------
 
@@ -679,7 +644,10 @@ const intakeRateLimit = (sessionId: SessionId, container: StandInContainer) =>
 async function queueFollowUp(
   container: StandInContainer,
   sessionId: SessionId,
-  start: { readonly from: "read"; readonly onlyFileId: FileId } | { readonly from: "bill-model" },
+  start:
+    | { readonly from: "read"; readonly onlyFileId: FileId }
+    | { readonly from: "bill-model" }
+    | { readonly from: "checks" },
 ): Promise<Result<void>> {
   const shown = await container.caseProcessing.progress(sessionId);
   if (!shown.ok) return shown.error.code === "NOT_FOUND" ? okVoid() : shown;
@@ -1367,12 +1335,221 @@ const report: FamilyRoute = {
         audience: { patientDeceased: session.patientDeceased },
         includeDisputePack: input.query.disputePack === "true",
       });
-      if (content.ok) return ok(replyJson(200, content.value));
-      if (content.error.code !== "NOT_FOUND") return content;
-      const preparing = await container.caseProcessing.isPreparing(sessionId);
-      return preparing.ok && preparing.value
-        ? fail("JOB_RUNNING", "the report is being built")
-        : content;
+      const answered = await orPreparing(container, sessionId, content);
+      return answered.ok ? ok(replyJson(200, answered.value)) : answered;
+    },
+  ),
+};
+
+/**
+ * A read whose unit answers `NOT_FOUND` before the job has built what it reads: answered as
+ * `409 JOB_RUNNING` while the session's job runs, else the `NOT_FOUND` itself (as `/report`).
+ */
+async function orPreparing<T>(
+  container: StandInContainer,
+  sessionId: SessionId,
+  value: Result<T>,
+): Promise<Result<T>> {
+  if (value.ok || value.error.code !== "NOT_FOUND") return value;
+  const preparing = await container.caseProcessing.isPreparing(sessionId);
+  return preparing.ok && preparing.value ? fail("JOB_RUNNING", "still being prepared") : value;
+}
+
+// ---------- The thin routes of family-ui W26 (CN-FU2; NFR7.1, NFR7.2, NFR7.6) ----------
+//
+// Each is built with the boundary: a live session, every gate, a strict input schema, and on the
+// three writes the Origin check, activity and `no-store`. None takes a `rateLimit` hook (NFR7.6):
+// they are bounded by the session, the Origin check, small strict bodies and case-processing
+// merging re-runs into one follow-up (CN-CP2). A change route queues the follow-up run only once
+// processing has started (CN-CP6) and answers 202 with no body, never `JOB_RUNNING`. No handler
+// logs or returns bill content or a unit's reason (CN-2).
+
+/** A gate-all read of the owning unit with no parameters, answered 200 with its schema (W26). */
+function thinRead<T>(
+  summary: string,
+  schema: z.ZodType,
+  read: (container: StandInContainer, sessionId: SessionId) => Promise<Result<T>>,
+): FamilyRoute {
+  return {
+    doc: {
+      summary,
+      implemented: true,
+      security: "session",
+      changesState: false,
+      gates: "all",
+      success: { status: 200, description: "OK", schema },
+      errors: ["JOB_RUNNING", "NOT_FOUND"],
+    },
+    handler: boundary(
+      {
+        changesState: false,
+        session: "required",
+        gates: "all",
+        input: routeInput(),
+        activity: false,
+      },
+      async ({ sessionId, container }) => {
+        const answered = await orPreparing(container, sessionId, await read(container, sessionId));
+        return answered.ok ? ok(replyJson(200, answered.value)) : answered;
+      },
+    ),
+  };
+}
+
+const viewCase = thinRead(
+  "Case details read from the documents, for confirmation (FR3.2).",
+  CaseView,
+  (c, sessionId) => c.billAnalysis.viewCase(sessionId),
+);
+
+const viewLines = thinRead(
+  "Lines as read, unread lines, items to confirm and the fields that hold each (FR5.6 to FR5.8; CN-FU8).",
+  LinesView,
+  (c, sessionId) => c.billAnalysis.viewLines(sessionId),
+);
+
+const firstLook = thinRead(
+  "Number of things worth a look and their topics only (D-US14).",
+  FirstLook,
+  (c, sessionId) => c.findingsReport.firstLook(sessionId),
+);
+
+/**
+ * A letter (findings-report `generateLetter`; W26): the audience's `patientDeceased` comes from
+ * `resolveSession`, as for `/report`. 422 for a first-look revision or a letter not offered.
+ */
+const generateLetter: FamilyRoute = {
+  doc: {
+    summary:
+      "Generate a letter for the current findings; returned, never stored (FR9.4). 422 for a " +
+      "first-look revision or a letter not offered.",
+    implemented: true,
+    security: "session",
+    changesState: false,
+    gates: "all",
+    success: { status: 200, description: "OK", schema: GeneratedLetter },
+    errors: ["JOB_RUNNING", "NOT_FOUND"],
+    params: letterParams,
+  },
+  handler: boundary(
+    {
+      changesState: false,
+      session: "required",
+      gates: "all",
+      input: routeInput({ params: letterParams }),
+      activity: false,
+    },
+    async ({ sessionId, session, input, container }) => {
+      const letter = await container.findingsReport.generateLetter({
+        sessionId,
+        letterType: input.params.letterType,
+        audience: { patientDeceased: session.patientDeceased },
+      });
+      const answered = await orPreparing(container, sessionId, letter);
+      return answered.ok ? ok(replyJson(200, answered.value)) : answered;
+    },
+  ),
+};
+
+const confirmCase: FamilyRoute = {
+  doc: {
+    summary:
+      "Confirm or correct case details; re-runs from the check step (from the bill model when " +
+      "the stay answer changes). 202 with no body.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 202, description: "recorded; the follow-up run is queued" },
+    errors: ["NOT_FOUND"],
+    body: CaseConfirmationBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      input: routeInput({ body: CaseConfirmationBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const applied = await container.billAnalysis.applyCaseConfirmation({
+        sessionId,
+        fields: input.body,
+      });
+      if (!applied.ok) return applied;
+      const from = input.body.billStage !== undefined ? "bill-model" : "checks";
+      return withFollowUp(container, sessionId, { from }, replyEmpty(202));
+    },
+  ),
+};
+
+const correctLine: FamilyRoute = {
+  doc: {
+    summary:
+      "Fix or confirm a line value (money in whole paise as a decimal string, CN-FU6); recorded " +
+      "and re-runs from the check step. 202 with no body.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 202, description: "recorded; the follow-up run is queued" },
+    errors: ["NOT_FOUND"],
+    params: lineParams,
+    body: LineCorrectionBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      input: routeInput({ params: lineParams, body: LineCorrectionBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      // `newValue` goes to bill-analysis unchanged: it parses the paise (W26 step 4).
+      const applied = await container.billAnalysis.applyLineCorrection({
+        sessionId,
+        lineId: input.params.lineId,
+        field: input.body.field,
+        newValue: input.body.newValue,
+      });
+      if (!applied.ok) return applied;
+      return withFollowUp(container, sessionId, { from: "checks" }, replyEmpty(202));
+    },
+  ),
+};
+
+const markFinding: FamilyRoute = {
+  doc: {
+    summary: "Will ask / Not pursuing (FR11.1). 204 with no body; no re-run.",
+    implemented: true,
+    security: "session",
+    changesState: true,
+    gates: "all",
+    success: { status: 204, description: "recorded" },
+    errors: ["NOT_FOUND"],
+    params: findingParams,
+    body: MarkBody,
+    bodyType: "json",
+  },
+  handler: boundary(
+    {
+      changesState: true,
+      session: "required",
+      gates: "all",
+      body: "json",
+      input: routeInput({ params: findingParams, body: MarkBody }),
+    },
+    async ({ sessionId, input, container }) => {
+      const set = await container.findingsReport.setMark({
+        sessionId,
+        findingId: input.params.findingId,
+        mark: input.body.mark,
+      });
+      return set.ok ? ok(replyEmpty(204)) : set;
     },
   ),
 };
@@ -1461,61 +1638,17 @@ export const FAMILY_API = {
   "/processing": { POST: startProcessing },
   "/processing/retry": { POST: retryProcessing },
   "/progress": { GET: progress },
-  "/case": {
-    GET: notBuilt("Case details read from the documents, for confirmation (FR3.2).", {
-      changesState: false,
-    }),
-    PUT: notBuilt("Confirm or correct case details; re-runs from the check step.", {
-      changesState: true,
-      body: CaseConfirmationBody,
-      errors: ["JOB_RUNNING"],
-    }),
-  },
-  "/lines": {
-    GET: notBuilt("Lines as read, unread lines, and items to confirm (FR5.6 to FR5.8).", {
-      changesState: false,
-    }),
-  },
-  "/lines/{lineId}": {
-    PATCH: notBuilt("Fix a line; recorded as a correction and re-runs from the check step.", {
-      changesState: true,
-      params: lineParams,
-      body: LineCorrectionBody,
-      errors: ["NOT_FOUND", "JOB_RUNNING"],
-    }),
-  },
-  "/first-look": {
-    GET: notBuilt("Number of things worth a look and their topics only (D-US14).", {
-      changesState: false,
-      errors: ["JOB_RUNNING"],
-    }),
-  },
+  "/case": { GET: viewCase, PUT: confirmCase },
+  "/lines": { GET: viewLines },
+  "/lines/{lineId}": { PATCH: correctLine },
+  "/first-look": { GET: firstLook },
   "/report": { GET: report },
-  "/findings/{findingId}/mark": {
-    PUT: notBuilt("Will ask / Not pursuing (FR11.1).", {
-      changesState: true,
-      params: findingParams,
-      body: MarkBody,
-    }),
-  },
+  "/findings/{findingId}/mark": { PUT: markFinding },
   "/findings/{findingId}/rating": { PUT: rateFinding, DELETE: clearRating },
-  "/letters/{letterType}": {
-    GET: notBuilt("Generate a letter for the current findings; returned, never stored (FR9.4).", {
-      changesState: false,
-      params: letterParams,
-    }),
-  },
+  "/letters/{letterType}": { GET: generateLetter },
   "/plan": { PUT: recordPlan },
   "/insurance-interest": { POST: insuranceInterest },
 } as const satisfies Record<string, Partial<Record<HttpMethod, FamilyRoute>>>;
 
 /** The HTTP methods C1 uses. */
 export type HttpMethod = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
-
-/** Shapes documented for the not-yet-built read routes, for the OpenAPI document. */
-export const NOT_BUILT_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
-  "GET /case": CaseView,
-  "GET /lines": LinesView,
-  "GET /first-look": FirstLook,
-  "GET /letters/{letterType}": GeneratedLetter,
-};

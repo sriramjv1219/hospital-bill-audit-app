@@ -20,7 +20,8 @@ import {
   type CatalogueIndex,
   type Match,
 } from "@/units/bill-analysis/builder/matching";
-import { formatAmount, parseAmount } from "@/units/bill-analysis/parse/amounts";
+import { PAISE_BOUND } from "@/contracts/server/money/policy";
+import { formatAmount } from "@/units/bill-analysis/parse/amounts";
 import { parseDate } from "@/units/bill-analysis/parse/dates";
 import { parseQuantity } from "@/units/bill-analysis/parse/quantities";
 import { isLow, type ValueKind } from "@/units/bill-analysis/parse/values";
@@ -81,6 +82,59 @@ export function refreshLine(
   const toConfirm = lowDescription || values.some((v) => isLow(v.value, v.kind, settings));
   const confidence = Math.min(line.descriptionConfidence, ...values.map((v) => v.value.confidence));
   return { ...line, confidence, toConfirm, confirmed: touched && !toConfirm };
+}
+
+/** One field holding a line, and whether it has a value the family can simply confirm (CN-FU8). */
+export interface HeldField {
+  readonly field:
+    | "description"
+    | "serviceDate"
+    | "quantity"
+    | "unitRate"
+    | "grossAmount"
+    | "discount"
+    | "tax"
+    | "netAmount"
+    | "mrp";
+  readonly needsValue: boolean;
+}
+
+/**
+ * The fields that hold a line to confirm (CN-FU8; family-ui Functional Design R-15), by the same
+ * rules as `refreshLine`: the description while it is low (or empty) and unconfirmed, each value
+ * while it is low and unconfirmed. `needsValue` is true when there is no value to confirm as read
+ * (an empty description, or a value that did not parse or was ambiguous).
+ */
+export function heldFieldsOf(line: BillLine, settings: AnalysisSettings): HeldField[] {
+  const out: HeldField[] = [];
+  const text = (line.familyDescription ?? line.originalDescription).trim();
+  const description: ValueRead<string> = {
+    value: line.familyDescription ?? line.originalDescription,
+    printed: line.originalDescription,
+    confidence: line.descriptionConfidence,
+    confirmed: line.descriptionConfirmed,
+  };
+  const lowDescription =
+    text.length === 0 ? !description.confirmed : isLow(description, "text", settings);
+  if (lowDescription) out.push({ field: "description", needsValue: text.length === 0 });
+  const order: readonly HeldField["field"][] = [
+    "serviceDate",
+    "quantity",
+    "unitRate",
+    "grossAmount",
+    "discount",
+    "tax",
+    "netAmount",
+    "mrp",
+  ];
+  const values = new Map(valuesOf(line).map((v) => [v.field, v]));
+  for (const field of order) {
+    const v = values.get(field);
+    if (v && isLow(v.value, v.kind, settings)) {
+      out.push({ field, needsValue: v.value.value === undefined });
+    }
+  }
+  return out;
 }
 
 /** What re-matching and detailing a line needs from the rest of the model. */
@@ -169,15 +223,32 @@ export type ParsedCorrection =
   | { readonly field: "serviceDate"; readonly date: string }
   | { readonly field: "quantity"; readonly quantity: number }
   | {
-      readonly field: "unitRate" | "grossAmount" | "discount" | "tax" | "netAmount";
+      readonly field: "unitRate" | "grossAmount" | "discount" | "tax" | "netAmount" | "mrp";
       readonly paise: number;
     };
 
+/** A whole number of paise as decimal text: digits only, with one leading minus allowed. */
+const PAISE_TEXT = /^-?\d+$/;
+
 /**
- * Parses a family's new value as the field's type (BR5.5): amounts as BR2.1 (net amount may be
- * negative; a discount is stored positive), a date day first, a quantity with at most three
- * decimals, a category from the 21, a description as non-empty text. Anything else is
- * `VALIDATION_FAILED`, and nothing changes.
+ * Parses a money correction as C1 sends it (CN-FU6, OQ-FU11; family-ui code generation Step 6): an
+ * integer decimal string of paise ("184000" is Rs 1,840), never a printed amount. A minus is
+ * allowed only for the net amount (a reversal or credit line, BR2.4); a discount is sent and stored
+ * positive. The magnitude is at most PAISE_BOUND (BR2.3). Undefined when the text is anything else.
+ */
+export function parsePaiseText(text: string, signed: boolean): number | undefined {
+  if (!PAISE_TEXT.test(text)) return undefined;
+  if (text.startsWith("-") && !signed) return undefined;
+  const value = Number(text);
+  if (!Number.isSafeInteger(value) || Math.abs(value) > PAISE_BOUND) return undefined;
+  return value === 0 ? 0 : value;
+}
+
+/**
+ * Parses a family's new value as the field's type (BR5.5): amounts as whole paise in decimal text
+ * (CN-FU6; the net amount may be negative, a discount is stored positive), a date day first, a
+ * quantity with at most three decimals, a category from the 21, a description as non-empty text.
+ * Anything else is `VALIDATION_FAILED`, and nothing changes.
  */
 export function parseCorrection(
   field: CorrectableField,
@@ -204,16 +275,17 @@ export function parseCorrection(
         : bad();
     }
     default: {
-      const parsed = parseAmount(newValue, {
-        signed: field === "netAmount",
-        subtracted: field === "discount",
-      });
-      return parsed.kind === "value" ? ok({ field, paise: parsed.paise }) : bad();
+      const paise = parsePaiseText(newValue, field === "netAmount");
+      return paise !== undefined ? ok({ field, paise }) : bad();
     }
   }
 }
 
-/** A line value's current value as text, for `oldValue` and for comparing (BR5.6). */
+/**
+ * A line value's current value as text, for `oldValue` and for comparing (BR5.6). Money is given as
+ * whole paise in decimal text, the unit C1 corrections are sent in (CN-FU6), so a stored
+ * correction's `oldValue` and `newValue` share one unit; an amount never read gives its printed text.
+ */
 export function currentText(line: BillLine, field: CorrectableField): string {
   switch (field) {
     case "description":
@@ -228,7 +300,7 @@ export function currentText(line: BillLine, field: CorrectableField): string {
         : (line.quantity?.printed ?? "");
     default: {
       const value = line[field];
-      return value?.value !== undefined ? formatAmount(value.value) : (value?.printed ?? "");
+      return value?.value !== undefined ? String(value.value) : (value?.printed ?? "");
     }
   }
 }
@@ -315,7 +387,12 @@ export function applyToLine(
     default:
       next = {
         ...next,
-        [parsed.field]: confirmedValue(next[parsed.field], parsed.paise, newValue),
+        // A value with no printed text shows the amount as written, not the paise text sent.
+        [parsed.field]: confirmedValue(
+          next[parsed.field],
+          parsed.paise,
+          formatAmount(parsed.paise),
+        ),
       };
   }
   return next;

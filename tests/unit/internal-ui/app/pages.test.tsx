@@ -22,7 +22,10 @@ jest.mock("get-nonce", () => ({ setNonce: (n: string) => setNonce(n) }));
 const notFound = jest.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
 });
-jest.mock("next/navigation", () => ({ notFound: () => notFound() }));
+jest.mock("next/navigation", () => ({
+  notFound: () => notFound(),
+  usePathname: () => "/upload",
+}));
 // The Group 2 pages read through the tab's client; here every read waits, so only the page frame
 // is drawn. Each page's own reads are tested in its unit test.
 jest.mock("@/units/internal-ui/api/ApiClient", () => {
@@ -496,9 +499,12 @@ describe("Group 4 quality, admin and support pages", () => {
 });
 
 describe("family layout", () => {
+  // The family layout is an async Server Component since family-ui Step 18: it awaits
+  // connection() and reads the nonce, so it is awaited here like the internal pages.
   it("keeps the family header and main column", async () => {
     const { default: FamilyLayout } = await import("@/app/(family)/layout");
-    render(<FamilyLayout>{<p>Upload</p>}</FamilyLayout>);
+    render(await FamilyLayout({ children: <p>Upload</p> }));
+    expect(connection).toHaveBeenCalled();
     expect(screen.getByText(t("app.title"))).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("Upload");
   });

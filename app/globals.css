@@ -17,6 +17,16 @@
   --ring: #1e3a8a;
   --destructive: #b91c1c;
   --destructive-tint: #fef2f2;
+  /* The finding-class colours (family-ui frontend-components section 7): never a button colour. */
+  --likely: #92400e;
+  --likely-tint: #fffbeb;
+  --likely-border: #b45309;
+  --worth: #1e40af;
+  --worth-tint: #eff6ff;
+  --worth-border: #2563eb;
+  --explained: #374151;
+  --explained-tint: #f3f4f6;
+  --explained-border: #6b7280;
 }
 
 @theme inline {
@@ -30,6 +40,15 @@
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --color-destructive-tint: var(--destructive-tint);
+  --color-likely: var(--likely);
+  --color-likely-tint: var(--likely-tint);
+  --color-likely-border: var(--likely-border);
+  --color-worth: var(--worth);
+  --color-worth-tint: var(--worth-tint);
+  --color-worth-border: var(--worth-border);
+  --color-explained: var(--explained);
+  --color-explained-tint: var(--explained-tint);
+  --color-explained-border: var(--explained-border);
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue",
     Arial, sans-serif;
@@ -93,5 +112,17 @@ body {
     color: var(--destructive);
     border-radius: 8px;
     padding: 0.75rem 1rem;
+  }
+}
+
+/* Reduced motion (BR10.5): no animation beyond a state change, and no spinning loader. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

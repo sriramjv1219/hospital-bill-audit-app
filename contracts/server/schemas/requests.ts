@@ -141,7 +141,10 @@ export const CaseConfirmationBody = z.strictObject({
   billStage: BillStage.optional(),
 });
 
-/** `PATCH /api/lines/{lineId}` (C1 LineCorrection). */
+/**
+ * `PATCH /api/lines/{lineId}` (C1 LineCorrection). Money values are whole paise in a decimal
+ * string ("184000" is Rs 1,840; CN-FU6); `mrp` can be confirmed or corrected too (CN-FU8).
+ */
 export const LineCorrectionBody = z.strictObject({
   field: z.enum([
     "description",
@@ -152,6 +155,7 @@ export const LineCorrectionBody = z.strictObject({
     "discount",
     "tax",
     "netAmount",
+    "mrp",
     "category",
   ]),
   newValue: z.string().min(1).max(500),

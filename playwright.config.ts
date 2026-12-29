@@ -38,9 +38,28 @@ const SKELETON_STAFF_ACCOUNTS = JSON.stringify(E2E_STAFF_ACCOUNTS);
  * The internal-ui specs that run on one project only (cicd-pipeline section 2), so none runs twice:
  * the policy, budget, axe, privacy and record checks on desktop, the layout check on phone.
  */
-const DESKTOP_ONLY =
-  /internal-ui[\\/](policy|pageBudget|a11y|privacy|records|rules|quality|testset|admin|support|shell)\.spec\.ts$/;
-const PHONE_ONLY = /internal-ui[\\/]layout\.spec\.ts$/;
+const DESKTOP_ONLY = [
+  /internal-ui[\\/](policy|pageBudget|a11y|privacy|records|rules|quality|testset|admin|support|shell)\.spec\.ts$/,
+  // family-ui (code generation Step 2): the policy, budget, offline, tab, axe, privacy and save
+  // checks run on desktop only.
+  /family-ui[\\/](policy|scriptBudget|offline|tabs|a11y|privacy|save)\.spec\.ts$/,
+];
+const PHONE_ONLY = [
+  /internal-ui[\\/]layout\.spec\.ts$/,
+  // family-ui: the layout and shell checks and each screen's spec run on phone only.
+  /family-ui[\\/](layout|shell|start|consent|upload|progress|confirm|report|lines|desk|letters|finish|session)\.spec\.ts$/,
+];
+
+/**
+ * The job split of family-ui cicd-pipeline section 2 (review-01 R-04; code generation Step 18): the
+ * `checks` job's time (20.6 min on main at 96a49b5) plus the family specs' 17-minute estimate passes
+ * the 22-minute watch line, so the family specs run in their own `family-ui-e2e` job. The `checks`
+ * job sets `SKIP_FAMILY_UI_E2E=1`, which leaves tests/e2e/family-ui/ out of both projects; the
+ * `family-ui-e2e` job runs `playwright test tests/e2e/family-ui` without it. Locally nothing is set
+ * and every spec runs.
+ */
+const FAMILY_UI_SPECS = /family-ui[\\/][^\\/]+\.spec\.ts$/;
+const SKIPPED = process.env.SKIP_FAMILY_UI_E2E === "1" ? [FAMILY_UI_SPECS] : [];
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -57,8 +76,12 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: DESKTOP_ONLY },
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: PHONE_ONLY },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: [...DESKTOP_ONLY, ...SKIPPED] },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: [...PHONE_ONLY, ...SKIPPED],
+    },
   ],
   webServer: [
     {

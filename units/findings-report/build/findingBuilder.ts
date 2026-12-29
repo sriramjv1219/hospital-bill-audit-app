@@ -68,7 +68,15 @@ export interface CheckStatus {
   readonly status: "performed" | "withheld" | "shadow" | "not-run";
   readonly reasonNotRun?: CheckOutcome["reasonNotRun"];
   readonly missingInput?: string;
+  /**
+   * A performed check that also has candidates waiting for the family's confirmation (CN-FU7): a
+   * `finding` outcome carrying the note `awaiting-confirmation`.
+   */
+  readonly awaitingConfirmation?: true;
 }
+
+/** The note bill-analysis gives a finding outcome whose check also has candidates waiting. */
+export const AWAITING_CONFIRMATION_NOTE = "awaiting-confirmation";
 
 /** What the FindingBuilder returns. */
 export interface BuiltFindings {
@@ -132,7 +140,13 @@ export async function buildFindingsFrom(input: FindingBuildInput): Promise<Resul
       });
       continue;
     }
-    checks.push({ checkId: outcome.checkId, status: "performed" });
+    checks.push({
+      checkId: outcome.checkId,
+      status: "performed",
+      ...(outcome.outcome === "finding" && outcome.note === AWAITING_CONFIRMATION_NOTE
+        ? { awaitingConfirmation: true as const }
+        : {}),
+    });
     if (outcome.outcome !== "finding") continue;
     for (const result of outcome.results ?? []) {
       candidates.push(candidateOf(outcome.checkId, result, index));

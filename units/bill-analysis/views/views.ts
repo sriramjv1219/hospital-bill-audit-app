@@ -16,6 +16,8 @@ import type {
   CaseField,
   ValueRead,
 } from "@/units/bill-analysis/model/billModel";
+import type { AnalysisSettings } from "@/units/bill-analysis/model/settings";
+import { heldFieldsOf } from "@/units/bill-analysis/builder/lineState";
 import { formatAmount } from "@/units/bill-analysis/parse/amounts";
 import type { BillModelRepository } from "@/units/bill-analysis/store/billModelRepository";
 
@@ -72,8 +74,25 @@ const money = (paise: number) => formatAmount(paise);
 const decimal = (n: number) => String(n);
 const text = (s: string) => s;
 
-/** One line as shown (BR16.3): original and standard description, amounts with confidence. */
-export function lineViewOf(line: BillLine): LineView {
+/**
+ * One line as shown (BR16.3): original and standard description, amounts with confidence, and,
+ * since CN-FU8, the printed MRP and which fields hold the line while it is to confirm.
+ */
+export function lineViewOf(line: BillLine, settings: AnalysisSettings): LineView {
+  const view = consentedLineOf(line);
+  const held = line.toConfirm ? heldFieldsOf(line, settings) : [];
+  return {
+    ...view,
+    ...(line.mrp ? { mrp: shown(line.mrp, money) } : {}),
+    ...(held.length > 0 ? { heldBy: held } : {}),
+  };
+}
+
+/**
+ * One line as the consented extract holds it (CN-FU8; NFR8.7; family-ui Functional Design R-15):
+ * `lineViewOf` without `heldBy` and `mrp`, so the extract's shape does not change.
+ */
+export function consentedLineOf(line: BillLine): LineView {
   return {
     lineId: line.lineId,
     sourcePage: line.sourcePage,
@@ -118,7 +137,7 @@ export function linesViewOf(model: BillModel): LinesView {
     model.billDocuments.filter((d) => d.checked).map((d) => d.billDocumentId),
   );
   return {
-    lines: lines.map(lineViewOf),
+    lines: lines.map((l) => lineViewOf(l, model.settings)),
     unreadLines: model.unreadLines
       .filter((u) => u.billDocumentId !== undefined && checked.has(u.billDocumentId))
       .map((u) => ({ sourcePage: u.sourcePage, reason: u.reason })),
@@ -151,7 +170,7 @@ export function consentedExtractOf(model: BillModel): ConsentedExtract {
       ...(model.case.patientAgeBand ? { patientAgeBand: model.case.patientAgeBand } : {}),
       ...(model.case.patientGender ? { patientGender: model.case.patientGender } : {}),
     },
-    lines: checkedLines(model).map(lineViewOf),
+    lines: checkedLines(model).map(consentedLineOf),
     clinicalSummary: model.clinicalTerms ?? unmatchedSummary(model),
   };
 }

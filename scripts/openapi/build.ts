@@ -10,12 +10,7 @@ import {
   type FlowPoint,
 } from "@/contracts/server/errors/registry";
 import { CHUNK_SIZE } from "@/contracts/server/schemas/operations";
-import {
-  FAMILY_API,
-  NOT_BUILT_RESPONSE_SCHEMAS,
-  type FamilyRoute,
-  type RouteDoc,
-} from "@/contracts/standins/familyApi";
+import { FAMILY_API, type FamilyRoute, type RouteDoc } from "@/contracts/standins/familyApi";
 import { INTERNAL_PATHS, type InternalRoute } from "./internalPaths";
 
 type Json = Record<string, unknown>;
@@ -159,9 +154,9 @@ function requestBody(doc: RouteDoc): Json | undefined {
   };
 }
 
-function successResponse(doc: RouteDoc, key: string): Json {
+function successResponse(doc: RouteDoc): Json {
   const response: Json = { description: doc.success.description };
-  const schema = doc.success.schema ?? NOT_BUILT_RESPONSE_SCHEMAS[key];
+  const schema = doc.success.schema;
   if (schema) response.content = { "application/json": { schema: jsonSchema(schema, "output") } };
   if (doc.success.headers) {
     response.headers = Object.fromEntries(
@@ -204,7 +199,7 @@ function familyOperation(apiPath: string, method: string, route: FamilyRoute): J
   const body = requestBody(doc);
   if (body) operation.requestBody = body;
   operation.responses = {
-    [String(doc.success.status)]: successResponse(doc, `${method} ${apiPath}`),
+    [String(doc.success.status)]: successResponse(doc),
     ...errorResponses(familyErrorCodes(doc), point),
   };
   return operation;

@@ -138,6 +138,12 @@ export interface ResultDraft {
    * finding's unallocated difference (CAL-02, CAL-03; R-11).
    */
   readonly shares?: readonly (readonly [BillLine, bigint])[] | "none";
+  /**
+   * The lines whose values the check used without citing them (CN-FU7; family-ui security design
+   * section 13), such as the reversals that cancelled a repeat. They are not shown with the result,
+   * but a result reading a value still to confirm waits like one citing it.
+   */
+  readonly reads?: readonly BillLine[];
 }
 
 /**
@@ -191,8 +197,17 @@ export class OutcomeBuilder {
     this.awaiting += 1;
   }
 
-  /** Adds a result (BR6.9): its key from the check and what it is about, so a re-run keeps it. */
+  /**
+   * Adds a result (BR6.9): its key from the check and what it is about, so a re-run keeps it. A
+   * result that is not guidance and that cites, shares or reads a line still to confirm waits
+   * instead (BR6.5 as changed by CN-FU7): no finding amount, line share, headline total or letter
+   * then uses an unconfirmed value. Guidance has no amount and no shares, so it is added as before.
+   */
   add(draft: ResultDraft): void {
+    if ((draft.kind ?? "finding") !== "guidance" && usesHeldLine(draft)) {
+      this.wait();
+      return;
+    }
     const lines = draft.lines ?? [];
     const docs = [
       ...new Set([...(draft.documents ?? []), ...lines.map((l) => this.context.fileOf(l))]),
@@ -226,6 +241,16 @@ export class OutcomeBuilder {
       ...(lineShares ? { lineShares: lineShares as CheckResult["lineShares"] } : {}),
     });
   }
+}
+
+/** True when a line a result cites, shares or reads is still to confirm (CN-FU7). */
+function usesHeldLine(draft: ResultDraft): boolean {
+  const shared = draft.shares === undefined || draft.shares === "none" ? [] : draft.shares;
+  return (
+    (draft.lines ?? []).some((l) => l.toConfirm) ||
+    shared.some(([l]) => l.toConfirm) ||
+    (draft.reads ?? []).some((l) => l.toConfirm)
+  );
 }
 
 /** Each line once, in model order (BR6.10: no line counted twice within one result). */

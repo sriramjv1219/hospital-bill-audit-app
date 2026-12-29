@@ -3107,10 +3107,10 @@
       "get": {
         "summary": "Case details read from the documents, for confirmation (FR3.2).",
         "operationId": "getCase",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "responses": {
           "200": {
-            "description": "not in the skeleton",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -3368,6 +3368,36 @@
               }
             }
           },
+          "403": {
+            "description": "GATE_NOT_PASSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "JOB_RUNNING",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "VALIDATION_FAILED",
             "content": {
@@ -3401,9 +3431,9 @@
         }
       },
       "put": {
-        "summary": "Confirm or correct case details; re-runs from the check step.",
+        "summary": "Confirm or correct case details; re-runs from the check step (from the bill model when the stay answer changes). 202 with no body.",
         "operationId": "putCase",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -3466,8 +3496,8 @@
           }
         },
         "responses": {
-          "204": {
-            "description": "not in the skeleton"
+          "202": {
+            "description": "recorded; the follow-up run is queued"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -3480,7 +3510,7 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
             "content": {
               "application/json": {
                 "schema": {
@@ -3489,8 +3519,8 @@
               }
             }
           },
-          "409": {
-            "description": "JOB_RUNNING",
+          "404": {
+            "description": "NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -3534,12 +3564,12 @@
     },
     "/lines": {
       "get": {
-        "summary": "Lines as read, unread lines, and items to confirm (FR5.6 to FR5.8).",
+        "summary": "Lines as read, unread lines, items to confirm and the fields that hold each (FR5.6 to FR5.8; CN-FU8).",
         "operationId": "getLines",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "responses": {
           "200": {
-            "description": "not in the skeleton",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -3753,6 +3783,29 @@
                             ],
                             "additionalProperties": false
                           },
+                          "mrp": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              "confidence": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "confirmed": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "confidence",
+                              "confirmed"
+                            ],
+                            "additionalProperties": false
+                          },
                           "confirmed": {
                             "type": "boolean"
                           },
@@ -3761,6 +3814,37 @@
                           },
                           "correctedByUser": {
                             "type": "boolean"
+                          },
+                          "heldBy": {
+                            "maxItems": 9,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "enum": [
+                                    "description",
+                                    "serviceDate",
+                                    "quantity",
+                                    "unitRate",
+                                    "grossAmount",
+                                    "discount",
+                                    "tax",
+                                    "netAmount",
+                                    "mrp"
+                                  ]
+                                },
+                                "needsValue": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "needsValue"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -3826,108 +3910,8 @@
               }
             }
           },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "INTERNAL",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "STORE_UNAVAILABLE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/lines/{lineId}": {
-      "patch": {
-        "summary": "Fix a line; recorded as a correction and re-runs from the check step.",
-        "operationId": "patchLinesLineId",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
-        "parameters": [
-          {
-            "name": "lineId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "maxLength": 26,
-              "pattern": "^lin_[A-Za-z0-9_-]{22}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "field": {
-                    "type": "string",
-                    "enum": [
-                      "description",
-                      "serviceDate",
-                      "quantity",
-                      "unitRate",
-                      "grossAmount",
-                      "discount",
-                      "tax",
-                      "netAmount",
-                      "category"
-                    ]
-                  },
-                  "newValue": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500
-                  }
-                },
-                "required": [
-                  "field",
-                  "newValue"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "not in the skeleton"
-          },
-          "401": {
-            "description": "SESSION_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED",
             "content": {
               "application/json": {
                 "schema": {
@@ -3989,14 +3973,135 @@
         }
       }
     },
+    "/lines/{lineId}": {
+      "patch": {
+        "summary": "Fix or confirm a line value (money in whole paise as a decimal string, CN-FU6); recorded and re-runs from the check step. 202 with no body.",
+        "operationId": "patchLinesLineId",
+        "x-skeleton": "implemented",
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 26,
+              "pattern": "^lin_[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "description",
+                      "serviceDate",
+                      "quantity",
+                      "unitRate",
+                      "grossAmount",
+                      "discount",
+                      "tax",
+                      "netAmount",
+                      "mrp",
+                      "category"
+                    ]
+                  },
+                  "newValue": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "field",
+                  "newValue"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "recorded; the follow-up run is queued"
+          },
+          "401": {
+            "description": "SESSION_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/first-look": {
       "get": {
         "summary": "Number of things worth a look and their topics only (D-US14).",
         "operationId": "getFirstLook",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "responses": {
           "200": {
-            "description": "not in the skeleton",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -4071,6 +4176,26 @@
           },
           "401": {
             "description": "SESSION_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GATE_NOT_PASSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -6167,9 +6292,9 @@
     },
     "/findings/{findingId}/mark": {
       "put": {
-        "summary": "Will ask / Not pursuing (FR11.1).",
+        "summary": "Will ask / Not pursuing (FR11.1). 204 with no body; no re-run.",
         "operationId": "putFindingsFindingIdMark",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "parameters": [
           {
             "name": "findingId",
@@ -6207,7 +6332,7 @@
         },
         "responses": {
           "204": {
-            "description": "not in the skeleton"
+            "description": "recorded"
           },
           "401": {
             "description": "SESSION_INVALID",
@@ -6220,7 +6345,17 @@
             }
           },
           "403": {
-            "description": "ORIGIN_REJECTED",
+            "description": "GATE_NOT_PASSED or ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -6488,9 +6623,9 @@
     },
     "/letters/{letterType}": {
       "get": {
-        "summary": "Generate a letter for the current findings; returned, never stored (FR9.4).",
+        "summary": "Generate a letter for the current findings; returned, never stored (FR9.4). 422 for a first-look revision or a letter not offered.",
         "operationId": "getLettersLetterType",
-        "x-skeleton": "not-implemented (answers 500 INTERNAL)",
+        "x-skeleton": "implemented",
         "parameters": [
           {
             "name": "letterType",
@@ -6510,7 +6645,7 @@
         ],
         "responses": {
           "200": {
-            "description": "not in the skeleton",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -6568,6 +6703,36 @@
           },
           "401": {
             "description": "SESSION_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GATE_NOT_PASSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "JOB_RUNNING",
             "content": {
               "application/json": {
                 "schema": {

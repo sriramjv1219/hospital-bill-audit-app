@@ -1,5 +1,7 @@
 // Step 25: the duplicate checks DUP-01, DUP-06, DUP-07 and shadow DUP-03, DUP-04, DUP-05
 // (BR8.1 to BR8.6; Q6 A). Synthetic bills only.
+import type { BillModel } from "@/units/bill-analysis/model/billModel";
+import { refreshLine } from "@/units/bill-analysis/builder/lineState";
 import {
   finalBill,
   modelOf,
@@ -319,5 +321,64 @@ describe("DUP-05 package and itemised, shadow (BR8.6)", () => {
     expect(summary(outcomeOf(modelOf({ docs: [finalBill([pkg, lab])] }), "DUP-05"))).toBe(
       "could-not-run:missing-data:admission-date",
     );
+  });
+});
+
+// family-ui code generation Step 7 (CN-FU7; NFR Requirements R-10): DUP-01 waits on a reversal of
+// the same item still to confirm, before the cancel and the exit for fewer than two lines. The
+// factory never works out `toConfirm`, so `held` does it as the bill-model build does (BR2.7).
+describe("DUP-01 and reversals still to confirm (CN-FU7, R-10)", () => {
+  const held = (m: BillModel): BillModel => ({
+    ...m,
+    lines: m.lines.map((l) => refreshLine(l, m.settings, false)),
+  });
+  const reversal = (net: LineSpec["net"] = -250_000, extra: Partial<LineSpec> = {}) =>
+    room({ net, kind: "reversal", rate: undefined, qty: undefined, ...extra });
+
+  it("waits on two repeats and one unconfirmed reversal, then cancels once it is confirmed", () => {
+    const lines = [room(), room(), reversal({ low: -250_000 })];
+    expect(summary(outcomeOf(held(modelOf({ docs: [finalBill(lines)] })), "DUP-01"))).toBe(
+      "could-not-run:awaiting-confirmation",
+    );
+    const sure = [room(), room(), reversal()];
+    expect(summary(outcomeOf(held(modelOf({ docs: [finalBill(sure)] })), "DUP-01"))).toBe(
+      "no-finding",
+    );
+  });
+
+  it("waits on three repeats and one unconfirmed reversal", () => {
+    const lines = [room(), room(), room(), reversal({ low: -250_000 })];
+    expect(summary(outcomeOf(held(modelOf({ docs: [finalBill(lines)] })), "DUP-01"))).toBe(
+      "could-not-run:awaiting-confirmation",
+    );
+  });
+
+  it("waits on a reversal of the same item whose read amount does not cancel", () => {
+    const lines = [room(), room(), reversal({ low: -25_000 })];
+    expect(summary(outcomeOf(held(modelOf({ docs: [finalBill(lines)] })), "DUP-01"))).toBe(
+      "could-not-run:awaiting-confirmation",
+    );
+  });
+
+  it("does not wait for one unrepeated line beside an unconfirmed reversal", () => {
+    const lines = [room(), reversal({ low: -250_000 })];
+    expect(summary(outcomeOf(held(modelOf({ docs: [finalBill(lines)] })), "DUP-01"))).toBe(
+      "no-finding",
+    );
+  });
+
+  it("cancels in the first of two groups only with one confirmed reversal", () => {
+    const later = (extra: Partial<LineSpec> = {}) => room({ date: "2026-11-03", ...extra });
+    const lines = [room(), room(), later(), later(), reversal()];
+    const o = outcomeOf(held(modelOf({ docs: [finalBill(lines)] })), "DUP-01");
+    expect(summary(o)).toBe("finding:1");
+    expect(o.results[0].facts.serviceDate).toBe("2026-11-03");
+  });
+
+  it("does not wait on an unconfirmed reversal of another item", () => {
+    const lines = [room(), room(), injection({ net: { low: -6_000 }, kind: "reversal" })];
+    const o = outcomeOf(held(modelOf({ docs: [finalBill(lines)] })), "DUP-01");
+    expect(summary(o)).toBe("finding:1");
+    expect(o.note).toBeUndefined();
   });
 });

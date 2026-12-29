@@ -16,7 +16,7 @@ import { InternalLink } from "@/units/internal-ui/shell/InternalLink";
 import { InternalShell } from "@/units/internal-ui/shell/InternalShell";
 import { NAV_AREAS, visibleAreas } from "@/units/internal-ui/shell/navItems";
 import { NoAccessPage } from "@/units/internal-ui/shell/NoAccessPage";
-import { NonceProvider } from "@/units/internal-ui/shell/NonceProvider";
+import { NonceProvider } from "@/components/security/NonceProvider";
 import { NotFoundView } from "@/units/internal-ui/shell/NotFoundView";
 import { SignInView, signInProblemOf, signInStart } from "@/units/internal-ui/shell/SignInView";
 import { endSessionAddress, SignOutButton } from "@/units/internal-ui/shell/SignOutButton";

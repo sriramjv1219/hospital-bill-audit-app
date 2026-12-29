@@ -1,5 +1,6 @@
 /**
- * The text catalogue: every piece of user-facing English text in the skeleton (NFR13.1).
+ * The text catalogue: every piece of user-facing English text (NFR13.1), with one section per
+ * family screen (family-ui CN-FU4) beside the skeleton keys that stay until the skeleton goes.
  * Errors reach people only through message keys of the form `error.<code in lower kebab
  * case>` (BR1.6); the contracts unit itself holds no user-facing text.
  *
@@ -87,7 +88,8 @@ const ERROR_TEXT = {
 export const TEXT_VERSIONS = {
   notice: "notice-2026-12-27",
   consentWording: "consent-2026-12-27",
-  declarations: "declarations-2026-12-27",
+  // A new ID for the CN-FU3 wording (family-ui): session-privacy records no declarations version.
+  declarations: "declarations-2026-12-29",
   beta: "beta-2026-12-27",
 } as const;
 
@@ -114,19 +116,21 @@ const SCREEN_TEXT = {
   "start.notice-shown": "I have read the notice above",
   "start.processing-consent": "I agree that my documents are read to prepare this check",
   "start.declarations-heading": "About the patient",
-  "start.relationship": "Who is the patient to you?",
-  "start.relationship.self": "I am the patient",
-  "start.relationship.spouse": "My spouse",
-  "start.relationship.parent": "My parent",
-  "start.relationship.child": "My child",
-  "start.relationship.other-family": "Another family member",
+  "start.relationship": "Whose bill is this?",
+  "start.relationship.self": "Mine",
+  "start.relationship.spouse": "My spouse's",
+  "start.relationship.parent": "My parent's",
+  "start.relationship.child": "My child's",
+  "start.relationship.other-family": "Another family member's",
   "start.relationship.authorised-representative": "I am an authorised representative",
-  "start.relationship.professional": "I am helping as a professional",
+  "start.relationship.professional": "I am a professional helping the family",
   "start.authorised-to-share": "I am allowed to share these documents",
   "start.patient-is-minor": "The patient is under 18",
   "start.guardian-declared": "I am the patient's parent or legal guardian",
+  // The relationship labels answer "Whose bill is this?" (family-ui CN-FU3, mockup M2).
   // The three adult declarations (session-privacy BR3.5, CN-SP3): exactly one is ticked. The
-  // passed-away wording names the relationship and avoids the words BR3.6 bans.
+  // passed-away wording names the relationship, or reads "The patient" for the representative and
+  // the professional (CN-FU3, Q5 A), and avoids the words BR3.6 bans.
   "start.adult-heading": "Tick the one statement that applies",
   "start.adult.patient-agrees": "The patient agrees to me sharing these documents",
   "start.adult.patient-cannot-decide":
@@ -138,7 +142,7 @@ const SCREEN_TEXT = {
   "start.adult.passed-away.other-family":
     "My family member has passed away and I have authority to act",
   "start.adult.passed-away.authorised-representative":
-    "The person I represent has passed away and I have authority to act",
+    "The patient has passed away and I have authority to act",
   "start.adult.passed-away.professional": "The patient has passed away and I have authority to act",
   "start.continue": "Continue",
   "start.need-notice": "Please confirm you have read the notice.",
@@ -932,8 +936,503 @@ const INTERNAL_TEXT = {
   "internal.support.empty": "The support material is empty.",
 } as const;
 
+/**
+ * The family screens' text (family-ui CN-FU4; BR9.1, BR9.2, BR9.4, BR9.7, BR9.8; NFR17.1): one
+ * section per screen, taken from the refined mockups and the functional design (W1 to W25). A
+ * `{name}` slot is filled with `tf()`. Every entry passes the wording guard (no blaming words and
+ * nothing that encourages withholding a payment, C10) and the bereavement rule (BR9.2). The founder
+ * approves the new wording before launch (OQ-FU1, OQ-FU6, the offline texts of R-12 c).
+ */
+const FAMILY_TEXT = {
+  // ---------- Shared: header, footer, steps, generic messages ----------
+  "family.shell.skip-link": "Skip to content",
+  "family.shell.discard": "Discard everything",
+  "family.shell.footer-disclaimer": "Information only. Not legal, medical or financial advice.",
+  "family.shell.footer-not": "What this check is not",
+  "family.shell.footer-privacy": "Privacy",
+  "family.shell.dialog-close": "Close",
+  "family.steps.label": "Progress",
+  "family.steps.upload": "Upload",
+  "family.steps.review": "Review",
+  "family.steps.report": "Report",
+  "family.steps.position": "Step {current} of {total}: {name}",
+  "family.steps.current": "current step",
+  "family.steps.done": "done",
+  "family.common.try-again": "Try again",
+  "family.common.cancel": "Cancel",
+  "family.common.continue": "Continue",
+  "family.common.back": "Back",
+  "family.common.close": "Close",
+  "family.common.show-more": "More detail",
+  "family.common.show-less": "Less detail",
+  "family.common.something-wrong": "Something went wrong. Your documents are still here.",
+  "family.common.load-failed": "Something went wrong loading this page. Please try again.",
+  "family.common.required-choice": "Please choose an answer.",
+  "family.common.required-tick": "Please tick this box to continue.",
+  "family.common.please-fill-in": "Please fill in",
+  "family.common.not-sure": "We weren't sure",
+  "family.common.ist": "IST",
+  "family.common.loading": "Loading…",
+
+  // ---------- M1 Start (W1) ----------
+  "family.start.heading": "Is your hospital bill right?",
+  "family.start.lead":
+    "We read your bill line by line and show what may be worth asking the hospital about, with the evidence.",
+  "family.start.tick.free": "Free. No sign-up.",
+  "family.start.tick.deleted": "Your files are deleted after we read them.",
+  "family.start.tick.time":
+    "A few minutes of your time, plus a short wait while we read the bill (usually under 15 minutes).",
+  "family.start.strip.upload": "Upload your bill",
+  "family.start.strip.confirm": "Confirm a few details",
+  "family.start.strip.report": "Get your report",
+  "family.start.not-heading": "What this check is not",
+  "family.start.not.advice": "Not legal, medical or financial advice. It is information only.",
+  "family.start.not.outcome": "It does not promise any outcome.",
+  "family.start.not.insurance": "It does not check what insurance will pay.",
+  "family.start.not.you-decide": "You decide what to say to the hospital.",
+  "family.start.privacy-heading": "Your privacy, in short",
+  "family.start.privacy.what": "What we collect: the documents you upload, for this check only.",
+  "family.start.privacy.why": "Why: to read the bill and find things worth asking about.",
+  "family.start.privacy.how-long":
+    "How long: files are deleted once read; everything else when you leave, unless you choose to share at the end.",
+  "family.start.privacy.who":
+    "Who sees it: only the services we use to read your bill and run this site, under contract. They may not keep your files or use them to train their systems. We never send anything to the hospital or an insurer.",
+  "family.start.privacy.rights": "Your rights: you can stop and delete everything at any time.",
+  "family.start.start": "Start my check",
+  "family.start.continue": "Continue your check",
+  "family.start.leave": "Leave",
+  "family.start.left": "You can close this page. Nothing was uploaded.",
+  "family.start.ended":
+    "Your session ended and your documents were deleted. If you saved the report, it is still on your device.",
+  "family.start.discarded": "Your documents were deleted.",
+  "family.start.discarded-deleting":
+    "Your documents can no longer be opened and are being deleted.",
+  "family.start.done":
+    "Done. Your documents and this check have been deleted. If you saved the report, it's on your device.",
+  "family.start.done-deleting":
+    "Done. Your documents can no longer be opened and are being deleted. If you saved the report, it's on your device.",
+  "family.start.new-check": "Start a new check",
+  "family.start.replace-question": "This will delete your current check. Continue?",
+  "family.start.replace-yes": "Yes, start a new check",
+
+  // ---------- M2 Consent and whose bill (W2, W3) ----------
+  "family.consent.heading": "Before you upload",
+  "family.consent.whose-bill": "Whose bill is this?",
+  "family.consent.under-18": "Is the patient under 18?",
+  "family.consent.under-18.no": "No",
+  "family.consent.under-18.yes": "Yes",
+  "family.consent.adult-heading": "Tick the one statement that applies",
+  "family.consent.sorry":
+    "We're sorry for your loss. You only need to tick the box above; no documents are needed.",
+  "family.consent.authorised": "I am allowed to share this patient's documents.",
+  "family.consent.agree": "I agree that you may read these documents for this check only.",
+  "family.consent.need-whose-bill": "Please choose whose bill this is.",
+  "family.consent.need-under-18": "Please say whether the patient is under 18.",
+  "family.consent.declined": "We can only check the bill if you agree that we may read it.",
+  "family.consent.go-back": "Go back",
+  "family.consent.leave": "Leave",
+  "family.consent.answers-locked-link": "Go to your documents",
+  "family.consent.beta-heading": "Help test this product",
+  "family.consent.beta-body":
+    "I agree that my original bill is kept for testing this product. It is stored separately, and names and numbers are blacked out.",
+  "family.consent.beta-agree": "I agree",
+  "family.consent.beta-decline": "No thanks",
+
+  // ---------- M3 Upload (W4 to W11) ----------
+  "family.upload.heading": "Add your documents",
+  "family.upload.stage-question": "When are you checking?",
+  "family.upload.stage.still-in-hospital": "Still in hospital",
+  "family.upload.stage.at-discharge": "At discharge",
+  "family.upload.stage.already-paid": "Already paid",
+  "family.upload.stage-first": "Please answer 'When are you checking?' first",
+  "family.upload.take-photo": "Take a photo",
+  "family.upload.choose-files": "Choose files",
+  "family.upload.drop-area": "Drop files here, or",
+  "family.upload.whatsapp":
+    "Got the bill on WhatsApp? Save it to your phone first, then choose it.",
+  "family.upload.tips-heading": "Before you take the photo",
+  "family.upload.tip.flat": "Lay the page flat",
+  "family.upload.tip.glare": "Avoid glare from lights",
+  "family.upload.tip.edges": "Keep all four edges in the frame",
+  "family.upload.tips-hide": "Don't show these tips again",
+  "family.upload.open-camera": "Open camera",
+  "family.upload.next-page": "Take the next page",
+  "family.upload.files-heading": "Your documents",
+  "family.upload.empty": "Start with the hospital bill",
+  "family.upload.row.hashing": "Getting ready…",
+  "family.upload.row.sending": "Uploading {percent}%",
+  "family.upload.row.paused": "Paused. Check your connection",
+  "family.upload.row.paused-offline":
+    "Weak connection — your upload is paused and will continue when you're back online.",
+  "family.upload.row.splitting": "Reading the file…",
+  "family.upload.row.done": "Done",
+  "family.upload.row.received": "Received",
+  "family.upload.row.released": "Read, and the original deleted",
+  "family.upload.row.pages": "{count} pages",
+  "family.upload.row.one-page": "1 page",
+  "family.upload.row.unfinished": "1 file didn't finish ({size}). Please choose it again.",
+  "family.upload.row.remove": "Remove",
+  "family.upload.unfinished-notice":
+    "Some files didn't finish uploading. Please choose the files that didn't finish.",
+  "family.upload.other-check-file":
+    "A file from an earlier check was taken off this page. Choose it again to add it to this check.",
+  "family.upload.type": "Type: {type}",
+  "family.upload.type-change": "Change",
+  "family.upload.type-apply-all": "Apply to all photos of this document",
+  "family.upload.type.final-bill": "Hospital bill (final)",
+  "family.upload.type.interim-bill": "Interim bill",
+  "family.upload.type.summary-bill": "Summary bill",
+  "family.upload.type.pharmacy-bill": "Pharmacy bill",
+  "family.upload.type.consumable-bill": "Consumables bill",
+  "family.upload.type.unclassified-bill": "Hospital bill",
+  "family.upload.type.implant-invoice": "Implant invoice",
+  "family.upload.type.implant-sticker": "Implant sticker",
+  "family.upload.type.estimate": "Estimate",
+  "family.upload.type.package-letter": "Package letter",
+  "family.upload.type.discharge-summary": "Discharge summary",
+  "family.upload.type.payment-receipt": "Payment receipt",
+  "family.upload.type.investigation-report": "Test or scan report",
+  "family.upload.type.not-a-hospital-document": "Not a hospital document",
+  "family.upload.locked": "This PDF is locked. Enter its password:",
+  "family.upload.password-label": "Password",
+  "family.upload.open": "Open",
+  "family.upload.attempts-left": "{count} tries left.",
+  "family.upload.skip-file": "Skip this file",
+  "family.upload.prompt.not-hospital": "This doesn't look like a hospital document.",
+  "family.upload.prompt.keep": "Keep it",
+  "family.upload.prompt.unreadable":
+    "Page {page} of the {document} is hard to read. Please retake it.",
+  "family.upload.prompt.retake": "Retake",
+  "family.upload.prompt.skip-page": "Go on without it",
+  "family.upload.prompt.missing-page": "Page {page} of {total} seems to be missing.",
+  "family.upload.prompt.add-it": "Add it",
+  "family.upload.prompt.duplicate-page": "You've added page {page} twice. We'll count it once.",
+  "family.upload.prompt.summary-bill": "This looks like a summary bill.",
+  "family.upload.prompt.request-letter": "Get a request letter",
+  "family.upload.checklist-heading": "What we still need",
+  "family.upload.checklist.added": "added",
+  "family.upload.checklist.needed": "needed",
+  "family.upload.checklist.optional": "optional",
+  "family.upload.checklist.interim-earlier":
+    "Earlier interim bills, so we can spot amounts counted twice",
+  "family.upload.checklist.discharge-more": "optional, lets us check more",
+  "family.upload.deleted-note": "Files are deleted once we've read them.",
+  "family.upload.check-bill": "Check my bill",
+  "family.upload.back-to-report": "Back to your report",
+  "family.upload.being-checked": "Your bill is being checked.",
+  "family.upload.see-progress": "See progress",
+  "family.upload.need-bill": "Add the hospital bill first.",
+  "family.upload.still-uploading":
+    "{count} files are still uploading. Wait for them, or remove them to continue.",
+  "family.upload.no-page": "We couldn't find a page to check. Add the bill again.",
+  "family.upload.failed": "That file didn't upload. Nothing you added is lost.",
+  "family.upload.error.limit-files": "That's more than 20 files. Remove a file to add another.",
+  "family.upload.error.limit-file-size":
+    "This file is over 25 MB. Save it as a smaller PDF or a photo and try again.",
+  "family.upload.error.limit-pages":
+    "That would take you past 60 pages. Remove some pages to add this file.",
+  "family.upload.error.unsupported-format":
+    "We can't read this kind of file. Save it as a PDF or a photo and try again.",
+  "family.upload.error.file-damaged": "We couldn't open this file. Save it again and try again.",
+  "family.upload.error.already-uploaded": "You have already added this file. See it in the list.",
+  "family.upload.beta-codes":
+    "Keep these codes. You need one to ask for your original to be withdrawn.",
+
+  // ---------- M4 Progress and first look (W12, W13) ----------
+  "family.progress.heading": "Reading your bill",
+  "family.progress.milestone.read": "Reading pages",
+  "family.progress.milestone.checks": "Running checks",
+  "family.progress.milestone.report": "Report ready",
+  "family.progress.state.done": "done",
+  "family.progress.state.current": "in progress",
+  "family.progress.state.waiting": "waiting",
+  "family.progress.estimate": "About {minutes} minutes left. You can stay on this page.",
+  "family.progress.estimate-one": "About 1 minute left. You can stay on this page.",
+  "family.progress.longer": "Taking longer than usual. Still working.",
+  "family.progress.timed-out": "This is taking too long. Your documents are still here.",
+  "family.progress.failed": "We couldn't finish reading your bill. What we've done so far is kept.",
+  "family.progress.failed-pages":
+    "Some pages couldn't be read. You can retake them on the next screen.",
+  "family.progress.first-look-ready": "First look ready",
+  "family.progress.full-ready": "Full report ready",
+  "family.progress.first-look-heading": "First look",
+  "family.progress.first-look-note": "First look — may change after you confirm a few details",
+  "family.progress.total-billed": "Total billed",
+  "family.progress.advances-paid": "Advances paid",
+  "family.progress.balance-due": "Balance due",
+  "family.progress.largest-parts": "Largest parts of the bill",
+  "family.progress.worth-a-look": "{count} things worth a look:",
+  "family.progress.worth-a-look-one": "1 thing worth a look:",
+  "family.progress.nothing-stood-out":
+    "Nothing stood out on a first look. Confirm a few details for the full check.",
+  "family.progress.confirm-details": "Confirm a few details",
+
+  // ---------- M5 Confirm a few details (W14) ----------
+  "family.confirm.heading": "Please check a few things",
+  "family.confirm.still-reading": "We're still reading your bill",
+  "family.confirm.stay-heading": "About this stay",
+  "family.confirm.hospital": "Hospital",
+  "family.confirm.city": "City",
+  "family.confirm.admitted": "Admitted",
+  "family.confirm.discharged": "Discharged",
+  "family.confirm.date-hint": "DD/MM/YYYY",
+  "family.confirm.treatment": "Treatment",
+  "family.confirm.treatment.planned": "Planned",
+  "family.confirm.treatment.emergency": "Emergency",
+  "family.confirm.paying": "Paying by",
+  "family.confirm.paying.self-pay": "Myself",
+  "family.confirm.paying.reimbursement": "Claiming later",
+  "family.confirm.paying.cashless": "Cashless",
+  "family.confirm.insurer": "Insurer",
+  "family.confirm.when": "When",
+  "family.confirm.change": "Change",
+  "family.confirm.mismatch":
+    'Your answer and the documents differ: you said "{answer}", but the documents look like "{found}". Which is right?',
+  "family.confirm.unclear-heading": "We weren't sure about {count} lines",
+  "family.confirm.unclear-heading-one": "We weren't sure about 1 line",
+  "family.confirm.line-place": "{document}, page {page}",
+  "family.confirm.held-by": "We weren't sure about: {fields}",
+  "family.confirm.as-printed": "As printed: {value}",
+  "family.confirm.this-is-right": "This is right",
+  "family.confirm.confirmed": "Confirmed",
+  "family.confirm.field.description": "line text",
+  "family.confirm.field.serviceDate": "date",
+  "family.confirm.field.quantity": "quantity",
+  "family.confirm.field.unitRate": "rate",
+  "family.confirm.field.grossAmount": "gross amount",
+  "family.confirm.field.discount": "discount",
+  "family.confirm.field.tax": "tax",
+  "family.confirm.field.netAmount": "amount",
+  "family.confirm.field.mrp": "MRP",
+  "family.confirm.unread-heading": "Could not be read ({count})",
+  "family.confirm.leave-out": "Leave it out",
+  "family.confirm.see-all-lines": "See all lines",
+  "family.confirm.submit": "Confirm and see my report",
+  "family.confirm.left-one":
+    "1 line still needs a look. Findings that depend on it will be left out.",
+  "family.confirm.left-many":
+    "{count} lines still need a look. Findings that depend on them will be left out.",
+  "family.confirm.look-now": "Look now",
+  "family.confirm.continue-anyway": "Continue anyway",
+  "family.confirm.need-date": "Please enter the date as DD/MM/YYYY, for example 09/10/2026.",
+  "family.confirm.too-long": "This is too long. Please shorten it.",
+
+  // ---------- M6 Report (W16, W17) ----------
+  "family.report.heading": "Your bill check",
+  "family.report.details-needed": "A few details need confirming before your full report.",
+  "family.report.confirm-details": "Confirm a few details",
+  "family.report.still-checking": "Still checking",
+  "family.report.updating": "Updating your report…",
+  "family.report.updating-mark": "Updating",
+  "family.report.full-ready": "Full report ready",
+  "family.report.save-or-share": "Save or share",
+  "family.report.download": "Download",
+  "family.report.save-note": "Save a copy now. We can't send it to you later.",
+  "family.report.changed-after-save": "Your report changed after you saved it. Save it again?",
+  "family.report.notice.updated": "Your report was updated.",
+  "family.report.notice.added": "{count} findings added.",
+  "family.report.notice.added-one": "1 finding added.",
+  "family.report.notice.removed": "{count} findings removed.",
+  "family.report.notice.removed-one": "1 finding removed.",
+  "family.report.notice.total": "Total potentially affected changed by {amount}.",
+  "family.report.notice.named-out": "No longer in your report: {names}.",
+  "family.report.notice.dismiss": "Dismiss",
+  "family.report.top-three": "Top 3 things to do now",
+  "family.report.breakdown": "Bill Breakdown",
+  "family.report.jump-to": "On this page",
+  "family.report.jump.findings": "Findings",
+  "family.report.jump.desk": "Billing desk summary",
+  "family.report.jump.letters": "Letters",
+  "family.report.jump.next-steps": "Next steps",
+  "family.report.findings": "Findings",
+  "family.report.filter.label": "Show findings",
+  "family.report.filter.all": "All",
+  "family.report.filter.likely-error": "Likely error",
+  "family.report.filter.worth-asking": "Worth asking",
+  "family.report.filter.explained": "Explained",
+  "family.report.other-things": "Other things you may ask about ({count})",
+  "family.report.checks-performed": "Checks we ran",
+  "family.report.checks-not-run": "Checks we couldn't run",
+  "family.report.fix-a-line": "Fix a line",
+  "family.report.add-document": "Add a document",
+  "family.report.desk-heading": "Billing Desk Summary",
+  "family.report.show-full-screen": "Show full screen",
+  "family.report.letters-link": "Letters and next steps",
+  "family.report.plan-question": "What do you plan to do next?",
+  "family.report.done": "I'm done",
+  "family.report.no-contact": "We never contact the hospital or anyone else for you.",
+
+  // ---------- M6a Your bill lines (W15) ----------
+  "family.lines.heading": "Your bill lines",
+  "family.lines.back-report": "Back to your report",
+  "family.lines.back-confirm": "Back to confirm a few details",
+  "family.lines.search": "Find a line",
+  "family.lines.search-none": "No lines match ‘{query}’.",
+  "family.lines.search-clear": "Clear search",
+  "family.lines.filter.label": "Show",
+  "family.lines.filter.all": "All",
+  "family.lines.filter.changed": "Changed by you",
+  "family.lines.filter.needs-look": "Needs a look",
+  "family.lines.group": "{document} · page {page}",
+  "family.lines.line": "Line {number}",
+  "family.lines.as-read": "As read",
+  "family.lines.means": "Means",
+  "family.lines.quantity": "Quantity",
+  "family.lines.rate": "Rate (₹)",
+  "family.lines.amount": "Amount (₹)",
+  "family.lines.gross": "Gross amount (₹)",
+  "family.lines.discount": "Discount (₹)",
+  "family.lines.tax": "Tax (₹)",
+  "family.lines.mrp": "MRP (₹)",
+  "family.lines.date": "Date",
+  "family.lines.description": "Line text",
+  "family.lines.changed": "Changed by you",
+  "family.lines.fix": "Fix this line",
+  "family.lines.fix-heading": "Fix line {number}",
+  "family.lines.save": "Save change",
+  "family.lines.undo": "Undo",
+  "family.lines.need-number": "Please enter a number, for example 4,000",
+  "family.lines.save-failed": "Your change wasn't saved. Please try again.",
+  "family.lines.not-english": "This line isn't in English, so we left it out of the checks.",
+
+  // ---------- M7 Finding detail (W18) ----------
+  "family.finding.back": "Back to findings",
+  "family.finding.who-to-ask": "Who to ask",
+  "family.finding.what-it-is": "What it is",
+  "family.finding.what-we-noticed": "What we noticed",
+  "family.finding.rule": "Rule or reference",
+  "family.finding.why-wrong": "Why it may be wrong",
+  "family.finding.amount": "Amount potentially affected: {amount}",
+  "family.finding.what-to-do": "What to do",
+  "family.finding.what-to-attach": "What to attach",
+  "family.finding.by-when": "By when",
+  "family.finding.mark-question": "Will you raise this?",
+  "family.finding.mark.will-ask": "Will ask",
+  "family.finding.mark.not-pursuing": "Not pursuing",
+  "family.finding.rating-question": "Was this helpful?",
+  "family.finding.rating.helpful": "Helpful",
+  "family.finding.rating.not-helpful": "Not helpful",
+  "family.finding.rating.wrong": "Wrong",
+  "family.finding.reason": "Reason (optional)",
+  "family.finding.reason-choose": "Choose…",
+  "family.finding.rating-clear": "Clear my answer",
+  "family.finding.details": "Details",
+  "family.finding.class.likely-error": "Likely error",
+  "family.finding.class.worth-asking": "Worth asking",
+  "family.finding.class.explained": "Explained",
+  "family.finding.confidence.high": "High confidence",
+  "family.finding.confidence.medium": "Medium confidence",
+  "family.finding.confidence.low": "Low confidence",
+  "family.finding.card-label": "{class}, {confidence}: {name}, {amount}, {route}",
+  "family.finding.save-failed": "That wasn't saved. Please try again.",
+
+  // ---------- M8 Billing Desk Summary (W19) ----------
+  "family.desk.heading": "Billing Desk Summary",
+  "family.desk.close": "Close",
+
+  // ---------- M9 Letters and next steps (W21) ----------
+  "family.letters.heading": "Letters and next steps",
+  "family.letters.letters-heading": "Letters you can edit and send",
+  "family.letters.back": "Back to your report",
+  "family.letters.not-ready": "Letters are ready once the full check has finished.",
+  "family.letters.editor-label": "Letter text you can edit",
+  "family.letters.edits-lost":
+    "Your edits are kept on this page only and are lost if you reload it.",
+  "family.letters.too-long": "This letter is too long to check.",
+  "family.letters.copy": "Copy",
+  "family.letters.copied": "Letter copied",
+  "family.letters.copy-failed": "Copy didn't work on this device. Select the text and copy it.",
+  "family.letters.download": "Download",
+  "family.letters.ladder-heading": "If the billing desk can't help",
+  "family.letters.dispute-pack":
+    "Add a dispute pack to my download (findings, evidence, letters and this ladder)",
+  "family.letters.no-contact": "We never contact the hospital or anyone else for you.",
+
+  // ---------- M10 Before you go (W22) ----------
+  "family.finish.heading": "Before you go",
+  "family.finish.save-or-share": "Save or share your report",
+  "family.finish.download": "Download your report",
+  "family.finish.save-note": "We can't send it to you later. Nothing is saved to an account.",
+  "family.finish.storage-heading": "Help improve bill checks?",
+  "family.finish.storage-body":
+    "We'd keep the bill lines with names, numbers and addresses removed, and delete them after 3 months.",
+  "family.finish.storage-yes": "Yes, keep it",
+  "family.finish.storage-no": "No thanks",
+  "family.finish.storage-thanks": "Thank you. Your answer is recorded.",
+  "family.finish.insurance-heading": "Want an insurance check later?",
+  "family.finish.insurance": "I want the Insurance Check",
+  "family.finish.insurance-no-contact": "We won't ask for any contact details.",
+  "family.finish.insurance-thanks": "Thank you. We've noted your interest.",
+  "family.finish.finish": "Finish",
+  "family.finish.unsaved": "You haven't saved your report. We can't send it to you later.",
+  "family.finish.without-saving": "Finish without saving",
+
+  // ---------- Session-wide (W23 to W25; security design sections 9 and 10) ----------
+  "family.session.idle":
+    "Are you still there? In {minutes} minutes your session will end and your documents will be deleted.",
+  "family.session.keep-going": "Keep going",
+  "family.session.checking": "Checking your session…",
+  "family.session.check-unanswered": "We can't check your session right now. Your work is kept.",
+  "family.session.discard-question":
+    "Discard everything from this check? Your documents and choices will be deleted now. This can't be undone.",
+  "family.session.discard-unsaved":
+    "You haven't saved your report. Once you discard, it can't be retrieved. Your documents, findings and choices will be deleted now.",
+  "family.session.discard-saved": "Your saved copy stays on your device.",
+  "family.session.discard-confirm": "Discard everything",
+  "family.session.save-first": "Save or share first",
+  "family.session.download-first": "Download first",
+  "family.offline.report-kept": "You're offline. Your report is still here.",
+  "family.offline.work-kept":
+    "You're offline. Everything you've done so far is still here. Try again when you're back online.",
+
+  // ---------- The PDF tool (W20) ----------
+  "family.pdf.preparing": "Preparing your report",
+  "family.pdf.share": "Share",
+  "family.pdf.load-failed": "We couldn't prepare your report. Check your connection and try again.",
+  "family.pdf.build-failed": "We couldn't prepare your report. Please try again.",
+  "family.pdf.nothing-chosen": "You didn't choose any points to raise.",
+  "family.pdf.more-points": "{count} more points are in the full report",
+  "family.pdf.page": "Page {page} of {total}",
+
+  // ---------- Vocabularies (BR9.7; kept equal to the contracts codes by a test) ----------
+  "family.vocab.plan.talk-to-billing-desk": "Talk to the hospital's billing desk",
+  "family.vocab.plan.ask-family-or-adviser": "Ask a family member or adviser for help",
+  "family.vocab.plan.pay-as-billed": "Pay the bill as it is",
+  "family.vocab.plan.not-decided": "Not decided yet",
+  "family.vocab.plan.something-else": "Something else",
+  "family.vocab.rating-reason.amount-wrong": "The amount is wrong",
+  "family.vocab.rating-reason.not-on-my-bill": "This charge is not on my bill",
+  "family.vocab.rating-reason.read-wrongly": "The bill was read wrongly",
+  "family.vocab.rating-reason.hospital-explained": "The hospital already explained this",
+  "family.vocab.rating-reason.wrong-other": "Something else",
+  "family.vocab.rating-reason.hard-to-understand": "Hard to understand",
+  "family.vocab.rating-reason.already-knew": "I already knew this",
+  "family.vocab.rating-reason.too-small": "Too small to ask about",
+  "family.vocab.rating-reason.not-helpful-other": "Something else",
+} as const;
+
+/**
+ * The plan choices and rating reasons as the family screens offer them, in screen order (BR9.7;
+ * feedback-insights BR1.3, BR2.1). The contracts vocabulary is server-only, so these client-safe
+ * copies of the codes are kept equal to `PLAN_CHOICE_CODES` and `RATING_REASONS` by a test, rating
+ * by rating; the labels are the `family.vocab.*` entries.
+ */
+export const FAMILY_VOCAB = {
+  plans: [
+    "talk-to-billing-desk",
+    "ask-family-or-adviser",
+    "pay-as-billed",
+    "not-decided",
+    "something-else",
+  ],
+  ratingReasons: {
+    wrong: ["amount-wrong", "not-on-my-bill", "read-wrongly", "hospital-explained", "wrong-other"],
+    "not-helpful": ["hard-to-understand", "already-knew", "too-small", "not-helpful-other"],
+  },
+} as const;
+
 /** The whole catalogue. */
-export const TEXT = { ...ERROR_TEXT, ...SCREEN_TEXT, ...INTERNAL_TEXT } as const;
+export const TEXT = { ...ERROR_TEXT, ...SCREEN_TEXT, ...FAMILY_TEXT, ...INTERNAL_TEXT } as const;
 
 /** A key of the text catalogue. */
 export type TextKey = keyof typeof TEXT;

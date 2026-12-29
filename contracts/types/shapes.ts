@@ -58,6 +58,8 @@ export type AgeBand = z.output<typeof S.AgeBand>;
 export type CaseView = z.output<typeof S.CaseView>;
 /** Type of the `LineView` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type LineView = z.output<typeof S.LineView>;
+/** Type of the `LineHeldField` shape (CN-FU8), derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
+export type LineHeldField = z.output<typeof S.LineHeldField>;
 /** Type of the `LinesView` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */
 export type LinesView = z.output<typeof S.LinesView>;
 /** Type of the `ExtractionResult` shape, derived from its schema in contracts/server/schemas/shapes.ts (NFR7.1). */

@@ -28,6 +28,9 @@ const config: Config = {
     // internal-ui (code generation Step 2): the copied design-system parts and the request filter.
     // `units/internal-ui/**` and `contracts/shared/**` are already covered by the patterns above.
     "components/ui/**/*.{ts,tsx}",
+    // family-ui (code generation Step 1): the shared nonce provider. `units/family-ui/**` and
+    // `contracts/shared/**` are already covered by the patterns above.
+    "components/security/**/*.{ts,tsx}",
     "proxy.ts",
     // Type-only files carry no runtime lines:
     "!contracts/types/**",

@@ -384,9 +384,10 @@ export const CORRECTABLE_FIELDS = [
   "discount",
   "tax",
   "netAmount",
+  "mrp",
   "category",
 ] as const;
-/** A correctable line field. */
+/** A correctable line field (`mrp` since CN-FU8). */
 export type CorrectableField = (typeof CORRECTABLE_FIELDS)[number];
 
 /** A change the family made to a line, or a confirmation of a value as read (entities.md LineCorrection). */

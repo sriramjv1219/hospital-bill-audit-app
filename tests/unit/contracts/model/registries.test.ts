@@ -136,12 +136,9 @@ describe("wiring check (BR5.3, BR5.8)", () => {
 });
 
 describe("stand-in list", () => {
-  it("has the three stand-ins left once bill-analysis (Bolt 2), feedback-insights (Bolt 22), case-processing (Bolt 31) and session-privacy replaced theirs", () => {
-    expect(STAND_INS.map((s) => s.standsInFor)).toEqual([
-      "document-intake",
-      "findings-report",
-      "family-ui",
-    ]);
+  it("has the two stand-ins left once bill-analysis (Bolt 2), feedback-insights (Bolt 22), case-processing (Bolt 31), session-privacy and family-ui replaced theirs", () => {
+    expect(STAND_INS.map((s) => s.standsInFor)).toEqual(["document-intake", "findings-report"]);
+    expect(STAND_INS.some((s) => s.standsInFor === "family-ui")).toBe(false);
     expect(STAND_INS.some((s) => s.standsInFor === "feedback-insights")).toBe(false);
     expect(STAND_INS.some((s) => s.standsInFor === "case-processing")).toBe(false);
     expect(STAND_INS.some((s) => s.standsInFor === "session-privacy")).toBe(false);

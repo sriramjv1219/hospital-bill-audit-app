@@ -297,8 +297,35 @@ export const CaseView = z.strictObject({
  * description and match status, the line's other values with their confidence, the line kind,
  * whether it is still to confirm and whether the family corrected it (BR16.3; AC3.5.1, AC3.5.3).
  * Amounts are in rupees with two decimals, dates as ISO calendar dates; a value that did not
- * parse is given as printed with its low confidence.
+ * parse is given as printed with its low confidence. Change note CN-FU8 adds `mrp` and `heldBy`,
+ * which the consented extract leaves out (NFR8.7).
  */
+/**
+ * The fields that can hold a line to confirm (CN-FU8; family-ui Functional Design R-15): the
+ * description, the date, the quantity, the money values and the MRP.
+ */
+export const LINE_HELD_FIELDS = [
+  "description",
+  "serviceDate",
+  "quantity",
+  "unitRate",
+  "grossAmount",
+  "discount",
+  "tax",
+  "netAmount",
+  "mrp",
+] as const;
+
+/**
+ * One field holding a line (CN-FU8): `needsValue` is true when the field has no value to confirm
+ * (empty, not parsed or ambiguous), so the family must type one; false when the value as read can
+ * simply be confirmed ("This is right").
+ */
+export const LineHeldField = z.strictObject({
+  field: z.enum(LINE_HELD_FIELDS),
+  needsValue: z.boolean(),
+});
+
 export const LineView = z.strictObject({
   lineId: ids.LineId,
   sourcePage: z.int().min(1),
@@ -314,9 +341,13 @@ export const LineView = z.strictObject({
   discount: ConfidentValue.optional(),
   tax: ConfidentValue.optional(),
   netAmount: ConfidentValue,
+  /** The printed MRP, which can hold a line and be confirmed (CN-FU8). */
+  mrp: ConfidentValue.optional(),
   confirmed: z.boolean(),
   toConfirm: z.boolean().optional(),
   correctedByUser: z.boolean().optional(),
+  /** Which fields hold the line, present while it is to confirm (CN-FU8; R-15). */
+  heldBy: z.array(LineHeldField).max(LINE_HELD_FIELDS.length).optional(),
 });
 
 /** C1 `GET /lines` body. Owned by bill-analysis; minimal skeleton shape. */

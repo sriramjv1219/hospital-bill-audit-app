@@ -292,39 +292,17 @@ describe("processing, progress, report and checklist", () => {
 });
 
 describe("routes outside the skeleton (BR10.6)", () => {
-  const notBuilt = Object.entries(FAMILY_API).flatMap(([routePath, methods]) =>
-    Object.entries(methods as Record<string, FamilyRoute>)
-      .filter(([, route]) => !route.doc.implemented)
-      .map(([method, route]) => ({ routePath, method, route })),
-  );
-
-  it("lists the six C1 paths the skeleton does not build", () => {
+  it("leaves no C1 route unbuilt", () => {
     // feedback-insights built its three paths (rating, plan, insurance interest) in its plan Step 11;
     // document-intake built the bill stage in its plan Step 21, the type route in Step 35 and the
     // password route in Step 48; case-processing built /processing/retry in its plan Step 27;
-    // session-privacy built keep-alive, status and storage-consent in its plan Step 26.
-    expect(new Set(notBuilt.map((r) => r.routePath)).size).toBe(6);
+    // session-privacy built keep-alive, status and storage-consent in its plan Step 26; family-ui
+    // built the last seven (case, lines, first look, mark, letters) in its plan Step 10 (CN-FU2).
+    const notBuilt = Object.entries(FAMILY_API).flatMap(([routePath, methods]) =>
+      Object.entries(methods as Record<string, FamilyRoute>)
+        .filter(([, route]) => !route.doc.implemented)
+        .map(([method]) => `${method} ${routePath}`),
+    );
+    expect(notBuilt).toEqual([]);
   });
-
-  it.each(notBuilt.map((r) => [`${r.method} ${r.routePath}`, r] as const))(
-    "%s answers 500 INTERNAL with the catalogue text",
-    async (_label, { routePath, method, route }) => {
-      const cookie = await openSession();
-      const params: Record<string, string> = {};
-      if (routePath.includes("{fileId}")) params.fileId = `fil_${"A".repeat(22)}`;
-      if (routePath.includes("{lineId}")) params.lineId = `lin_${"A".repeat(22)}`;
-      if (routePath.includes("{findingId}")) params.findingId = `fnd_${"A".repeat(22)}`;
-      if (routePath.includes("{letterType}")) params.letterType = "billing-query-list";
-      const response = await call(route.handler, method, routePath, {
-        cookie,
-        params,
-        json: method === "GET" ? undefined : { password: "made-up-password-123" },
-      });
-      expect(response.status).toBe(500);
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      const text = await response.text();
-      expect(JSON.parse(text)).toEqual({ code: "INTERNAL", message: expect.any(String) });
-      expect(text).not.toContain("made-up-password");
-    },
-  );
 });

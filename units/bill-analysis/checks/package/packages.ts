@@ -196,6 +196,8 @@ export const pkg03: CheckFn = (context, out) => {
     suggestedClass: "worth-asking",
     confidence: "medium",
     lines: beds,
+    // Every bed line's rate chose which lines with no unit count as bed days (CN-FU7 review).
+    reads: context.checkedCharges().filter((l) => context.isBedLine(l)),
     documents: [both.terms.sourceFileId],
     affected: lowest === undefined ? ZERO : times(extra, lowest),
     reference: { list: "package-terms", version: "as-printed" },

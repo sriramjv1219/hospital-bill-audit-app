@@ -20,10 +20,16 @@ import {
   ALL_TIMELINES,
   breakdownExample,
   rs,
+  s1Gloves,
   s4NoFindings,
   s21FirstLook,
 } from "@/tests/fixtures/synthetic/findings-report/scenarios";
-import { GENERATED_AT, buildScenario } from "@/tests/unit/findings-report/build/runBuild";
+import {
+  GENERATED_AT,
+  buildScenario,
+  runScenario,
+} from "@/tests/unit/findings-report/build/runBuild";
+import { ReportContent } from "@/contracts/server/schemas/reportContent";
 
 describe("the checks part (BR8.7, BR8.9)", () => {
   it("maps each could-not-run reason to its plain reason", () => {
@@ -152,5 +158,62 @@ describe("the first look (BR7.1 to BR7.4)", () => {
       "Medical Consumables",
       "Pharmacy (drugs)",
     ]);
+  });
+});
+
+// family-ui code generation Step 8 (CN-FU7; AC3.4.3): a check that ran and has results waiting.
+describe("the checks part and results waiting for confirmation (CN-FU7)", () => {
+  const snap = () => snapshot(["DUP-01", "CAL-01"]);
+  const waitingGroup = (part: ReturnType<typeof buildChecksPart>) =>
+    part.notRun.find((g) => g.reason === "waiting-for-confirmation");
+
+  it("lists a performed check with waiting results under performed and under waiting", () => {
+    const part = buildChecksPart(snap(), [
+      { checkId: chk("DUP-01"), status: "performed", awaitingConfirmation: true },
+      { checkId: chk("CAL-01"), status: "performed" },
+    ]);
+    expect(part.performed).toHaveLength(2);
+    expect(waitingGroup(part)?.checks).toEqual([
+      expect.objectContaining({ checkIdText: "chk_dup-01" }),
+    ]);
+  });
+
+  it("keeps a check with only waiting candidates under waiting only", () => {
+    const part = buildChecksPart(snap(), [
+      { checkId: chk("DUP-01"), status: "not-run", reasonNotRun: "awaiting-confirmation" },
+      { checkId: chk("CAL-01"), status: "performed" },
+    ]);
+    expect(part.performed).toHaveLength(1);
+    expect(waitingGroup(part)?.checks).toEqual([
+      expect.objectContaining({ checkIdText: "chk_dup-01" }),
+    ]);
+  });
+
+  it("lists nothing as waiting when no check waits", () => {
+    const part = buildChecksPart(snap(), [
+      { checkId: chk("DUP-01"), status: "performed" },
+      { checkId: chk("CAL-01"), status: "performed" },
+    ]);
+    expect(waitingGroup(part)).toBeUndefined();
+    expect(part.notRun).toEqual([]);
+  });
+});
+
+describe("a whole report with a check also waiting (CN-FU7)", () => {
+  it("assembles content that lists the check under performed and waiting, valid against C1", async () => {
+    const base = s1Gloves();
+    const s = {
+      ...base,
+      outcomes: base.outcomes.map((o) =>
+        o.outcome === "finding" ? { ...o, note: "awaiting-confirmation" } : o,
+      ),
+    };
+    const { content } = await runScenario(s);
+    expect(ReportContent.safeParse(content).success).toBe(true);
+    const waiting = content.checks.notRun.find((g) => g.reason === "waiting-for-confirmation");
+    expect(waiting?.checks.length).toBeGreaterThan(0);
+    const id = waiting!.checks[0]!.checkIdText ?? "";
+    expect(id).not.toBe("");
+    expect(content.checks.performed.some((p) => p.includes(id))).toBe(true);
   });
 });

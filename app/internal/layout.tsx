@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { connection } from "next/server";
-import { NonceProvider } from "@/units/internal-ui/shell/NonceProvider";
+import { NonceProvider } from "@/components/security/NonceProvider";
 import { NONCE_HEADER } from "@/units/internal-ui/policy/buildInternalPolicy";
 
 /*

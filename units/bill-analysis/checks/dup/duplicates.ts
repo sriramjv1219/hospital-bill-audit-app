@@ -90,19 +90,29 @@ export const dup01: CheckFn = (context, out) => {
       dated += 1;
       keyed.push({ line, key: k.key, low: k.low });
     }
-    // Reversals cancel one repeat each: same item, and an amount equal and opposite.
-    const reversals = new Map<string, number>();
+    // The reversal lines of each item (CN-FU7, NFR Req R-10). A reversal of equal and opposite
+    // amount cancels one repeat; one used to cancel leaves the pool, so a later group of the same
+    // item cannot use it again.
+    const reversalPool = new Map<string, BillLine[]>();
     for (const line of context.linesOf(doc)) {
-      if (line.lineKind !== "reversal" || line.netAmount.value === undefined) continue;
-      const k = `${context.itemOf(line)}|${-line.netAmount.value}`;
-      reversals.set(k, (reversals.get(k) ?? 0) + 1);
+      if (line.lineKind !== "reversal") continue;
+      const item = context.itemOf(line);
+      reversalPool.set(item, [...(reversalPool.get(item) ?? []), line]);
     }
     for (const group of groupBy(keyed, (k) => k.key)) {
       const lines = group.map((g) => g.line);
-      const cancelKey = `${context.itemOf(lines[0])}|${lines[0].netAmount.value}`;
-      const cancel = Math.min(reversals.get(cancelKey) ?? 0, lines.length - 1);
-      if (cancel > 0) reversals.set(cancelKey, (reversals.get(cancelKey) ?? 0) - cancel);
-      const counted = lines.slice(0, lines.length - cancel);
+      // A group of one line repeats nothing: it never waits, whatever the reversals hold.
+      if (lines.length < 2) continue;
+      const pool = reversalPool.get(context.itemOf(lines[0])) ?? [];
+      // A reversal of this item still to confirm might cancel a repeat, or might not, once its
+      // amount is known: the group waits before any cancel or exit (R-10). Any reversal of the
+      // item counts, not only one whose read amount cancels, since a misread amount may not match.
+      if (pool.some((r) => r.toConfirm)) {
+        out.wait();
+        continue;
+      }
+      const used = takeCancelling(pool, lines[0].netAmount.value!, lines.length - 1);
+      const counted = lines.slice(0, lines.length - used.length);
       if (counted.length < 2) continue;
       if (group.some((g) => g.low)) {
         out.wait();
@@ -127,6 +137,7 @@ export const dup01: CheckFn = (context, out) => {
         expected: big(counted[0].netAmount.value ?? 0),
         affected: repeatsAmount(counted),
         shares: repeatShares(counted),
+        reads: used,
         facts: {
           repeats: counted.length - 1,
           serviceDate: counted[0].serviceDate!.value!,
@@ -137,6 +148,19 @@ export const dup01: CheckFn = (context, out) => {
   }
   if (dated === 0) out.cannot("missing-data", "service-date");
 };
+
+/**
+ * Takes from the pool up to `most` reversals whose amount is equal and opposite to `net`, in bill
+ * order, and returns them; the pool keeps the rest.
+ */
+function takeCancelling(pool: BillLine[], net: number, most: number): BillLine[] {
+  const used: BillLine[] = [];
+  for (let i = 0; i < pool.length && used.length < most;) {
+    if (pool[i].netAmount.value === -net) used.push(...pool.splice(i, 1));
+    else i += 1;
+  }
+  return used;
+}
 
 /** A cross-bill key: item (with strength when no entry), date, quantity and net amount (BR8.2). */
 function crossBillKey(context: CheckContext, line: BillLine): Keyed {
@@ -261,10 +285,13 @@ export const dup07: CheckFn = (context, out) => {
       if (context.uses([[line.netAmount, "money"]]) !== "ok") waiting = true;
       else carries.push(line);
     }
-    if (carries.length === 0) {
-      if (waiting) out.wait();
+    // A carry line still to confirm could make the pattern "carried forward twice": the interim
+    // bill waits, also beside a confirmed carry line (CN-FU7 review).
+    if (waiting) {
+      out.wait();
       continue;
     }
+    if (carries.length === 0) continue;
     const interimLines = context.chargesOf(interim);
     const available = new Map<string, BillLine[]>();
     for (const line of finalLines) {
@@ -301,6 +328,8 @@ export const dup07: CheckFn = (context, out) => {
       // The carried-forward line is the first counted; the repeat is the later carry or the
       // lines listed again.
       shares: twice ? repeatShares(carries) : [[carry, ZERO], ...netShares(listed)],
+      // The interim bill's lines were compared with the final bill's without being cited.
+      reads: interimLines,
       facts: {
         pattern,
         interimTotal: total,
@@ -530,15 +559,19 @@ function packageAndItems(
     if (NOT_SERVICES.has(line.category) || excluded.has(line.category)) continue;
     const state = context.uses([[line.serviceDate, "date"]]);
     if (state === "absent" || state === "unparsed") continue;
+    // A date still to confirm might fall inside the period once confirmed, whatever was read, so
+    // the line waits before the period is applied (CN-FU7 review).
+    if (state === "to-confirm") {
+      waiting += 1;
+      continue;
+    }
     const date = line.serviceDate!.value!;
     if (date < from || date > to) continue;
-    if (state === "to-confirm") waiting += 1;
-    else items.push(line);
+    items.push(line);
   }
-  if (items.length === 0) {
-    if (waiting > 0) out.wait();
-    return;
-  }
+  // An item left out because its date is still to confirm waits, also beside the items reported.
+  if (waiting > 0) out.wait();
+  if (items.length === 0) return;
   out.add({
     key: [doc.documentKey, ...packages.map((l) => l.lineKey), ...items.map((l) => l.lineKey)],
     suggestedClass: "worth-asking",

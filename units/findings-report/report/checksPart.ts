@@ -7,7 +7,9 @@ import { profileFor } from "@/units/findings-report/wording/profiles";
 
 /*
  * The checks part (BR8.7, BR8.9): live checks that ran, by plain name with the check ID after it,
- * and the checks that did not run grouped by plain reason. A withheld check is under "Something
+ * and the checks that did not run grouped by plain reason. A check that ran and also has results
+ * waiting for the family's confirmation is listed under performed and under "waiting for your
+ * confirmation" (CN-FU7). A withheld check is under "Something
  * went wrong", never performed. A live check with no outcome (a partial run) is under "Something
  * went wrong" too. Off checks are not listed.
  */
@@ -75,6 +77,10 @@ export function buildChecksPart(
       });
     } else {
       performed.push(TEXT.performed(name, id));
+      // Some of its results wait for the family's confirmation (CN-FU7): listed under both.
+      if (status.awaitingConfirmation) {
+        add("waiting-for-confirmation", { plainName: name, checkIdText: id });
+      }
     }
   }
   return {

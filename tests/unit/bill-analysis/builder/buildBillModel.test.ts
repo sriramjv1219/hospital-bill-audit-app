@@ -165,7 +165,7 @@ describe("rebuilds (BR3.1, BR3.2)", () => {
     await s.readFixture("final-bill-p2", "final-bill");
     const first = await s.built();
     const room = lineNamed(first, "Room charges, general ward");
-    expect(code(await s.correct(room.lineId, "netAmount", "7,000.00"))).toBe("OK");
+    expect(code(await s.correct(room.lineId, "netAmount", "700000"))).toBe("OK");
     const rebuilt = await s.built();
     expect(rebuilt.case.caseId).toBe(first.case.caseId);
     expect(rebuilt.billDocuments.map((d) => d.billDocumentId)).toEqual(
@@ -191,7 +191,7 @@ describe("rebuilds (BR3.1, BR3.2)", () => {
       lines: [line("Consultation fee", "1.00")],
     });
     const model = await s.built();
-    expect(code(await s.correct(model.lines[0].lineId, "netAmount", "2.00"))).toBe("OK");
+    expect(code(await s.correct(model.lines[0].lineId, "netAmount", "200"))).toBe("OK");
     await s.parts.store.putPageReading({ ...page.record, lineRows: [] });
     const rebuilt = await s.built();
     expect(rebuilt.lines).toEqual([]);

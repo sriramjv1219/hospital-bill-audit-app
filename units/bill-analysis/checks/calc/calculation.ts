@@ -207,6 +207,10 @@ export const cal03: CheckFn = (context, out) => {
     const afterDiscount = t.grossTotal === undefined;
     const uses: Use[] = [money(target)];
     if (t.roundOff) uses.push(money(t.roundOff));
+    // With no printed round-off, the round-off lines are summed (`roundOffOf`): their amounts are
+    // used without being cited (CN-FU7 review).
+    const roundOffLines = t.roundOff ? [] : lines.filter((l) => l.lineKind === "round-off");
+    uses.push(...roundOffLines.map((l) => money(l.netAmount)));
     if (afterDiscount && t.discounts) uses.push(money(t.discounts));
     const subtotals = t.sectionSubtotals;
     if (subtotals.length > 0) uses.push(...subtotals.map((s) => money(s.amount)));
@@ -260,6 +264,7 @@ export const cal03: CheckFn = (context, out) => {
       affected: differences[closest],
       // A bill-total difference belongs to no one line: it is unallocated (R-11).
       shares: "none",
+      reads: roundOffLines,
       facts: {
         basis: subtotals.length > 0 ? "subtotals" : `lines-${bases[closest].name}`,
         totalField: afterDiscount ? "netTotal" : "grossTotal",
