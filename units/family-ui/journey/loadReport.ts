@@ -63,6 +63,10 @@ export type ReportLoad =
 /** Stores a full report; a greater revision moves the old one to `previous` with the notice. */
 function storeReport(deps: LoaderDeps, report: ReportContent): void {
   const shown = deps.getState().report;
+  if (shown !== undefined && report.revision === shown.revision) {
+    deps.dispatch({ type: "report-refresh", report });
+    return;
+  }
   const newer = shown !== undefined && report.revision > shown.revision;
   const notice = newer && deps.changeNotice ? deps.changeNotice(shown, report) : undefined;
   deps.dispatch(

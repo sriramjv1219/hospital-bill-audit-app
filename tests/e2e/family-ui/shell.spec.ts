@@ -2,8 +2,10 @@
 // section 2): the family layout is rendered per request. Every family address built so far answers
 // the family policy with a fresh 16-byte nonce on every script and `no-store`, with no robots
 // header; "Skip to content" is the first focus stop; the page is `lang="en"`; and the internal
-// pages are unchanged. Phone project only. No session and no bill is needed: nothing is uploaded.
-import { expect, test, type Response } from "@playwright/test";
+// pages are unchanged. Phone project only. No bill is needed: nothing is uploaded. The step
+// indicator test walks the start and consent screens first, because a fresh tab on /upload is
+// sent back to the start screen.
+import { expect, test, type APIResponse, type Response } from "@playwright/test";
 import {
   answerNonce,
   familyPageAnswerRules,
@@ -12,11 +14,12 @@ import {
   onePolicyHeader,
 } from "@/contracts/shared/security/pageAnswerRules";
 import { ROBOTS_HEADER_VALUE } from "@/units/internal-ui/policy/buildInternalPolicy";
+import { passStartScreen } from "../skeleton/helpers";
 
 /** The family addresses built so far (Group 2 adds /consent and /confirm; the rest come later). */
 const FAMILY_ADDRESSES = ["/", "/consent", "/upload", "/progress", "/confirm", "/report"] as const;
 
-async function checked(response: Response | null) {
+async function checked(response: Response | APIResponse | null) {
   expect(response).not.toBeNull();
   const headers = headerValues(await response!.headersArray());
   // The baseline header of next.config.ts is still sent beside the page policy; the strict
@@ -31,7 +34,9 @@ async function checked(response: Response | null) {
 for (const address of FAMILY_ADDRESSES) {
   test(`${address} is rendered per request with a fresh nonce and no-store`, async ({ page }) => {
     const first = await checked(await page.goto(address));
-    const second = await checked(await page.reload());
+    // The second answer is fetched without running the page: a fresh tab on /progress, /confirm
+    // or /report is sent on by the screen itself, and a reload racing that move answers null.
+    const second = await checked(await page.request.get(address));
     expect(nonceDiffers(first, second)).toEqual({ pass: true });
   });
 }
@@ -59,7 +64,7 @@ test("every family page is lang=en with the shell around the screen", async ({ p
 });
 
 test("the step indicator shows on /upload and not on /", async ({ page }) => {
-  await page.goto("/upload");
+  await passStartScreen(page);
   await expect(page.getByRole("list", { name: "Progress" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("list", { name: "Progress" })).toHaveCount(0);

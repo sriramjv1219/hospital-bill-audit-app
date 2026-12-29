@@ -86,7 +86,39 @@ test("S32: 'Continue anyway' with one line left reaches the report and never /co
   expect((await submitted).status()).toBe(202);
   await expect(page).toHaveURL(/\/report$/);
   await expect(page.getByTestId("report-content")).toBeVisible();
-  // The report is the skeleton's until Group 3 (M6 draws the SaveBar and "Fix a line").
-  await page.waitForTimeout(4_000);
+  // M6 (Group 3): the save action shows on the full report, and "Fix a line" stays on offer.
+  await expect(page.getByTestId("report-download-pdf")).toBeVisible();
+  await expect(page.getByTestId("report-fix-a-line")).toBeVisible();
   await expect(page).toHaveURL(/\/report$/);
+});
+
+test("S32: a check waiting for a confirmation offers 'Fix a line' on the report", async ({
+  page,
+}) => {
+  await passStartScreen(page);
+  await uploadAndCheck(page, READABLE_FIXTURE);
+  await page.route(
+    (url) => url.pathname === "/api/report",
+    async (route) => {
+      const response = await route.fetch();
+      const report = await response.json();
+      report.checks.notRun = [
+        {
+          reason: "waiting-for-confirmation",
+          label: "Could not run — waiting for your confirmation",
+          checks: [{ plainName: "Room days against the stay" }],
+        },
+      ];
+      return route.fulfill({ response, json: report });
+    },
+  );
+  await holdLines(page, HELD);
+  await page.reload();
+  await expect(page.getByTestId("report-not-run-waiting-for-confirmation")).toContainText(
+    "Room days against the stay",
+  );
+  await page.getByTestId("report-fix-waiting").click();
+  await expect(page).toHaveURL(/\/report\/lines$/);
+  await expect(page.getByTestId("lines-filter-needs-look")).toBeChecked();
+  await expect(page.locator("[data-testid=lines-card]:visible")).toHaveCount(1);
 });
