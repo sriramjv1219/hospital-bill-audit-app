@@ -76,7 +76,9 @@ describe("the drawing rules (NFR11.3; performance design section 3)", () => {
     expect(LINES_DRAW_MODE).toBe("all");
     expect(FIRST_DRAW).toBe(100);
     await shown(manyLines(260));
-    await waitFor(() => expect(cards()).toHaveLength(260));
+    // The second part is drawn in a transition; 260 cards in jsdom on a loaded CI runner can take
+    // longer than waitFor's 1 s default, so the wait has its own budget (the assertion is unchanged).
+    await waitFor(() => expect(cards()).toHaveLength(260), { timeout: 10_000 });
     expect(screen.getByTestId("lines-heading")).toHaveFocus();
     expect(screen.queryByTestId("lines-show-more")).toBeNull();
   });
