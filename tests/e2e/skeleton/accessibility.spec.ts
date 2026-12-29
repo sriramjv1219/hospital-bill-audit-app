@@ -8,7 +8,14 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { TEXT } from "@/text/catalogue";
 import { expect, test, type Page } from "@playwright/test";
-import { passConsent, READABLE_FIXTURE, startSession, uploadAndCheck } from "./helpers";
+import {
+  BASE_URL,
+  discardEverything,
+  passConsent,
+  READABLE_FIXTURE,
+  startSession,
+  uploadAndCheck,
+} from "./helpers";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -64,8 +71,7 @@ test("the start, upload, progress and report screens have no WCAG 2.2 AA violati
   await uploadAndCheck(page, READABLE_FIXTURE);
   await expectNoViolations(page);
 
-  await page.getByTestId("report-discard").click();
-  await expect(page.getByTestId("report-ended")).toBeVisible();
+  await discardEverything(page);
   await expectNoViolations(page);
 });
 
@@ -92,6 +98,9 @@ test("the report screen with every part, findings and a still-checking part has 
       body: JSON.stringify(report),
     }),
   );
+  // A live session (family-ui Step 43): the idle watch and the file-ID rebuild read the session,
+  // and a 401 there ends a tab, as on any family address.
+  await startSession(page);
   await page.goto("/report");
   await expect(page.getByTestId("report-part-findings")).toBeVisible();
   await expect(page.getByTestId("report-part-desk-summary")).toHaveAttribute(
@@ -99,4 +108,5 @@ test("the report screen with every part, findings and a still-checking part has 
     "still-checking",
   );
   await expectNoViolations(page);
+  await page.request.delete("/api/session", { headers: { Origin: BASE_URL } });
 });

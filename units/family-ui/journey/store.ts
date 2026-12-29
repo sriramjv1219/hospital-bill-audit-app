@@ -43,6 +43,9 @@ export type LinesStartFilter = "all" | "needs-look";
 /** The file-ID rebuild state (security design section 10; Infrastructure Design R-07). */
 export type IdState = "not-read" | "read";
 
+/** The offline message a held move or an offline return shows (Step 46, performance design 8). */
+export type OfflineNotice = "report-kept" | "work-kept";
+
 /** The whole store (frontend-components section 2, plus `caseSubmitted`, `checkFileIds`, R-07). */
 export interface JourneyState {
   readonly noticeSeen: boolean;
@@ -75,6 +78,10 @@ export interface JourneyState {
   readonly checkFileIds: readonly string[];
   readonly idState?: IdState;
   readonly visibleSinceLoad: boolean;
+  /** The offline message, while a move was held or the return check lifted as offline (Step 46). */
+  readonly offline?: OfflineNotice;
+  /** True once files from another check were taken off `/upload` (R-12, Step 45). */
+  readonly otherCheckFile: boolean;
 }
 
 /** A fresh tab: no flags, no data. */
@@ -95,6 +102,7 @@ export const INITIAL_STATE: JourneyState = Object.freeze({
   save: {},
   checkFileIds: [],
   visibleSinceLoad: false,
+  otherCheckFile: false,
 });
 
 /** The store's actions. */
@@ -137,6 +145,12 @@ export type JourneyAction =
   | { readonly type: "file-id-removed"; readonly fileId: string }
   | { readonly type: "id-state"; readonly value: IdState }
   | { readonly type: "visible"; readonly value: boolean }
+  | { readonly type: "offline"; readonly notice?: OfflineNotice }
+  | {
+      readonly type: "other-check-dropped";
+      readonly ids: readonly string[];
+      readonly dropped: boolean;
+    }
   | { readonly type: "pagehide" }
   | { readonly type: "end" };
 
@@ -294,6 +308,24 @@ export function journeyReducer(state: JourneyState, action: JourneyAction): Jour
       return { ...state, idState: action.value };
     case "visible":
       return { ...state, visibleSinceLoad: action.value };
+    case "offline": {
+      const next = { ...state };
+      if (action.notice) (next as { offline?: OfflineNotice }).offline = action.notice;
+      else delete (next as { offline?: OfflineNotice }).offline;
+      return next;
+    }
+    case "other-check-dropped":
+      // R-12 (Step 45): every piece of check data is dropped as from another check; the upload
+      // rows are the engine's (it keeps only never-announced files) and the fresh listing's IDs
+      // are recorded, so the rebuild is done.
+      return {
+        ...wipeBillData(state),
+        uploads: state.uploads,
+        visibleSinceLoad: state.visibleSinceLoad,
+        checkFileIds: [...new Set(action.ids)],
+        idState: "read",
+        otherCheckFile: action.dropped,
+      };
     case "pagehide":
       return wipeBillData(state);
     case "end":

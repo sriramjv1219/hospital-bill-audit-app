@@ -31,6 +31,11 @@ test("1,500 lines: every line is drawn, search and filters work in memory and se
   const sent: string[] = [];
   page.on("request", (r) => {
     const url = new URL(r.url());
+    // The idle keep-alive for real interaction (Step 43) carries only its fixed body, never the
+    // search: it is the one call the typing may cause.
+    if (url.pathname === "/api/session/keep-alive" && r.postData() === '{"kind":"interaction"}') {
+      return;
+    }
     if (url.pathname.startsWith("/api/")) sent.push(`${r.method()} ${url.pathname}${url.search}`);
   });
   await page.goto("/report/lines");

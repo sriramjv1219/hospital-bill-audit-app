@@ -1,5 +1,7 @@
 // Every family address change goes through here (BR2.3; performance design section 8). Moves to an
-// address that shows bill data are never prefetched. The offline hold is added in Step 46.
+// address that shows bill data are never prefetched. While the tab is offline every move is held
+// and the provider shows the offline message instead (Step 46; NFR3.2; BR7.8).
+import { holdMove } from "./offline";
 
 /** The ten family addresses (Q9 A): no ID in any of them (NFR8.3). */
 export const FAMILY_ADDRESSES = [
@@ -31,12 +33,16 @@ export interface FamilyRouter {
   replace(href: string): void;
 }
 
-/** Moves to a family address; `replace` for the guards that send a screen back (BR1.9). */
+/**
+ * Moves to a family address; `replace` for the guards that send a screen back (BR1.9). While the
+ * tab is offline the move is held and nothing happens but the offline message (Step 46).
+ */
 export function familyGo(
   router: FamilyRouter,
   href: FamilyAddress,
   options: { readonly replace?: boolean } = {},
 ): void {
+  if (holdMove()) return;
   if (options.replace) router.replace(href);
   else router.push(href);
 }

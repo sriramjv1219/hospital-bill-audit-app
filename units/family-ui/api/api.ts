@@ -4,6 +4,7 @@
 // its named guard; an answer that fails its guard is the generic error. It imports C1 types with
 // `import type` only, never a server module (BR11.5).
 import type { ErrorCode } from "@/contracts/types/errors";
+import { noteRequest } from "@/units/family-ui/journey/offline";
 import { errorCodeOf, FamilyError } from "./errors";
 
 /** The request timeout (NFR3.1): a call with no answer in 15 s fails as `TIMEOUT`. */
@@ -37,6 +38,26 @@ export interface ApiOptions<T> {
 }
 
 let onUnauthorised: (() => void) | undefined;
+
+/** Sees every answer that reached the browser: method, path, status and the parsed body. */
+export type AnswerObserver = (
+  method: ApiMethod,
+  path: string,
+  status: number,
+  value: unknown,
+) => void;
+const observers = new Set<AnswerObserver>();
+
+/**
+ * Adds an answer observer (the provider records the file IDs of any 200 `GET /api/uploads` while
+ * the rebuild is pending, Infrastructure Design R-07 step 2). Returns the function that removes it.
+ */
+export function observeAnswers(observer: AnswerObserver): () => void {
+  observers.add(observer);
+  return () => {
+    observers.delete(observer);
+  };
+}
 
 /**
  * Wires the 401 hook (BR1.4): the store sets it to `endTab("ended")`. Returns a function that
@@ -84,7 +105,10 @@ export async function api<T = undefined>(
   options: ApiOptions<T> = {},
 ): Promise<ApiAnswer<T>> {
   if (!isApiPath(path)) throw new Error("api() accepts only a relative /api/ path");
-  if (offline()) throw new FamilyError("NETWORK");
+  if (offline()) {
+    noteRequest("network");
+    throw new FamilyError("NETWORK");
+  }
 
   const headers = new Headers(options.headers);
   let body: BodyInit | undefined;
@@ -111,10 +135,15 @@ export async function api<T = undefined>(
     });
     value = method === "HEAD" ? undefined : await bodyOf(response);
   } catch {
+    // A timeout is not a network failure: the connection may be fine and the server slow.
+    if (!controller.signal.aborted) noteRequest("network");
     throw new FamilyError(controller.signal.aborted ? "TIMEOUT" : "NETWORK");
   } finally {
     clearTimeout(timer);
   }
+  // Any answer from the server, success or error, shows the connection works (Step 46).
+  noteRequest("answered");
+  for (const observe of [...observers]) observe(method, path, response.status, value);
 
   if (!response.ok) {
     const code = (errorCodeOf(value) ?? "INTERNAL") as ErrorCode;

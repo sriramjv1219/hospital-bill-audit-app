@@ -5,8 +5,10 @@ import { expect, test, type Request } from "@playwright/test";
 import {
   BASE_URL,
   CONTENT_VERSION,
+  discardEverything,
   FAILING_FIXTURE,
   filesLeft,
+  finishCheck,
   passStartScreen,
   postAs,
   READABLE_FIXTURE,
@@ -40,18 +42,23 @@ test("the full journey: upload, report, PDF on the device, discard", async ({ pa
   const downloadStarted = page.waitForEvent("download");
   await page.getByTestId("report-download-pdf").click();
   const download = await downloadStarted;
-  expect(download.suggestedFilename()).toBe("hospital-bill-check-test-report.pdf");
+  // family-ui Step 41: the file is named by the day it was made (IST).
+  expect(download.suggestedFilename()).toMatch(/^bill-check-\d{4}-\d{2}-\d{2}\.pdf$/);
   const pdf = await readFile(await download.path());
   expect(pdf.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
   expect(pdf.toString("latin1")).toContain("stand-in-0");
   expect(pdf.toString("latin1")).toContain(CONTENT_VERSION);
   await expect(page.getByTestId("report-pdf-notice")).toBeVisible();
+  // The only state-changing call allowed after the tap is the idle keep-alive with its fixed body
+  // (family-ui Step 43; security design section 8): nothing of the report.
   const toServer = sent.filter((r) => r.url().startsWith(BASE_URL) && r.method() !== "GET");
-  expect(toServer).toEqual([]);
+  for (const request of toServer) {
+    expect(new URL(request.url()).pathname).toBe("/api/session/keep-alive");
+    expect(request.postData()).toBe('{"kind":"interaction"}');
+  }
 
   // Discard everything: the session's folder is gone and the old cookie no longer works.
-  await page.getByTestId("report-discard").click();
-  await expect(page.getByTestId("report-ended")).toBeVisible();
+  await discardEverything(page);
   expect(await filesLeft()).toEqual([]);
   expect(await sessionFoldersLeft()).toEqual([]);
   const later = await postAs(page.request, "/consent", oldCookie, {
@@ -73,8 +80,7 @@ test("a bill that cannot be read: page failed, original still deleted, checks no
   await expect(page.getByTestId("report-part-checks")).toBeVisible();
   await expect(page.getByTestId("report-part-limitations")).toBeVisible();
   expect(await filesLeft()).toEqual([]);
-  await page.getByTestId("report-finish").click();
-  await expect(page.getByTestId("report-ended")).toBeVisible();
+  await finishCheck(page);
   expect(await sessionFoldersLeft()).toEqual([]);
 });
 
@@ -95,8 +101,7 @@ test("the session cookie is HttpOnly, Secure and SameSite=Lax, and never in a UR
     expect(url).not.toMatch(/ses_[A-Za-z0-9_-]{22}/);
   }
   expect(await page.evaluate(() => document.cookie)).not.toContain("hbc_session");
-  await page.getByTestId("report-discard").click();
-  await expect(page.getByTestId("report-ended")).toBeVisible();
+  await discardEverything(page);
 });
 
 test("two browser contexts see only their own data", async ({ browser }) => {
@@ -114,8 +119,7 @@ test("two browser contexts see only their own data", async ({ browser }) => {
     expect((await b.request.get("/api/report")).status()).toBe(404);
     expect((await b.request.get("/api/progress")).status()).toBe(404);
     expect((await a.request.get("/api/report")).status()).toBe(200);
-    await a.getByTestId("report-discard").click();
-    await expect(a.getByTestId("report-ended")).toBeVisible();
+    await discardEverything(a);
     const discarded = await b.request.delete("/api/session", { headers: { Origin: BASE_URL } });
     expect(discarded.status()).toBe(202);
   } finally {

@@ -23,3 +23,5 @@ renderer/dist
 renderer-bundle.tgz
 # The local S3 emulator's connection file (scripts/test-set-quality/test-s3.mjs); never committed.
 .test-set-s3.json
+# Generated PDF letter widths (scripts/family-ui/make-font-metrics.ts); byte-identical on every run.
+units/family-ui/pdf/fontMetrics.ts

@@ -279,6 +279,14 @@ export function UploadScreen() {
           {t("family.upload.unfinished-notice")}
         </p>
       ) : null}
+      {state.otherCheckFile ? (
+        // R-12 (Step 45): files of another check were taken off this page.
+        <AlertBox
+          tone="info"
+          text={t("family.upload.other-check-file")}
+          testId="upload-other-check-file"
+        />
+      ) : null}
       <section aria-labelledby="upload-files-heading" className="mt-6">
         <h2 id="upload-files-heading" className="text-lg font-semibold">
           {t("family.upload.files-heading")}

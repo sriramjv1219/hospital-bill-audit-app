@@ -387,10 +387,10 @@ describe("JourneyProvider", () => {
     unregister();
   });
 
-  it("ends the tab as 'ended' on a 401 once it knows a live session, and at / before", async () => {
+  /** A provider whose fetch answers every call 401, as api() reads it (jsdom has no fetch). */
+  function mountWith401() {
     const replace = jest.fn();
     let v: JourneyContextValue | undefined;
-    // jsdom has no fetch: a minimal 401 answer of the shape api() reads.
     globalThis.fetch = jest.fn(async () => ({
       ok: false,
       status: 401,
@@ -404,15 +404,36 @@ describe("JourneyProvider", () => {
         createElement(Probe, { onValue: (x) => (v = x) }),
       ),
     );
+    return { replace, journey: () => v! };
+  }
+
+  it("ends the tab at / on a 401 before it knows a session", async () => {
+    const { replace } = mountWith401();
     await act(async () => {
       await api("GET", "/api/case").catch(() => undefined);
     });
-    expect(replace).toHaveBeenLastCalledWith("/");
-    act(() => v!.dispatch({ type: "session-known", value: "live" }));
+    expect(replace.mock.calls).toEqual([["/"]]);
+    jest.restoreAllMocks();
+  });
+
+  it("ends the tab as 'ended' on a 401 once it knows a live session", async () => {
+    const { replace, journey } = mountWith401();
+    act(() => journey().dispatch({ type: "session-known", value: "live" }));
     await act(async () => {
       await api("GET", "/api/case").catch(() => undefined);
     });
-    expect(replace).toHaveBeenLastCalledWith("/?end=ended");
+    expect(replace.mock.calls).toEqual([["/?end=ended"]]);
+    jest.restoreAllMocks();
+  });
+
+  it("ends only once: a second 401 after the ending loads nothing more", async () => {
+    const { replace, journey } = mountWith401();
+    act(() => journey().dispatch({ type: "session-known", value: "live" }));
+    await act(async () => {
+      await api("GET", "/api/case").catch(() => undefined);
+      await api("GET", "/api/case").catch(() => undefined);
+    });
+    expect(replace.mock.calls).toEqual([["/?end=ended"]]);
     jest.restoreAllMocks();
   });
 });

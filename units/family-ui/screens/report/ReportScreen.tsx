@@ -7,10 +7,8 @@
 // focus and stays until dismissed. Findings open the M7 panel: a full view with a history entry on
 // a phone, the right-hand panel from 1024 px (BR7.10). "Show full screen" draws the desk summary
 // from memory with `pushState` and no request (W19, BR7.8). Report text is drawn as React text.
-//
-// Until code generation Step 42 builds M10 and the Discard dialog, "I'm done" and "Discard
-// everything" end the session here and show the ending in place, as the walking skeleton did, so
-// the other units' end-to-end specs keep their meaning (plan Q1 A, Q4 A).
+// "I'm done" opens M10 Before you go (`/finish`); "Discard everything" opens the Discard dialog
+// (code generation Step 42).
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +16,6 @@ import type { ReportContent } from "@/contracts/types/shapes";
 import { t } from "@/text/catalogue";
 import { api } from "@/units/family-ui/api/api";
 import { isFamilyError } from "@/units/family-ui/api/errors";
-import { isEndedResponse } from "@/units/family-ui/api/guards";
 import { familyGo } from "@/units/family-ui/journey/familyGo";
 import { useJourney } from "@/units/family-ui/journey/JourneyProvider";
 import {
@@ -29,7 +26,6 @@ import {
 import { isActive } from "@/units/family-ui/journey/useProgressPoll";
 import { useScreenMarks } from "@/units/family-ui/journey/useScreenMarks";
 import { AlertBox } from "@/units/family-ui/parts/AlertBox";
-import { ConfirmDialog } from "@/units/family-ui/parts/ConfirmDialog";
 import { ShowMore } from "@/units/family-ui/parts/ShowMore";
 import { StatusRegion } from "@/units/family-ui/parts/StatusRegion";
 import { isWideNow, useWide } from "@/units/family-ui/parts/useWide";
@@ -37,6 +33,7 @@ import { SaveBar } from "@/units/family-ui/pdf/SaveBar";
 import { findingsOf, type ReportFinding } from "@/units/family-ui/report/changeNotice";
 import { DeskSummaryFull } from "@/units/family-ui/screens/desk/DeskSummaryFull";
 import { FindingPanel } from "@/units/family-ui/screens/finding/FindingPanel";
+import { DiscardButton } from "@/units/family-ui/shell/DiscardDialog";
 import {
   Appendix,
   BillBreakdown,
@@ -86,11 +83,6 @@ type View =
   | { readonly kind: "general"; readonly retry: boolean }
   | { readonly kind: "error" };
 
-/** The in-place ending until Step 42 (the skeleton's ending view and its test IDs). */
-interface Ended {
-  readonly deleted: boolean;
-}
-
 /** M6. */
 export function ReportScreen() {
   const router = useRouter();
@@ -102,10 +94,7 @@ export function ReportScreen() {
   const [phonePanel, setPhonePanel] = useState(false);
   const [deskOpen, setDeskOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const [discarding, setDiscarding] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [ended, setEnded] = useState<Ended | undefined>();
-  const [endFailed, setEndFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const wide = useWide();
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -152,13 +141,13 @@ export function ReportScreen() {
   // when the job's state changes; the rest of what it needs is read from `latest` at that time.
   const job = state.job;
   const jobActive = isActive(job);
-  const latest = useRef({ report, waiting: state.waiting, view, ended });
+  const latest = useRef({ report, waiting: state.waiting, view });
   useEffect(() => {
-    latest.current = { report, waiting: state.waiting, view, ended };
+    latest.current = { report, waiting: state.waiting, view };
   });
   useEffect(() => {
     const now = latest.current;
-    if (!job || now.ended) return;
+    if (!job) return;
     if (jobActive) {
       if (now.report && now.waiting === "none") dispatch({ type: "waiting", value: "updating" });
       return;
@@ -288,43 +277,6 @@ export function ReportScreen() {
     setAttempt((n) => n + 1);
   }
 
-  /** "I'm done" or "Discard everything" until Step 42: the ending is shown in place. */
-  async function endHere(method: "DELETE" | "POST", path: string) {
-    setBusy(true);
-    setEndFailed(false);
-    try {
-      const { value } = await api(method, path, { guard: isEndedResponse });
-      dispatch({ type: "end" });
-      setEnded({ deleted: value.deleted });
-    } catch {
-      setEndFailed(true);
-    } finally {
-      setBusy(false);
-      setDiscarding(false);
-    }
-  }
-
-  if (ended) {
-    return (
-      <section aria-labelledby="report-ended-heading" data-testid="report-ended">
-        <h1 id="report-ended-heading" className="text-2xl font-semibold">
-          {t("report.ended")}
-        </h1>
-        <p className="mt-3" role="status" data-testid="report-ended-deletion">
-          {t(ended.deleted ? "report.deleted" : "report.deletion-pending")}
-        </p>
-        {/* A full document load, so no left route keeps anything of this check (BR2.9). */}
-        <Button
-          className="mt-4"
-          onClick={() => journey.end(undefined)}
-          data-testid="report-start-again"
-        >
-          {t("report.start-again")}
-        </Button>
-      </section>
-    );
-  }
-
   if (deskOpen && report) {
     return (
       <DeskSummaryFull
@@ -412,13 +364,7 @@ export function ReportScreen() {
               {t("family.common.try-again")}
             </Button>
             {longWait === "timed-out" ? (
-              <Button
-                variant="destructive"
-                onClick={() => setDiscarding(true)}
-                data-testid="report-long-discard"
-              >
-                {t("family.shell.discard")}
-              </Button>
+              <DiscardButton testId="report-long-discard" variant="destructive" />
             ) : null}
           </div>
         </div>
@@ -558,44 +504,15 @@ export function ReportScreen() {
           />
           <LettersLink report={report} onOpen={() => familyGo(router, "/report/letters")} />
           <PlanQuestion onChoose={choosePlan} />
-          {endFailed ? (
-            <AlertBox
-              tone="error"
-              text={t("family.common.something-wrong")}
-              testId="report-end-failed"
-            />
-          ) : null}
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button
-              onClick={() => void endHere("POST", "/api/session/finish")}
-              aria-disabled={busy ? true : undefined}
-              data-testid="report-finish"
-            >
+            <Button onClick={() => familyGo(router, "/finish")} data-testid="report-finish">
               {t("family.report.done")}
             </Button>
-            <Button
-              variant="secondary"
-              onClick={() => void endHere("DELETE", "/api/session")}
-              aria-disabled={busy ? true : undefined}
-              data-testid="report-discard"
-            >
-              {t("family.shell.discard")}
-            </Button>
+            <DiscardButton testId="report-discard" />
           </div>
           <Disclaimers report={report} />
         </article>
       ) : null}
-      <ConfirmDialog
-        open={discarding}
-        title={t("family.shell.discard")}
-        text={t("family.session.discard-question")}
-        confirmLabel={t("family.session.discard-confirm")}
-        cancelLabel={t("family.common.cancel")}
-        destructive
-        onConfirm={() => void endHere("DELETE", "/api/session")}
-        onCancel={() => setDiscarding(false)}
-        testId="report-discard-dialog"
-      />
     </section>
   );
 }

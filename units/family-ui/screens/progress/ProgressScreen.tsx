@@ -10,15 +10,15 @@ import type { FirstLook } from "@/contracts/types/shapes";
 import { t, tf } from "@/text/catalogue";
 import { api } from "@/units/family-ui/api/api";
 import { isFamilyError } from "@/units/family-ui/api/errors";
-import { isEndedResponse, isFirstLook } from "@/units/family-ui/api/guards";
+import { isFirstLook } from "@/units/family-ui/api/guards";
 import { estimateLine } from "@/units/family-ui/journey/estimate";
 import { familyGo } from "@/units/family-ui/journey/familyGo";
 import { useJourney } from "@/units/family-ui/journey/JourneyProvider";
 import { useScreenMarks } from "@/units/family-ui/journey/useScreenMarks";
 import { isActive } from "@/units/family-ui/journey/useProgressPoll";
 import { AlertBox } from "@/units/family-ui/parts/AlertBox";
-import { ConfirmDialog } from "@/units/family-ui/parts/ConfirmDialog";
 import { StatusRegion } from "@/units/family-ui/parts/StatusRegion";
+import { DiscardButton } from "@/units/family-ui/shell/DiscardDialog";
 import { FirstLookCard } from "./FirstLookCard";
 import { MILESTONES, milestoneStateKey, milestoneStates } from "./milestones";
 
@@ -32,13 +32,12 @@ function codeOf(error: unknown): string {
 /** M4. */
 export function ProgressScreen() {
   const router = useRouter();
-  const { state, dispatch, end, readProgress } = useJourney();
+  const { state, dispatch, readProgress } = useJourney();
   const job = state.job;
   const [look, setLook] = useState<FirstLook | undefined>();
   const [failed, setFailed] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [now, setNow] = useState(() => Date.now());
-  const [discarding, setDiscarding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const lastStates = useRef<string | undefined>(undefined);
@@ -137,18 +136,6 @@ export function ProgressScreen() {
     await readProgress();
   }
 
-  async function discard() {
-    setBusy(true);
-    try {
-      const { value } = await api("DELETE", "/api/session", { guard: isEndedResponse });
-      end(value.deleted ? "discarded" : "discarded-deleting");
-    } catch {
-      setBusy(false);
-      setDiscarding(false);
-      setFailed(true);
-    }
-  }
-
   const photoSent = state.uploads.knowsAllFiles
     ? state.uploads.files.some((f) => f.mediaKind === "photo")
     : undefined;
@@ -235,13 +222,7 @@ export function ProgressScreen() {
               {t("family.common.try-again")}
             </Button>
             {job.jobState === "timed-out" ? (
-              <Button
-                variant="destructive"
-                onClick={() => setDiscarding(true)}
-                data-testid="progress-discard"
-              >
-                {t("family.shell.discard")}
-              </Button>
+              <DiscardButton testId="progress-discard" variant="destructive" />
             ) : null}
           </div>
         </div>
@@ -250,17 +231,6 @@ export function ProgressScreen() {
       <StatusRegion
         text={job?.reportReady ? t("family.progress.full-ready") : announcement}
         testId="progress-announce"
-      />
-      <ConfirmDialog
-        open={discarding}
-        title={t("family.shell.discard")}
-        text={t("family.session.discard-question")}
-        confirmLabel={t("family.session.discard-confirm")}
-        cancelLabel={t("family.common.cancel")}
-        destructive
-        onConfirm={() => void discard()}
-        onCancel={() => setDiscarding(false)}
-        testId="progress-discard-dialog"
       />
     </section>
   );

@@ -4,8 +4,9 @@
 // server). The body goes into a labelled text area with the disclaimer below it, outside the
 // area. Edits stay in tab memory and are never sent. After a 500 ms pause in typing the device's
 // own `checkWording` shows a gentle note per problem, and never blocks Copy. "Copy" puts the
-// edited body and the disclaimer on the clipboard and announces "Letter copied". The letter's
-// "Download" is wired with the device PDF in code generation Step 41.
+// edited body and the disclaimer on the clipboard and announces "Letter copied". "Download" builds
+// a one-letter PDF on the device with the family's edits (code generation Step 41), named
+// `letter-YYYY-MM-DD.pdf`; it only downloads, and nothing is sent.
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +18,8 @@ import { isGeneratedLetter } from "@/units/family-ui/api/guards";
 import { useJourney } from "@/units/family-ui/journey/JourneyProvider";
 import { ShowMore } from "@/units/family-ui/parts/ShowMore";
 import { StatusRegion } from "@/units/family-ui/parts/StatusRegion";
+import { useWide } from "@/units/family-ui/parts/useWide";
+import { useSaveFlow, type LoadPdf } from "@/units/family-ui/pdf/SaveFlow";
 
 /** The pause after typing before the wording check runs (BR8.2). */
 export const WORDING_PAUSE_MS = 500;
@@ -46,13 +49,17 @@ export interface LetterEditorProps {
   readonly letterType: GeneratedLetter["letterType"];
   readonly title: string;
   readonly check?: WordingCheck;
+  /** For tests: the PDF module loader. */
+  readonly loadPdf?: LoadPdf;
 }
 
 type Opened = "closed" | "loading" | "ready" | "not-ready" | "failed";
 
 /** One letter, generated when opened. */
-export function LetterEditor({ letterType, title, check }: LetterEditorProps) {
+export function LetterEditor({ letterType, title, check, loadPdf }: LetterEditorProps) {
   const { state, dispatch } = useJourney();
+  const wide = useWide();
+  const download = useSaveFlow({ allowShare: false, wide, ...(loadPdf ? { loadPdf } : {}) });
   const memo = state.letters[letterType];
   const [opened, setOpened] = useState<Opened>(memo ? "ready" : "closed");
   const [notes, setNotes] = useState<string[]>([]);
@@ -153,14 +160,52 @@ export function LetterEditor({ letterType, title, check }: LetterEditorProps) {
             <p className="mt-2 text-sm" data-testid="letters-disclaimer">
               {memo.letter.disclaimer}
             </p>
-            <Button
-              variant="secondary"
-              className="mt-2"
-              onClick={() => void copyLetter()}
-              data-testid="letters-copy"
-            >
-              {t("family.letters.copy")}
-            </Button>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => void copyLetter()}
+                data-testid="letters-copy"
+              >
+                {t("family.letters.copy")}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (download.phase.kind === "building") return;
+                  void download.start({
+                    kind: "letter",
+                    letter: memo.letter,
+                    ...(memo.edited !== undefined ? { edited: memo.edited } : {}),
+                  });
+                }}
+                aria-disabled={download.phase.kind === "building" ? true : undefined}
+                data-testid="letters-download"
+              >
+                {t("family.letters.download")}
+              </Button>
+            </div>
+            <StatusRegion
+              visible={download.phase.kind === "building" && download.phase.preparing}
+              text={
+                download.phase.kind === "building" && download.phase.preparing
+                  ? t("family.pdf.preparing")
+                  : ""
+              }
+              testId="letters-download-preparing"
+            />
+            {download.phase.kind === "failed" ? (
+              <p
+                role="alert"
+                className="mt-2 font-medium text-destructive"
+                data-testid="letters-download-failed"
+              >
+                {t(
+                  download.phase.reason === "load"
+                    ? "family.pdf.load-failed"
+                    : "family.pdf.build-failed",
+                )}
+              </p>
+            ) : null}
             {copy && !copy.ok ? (
               <p className="mt-2 font-medium text-destructive" data-testid="letters-copy-failed">
                 {copy.text}
