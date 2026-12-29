@@ -1,22 +1,21 @@
 "use client";
-// The save action under the report's title (BR7.2, BR7.5; W16 step 5): "Save or share" below 1024
-// px and "Download" from 1024 px, with "Save a copy now. We can't send it to you later.", shown only
-// once a full report has every part ready. A newer revision than the one saved in this tab adds
-// "Your report changed after you saved it. Save it again?".
-//
-// Until code generation Step 41 builds the device PDF and the share path, the action uses the
-// walking skeleton's text-only writer (`app/_skeleton/pdf.ts`), loaded with `import()` on the tap
-// only (plan Q4 A), so the report specs of other units keep their meaning. Step 41 replaces this
-// file's writer wiring with `SaveFlow`; nothing is sent to the server either way (ADR-007).
-import { useState } from "react";
+// The save action (family-ui code generation Step 41; W16 step 5, W20, W22 step 1, W25 step 1;
+// BR7.2 to BR7.5): "Save or share" below 1024 px and "Download" from 1024 px, shown only once a full
+// report has every part ready. A newer revision than the one saved in this tab adds "Your report
+// changed after you saved it. Save it again?". The tap builds the device PDF through `SaveFlow`
+// (the dispute pack and the family's edited letters included, BR7.9); nothing is sent to anyone
+// (ADR-007). The same bar sits under the report's title, beside the desk summary, on the letters
+// screen, first on M10 and inside the Discard and Finish reminders.
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import type { ReportContent } from "@/contracts/types/shapes";
-import { t } from "@/text/catalogue";
+import { t, type TextKey } from "@/text/catalogue";
 import { useJourney } from "@/units/family-ui/journey/JourneyProvider";
+import type { JourneyState } from "@/units/family-ui/journey/store";
+import { StatusRegion } from "@/units/family-ui/parts/StatusRegion";
 import { useWide } from "@/units/family-ui/parts/useWide";
-
-/** The file name of the skeleton writer's PDF, kept until Step 41 (`bill-check-YYYY-MM-DD.pdf`). */
-export const INTERIM_PDF_FILE_NAME = "hospital-bill-check-test-report.pdf";
+import { useSaveFlow, type LoadPdf } from "./SaveFlow";
+import type { PdfOptions } from "./steps";
 
 /** True when a report is full and every part is ready: only then is the save action shown. */
 export function saveReady(report: ReportContent | undefined): report is ReportContent {
@@ -32,70 +31,93 @@ export function saveReady(report: ReportContent | undefined): report is ReportCo
   ].every((part) => part.state === "ready");
 }
 
-/** Saves bytes as a file through a temporary object URL, revoked straight after the click. */
-export function saveBytes(bytes: Uint8Array, name: string, doc: Document = document): void {
-  const url = URL.createObjectURL(
-    new Blob([bytes as unknown as BlobPart], { type: "application/pdf" }),
+/**
+ * What the report PDF adds from the store (BR7.9): the dispute pack when it was read for the
+ * revision shown, and the family's edited letter bodies.
+ */
+export function pdfOptionsOf(state: JourneyState, report: ReportContent): PdfOptions {
+  const pack =
+    state.disputePack?.revision === report.revision ? state.disputePack.disputePack : undefined;
+  const editedLetters = Object.fromEntries(
+    Object.entries(state.letters).flatMap(([type, memo]) =>
+      memo.edited !== undefined ? [[type, memo.edited]] : [],
+    ),
   );
-  const link = doc.createElement("a");
-  link.href = url;
-  link.download = name;
-  doc.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  return {
+    ...(pack ? { disputePack: pack } : {}),
+    ...(Object.keys(editedLetters).length > 0 ? { editedLetters } : {}),
+  };
 }
 
-/** The PDF writer's module, as the save action uses it. */
-export interface ReportWriter {
-  buildReportPdf(report: ReportContent): Uint8Array;
-}
-/** Loads the writer on the tap. */
-export interface LoadWriter {
-  (): Promise<ReportWriter>;
-}
+/** The wording of each place the bar sits. */
+export type SaveBarVariant = "report" | "finish" | "reminder";
 
-const loadSkeletonWriter: LoadWriter = () => import("@/app/_skeleton/pdf");
+const LABELS: Readonly<Record<SaveBarVariant, { phone: TextKey; wide: TextKey; note?: TextKey }>> =
+  {
+    report: {
+      phone: "family.report.save-or-share",
+      wide: "family.report.download",
+      note: "family.report.save-note",
+    },
+    finish: {
+      phone: "family.finish.save-or-share",
+      wide: "family.finish.download",
+      note: "family.finish.save-note",
+    },
+    reminder: { phone: "family.session.save-first", wide: "family.session.download-first" },
+  };
 
-/** The props of a save bar: its test-ID prefix and, for tests, the writer loader. */
+/** The props of a save bar. */
 export interface SaveBarProps {
   readonly testIdPrefix?: string;
-  readonly loadWriter?: LoadWriter;
+  readonly variant?: SaveBarVariant;
+  /** Moves focus to the save action when the bar first shows (M10's first focus target). */
+  readonly focusOnShow?: boolean;
+  /** Called after the file was handed over (the reminders return to their question). */
+  readonly onSaved?: () => void;
+  /** For tests: the PDF module loader. */
+  readonly loadPdf?: LoadPdf;
 }
 
-/** The save action, its note and the out-of-date line. */
+/** The save action, its note, the "Preparing" message, the Share button and the outcome. */
 export function SaveBar({
   testIdPrefix = "report",
-  loadWriter = loadSkeletonWriter,
+  variant = "report",
+  focusOnShow = false,
+  onSaved,
+  loadPdf,
 }: SaveBarProps) {
   const { state, dispatch } = useJourney();
   const wide = useWide();
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | undefined>();
-  const [busy, setBusy] = useState(false);
   const report = state.report;
-  if (!saveReady(report)) return null;
+  const ready = saveReady(report);
+  const revision = report?.revision;
+  const flow = useSaveFlow({
+    allowShare: true,
+    wide,
+    ...(loadPdf ? { loadPdf } : {}),
+    onSaved: () => {
+      if (revision !== undefined) dispatch({ type: "saved", revision });
+      onSaved?.();
+    },
+  });
+  const bar = useRef<HTMLDivElement>(null);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focusOnShow || !ready || focused.current) return;
+    focused.current = true;
+    bar.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [focusOnShow, ready]);
+
+  if (!ready) return null;
   const saved = state.save.savedRevision;
   const outOfDate = saved !== undefined && saved < report.revision;
-
-  async function save(shown: ReportContent) {
-    if (busy) return;
-    setBusy(true);
-    setMessage(undefined);
-    try {
-      const { buildReportPdf } = await loadWriter();
-      saveBytes(buildReportPdf(shown), INTERIM_PDF_FILE_NAME);
-      // A started download counts as saved for this revision (BR7.5).
-      dispatch({ type: "saved", revision: shown.revision });
-      setMessage({ ok: true, text: t("report.pdf-ready") });
-    } catch {
-      setMessage({ ok: false, text: t("family.pdf.build-failed") });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const labels = LABELS[variant];
+  const { phase } = flow;
+  const building = phase.kind === "building";
 
   return (
-    <div className="mt-4" data-testid={`${testIdPrefix}-save-bar`}>
+    <div ref={bar} className="mt-4" data-testid={`${testIdPrefix}-save-bar`}>
       {outOfDate ? (
         <p className="font-semibold" data-testid={`${testIdPrefix}-save-out-of-date`}>
           {t("family.report.changed-after-save")}
@@ -103,23 +125,56 @@ export function SaveBar({
       ) : null}
       <Button
         className="mt-2 w-full lg:w-auto"
-        onClick={() => void save(report)}
-        aria-disabled={busy ? true : undefined}
+        onClick={() => {
+          if (building) return;
+          void flow.start({ kind: "report", report, options: pdfOptionsOf(state, report) });
+        }}
+        aria-disabled={building ? true : undefined}
         data-testid={`${testIdPrefix}-download-pdf`}
       >
-        {t(wide ? "family.report.download" : "family.report.save-or-share")}
+        {t(wide ? labels.wide : labels.phone)}
       </Button>
-      <p className="mt-2 text-sm" data-testid={`${testIdPrefix}-save-note`}>
-        {t("family.report.save-note")}
-      </p>
-      {message ? (
-        <p
-          role={message.ok ? "status" : "alert"}
-          className={message.ok ? "mt-2" : "mt-2 font-medium text-destructive"}
-          data-testid={`${testIdPrefix}-pdf-notice`}
-        >
-          {message.text}
+      {labels.note ? (
+        <p className="mt-2 text-sm" data-testid={`${testIdPrefix}-save-note`}>
+          {t(labels.note)}
         </p>
+      ) : null}
+      <StatusRegion
+        visible={building && phase.preparing}
+        text={building && phase.preparing ? t("family.pdf.preparing") : ""}
+        testId={`${testIdPrefix}-pdf-preparing`}
+      />
+      {phase.kind === "share" ? (
+        <Button
+          variant="secondary"
+          className="mt-2 w-full"
+          onClick={() => void flow.share()}
+          data-testid={`${testIdPrefix}-share`}
+        >
+          {t("family.pdf.share")}
+        </Button>
+      ) : null}
+      {phase.kind === "saved" ? (
+        <p role="status" className="mt-2" data-testid={`${testIdPrefix}-pdf-notice`}>
+          {t("family.pdf.ready")}
+        </p>
+      ) : null}
+      {phase.kind === "failed" ? (
+        <div role="alert" className="mt-2" data-testid={`${testIdPrefix}-pdf-notice`}>
+          <p className="font-medium text-destructive">
+            {t(phase.reason === "load" ? "family.pdf.load-failed" : "family.pdf.build-failed")}
+          </p>
+          <Button
+            variant="secondary"
+            className="mt-2"
+            onClick={() =>
+              void flow.start({ kind: "report", report, options: pdfOptionsOf(state, report) })
+            }
+            data-testid={`${testIdPrefix}-pdf-try-again`}
+          >
+            {t("family.common.try-again")}
+          </Button>
+        </div>
       ) : null}
     </div>
   );

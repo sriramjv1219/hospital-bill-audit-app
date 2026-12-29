@@ -1434,6 +1434,12 @@ const FAMILY_TEXT = {
   "family.pdf.nothing-chosen": "You didn't choose any points to raise.",
   "family.pdf.more-points": "{count} more points are in the full report",
   "family.pdf.page": "Page {page} of {total}",
+  // Code generation Step 40 and 41 (new, for the founder's approval): the PDF's checklist and
+  // dispute-pack headings, and the line shown once the file was made (the skeleton's wording).
+  "family.pdf.checklist-heading": "Points you chose to raise",
+  "family.pdf.dispute-pack": "Dispute pack",
+  "family.pdf.evidence-index": "Evidence",
+  "family.pdf.ready": "The PDF was made on this device. Nothing was sent to us.",
 
   // ---------- Vocabularies (BR9.7; kept equal to the contracts codes by a test) ----------
   "family.vocab.plan.talk-to-billing-desk": "Talk to the hospital's billing desk",

@@ -62,7 +62,7 @@ export interface StartScreenProps {
 
 /** An ending view (BR1.10): fixed text, and "Start a new check" on the ended and Done views. */
 function EndingView({ view }: { readonly view: EndView }) {
-  const { end } = useJourney();
+  const { end, endByFamily } = useJourney();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -92,7 +92,8 @@ function EndingView({ view }: { readonly view: EndView }) {
       setAsking(false);
       return setFailed(true);
     }
-    end(undefined);
+    // The other check was deleted by the family's own action: the other tabs are told (BR2.10).
+    endByFamily(undefined);
   }
 
   return (

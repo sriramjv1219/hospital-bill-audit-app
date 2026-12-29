@@ -326,29 +326,25 @@ describe("the finding panel's placement (BR7.10)", () => {
   });
 });
 
-describe("the endings until Step 42 (the skeleton's in-place ending)", () => {
-  it("Discard everything ends the session and shows that the documents were deleted", async () => {
-    fake.on("DELETE /api/session", { status: 202, body: { deleted: true } });
-    const journey = await shown();
-    fireEvent.click(screen.getByTestId("report-discard"));
-    expect(await screen.findByTestId("report-ended-deletion")).toHaveTextContent(
-      TEXT["report.deleted"],
-    );
-    expect(journey().state.report).toBeUndefined();
-  });
-
-  it("I'm done answers 'being deleted' when deletion is not confirmed, and a failure ends nothing", async () => {
-    fake.on("POST /api/session/finish", [
-      failWith(503, "STORE_UNAVAILABLE"),
-      { status: 200, body: { deleted: false } },
-    ]);
+describe("the endings (Step 42): I'm done opens M10, Discard opens the Discard dialog", () => {
+  it("I'm done moves to /finish and ends nothing", async () => {
     await shown();
     fireEvent.click(screen.getByTestId("report-finish"));
-    expect(await screen.findByTestId("report-end-failed")).toBeInTheDocument();
-    expect(screen.getByTestId("report-content")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("report-finish"));
-    expect(await screen.findByTestId("report-ended-deletion")).toHaveTextContent(
-      TEXT["report.deletion-pending"],
-    );
+    expect(mockRouter.push).toHaveBeenCalledWith("/finish");
+    expect(fake.sent("POST", "/api/session/finish")).toHaveLength(0);
+  });
+
+  it("Discard everything asks first, then ends the tab with the discarded view", async () => {
+    fake.on("DELETE /api/session", { status: 202, body: { deleted: true } });
+    fake.on("GET /api/report", { status: 200, body: fullReport() });
+    const replace = jest.fn();
+    renderScreen(<ReportScreen />, { replace });
+    await screen.findByTestId("report-content");
+    fireEvent.click(screen.getByTestId("report-discard"));
+    // Nothing is sent before the family confirms.
+    expect(await screen.findByTestId("report-discard-dialog")).toBeInTheDocument();
+    expect(fake.sent("DELETE", "/api/session")).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("report-discard-dialog-confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/?end=discarded"));
   });
 });

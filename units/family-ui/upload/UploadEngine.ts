@@ -374,6 +374,43 @@ export class UploadEngine {
   }
 
   /**
+   * Infrastructure Design R-12 (Step 45): the return read answered 200 on `/upload` for a tab that
+   * could not prove the listing is its own. Every send stops; only files picked on this device
+   * and never announced stay, and start again from the beginning to the session the cookie
+   * names. Every row that was announced (with or without a server file ID) is dropped as from
+   * another check. Answers true when any row was dropped, so the screen shows the one text.
+   */
+  keepOnlyUnannounced(): boolean {
+    this.generation += 1;
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+    const kept: Entry[] = [];
+    let dropped = false;
+    for (const entry of this.entries) {
+      const local = entry.file !== undefined && !entry.row.announced && !entry.row.fileId;
+      if (!local) {
+        if (entry.row.status.kind !== "refused" || entry.row.fileId) dropped = true;
+        continue;
+      }
+      const row: FileRowModel = { ...entry.row, status: { kind: "queued" } };
+      kept.push({
+        row,
+        file: entry.file!,
+        ...(entry.sha256 ? { sha256: entry.sha256 } : {}),
+        ...(entry.replacesPageId ? { replacesPageId: entry.replacesPageId } : {}),
+        running: false,
+        cancelled: false,
+        checksumResent: false,
+      });
+    }
+    this.entries = kept;
+    this.knowsAll = true;
+    this.emit();
+    this.pump();
+    return dropped;
+  }
+
+  /**
    * Stops every send and forgets every row: `pagehide` and every ending (BR2.9). The server keeps
    * what it has; nothing is resent after this.
    */
@@ -397,6 +434,9 @@ export class UploadEngine {
   }
 
   private set(entry: Entry, status: FileStatus): void {
+    // A row dropped by `reset` or `keepOnlyUnannounced` says nothing more: its late answers are
+    // not this tab's to show or announce.
+    if (!this.entries.includes(entry)) return;
     const changed = entry.row.status.kind !== status.kind;
     entry.row = { ...entry.row, status };
     this.emit();

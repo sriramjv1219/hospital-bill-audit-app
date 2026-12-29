@@ -6,7 +6,9 @@ import { expect, test } from "@playwright/test";
 import { TEXT } from "@/text/catalogue";
 import {
   BASE_URL,
+  discardEverything,
   filesLeft,
+  finishCheck,
   passStartScreen,
   READABLE_FIXTURE,
   sessionFoldersLeft,
@@ -18,8 +20,9 @@ test("Discard everything shows 'Your documents were deleted.' and leaves nothing
 }) => {
   await passStartScreen(page);
   await uploadAndCheck(page, READABLE_FIXTURE);
-  await page.getByTestId("report-discard").click();
-  await expect(page.getByTestId("report-ended-deletion")).toHaveText(TEXT["report.deleted"]);
+  await discardEverything(page);
+  // family-ui Step 42: the Discarded view at `/` carries the same text.
+  await expect(page.getByTestId("start-ending-text")).toHaveText(TEXT["report.deleted"]);
   expect(await filesLeft()).toEqual([]);
   expect(await sessionFoldersLeft()).toEqual([]);
   const after = await page.request.get("/api/session/status");
@@ -29,8 +32,10 @@ test("Discard everything shows 'Your documents were deleted.' and leaves nothing
 test("I'm done ends the session and shows that the documents were deleted", async ({ page }) => {
   await passStartScreen(page);
   await uploadAndCheck(page, READABLE_FIXTURE);
-  await page.getByTestId("report-finish").click();
-  await expect(page.getByTestId("report-ended-deletion")).toHaveText(TEXT["report.deleted"]);
+  await finishCheck(page);
+  // family-ui Step 42: "I'm done" goes through M10 to the Done view, whose text says the documents
+  // and the check were deleted.
+  await expect(page.getByTestId("start-ending-text")).toHaveText(TEXT["family.start.done"]);
   expect(await sessionFoldersLeft()).toEqual([]);
 });
 
@@ -43,8 +48,7 @@ test("S23: two tabs of one browser; tab B discards and tab A's next request is 4
   const b = await context.newPage();
   await b.goto("/report");
   await expect(b.getByTestId("report-content")).toBeVisible();
-  await b.getByTestId("report-discard").click();
-  await expect(b.getByTestId("report-ended")).toBeVisible();
+  await discardEverything(b);
   const fromA = await a.request.get("/api/report");
   expect(fromA.status()).toBe(401);
   expect((await fromA.json()).code).toBe("SESSION_INVALID");

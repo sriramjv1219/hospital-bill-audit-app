@@ -6,6 +6,7 @@ import { TEXT } from "@/text/catalogue";
 import {
   addFile,
   BASE_URL,
+  discardEverything,
   filesLeft,
   passStartScreen,
   READABLE_FIXTURE,
@@ -32,8 +33,7 @@ test("M1 to M5 and the first report, then Discard leaves nothing", async ({ page
   await expect(page).toHaveURL(/\/report$/);
   await expect(page.getByTestId("report-content")).toBeVisible();
   await expect.poll(filesLeft, { timeout: 10_000 }).toEqual([]);
-  await page.getByTestId("report-discard").click();
-  await expect(page.getByTestId("report-ended")).toBeVisible();
+  await discardEverything(page);
   await expect.poll(sessionFoldersLeft, { timeout: 10_000 }).toEqual([]);
 });
 

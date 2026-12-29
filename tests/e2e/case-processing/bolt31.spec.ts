@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   addFile,
   BASE_URL,
+  discardEverything,
   FAILING_FIXTURE,
   filesLeft,
   passStartScreen,
@@ -76,8 +77,7 @@ test("the progress screen moves through the five steps to the report without a r
   expect(last).toMatchObject({ jobState: "completed", reportReady: true });
   expect(last.steps.every((s) => s.state === "done")).toBe(true);
   expect(await filesLeft()).toEqual([]);
-  await page.getByTestId("report-discard").click();
-  await expect(page.getByTestId("report-ended")).toBeVisible();
+  await discardEverything(page);
 });
 
 test("Retry after a completed job answers 422 'nothing to retry' (FR7.3)", async ({ page }) => {
@@ -87,8 +87,7 @@ test("Retry after a completed job answers 422 'nothing to retry' (FR7.3)", async
   expect(retried.status()).toBe(422);
   expect(retried.headers()["cache-control"]).toBe("no-store");
   expect((await retried.json()).code).toBe("VALIDATION_FAILED");
-  await page.getByTestId("report-discard").click();
-  await expect(page.getByTestId("report-ended")).toBeVisible();
+  await discardEverything(page);
 });
 
 test("a document added after the report gives an updated report (AC6.7.1)", async ({ page }) => {

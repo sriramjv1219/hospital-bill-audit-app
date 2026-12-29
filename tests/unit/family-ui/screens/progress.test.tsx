@@ -258,9 +258,10 @@ describe("M4 progress", () => {
     renderScreen(<ProgressScreen />, { replace });
     fireEvent.click(await screen.findByTestId("progress-discard"));
     fireEvent.click(await screen.findByTestId("progress-discard-dialog-confirm"));
-    expect(await screen.findByTestId("progress-error")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("progress-discard"));
-    fireEvent.click(await screen.findByTestId("progress-discard-dialog-confirm"));
+    // The Discard dialog (Step 42) keeps itself open with the error, and nothing ends.
+    expect(await screen.findByTestId("progress-discard-dialog-failed")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("progress-discard-dialog-confirm"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/?end=discarded-deleting"));
   });
 

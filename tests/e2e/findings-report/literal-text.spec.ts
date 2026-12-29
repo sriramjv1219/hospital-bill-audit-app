@@ -8,6 +8,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { BASE_URL, startSession } from "../skeleton/helpers";
 
 const FIXTURE = path.resolve(
   __dirname,
@@ -40,6 +41,9 @@ test("markup in a line description shows as literal text on screen and in the PD
     }),
   );
 
+  // A live session (family-ui Step 43): the idle watch and the file-ID rebuild read the session,
+  // and a 401 there ends a tab, as on any family address.
+  await startSession(page);
   await page.goto("/report");
   const appendix = page.getByTestId("report-part-appendix");
   await expect(appendix).toContainText(MARKUP);
@@ -64,6 +68,7 @@ test("markup in a line description shows as literal text on screen and in the PD
   expect(pdf).toContain('onerror="window.__markup=2">');
   expect(pdf).not.toMatch(/\/JavaScript|\/JS\b|\/OpenAction/);
   expect(await page.evaluate(() => (window as { __markup?: number }).__markup)).toBeUndefined();
+  await page.request.delete("/api/session", { headers: { Origin: BASE_URL } });
 });
 
 test("the letter half: a hospital name holding markup (switches on with family-ui)", async ({

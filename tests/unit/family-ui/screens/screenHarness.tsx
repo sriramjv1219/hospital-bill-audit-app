@@ -148,10 +148,20 @@ export function renderScreen(
     readonly actions?: readonly JourneyAction[];
     readonly onJourney?: (journey: JourneyContextValue) => void;
     readonly replace?: (target: string) => void;
+    /**
+     * The provider's session guards (Steps 43 to 45: idle watch, restore guard, cover, load-time
+     * rebuild). Off unless a test is about them, so each screen's request log holds its own reads.
+     */
+    readonly guards?: boolean;
+    readonly reload?: () => void;
   } = {},
 ): RenderResult {
   return render(
-    <JourneyProvider replace={options.replace ?? (() => undefined)}>
+    <JourneyProvider
+      replace={options.replace ?? (() => undefined)}
+      guards={options.guards ?? false}
+      {...(options.reload ? { reload: options.reload } : {})}
+    >
       <Seeded actions={options.actions ?? []} onJourney={options.onJourney}>
         {screen}
       </Seeded>
