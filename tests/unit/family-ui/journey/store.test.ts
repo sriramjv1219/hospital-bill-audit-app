@@ -206,6 +206,33 @@ describe("the store's actions", () => {
   });
 });
 
+describe("the report-page additions of Group 3", () => {
+  it("report-refresh replaces only a full report of the same revision", () => {
+    const shown = { ...INITIAL_STATE, report: report(2) };
+    const same = report(2);
+    expect(journeyReducer(shown, { type: "report-refresh", report: same }).report).toBe(same);
+    expect(journeyReducer(shown, { type: "report-refresh", report: report(3) })).toBe(shown);
+    expect(journeyReducer(shown, { type: "report-refresh", report: report(2, "first-look") })).toBe(
+      shown,
+    );
+    expect(journeyReducer(INITIAL_STATE, { type: "report-refresh", report: same })).toBe(
+      INITIAL_STATE,
+    );
+  });
+
+  it("lines-return-to sets the lines filter, 'all' unless named", () => {
+    const waiting = journeyReducer(INITIAL_STATE, {
+      type: "lines-return-to",
+      to: "/report",
+      filter: "needs-look",
+    });
+    expect(waiting).toMatchObject({ linesReturnTo: "/report", linesFilter: "needs-look" });
+    expect(journeyReducer(waiting, { type: "lines-return-to", to: "/confirm" }).linesFilter).toBe(
+      "all",
+    );
+  });
+});
+
 describe("the selectors", () => {
   it("finds check data in any bill field, and none in flags alone", () => {
     expect(hasCheckData(INITIAL_STATE)).toBe(false);

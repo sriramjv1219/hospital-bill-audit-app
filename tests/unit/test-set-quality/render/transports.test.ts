@@ -60,7 +60,9 @@ describe("the child-process transport (Q14 A)", () => {
     const ended = slow.run(new Uint8Array(), new Uint8Array());
     slow.kill();
     expect((await ended).exit).toBe("killed");
-  });
+    // Three real child processes, one writing a core on abort: on a loaded CI runner this takes
+    // longer than Jest's 5 s default, so the test gets its own budget (the assertions are unchanged).
+  }, 30_000);
 });
 
 describe("the socket transport (Q4 A)", () => {

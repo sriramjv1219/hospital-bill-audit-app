@@ -1278,6 +1278,18 @@ const FAMILY_TEXT = {
   "family.report.plan-question": "What do you plan to do next?",
   "family.report.done": "I'm done",
   "family.report.no-contact": "We never contact the hospital or anyone else for you.",
+  "family.report.summary": "Summary",
+  "family.report.limitations": "What this check can and cannot tell you",
+  "family.report.breakdown-part": "Part of the bill",
+  "family.report.breakdown-amount": "Amount",
+  "family.report.checks": "Checks",
+  "family.report.appendix": "Every line we read",
+  "family.report.disclaimers": "Please note",
+  "family.report.versions.rules": "Rule library version",
+  "family.report.versions.references": "Reference data versions",
+  "family.report.versions.content": "Wording version",
+  "family.report.versions.generated": "Prepared at",
+  "family.report.no-findings-shown": "No findings of this kind.",
 
   // ---------- M6a Your bill lines (W15) ----------
   "family.lines.heading": "Your bill lines",
@@ -1311,6 +1323,13 @@ const FAMILY_TEXT = {
   "family.lines.need-number": "Please enter a number, for example 4,000",
   "family.lines.save-failed": "Your change wasn't saved. Please try again.",
   "family.lines.not-english": "This line isn't in English, so we left it out of the checks.",
+  "family.lines.match-count": "{count} lines match",
+  "family.lines.match-one": "1 line matches",
+  "family.lines.show-more": "Show more lines",
+  "family.lines.showing": "Showing {shown} of {total} lines",
+  "family.lines.saved": "Your change was saved.",
+  "family.lines.undone": "Your change was undone.",
+  "family.lines.loading-failed": "Something went wrong loading your bill lines. Please try again.",
 
   // ---------- M7 Finding detail (W18) ----------
   "family.finding.back": "Back to findings",
@@ -1346,6 +1365,8 @@ const FAMILY_TEXT = {
   // ---------- M8 Billing Desk Summary (W19) ----------
   "family.desk.heading": "Billing Desk Summary",
   "family.desk.close": "Close",
+  "family.desk.please-correct": "Please correct",
+  "family.desk.please-explain": "Please explain",
 
   // ---------- M9 Letters and next steps (W21) ----------
   "family.letters.heading": "Letters and next steps",
@@ -1364,6 +1385,9 @@ const FAMILY_TEXT = {
   "family.letters.dispute-pack":
     "Add a dispute pack to my download (findings, evidence, letters and this ladder)",
   "family.letters.no-contact": "We never contact the hospital or anyone else for you.",
+  "family.letters.next-time": "What to do next time",
+  "family.letters.wording-note":
+    "This word may come across as an accusation: ‘{term}’. You may want to change it.",
 
   // ---------- M10 Before you go (W22) ----------
   "family.finish.heading": "Before you go",

@@ -53,6 +53,18 @@ describe("loadReport", () => {
     });
   });
 
+  it("takes the same revision read again as a refresh: no notice, nothing moved to previous", async () => {
+    const shownReport = report(2);
+    const again = { ...report(2), marks: "will-ask" } as unknown as typeof shownReport;
+    const h = new LoaderHarness({ report: shownReport }).on("GET /api/report", { value: again });
+    const changeNotice = jest.fn(() => "Your report was updated.");
+    expect(await loadReport(h.deps({ changeNotice }))).toEqual({ kind: "report" });
+    expect(changeNotice).not.toHaveBeenCalled();
+    expect(h.actions.map((a) => a.type)).toContain("report-refresh");
+    expect(h.state.report).toBe(again);
+    expect(h.state.previous).toBeUndefined();
+  });
+
   it("never keeps a first-look answer and waits while the job runs", async () => {
     const h = new LoaderHarness()
       .on("GET /api/report", { value: report(1, "first-look") })

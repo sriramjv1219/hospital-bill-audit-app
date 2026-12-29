@@ -25,6 +25,11 @@ export function stepOf(pathname: string, adding = false): Step | undefined {
   return undefined;
 }
 
+/** True for the addresses drawn in the 1200 px report container from 1024 px (frontend-components M6, M9). */
+export function isWideAddress(pathname: string): boolean {
+  return pathname === "/report" || pathname === "/report/letters";
+}
+
 /** The props of the frame. */
 export interface FamilyFrameProps {
   readonly children: ReactNode;
@@ -44,7 +49,7 @@ export function FamilyFrame({ children, discard, note }: FamilyFrameProps) {
       <main
         id="content"
         tabIndex={-1}
-        className="mx-auto max-w-[640px] px-4 py-6 focus:outline-none lg:px-8"
+        className={`mx-auto ${isWideAddress(pathname) ? "max-w-[640px] lg:max-w-[1200px]" : "max-w-[640px]"} px-4 py-6 focus:outline-none lg:px-8`}
       >
         {children}
       </main>

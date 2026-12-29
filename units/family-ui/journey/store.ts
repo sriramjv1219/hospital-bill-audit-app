@@ -37,6 +37,9 @@ export interface LetterMemo {
 /** Whether the report is waiting: still checking, or updating after a change (W16, W17). */
 export type Waiting = "none" | "still-checking" | "updating";
 
+/** The filter the Lines screen opens with: all lines, or only the held ones ("Fix a line"). */
+export type LinesStartFilter = "all" | "needs-look";
+
 /** The file-ID rebuild state (security design section 10; Infrastructure Design R-07). */
 export type IdState = "not-read" | "read";
 
@@ -54,6 +57,8 @@ export interface JourneyState {
   readonly caseView?: CaseView;
   readonly linesView?: LinesView;
   readonly linesReturnTo?: "/confirm" | "/report";
+  /** The filter `/report/lines` opens with (a waiting check's "Fix a line" opens the held lines). */
+  readonly linesFilter?: LinesStartFilter;
   /** lineId → field → the value it replaced (paise or text), for Undo (BR6.6). */
   readonly replacedValues: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly report?: ReportContent;
@@ -105,7 +110,11 @@ export type JourneyAction =
   | { readonly type: "job"; readonly job: Progress }
   | { readonly type: "case-view"; readonly caseView: CaseView }
   | { readonly type: "lines-view"; readonly linesView: LinesView }
-  | { readonly type: "lines-return-to"; readonly to: "/confirm" | "/report" }
+  | {
+      readonly type: "lines-return-to";
+      readonly to: "/confirm" | "/report";
+      readonly filter?: LinesStartFilter;
+    }
   | {
       readonly type: "replaced-value";
       readonly lineId: string;
@@ -113,6 +122,7 @@ export type JourneyAction =
       readonly value?: string;
     }
   | { readonly type: "report"; readonly report: ReportContent; readonly notice?: string }
+  | { readonly type: "report-refresh"; readonly report: ReportContent }
   | { readonly type: "details-needed"; readonly value: boolean }
   | { readonly type: "case-submitted" }
   | { readonly type: "dispute-pack"; readonly report?: ReportContent }
@@ -145,6 +155,7 @@ function wipeBillData(state: JourneyState): JourneyState {
     declarationAnswered: state.declarationAnswered,
     betaAgreed: state.betaAgreed,
     ...(state.linesReturnTo ? { linesReturnTo: state.linesReturnTo } : {}),
+    ...(state.linesFilter ? { linesFilter: state.linesFilter } : {}),
     save: state.save,
   };
 }
@@ -194,7 +205,7 @@ export function journeyReducer(state: JourneyState, action: JourneyAction): Jour
     case "lines-view":
       return { ...state, linesView: action.linesView };
     case "lines-return-to":
-      return { ...state, linesReturnTo: action.to };
+      return { ...state, linesReturnTo: action.to, linesFilter: action.filter ?? "all" };
     case "replaced-value": {
       const line = { ...(state.replacedValues[action.lineId] ?? {}) };
       if (action.value === undefined) delete line[action.field];
@@ -220,6 +231,13 @@ export function journeyReducer(state: JourneyState, action: JourneyAction): Jour
       };
       return action.notice === undefined ? next : { ...next, notice: action.notice };
     }
+    case "report-refresh":
+      // The same revision read again (after a mark, W18 step 3): the marks, Top 3, checklist and
+      // desk summary follow it; nothing moves to `previous` and no notice is worked out.
+      if (action.report.purpose !== "full" || state.report?.revision !== action.report.revision) {
+        return state;
+      }
+      return { ...state, report: action.report };
     case "details-needed":
       return { ...state, detailsNeeded: action.value };
     case "case-submitted":

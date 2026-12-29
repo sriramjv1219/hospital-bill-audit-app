@@ -20,6 +20,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { setUnauthorisedHook } from "@/units/family-ui/api/api";
+import { changeNotice } from "@/units/family-ui/report/changeNotice";
 import { UploadEngine } from "@/units/family-ui/upload/UploadEngine";
 import { endTab, registerStopper, type EndView } from "./endTab";
 import { readProgress, type LoaderDeps } from "./loadReport";
@@ -110,7 +111,12 @@ export function JourneyProvider({ children, replace }: JourneyProviderProps) {
         },
       }),
   );
-  const loaders = useMemo<LoaderDeps>(() => ({ getState: () => stateRef.current, dispatch }), []);
+  // The loaders read the latest state at call time; a newer full report gets the change notice
+  // worked out on the device (Step 32, BR6.5).
+  const loaders = useMemo<LoaderDeps>(
+    () => ({ getState: () => stateRef.current, dispatch, changeNotice }),
+    [],
+  );
   const readProgressNow = useCallback(() => readProgress(loaders), [loaders]);
 
   const value = useMemo(
