@@ -150,14 +150,22 @@ export function JourneyProvider({
     pathnameRef.current = pathname;
   }, [state, pathname]);
 
+  // The first ending is final. Its document load is under way, and a late answer to a call the
+  // wiped screen made (a 401 from the finished session) or a tab message must not start a second
+  // load: that one would win on a slow device and replace the ending view with a plain `/`.
+  const ended = useRef(false);
   const end = useCallback(
-    (view: EndView | undefined) =>
-      endTab(view, { wipe: () => dispatch({ type: "end" }), ...(replace ? { replace } : {}) }),
+    (view: EndView | undefined) => {
+      if (ended.current) return;
+      ended.current = true;
+      endTab(view, { wipe: () => dispatch({ type: "end" }), ...(replace ? { replace } : {}) });
+    },
     [replace],
   );
 
   const endByFamily = useCallback(
     (view: EndView | undefined) => {
+      if (ended.current) return;
       channel.current?.post("ended");
       end(view);
     },
@@ -166,6 +174,7 @@ export function JourneyProvider({
 
   /** A 401 (BR1.4): "check-session" to the other tabs only when this tab holds check data. */
   const endOn401 = useCallback(() => {
+    if (ended.current) return;
     const current = stateRef.current;
     const message = postOn401(hasCheckData(current));
     if (message) channel.current?.post(message);

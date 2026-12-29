@@ -304,6 +304,23 @@ describe("the provider and the tab channel (Step 44)", () => {
     expect(replace).toHaveBeenCalledWith("/?end=done");
   });
 
+  it("the first ending is final: a late 401 or message after it neither loads again nor posts", async () => {
+    // CI failure of 2026-12-29 (skeleton journey "a bill that cannot be read"): after "Finish" the
+    // wiped Finish screen read the report again, the finished session answered 401, and that
+    // second ending replaced the Done view with a plain `/` before the first load committed.
+    fake.on("GET /api/report", failWith(401, "SESSION_INVALID"));
+    const { journey, replace } = mount();
+    await screen.findByTestId("screen-text");
+    act(() => journey().endByFamily("done"));
+    const { api } = await import("@/units/family-ui/api/api");
+    await act(async () => {
+      await api("GET", "/api/report").catch(() => undefined);
+    });
+    act(() => FakeBroadcast.deliver("ended"));
+    expect(replace.mock.calls).toEqual([["/?end=done"]]);
+    expect(FakeBroadcast.posted).toEqual(["ended"]);
+  });
+
   it("a tab holding check data ends on 'ended' and posts nothing", async () => {
     const { replace } = mount();
     await screen.findByTestId("screen-text");
