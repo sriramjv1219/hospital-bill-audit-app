@@ -111,7 +111,7 @@ describe("the skeleton path with the real checks", () => {
           sessionId,
           lineId: room.lineId,
           field: "netAmount",
-          newValue: "8,000.00",
+          newValue: "800000",
         }),
       ),
     ).toBe("OK");
@@ -125,7 +125,7 @@ describe("the skeleton path with the real checks", () => {
           sessionId,
           lineId: room.lineId,
           field: "netAmount",
-          newValue: "7,500.00",
+          newValue: "750000",
         }),
       ),
     ).toBe("OK");

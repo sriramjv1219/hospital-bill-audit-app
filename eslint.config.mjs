@@ -647,8 +647,8 @@ const contractsSharedImports = [
 
 /*
  * internal-ui's import boundary (security-design section 15): the unit and its pages may import
- * the browser-safe contracts, `@/contracts/types/**`, their own files, `@/components/ui/**`, the
- * text catalogue, `next`, `react`, `zod` and the pinned UI packages. Only the server files under
+ * the browser-safe contracts, `@/contracts/types/**`, their own files, `@/components/ui/**`,
+ * `@/components/security/NonceProvider` (moved there by family-ui CN-FU9), the text catalogue, `next`, `react`, `zod` and the pinned UI packages. Only the server files under
  * `units/internal-ui/access/` may reach `@/contracts/standins/container`, for `resolveStaffSession`.
  */
 const INTERNAL_UI_BOUNDARY =
@@ -673,7 +673,8 @@ function internalUiImports({ allowContainer = false } = {}) {
         { regex: "^@/units/(?!internal-ui(/|$))", message: INTERNAL_UI_BOUNDARY },
         { regex: "^@/app(/|$)", message: "internal-ui never imports the app." },
         {
-          regex: "^@/(?!contracts/|units/|app(/|$)|components/ui(/|$)|text/catalogue$)",
+          regex:
+            "^@/(?!contracts/|units/|app(/|$)|components/ui(/|$)|components/security/NonceProvider$|text/catalogue$)",
           message: INTERNAL_UI_BOUNDARY,
         },
         { regex: "(^|/)(store|stores|pg)(/|$)", message: INTERNAL_UI_BOUNDARY },

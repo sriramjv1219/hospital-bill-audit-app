@@ -88,7 +88,7 @@ describe("scenarios on the real bill model", () => {
     });
     expect(first.runs[0].purpose).toBe("first-look");
     const pcm = lineNamed(model, "Paracetamol 500 mg tablet");
-    expect((await s.correct(pcm.lineId, "netAmount", "30.00")).ok).toBe(true);
+    expect((await s.correct(pcm.lineId, "netAmount", "3000")).ok).toBe(true);
     const second = await check(s);
     expect(second.by["CAL-02"].outcome).toBe("no-finding");
     expect(second.runs.map((r) => r.runNumber)).toEqual([1, 2]);

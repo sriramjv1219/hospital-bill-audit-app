@@ -423,3 +423,28 @@ describe("RecordBuilder: the record schema and 64 KB limit (NFR8.1, NFR14.2)", (
     expect(record.findings).toHaveLength(1);
   });
 });
+
+// family-ui code generation Step 9 (CN-FU8; NFR8.7; Functional Design R-15): what feedback-insights
+// stores holds neither the held-field list nor the MRP, from the real extract or a wider line.
+describe("RecordBuilder and the CN-FU8 line fields", () => {
+  it("stores no heldBy and no mrp, even when a line view carries them", () => {
+    const { input } = s5Input();
+    const wider = {
+      ...input,
+      caseExtract: {
+        ...input.caseExtract,
+        lines: input.caseExtract.lines.map((l) => ({
+          ...l,
+          mrp: read("99.00"),
+          toConfirm: true,
+          heldBy: [{ field: "mrp" as const, needsValue: false }],
+        })),
+      },
+    };
+    const { record, groups } = built(buildRecord(wider));
+    const stored = JSON.stringify({ record, groups });
+    expect(stored).not.toContain("heldBy");
+    expect(stored).not.toContain("mrp");
+    expect(stored).not.toContain("9900");
+  });
+});

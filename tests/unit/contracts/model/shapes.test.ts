@@ -18,6 +18,8 @@ import {
 } from "@/contracts/server/schemas/operations";
 import {
   EndingProgress,
+  LINE_HELD_FIELDS,
+  LineView,
   PageReading,
   Progress,
   ReportContent,
@@ -199,5 +201,56 @@ describe("operation inputs (C7 to C14)", () => {
     expect(code(ScheduledJobInput, job)).toBe("OK");
     expect(code(ScheduledJobInput, { ...job, run: "x" })).toBe("VALIDATION_FAILED");
     expect(code(ScheduledJobInput, null)).toBe("VALIDATION_FAILED");
+  });
+});
+
+// family-ui code generation Step 9 (CN-FU8): the held fields and the MRP on a line, and the MRP as
+// a correctable field.
+describe("LineView and LineCorrectionBody after CN-FU8", () => {
+  const view = {
+    lineId: fakeId("lin_"),
+    sourcePage: 1,
+    originalDescription: "Synthetic tablet",
+    category: "Pharmacy (drugs)",
+    netAmount: { value: "20.00", confidence: 0.6, confirmed: false },
+    confirmed: false,
+    toConfirm: true,
+  };
+
+  it("accepts heldBy with the nine field names and an MRP", () => {
+    const fields = [...LINE_HELD_FIELDS];
+    expect(fields).toEqual([
+      "description",
+      "serviceDate",
+      "quantity",
+      "unitRate",
+      "grossAmount",
+      "discount",
+      "tax",
+      "netAmount",
+      "mrp",
+    ]);
+    const full = {
+      ...view,
+      mrp: { value: "25.00", confidence: 0.5, confirmed: false },
+      heldBy: fields.map((field) => ({ field, needsValue: false })),
+    };
+    expect(code(LineView, full)).toBe("OK");
+    expect(code(LineView, view)).toBe("OK");
+  });
+
+  it("refuses an unknown held field, a missing needsValue or an extra key", () => {
+    expect(code(LineView, { ...view, heldBy: [{ field: "category", needsValue: false }] })).toBe(
+      "VALIDATION_FAILED",
+    );
+    expect(code(LineView, { ...view, heldBy: [{ field: "mrp" }] })).toBe("VALIDATION_FAILED");
+    expect(
+      code(LineView, { ...view, heldBy: [{ field: "mrp", needsValue: true, value: "x" }] }),
+    ).toBe("VALIDATION_FAILED");
+  });
+
+  it("takes mrp as a correctable field", () => {
+    expect(code(LineCorrectionBody, { field: "mrp", newValue: "2500" })).toBe("OK");
+    expect(code(LineCorrectionBody, { field: "batch", newValue: "x" })).toBe("VALIDATION_FAILED");
   });
 });

@@ -12,7 +12,7 @@ import {
   viewLines,
 } from "@/units/bill-analysis/views/views";
 import { CANARIES } from "../helpers";
-import { HOSPITAL_HEADER, lineNamed, Scenario } from "./scenario";
+import { HOSPITAL_HEADER, lineNamed, Scenario, type V } from "./scenario";
 
 const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "OK" : r.error!.code);
 
@@ -59,7 +59,7 @@ describe("views (W7)", () => {
       ],
     });
     const model = await s.built();
-    await s.correct(lineNamed(model, "Consultation fee").lineId, "netAmount", "1,200.00");
+    await s.correct(lineNamed(model, "Consultation fee").lineId, "netAmount", "120000");
     const view = await viewLines(s.repository, s.sessionId);
     if (!view.ok) throw new Error("no view");
     expect(LinesView.safeParse(view.value).success).toBe(true);
@@ -79,6 +79,8 @@ describe("views (W7)", () => {
       confirmed: false,
       toConfirm: true,
       correctedByUser: false,
+      // CN-FU8: the field that holds the line.
+      heldBy: [{ field: "netAmount", needsValue: false }],
     });
     expect(fee).toMatchObject({
       netAmount: { value: "1200.00", confidence: 1, confirmed: true },
@@ -256,5 +258,89 @@ describe("consented extract and data inventory (BR16.4; NFR8.3)", () => {
     expect(normaliseName("SHRI TEST PATIENT ALPHA")).toBe("testpatientalpha");
     expect(normaliseUhid("syn uh-000101")).toBe("SYNUH000101");
     expect(normaliseUhid("000101")).toBe("101");
+  });
+});
+
+// family-ui code generation Step 9 (CN-FU8; Functional Design R-15; NFR8.7): which fields hold a
+// line, the MRP confirmable, and the consented extract without either field.
+describe("which fields hold a line, and the MRP (CN-FU8)", () => {
+  async function oneLine(cells: Record<string, V>) {
+    const s = await Scenario.create();
+    await s.page({
+      documentType: "final-bill",
+      header: { ...HOSPITAL_HEADER, billNumber: "SYN-HB" },
+      lines: [{ description: "Paracetamol 500 mg tablet", quantity: "1", rate: "20.00", ...cells }],
+    });
+    await s.built();
+    const view = await viewLines(s.repository, s.sessionId);
+    if (!view.ok) throw new Error("no view");
+    return { s, line: view.value.lines[0]! };
+  }
+
+  it("lists a line held only by its description, cleared by one description confirmation", async () => {
+    const { s, line } = await oneLine({
+      description: ["Paracetamol 500 mg tablet", 0.4],
+      net: "20.00",
+    });
+    expect(line.heldBy).toEqual([{ field: "description", needsValue: false }]);
+    expect(LineView.safeParse(line).success).toBe(true);
+    expect(code(await s.correct(line.lineId, "description", "Paracetamol 500 mg tablet"))).toBe(
+      "OK",
+    );
+    const after = await viewLines(s.repository, s.sessionId);
+    expect(after.ok && after.value.lines[0]!.heldBy).toBeUndefined();
+    expect(after.ok && after.value.lines[0]!.toConfirm).toBe(false);
+  });
+
+  it("lists an ambiguous amount as needing a value, and refuses a confirmation of its printed text", async () => {
+    const { s, line } = await oneLine({ net: "12,00" });
+    expect(line.heldBy).toEqual([{ field: "netAmount", needsValue: true }]);
+    expect(code(await s.correct(line.lineId, "netAmount", "12,00"))).toBe("VALIDATION_FAILED");
+    expect(code(await s.correct(line.lineId, "netAmount", "1200"))).toBe("OK");
+    const after = await viewLines(s.repository, s.sessionId);
+    expect(after.ok && after.value.lines[0]!.heldBy).toBeUndefined();
+  });
+
+  it("shows the MRP, and clears an MRP-held line with an MRP confirmation in paise", async () => {
+    const { s, line } = await oneLine({ net: "20.00", mrp: ["25.00", 0.5] });
+    expect(line.mrp).toEqual({ value: "25.00", confidence: 0.5, confirmed: false });
+    expect(line.heldBy).toEqual([{ field: "mrp", needsValue: false }]);
+    expect(code(await s.correct(line.lineId, "mrp", "2500"))).toBe("OK");
+    const model = await s.model();
+    expect(model.lineCorrections[0]).toMatchObject({ field: "mrp", kind: "confirmation" });
+    const after = await viewLines(s.repository, s.sessionId);
+    expect(after.ok && after.value.lines[0]!.heldBy).toBeUndefined();
+    expect(after.ok && after.value.lines[0]!.mrp?.confirmed).toBe(true);
+  });
+
+  it("lists several held fields in a fixed order", async () => {
+    const { line } = await oneLine({
+      description: ["Paracetamol 500 mg tablet", 0.4],
+      net: ["20.00", 0.5],
+      mrp: ["25.00", 0.5],
+    });
+    expect(line.heldBy?.map((h) => h.field)).toEqual(["description", "netAmount", "mrp"]);
+  });
+
+  it("gives no heldBy for a line with nothing to confirm", async () => {
+    const { line } = await oneLine({ net: "20.00" });
+    expect(line.toConfirm).toBe(false);
+    expect(line.heldBy).toBeUndefined();
+  });
+
+  it("leaves heldBy and mrp out of the consented extract, while viewLines keeps both", async () => {
+    const { s } = await oneLine({
+      description: ["Paracetamol 500 mg tablet", 0.4],
+      net: "20.00",
+      mrp: ["25.00", 0.5],
+    });
+    const extract = await consentedExtract(s.repository, s.sessionId);
+    if (!extract.ok) throw new Error("no extract");
+    expect(extract.value.lines[0]).not.toHaveProperty("heldBy");
+    expect(extract.value.lines[0]).not.toHaveProperty("mrp");
+    expect(extract.value.lines[0]!.toConfirm).toBe(true);
+    const lines = await viewLines(s.repository, s.sessionId);
+    expect(lines.ok && lines.value.lines[0]).toHaveProperty("heldBy");
+    expect(lines.ok && lines.value.lines[0]).toHaveProperty("mrp");
   });
 });

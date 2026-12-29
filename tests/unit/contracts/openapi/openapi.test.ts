@@ -96,7 +96,9 @@ describe("OpenAPI generation", () => {
     );
     expect(announce.requestBody.content["application/json"].schema.additionalProperties).toBe(false);
     expect(doc.paths["/uploads/{fileId}"].head.responses["200"].headers["Upload-Offset"]).toBeDefined();
-    expect(doc.paths["/case"].get["x-skeleton"]).toMatch(/not-implemented/);
+    // family-ui built /case and the other six thin routes in its plan Step 10 (CN-FU2).
+    expect(doc.paths["/case"].get["x-skeleton"]).toBe("implemented");
+    expect(doc.paths["/case"].put["x-skeleton"]).toBe("implemented");
   });
 
   it("names operations from their method and path", () => {

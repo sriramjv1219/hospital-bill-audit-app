@@ -97,6 +97,8 @@ export const los01: CheckFn = (context, out) => {
     suggestedClass: "likely-error",
     confidence: "high",
     lines: beds,
+    // Every bed line's rate chose which lines with no unit count as bed days (CN-FU7 review).
+    reads: lines.filter((l) => context.isBedLine(l)),
     affected: lowest === undefined ? ZERO : times(extra, lowest),
     facts: {
       daysBilled: Number(billedDays) / 1000,

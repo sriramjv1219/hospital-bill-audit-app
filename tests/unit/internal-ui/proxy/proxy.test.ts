@@ -2,7 +2,8 @@
 // and the nonce on the forwarded request and the policy and robots header on the answer, with a
 // fresh 16-byte nonce each time.
 import { NextRequest } from "next/server";
-import { newNonce, proxy } from "@/proxy";
+import { isInternalPath, newNonce, proxy } from "@/proxy";
+import { buildPagePolicy } from "@/contracts/shared/security/pagePolicy";
 import { buildInternalPolicy, nonceOf } from "@/units/internal-ui/policy/buildInternalPolicy";
 
 const request = () => new NextRequest("http://localhost:3100/internal/test-set/bills");
@@ -60,6 +61,41 @@ describe("proxy", () => {
     expect(Buffer.from(nonce, "base64")).toHaveLength(16);
     expect((spy.mock.calls[0]![0] as Uint8Array).byteLength).toBe(16);
     spy.mockRestore();
+  });
+
+  // family-ui CN-FU9 (code generation Step 5; security design section 4).
+  it.each([["/"], ["/consent"], ["/upload"], ["/report"], ["/report/letters"]])(
+    "gives the family page %s the policy and the nonce on request and answer, and no robots header",
+    (path) => {
+      const response = proxy(new NextRequest(`http://localhost:3100${path}`));
+      const policy = response.headers.get("content-security-policy")!;
+      const nonce = nonceOf(policy)!;
+      expect(policy).toBe(buildPagePolicy(nonce));
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(forwarded(response).policy).toBe(policy);
+      expect(forwarded(response).nonce).toBe(nonce);
+      expect(response.headers.get("x-robots-tag")).toBeNull();
+    },
+  );
+
+  it.each([["/internal"], ["/internal/x"]])("keeps the policy and the robots header on %s", (p) => {
+    const response = proxy(new NextRequest(`http://localhost:3100${p}`));
+    expect(response.headers.get("content-security-policy")).toContain("'nonce-");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("makes a fresh nonce for every family request", () => {
+    const family = () => new NextRequest("http://localhost:3100/report");
+    const first = nonceOf(proxy(family()).headers.get("content-security-policy")!);
+    const second = nonceOf(proxy(family()).headers.get("content-security-policy")!);
+    expect(first).not.toBe(second);
+  });
+
+  it("gives the robots header to internal paths only", () => {
+    expect(isInternalPath("/internal")).toBe(true);
+    expect(isInternalPath("/internal/sign-in")).toBe(true);
+    expect(isInternalPath("/internalx")).toBe(false);
+    expect(isInternalPath("/")).toBe(false);
   });
 
   it("adds 'unsafe-eval' only when running in development", () => {

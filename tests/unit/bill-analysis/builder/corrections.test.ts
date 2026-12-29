@@ -1,7 +1,8 @@
 // Step 20: W3 confirming case details (BR2.6, BR3.11; US3.1, US3.4) and W4 fixing or confirming a
 // line (BR5.2, BR5.5 to BR5.8; US3.5; S2 second part, S9). Synthetic bills only.
 import { newId } from "@/contracts/server/ids/newId";
-import { parseCorrection } from "@/units/bill-analysis/builder/lineState";
+import { parseCorrection, parsePaiseText } from "@/units/bill-analysis/builder/lineState";
+import { linesViewOf } from "@/units/bill-analysis/views/views";
 import { HOSPITAL_HEADER, lineNamed, Scenario, type V } from "./scenario";
 
 const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "OK" : r.error!.code);
@@ -125,7 +126,7 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
   it("records a correction with old and new value, marks the line corrected and confirmed (S9, AC3.5.3)", async () => {
     const s = await finalBill();
     const room = lineNamed(await s.built(), "Room charges, general ward");
-    const result = await s.correct(room.lineId, "netAmount", "₹7,000.00");
+    const result = await s.correct(room.lineId, "netAmount", "700000");
     expect(code(result)).toBe("OK");
     const model = await s.model();
     const fixed = lineNamed(model, "Room charges, general ward");
@@ -139,8 +140,8 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
     expect(model.lineCorrections).toEqual([
       expect.objectContaining({
         field: "netAmount",
-        oldValue: "7500.00",
-        newValue: "₹7,000.00",
+        oldValue: "750000",
+        newValue: "700000",
         kind: "correction",
         correctedAt: "2026-11-30T12:00:00Z",
         lineKey: room.lineKey,
@@ -171,7 +172,12 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
     const room = lineNamed(before, "Room charges, general ward");
     for (const [field, value] of [
       ["netAmount", "seven thousand"],
-      ["grossAmount", "-5.00"],
+      ["grossAmount", "-500"],
+      // CN-FU6: printed amounts are refused; only whole paise in decimal text is taken.
+      ["netAmount", "1,840"],
+      ["netAmount", "1840.00"],
+      ["netAmount", "₹7,000.00"],
+      ["unitRate", "1.250"],
       ["serviceDate", "31/02/2026"],
       ["quantity", "2.0001"],
       ["category", "Food"],
@@ -188,13 +194,13 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
     const b = await finalBill();
     const theirs = (await b.built()).lines[0];
     await a.built();
-    expect(code(await a.correct(theirs.lineId, "netAmount", "1.00"))).toBe("NOT_FOUND");
-    expect(code(await a.correct(newId("LineId"), "netAmount", "1.00"))).toBe("NOT_FOUND");
+    expect(code(await a.correct(theirs.lineId, "netAmount", "100"))).toBe("NOT_FOUND");
+    expect(code(await a.correct(newId("LineId"), "netAmount", "100"))).toBe("NOT_FOUND");
     const fresh = await Scenario.create();
-    expect(code(await fresh.correct(theirs.lineId, "netAmount", "1.00"))).toBe("NOT_FOUND");
+    expect(code(await fresh.correct(theirs.lineId, "netAmount", "100"))).toBe("NOT_FOUND");
     expect((await b.model()).lines[0]).toEqual(theirs);
     await a.parts.store.closeSession(a.sessionId);
-    expect(code(await a.correct(theirs.lineId, "netAmount", "1.00"))).toBe("SESSION_INVALID");
+    expect(code(await a.correct(theirs.lineId, "netAmount", "100"))).toBe("SESSION_INVALID");
   });
 
   it("re-matches a line after a description fix, keeping the original text word for word (BR4.2, BR5.7)", async () => {
@@ -282,7 +288,7 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
     expect(
       model.consistencyIssues.filter((i) => i.kind === "possible-misread" && !i.resolved),
     ).toHaveLength(2);
-    expect(code(await s.correct(paracetamol.lineId, "netAmount", "20.00"))).toBe("OK");
+    expect(code(await s.correct(paracetamol.lineId, "netAmount", "2000"))).toBe("OK");
     const after = await s.model();
     expect(
       after.consistencyIssues.filter((i) => i.kind === "possible-misread").map((i) => i.resolved),
@@ -302,7 +308,7 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
       lines: [line("Paracetamol 500 mg tablet", ["80.00", 0.6], { quantity: "10", rate: "2.00" })],
     });
     const id = (await s.built()).lines[0].lineId;
-    expect(code(await s.correct(id, "netAmount", "80.00"))).toBe("OK");
+    expect(code(await s.correct(id, "netAmount", "8000"))).toBe("OK");
     const model = await s.model();
     expect(model.lineCorrections[0].kind).toBe("confirmation");
     expect(model.consistencyIssues.filter((i) => i.kind === "possible-misread")).toEqual([
@@ -331,11 +337,11 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
     const id = (await s.built()).lines[0].lineId;
     for (const [field, value] of [
       ["serviceDate", "02/11/2026"],
-      ["unitRate", "50.00"],
-      ["grossAmount", "200.00"],
-      ["discount", "-10.00"],
-      ["tax", "5.00"],
-      ["netAmount", "195.00"],
+      ["unitRate", "5000"],
+      ["grossAmount", "20000"],
+      ["discount", "1000"],
+      ["tax", "500"],
+      ["netAmount", "19500"],
     ]) {
       expect(code(await s.correct(id, field, value))).toBe("OK");
     }
@@ -349,7 +355,7 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
       after.netAmount.value,
     ]).toEqual(["2026-11-02", 5000, 20_000, 1000, 500, 19_500]);
     expect(after.toConfirm).toBe(false);
-    expect(code(await s.correct(id, "netAmount", "-195.00"))).toBe("OK");
+    expect(code(await s.correct(id, "netAmount", "-19500"))).toBe("OK");
     expect((await s.model()).lines[0].netAmount.value).toBe(-19_500);
   });
 
@@ -357,7 +363,7 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
     const s = await finalBill();
     const model = await s.built();
     const results = await Promise.all(
-      model.lines.map((l, i) => s.correct(l.lineId, "netAmount", `${i + 1}.00`)),
+      model.lines.map((l, i) => s.correct(l.lineId, "netAmount", String((i + 1) * 100))),
     );
     expect(results.map(code).every((c) => c === "OK")).toBe(true);
     const after = await s.model();
@@ -388,5 +394,93 @@ describe("fixing or confirming a line (W4; BR5.5 to BR5.8)", () => {
       matchStatus: "name",
       category: "Professional Fees",
     });
+  });
+});
+
+describe("money corrections in paise (CN-FU6, OQ-FU11; C1 LineCorrection)", () => {
+  async function oneLine(net: V = "220.00") {
+    const s = await Scenario.create();
+    await s.page({
+      documentType: "final-bill",
+      header: { ...HOSPITAL_HEADER, billNumber: "SYN-P1" },
+      lines: [
+        {
+          description: "Ceftriaxone 1 g injection",
+          quantity: "4",
+          rate: "55.00",
+          gross: "220.00",
+          discount: "0.00",
+          tax: "0.00",
+          net,
+        },
+      ],
+    });
+    return { s, id: (await s.built()).lines[0].lineId };
+  }
+
+  it('stores "184000" for the net amount as 184,000 paise, shown as "1840.00"', async () => {
+    const { s, id } = await oneLine();
+    expect(code(await s.correct(id, "netAmount", "184000"))).toBe("OK");
+    const model = await s.model();
+    expect(model.lines[0].netAmount.value).toBe(184_000);
+    expect(linesViewOf(model).lines[0].netAmount.value).toBe("1840.00");
+  });
+
+  it('refuses "1,840", "1840.00" and "1.250" for every money field', async () => {
+    const { s, id } = await oneLine();
+    for (const field of ["unitRate", "grossAmount", "discount", "tax", "netAmount"]) {
+      for (const value of ["1,840", "1840.00", "1.250", "", " 100", "1e5", "+100"]) {
+        expect(code(await s.correct(id, field, value))).toBe("VALIDATION_FAILED");
+      }
+    }
+    expect((await s.model()).lineCorrections).toEqual([]);
+  });
+
+  it('accepts "-15000" for the net amount only', async () => {
+    const { s, id } = await oneLine();
+    for (const field of ["unitRate", "grossAmount", "discount", "tax"]) {
+      expect(code(await s.correct(id, field, "-15000"))).toBe("VALIDATION_FAILED");
+    }
+    expect(code(await s.correct(id, "netAmount", "-15000"))).toBe("OK");
+    expect((await s.model()).lines[0].netAmount.value).toBe(-15_000);
+  });
+
+  it("records a confirmation in paise equal to the current value as a confirmation", async () => {
+    const { s, id } = await oneLine();
+    expect(code(await s.correct(id, "netAmount", "22000"))).toBe("OK");
+    const model = await s.model();
+    expect(model.lineCorrections[0]).toMatchObject({
+      kind: "confirmation",
+      oldValue: "22000",
+      newValue: "22000",
+    });
+    expect(model.lines[0].correctedByUser).toBe(false);
+  });
+
+  it("re-applies a paise correction unchanged on a rebuild", async () => {
+    const { s, id } = await oneLine();
+    expect(code(await s.correct(id, "netAmount", "184000"))).toBe("OK");
+    const rebuilt = await s.built();
+    expect(rebuilt.lines[0].netAmount).toMatchObject({ value: 184_000, confirmed: true });
+    expect(rebuilt.lineCorrections).toHaveLength(1);
+    expect(rebuilt.lineCorrections[0].newValue).toBe("184000");
+  });
+
+  it("gives an amount read with no printed text the amount as written, not the paise text", async () => {
+    const { s, id } = await oneLine(["", 0.3]);
+    expect(code(await s.correct(id, "netAmount", "184000"))).toBe("OK");
+    const net = (await s.model()).lines[0].netAmount;
+    expect(net.value).toBe(184_000);
+    expect(net.printed).not.toBe("184000");
+  });
+
+  it("bounds the magnitude at PAISE_BOUND and keeps whole numbers only", () => {
+    expect(parsePaiseText("100000000000", false)).toBe(100_000_000_000);
+    expect(parsePaiseText("100000000001", false)).toBeUndefined();
+    expect(parsePaiseText("-100000000001", true)).toBeUndefined();
+    expect(parsePaiseText("-0", true)).toBe(0);
+    expect(parsePaiseText("0", false)).toBe(0);
+    expect(parsePaiseText("12.5", false)).toBeUndefined();
+    expect(parsePaiseText("99999999999999999999", false)).toBeUndefined();
   });
 });

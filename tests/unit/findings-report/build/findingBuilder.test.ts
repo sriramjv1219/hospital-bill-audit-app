@@ -275,3 +275,38 @@ describe("buildFindingsFrom", () => {
     expect(b.evidence).toEqual(a.evidence);
   });
 });
+
+// family-ui code generation Step 8 (CN-FU7): a finding outcome noted as also waiting.
+describe("the waiting flag on a performed check (CN-FU7)", () => {
+  it("is set when a finding outcome carries the awaiting-confirmation note", async () => {
+    const s = scenarioOf([
+      outcome("DUP-01", [result("DUP-01", gloves(), { shares: [0, rs(150)] })], {
+        note: "awaiting-confirmation",
+      }),
+    ]);
+    const built = await buildScenario(s);
+    expect(built.checks[0]).toMatchObject({ status: "performed", awaitingConfirmation: true });
+  });
+
+  it("is not set for a finding without the note, nor for another note", async () => {
+    const plain = await buildScenario(
+      scenarioOf([outcome("DUP-01", [result("DUP-01", gloves(), { shares: [0, rs(150)] })])]),
+    );
+    expect(plain.checks[0].awaitingConfirmation).toBeUndefined();
+    const other = await buildScenario(
+      scenarioOf([
+        outcome("DUP-01", [result("DUP-01", gloves(), { shares: [0, rs(150)] })], {
+          note: "no-package",
+        }),
+      ]),
+    );
+    expect(other.checks[0].awaitingConfirmation).toBeUndefined();
+  });
+
+  it("is not set for a no-finding outcome carrying the note", async () => {
+    const built = await buildScenario(
+      scenarioOf([outcome("DUP-01", [], { note: "awaiting-confirmation" })]),
+    );
+    expect(built.checks[0]).toEqual({ checkId: "chk_dup-01", status: "performed" });
+  });
+});

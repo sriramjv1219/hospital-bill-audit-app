@@ -63,6 +63,9 @@ export function runnableChecks(
   return out;
 }
 
+/** The note of a `finding` outcome whose check also has candidates waiting (CN-FU7). */
+export const AWAITING_CONFIRMATION_NOTE = "awaiting-confirmation";
+
 /** One check's outcome from what it reported (BR6.4, BR6.5). */
 function outcomeOf(
   code: CheckCode,
@@ -73,7 +76,14 @@ function outcomeOf(
   if (out.results.length > 0) {
     const results = [...out.results].sort((a, b) => byText(a.resultKey, b.resultKey));
     const unique = results.filter((r, i) => i === 0 || r.resultKey !== results[i - 1].resultKey);
-    return { ...base, outcome: "finding", results: unique };
+    // Some results and some candidates waiting (CN-FU7): a finding, noted so the report lists the
+    // check as waiting for the family's confirmation too.
+    return {
+      ...base,
+      outcome: "finding",
+      ...(out.awaiting > 0 ? { note: AWAITING_CONFIRMATION_NOTE } : {}),
+      results: unique,
+    };
   }
   if (out.awaiting > 0) {
     return {
@@ -175,10 +185,14 @@ export function inputDigest(input: CheckInput): string {
 }
 
 /**
- * The run purpose (BR6.6): first-look while any line of a checked bill is to confirm or any gate
- * case field is low and unconfirmed; full once none is. Empty fields and times never hold it.
+ * The run purpose (BR6.6 as changed by CN-FU7, OQ-FU10): full once the family has submitted the
+ * case details ("Confirm and see my report"), so every later run is full and a result that uses a
+ * value still to confirm waits instead (`OutcomeBuilder.add`). Before that, first-look while any
+ * line of a checked bill is to confirm or any gate case field is low and unconfirmed, and full once
+ * none is. Empty fields and times never hold it.
  */
 export function purposeOf(model: BillModel, content: SnapshotContent): "first-look" | "full" {
+  if (model.caseConfirmation !== undefined) return "full";
   const checked = new Set(
     model.billDocuments.filter((d) => d.checked).map((d) => d.billDocumentId),
   );
